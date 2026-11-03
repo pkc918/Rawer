@@ -9,7 +9,7 @@ export function ProductLayout({ children }: ProductLayoutProps) {
   return (
     <main
       aria-label="产品工作区"
-      className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl bg-background shadow-[-2px_-2px_24px_rgb(0_0_0/0.05)] dark:shadow-[-2px_-2px_24px_rgb(0_0_0/0.2)]"
+      className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl bg-background shadow-[-2px_-2px_24px_rgb(0_0_0/0.03)] dark:shadow-[-2px_-2px_24px_rgb(0_0_0/0.1)]"
     >
       <ScrollArea
         data-slot="product-content"

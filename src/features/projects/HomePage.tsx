@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FolderPlus, ImagePlus, SearchX } from "lucide-react";
+import { ArrowRight, FolderPlus, ImagePlus, SearchX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageLayout } from "@/components/layout/PageLayout";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -7,15 +7,18 @@ import { ContinueProject } from "./components/ContinueProject";
 import { ImportEmptyState } from "./components/ImportEmptyState";
 import { ProjectCard } from "./components/ProjectCard";
 import { ProjectsToolbar } from "./components/ProjectsToolbar";
-import { visibleProjects, type Project, type ProjectSort } from "./types";
+import { recentlyModifiedProjects, visibleProjects, type Project, type ProjectSort } from "./types";
 
 type HomePageProps = {
   view?: "home" | "projects";
   projects: Project[];
   recentProject?: Project;
   onOpenProject: (id: string) => void;
+  onAllProjects: () => void;
   onImport: () => void;
   onCreateProject: () => void;
+  onRenameProject: (id: string, name: string) => void;
+  onDeleteProject: (id: string) => void;
 };
 
 export function HomePage({
@@ -23,18 +26,24 @@ export function HomePage({
   projects,
   recentProject,
   onOpenProject,
+  onAllProjects,
   onImport,
   onCreateProject,
+  onRenameProject,
+  onDeleteProject,
 }: HomePageProps) {
   const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<ProjectSort>("newest");
-  const filtered = visibleProjects(projects, query, sort);
+  const [sort, setSort] = useState<ProjectSort>("updated");
+  const filtered =
+    view === "home" ? recentlyModifiedProjects(projects) : visibleProjects(projects, query, sort);
 
   return (
     <PageLayout>
       <PageHeader
         title={view === "home" ? "工作台" : "项目"}
-        description={view === "home" ? "整理照片，继续你的创作。" : "浏览和管理你的照片项目。"}
+        description={
+          view === "home" ? "从最近修改的项目，继续你的创作。" : "浏览和管理你的全部照片项目。"
+        }
         actions={
           <>
             <Button
@@ -58,12 +67,25 @@ export function HomePage({
       )}
 
       <section aria-label="项目列表" className="mt-6">
-        <ProjectsToolbar
-          query={query}
-          onQueryChange={setQuery}
-          sort={sort}
-          onSortChange={setSort}
-        />
+        {view === "home" ? (
+          <div className="flex h-8 items-center justify-between gap-4">
+            <h2 className="text-base font-medium">最近修改</h2>
+            <Button
+              variant="ghost"
+              onClick={onAllProjects}
+              className="h-8 gap-1.5 rounded-[10px] px-2 text-xs font-normal text-muted-foreground"
+            >
+              查看全部 <ArrowRight aria-hidden="true" className="size-3.5" />
+            </Button>
+          </div>
+        ) : (
+          <ProjectsToolbar
+            query={query}
+            onQueryChange={setQuery}
+            sort={sort}
+            onSortChange={setSort}
+          />
+        )}
         {projects.length === 0 ? (
           <div className="mt-6">
             <ImportEmptyState onImport={onImport} />
@@ -83,6 +105,9 @@ export function HomePage({
                 key={project.id}
                 project={project}
                 onOpen={() => onOpenProject(project.id)}
+                onRename={(name) => onRenameProject(project.id, name)}
+                onDelete={() => onDeleteProject(project.id)}
+                dateKind={view === "home" ? "updated" : "created"}
               />
             ))}
           </div>

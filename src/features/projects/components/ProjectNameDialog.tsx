@@ -10,13 +10,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-type NewProjectDialogProps = {
+type ProjectNameDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onCreate: (name: string) => void;
+  onSave: (name: string) => void;
 };
 
-export function NewProjectDialog({ open, onOpenChange, onCreate }: NewProjectDialogProps) {
+export function ProjectNameDialog({ open, onOpenChange, onSave }: ProjectNameDialogProps) {
   const [name, setName] = useState("");
   const inputId = useId();
   const changeOpen = (next: boolean) => {
@@ -35,7 +35,7 @@ export function NewProjectDialog({ open, onOpenChange, onCreate }: NewProjectDia
           onSubmit={(event) => {
             event.preventDefault();
             if (!name.trim()) return;
-            onCreate(name.trim());
+            onSave(name.trim());
             changeOpen(false);
           }}
         >
@@ -46,6 +46,7 @@ export function NewProjectDialog({ open, onOpenChange, onCreate }: NewProjectDia
             id={inputId}
             value={name}
             onChange={(event) => setName(event.target.value)}
+            onFocus={(event) => event.currentTarget.select()}
             maxLength={80}
             placeholder="例如，山野之间"
             className="rounded-[10px]"

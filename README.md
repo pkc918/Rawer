@@ -55,15 +55,20 @@ The command downloads the selected component into `src/components/ui/` and
 installs its dependencies. Configuration lives in `components.json`, with Zinc
 theme tokens in `src/App.css`, the `@/` alias pointing to `src/`, and `cn` in
 `src/lib/utils.ts`. The current UI uses Button, Avatar, Tooltip, Scroll Area,
-Dropdown Menu, Card, Input, and Dialog;
+Dropdown Menu, Card, Input, Dialog, and Alert Dialog;
 additional components are downloaded only when needed.
 
 ## Project workspace prototype
 
 The homepage and project photo browser live in `src/features/projects/`.
-`HomePage` composes the recent-project panel, search/sort controls, and project
-cards. Folder covers, empty states, project creation, and photo tiles are separate
+`HomePage` composes the recent-project panel and project cards, with search/sort
+controls in its full project view. Folder covers, empty states, project creation, and photo tiles are separate
 components built with shadcn primitives where appropriate.
+
+The homepage lists the six most recently modified projects with modification
+dates and a link to the full project page. The project page retains all projects,
+search, and sorting. Creating, renaming, importing, or removing photos updates a
+project's modification time; opening or previewing does not.
 
 All pages use `PageLayout` for fixed 20px padding and `PageHeader` for a shared
 18px title in the upper-left corner, with page actions aligned to the right.
@@ -73,6 +78,16 @@ objects are held in memory for the current session; they are not saved across a
 reload. Ordinary images can be previewed, while RAW files are retained with a
 format placeholder. RAW decoding, persistent project storage, and editing are
 future work. Demo photo credits are in `src/assets/demo/README.md`.
+
+Project cards and the project page have an actions menu for renaming and deleting
+projects. Renaming edits the name inline: Enter or blur saves, Escape cancels,
+and blank names keep the previous name. Deletion requires confirmation, leaves original photo files untouched,
+removes obsolete navigation entries, and releases imported preview URLs.
+
+Photo tiles show the file extension on a dark overlay when hovered or focused.
+Their delete button removes the selected photo after confirmation and releases
+its temporary preview URL. Original files are retained, and project covers
+automatically use the next available preview.
 
 Homepage imports create a new project. Imports inside a project append photos to
 that project. The topbar history buttons and sidebar home button navigate between

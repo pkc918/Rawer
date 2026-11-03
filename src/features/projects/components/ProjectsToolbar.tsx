@@ -11,6 +11,7 @@ import {
 import type { ProjectSort } from "../types";
 
 const sortLabels: Record<ProjectSort, string> = {
+  updated: "最近修改",
   newest: "创建时间：最新",
   oldest: "创建时间：最早",
   name: "项目名称",

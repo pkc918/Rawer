@@ -1,31 +1,67 @@
+import { useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatProjectDate, type Project } from "../types";
 import { FolderCover } from "./FolderCover";
+import { ProjectActionsMenu } from "./ProjectActionsMenu";
+import { ProjectNameInput } from "./ProjectNameInput";
 
-export function ProjectCard({ project, onOpen }: { project: Project; onOpen: () => void }) {
+export function ProjectCard({
+  project,
+  onOpen,
+  onRename,
+  onDelete,
+  dateKind = "created",
+}: {
+  project: Project;
+  onOpen: () => void;
+  onRename: (name: string) => void;
+  onDelete: () => void;
+  dateKind?: "created" | "updated";
+}) {
+  const [isRenaming, setIsRenaming] = useState(false);
   const coverUrl = project.photos.find((photo) => photo.previewUrl)?.previewUrl;
+  const date = dateKind === "updated" ? project.updatedAt : project.createdAt;
   return (
-    <Card className="min-w-0 gap-0 rounded-2xl border-0 bg-transparent py-0 shadow-none">
-      <CardContent className="p-0">
+    <Card className="group/project relative min-w-0 gap-0 rounded-2xl border-0 bg-transparent py-0 shadow-none">
+      <CardContent className="p-3">
         <button
           type="button"
           onClick={onOpen}
+          disabled={isRenaming}
           aria-label={`打开项目：${project.name}`}
-          className="group w-full rounded-2xl p-3 text-left outline-none transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring"
-        >
+          className="absolute inset-0 rounded-2xl outline-none transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none"
+        />
+        <div className="pointer-events-none relative">
           <FolderCover
             coverUrl={coverUrl}
             crop
-            className="transition-transform duration-200 group-hover:-translate-y-1 motion-reduce:transform-none"
+            className="transition-transform duration-200 group-hover/project:-translate-y-1 motion-reduce:transform-none"
           />
           <div className="pt-4 pb-1">
-            <h3 className="truncate text-sm font-medium text-foreground">{project.name}</h3>
+            <div className="flex h-8 min-w-0 items-center">
+              {isRenaming ? (
+                <ProjectNameInput
+                  name={project.name}
+                  onSave={onRename}
+                  onFinish={() => setIsRenaming(false)}
+                  className="pointer-events-auto -ml-1.5 text-sm md:text-sm"
+                />
+              ) : (
+                <h3 className="truncate text-sm font-medium text-foreground">{project.name}</h3>
+              )}
+            </div>
             <p className="mt-1.5 text-[11px] text-muted-foreground">
-              创建于{" "}
-              <time dateTime={project.createdAt}>{formatProjectDate(project.createdAt)}</time>
+              {dateKind === "updated" ? "修改于" : "创建于"}{" "}
+              <time dateTime={date}>{formatProjectDate(date)}</time>
             </p>
           </div>
-        </button>
+        </div>
+        <ProjectActionsMenu
+          projectName={project.name}
+          onRename={() => setIsRenaming(true)}
+          onDelete={onDelete}
+          className="absolute top-3 right-3 opacity-0 transition-opacity group-hover/project:opacity-100 group-focus-within/project:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100"
+        />
       </CardContent>
     </Card>
   );

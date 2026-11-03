@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "rawer",
+  "productName": "Rawer",
   "version": "0.1.0",
   "identifier": "com.jiangjunchen.rawer",
   "build": {
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "rawer",
+        "title": "Rawer",
         "titleBarStyle": "Overlay",
         "hiddenTitle": true,
         "backgroundColor": "#f4f4f5",

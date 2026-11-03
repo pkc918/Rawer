@@ -9,10 +9,11 @@ export type Project = {
   id: string;
   name: string;
   createdAt: string;
+  updatedAt: string;
   photos: ProjectPhoto[];
 };
 
-export type ProjectSort = "newest" | "oldest" | "name";
+export type ProjectSort = "updated" | "newest" | "oldest" | "name";
 
 export const formatProjectDate = (date: string) =>
   new Intl.DateTimeFormat("zh-CN", {
@@ -30,7 +31,17 @@ export function visibleProjects(projects: Project[], query: string, sort: Projec
     .filter((project) => project.name.toLocaleLowerCase().includes(search))
     .sort((a, b) => {
       if (sort === "name") return a.name.localeCompare(b.name, "zh-CN");
+      if (sort === "updated") {
+        return (
+          Date.parse(b.updatedAt) - Date.parse(a.updatedAt) ||
+          Date.parse(b.createdAt) - Date.parse(a.createdAt)
+        );
+      }
       const difference = Date.parse(b.createdAt) - Date.parse(a.createdAt);
       return sort === "newest" ? difference : -difference;
     });
+}
+
+export function recentlyModifiedProjects(projects: Project[]): Project[] {
+  return visibleProjects(projects, "", "updated").slice(0, 6);
 }

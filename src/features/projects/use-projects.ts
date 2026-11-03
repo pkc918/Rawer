@@ -59,10 +59,12 @@ export function useProjects() {
   }, []);
 
   function createProject(name: string, photos: ProjectPhoto[] = []) {
+    const now = new Date().toISOString();
     const project: Project = {
       id: createId(),
       name: name.trim() || "未命名项目",
-      createdAt: new Date().toISOString(),
+      createdAt: now,
+      updatedAt: now,
       photos,
     };
     setProjects((current) => [project, ...current]);
@@ -81,13 +83,61 @@ export function useProjects() {
     });
     if (photos.length === 0) return undefined;
     if (!projectId) return createProject(`未命名项目 ${projects.length + 1}`, photos);
+    const updatedAt = new Date().toISOString();
     setProjects((current) =>
       current.map((project) =>
-        project.id === projectId ? { ...project, photos: [...project.photos, ...photos] } : project,
+        project.id === projectId
+          ? { ...project, updatedAt, photos: [...project.photos, ...photos] }
+          : project,
       ),
     );
     return projectId;
   }
 
-  return { projects, createProject, importPhotos };
+  function renameProject(id: string, name: string): boolean {
+    const trimmed = name.trim();
+    const existing = projects.find((project) => project.id === id);
+    if (!trimmed || trimmed.length > 80 || !existing) return false;
+    if (existing.name === trimmed) return true;
+    const updatedAt = new Date().toISOString();
+    setProjects((current) =>
+      current.map((project) =>
+        project.id === id ? { ...project, name: trimmed, updatedAt } : project,
+      ),
+    );
+    return true;
+  }
+
+  function deleteProject(id: string): boolean {
+    const project = projects.find((item) => item.id === id);
+    if (!project) return false;
+    for (const photo of project.photos) {
+      if (photo.previewUrl && previewUrls.current.delete(photo.previewUrl)) {
+        URL.revokeObjectURL(photo.previewUrl);
+      }
+    }
+    setProjects((current) => current.filter((item) => item.id !== id));
+    return true;
+  }
+
+  function deletePhoto(projectId: string, photoId: string): boolean {
+    const photo = projects
+      .find((project) => project.id === projectId)
+      ?.photos.find((item) => item.id === photoId);
+    if (!photo) return false;
+    const updatedAt = new Date().toISOString();
+    if (photo.previewUrl && previewUrls.current.delete(photo.previewUrl)) {
+      URL.revokeObjectURL(photo.previewUrl);
+    }
+    setProjects((current) =>
+      current.map((project) =>
+        project.id === projectId
+          ? { ...project, updatedAt, photos: project.photos.filter((item) => item.id !== photoId) }
+          : project,
+      ),
+    );
+    return true;
+  }
+
+  return { projects, createProject, importPhotos, renameProject, deleteProject, deletePhoto };
 }

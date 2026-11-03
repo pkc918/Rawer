@@ -6,17 +6,21 @@ import { Card } from "@/components/ui/card";
 import { EditorPage } from "@/features/editor/EditorPage";
 import { HomePage } from "./HomePage";
 import { ProjectPage } from "./ProjectPage";
-import { NewProjectDialog } from "./components/NewProjectDialog";
+import { ProjectNameDialog } from "./components/ProjectNameDialog";
+import { DeleteProjectDialog } from "./components/DeleteProjectDialog";
+import { withoutProject, type WorkspaceHistory } from "./workspace-navigation";
 import { isPhotoFile, photoAccept, useProjects } from "./use-projects";
 
 export function Workspace() {
-  const { projects, createProject, importPhotos } = useProjects();
-  const [history, setHistory] = useState<{ entries: (string | null)[]; index: number }>({
+  const { projects, createProject, importPhotos, renameProject, deleteProject, deletePhoto } =
+    useProjects();
+  const [history, setHistory] = useState<WorkspaceHistory>({
     entries: [null],
     index: 0,
   });
-  const [recentId, setRecentId] = useState(projects[0]?.id);
+  const [recentId, setRecentId] = useState<string | undefined>(projects[0]?.id);
   const [createOpen, setCreateOpen] = useState(false);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [notice, setNotice] = useState("");
   const dragDepth = useRef(0);
@@ -25,6 +29,7 @@ export function Workspace() {
   const selectedId = history.entries[history.index];
   const selectedProject = projects.find((project) => project.id === selectedId);
   const recentProject = projects.find((project) => project.id === recentId);
+  const deleteTarget = projects.find((project) => project.id === deleteId);
 
   useEffect(() => {
     if (!notice) return;
@@ -47,6 +52,18 @@ export function Workspace() {
   function requestImport() {
     importTarget.current = selectedProject?.id;
     fileInput.current?.click();
+  }
+
+  function confirmDelete(id: string) {
+    if (!deleteProject(id)) return;
+    setHistory((current) => withoutProject(current, id));
+    if (recentId === id) setRecentId(projects.find((project) => project.id !== id)?.id);
+    setDeleteId(null);
+    setNotice("项目已删除");
+  }
+
+  function saveProjectName(id: string, name: string) {
+    if (renameProject(id, name)) setNotice("项目已重命名");
   }
 
   function receiveFiles(files: File[], target?: string) {
@@ -113,6 +130,11 @@ export function Workspace() {
               project={selectedProject}
               onImport={requestImport}
               onHome={() => navigate("projects")}
+              onRename={(name) => saveProjectName(selectedProject.id, name)}
+              onDelete={() => setDeleteId(selectedProject.id)}
+              onDeletePhoto={(photoId) => {
+                if (deletePhoto(selectedProject.id, photoId)) setNotice("照片已删除");
+              }}
             />
           ) : (
             <HomePage
@@ -120,8 +142,11 @@ export function Workspace() {
               projects={projects}
               recentProject={recentProject}
               onOpenProject={navigate}
+              onAllProjects={() => navigate("projects")}
               onImport={requestImport}
               onCreateProject={() => setCreateOpen(true)}
+              onRenameProject={saveProjectName}
+              onDeleteProject={setDeleteId}
             />
           )}
         </div>
@@ -141,11 +166,20 @@ export function Workspace() {
         }}
       />
 
-      <NewProjectDialog
-        open={createOpen}
-        onOpenChange={setCreateOpen}
-        onCreate={(name) => navigate(createProject(name))}
-      />
+      {createOpen && (
+        <ProjectNameDialog
+          open
+          onOpenChange={setCreateOpen}
+          onSave={(name) => navigate(createProject(name))}
+        />
+      )}
+      {deleteTarget && (
+        <DeleteProjectDialog
+          project={deleteTarget}
+          onCancel={() => setDeleteId(null)}
+          onConfirm={() => confirmDelete(deleteTarget.id)}
+        />
+      )}
       {notice && (
         <Card
           role="status"

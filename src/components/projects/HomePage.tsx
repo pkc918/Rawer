@@ -3,11 +3,16 @@ import { ArrowRight, FolderPlus, ImagePlus, SearchX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageLayout } from "@/components/layout/PageLayout";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { ContinueProject } from "./components/ContinueProject";
-import { ImportEmptyState } from "./components/ImportEmptyState";
-import { ProjectCard } from "./components/ProjectCard";
-import { ProjectsToolbar } from "./components/ProjectsToolbar";
-import { recentlyModifiedProjects, visibleProjects, type Project, type ProjectSort } from "./types";
+import { ContinueProject } from "@/components/projects/ContinueProject";
+import { ImportEmptyState } from "@/components/projects/ImportEmptyState";
+import { ProjectCard } from "@/components/projects/ProjectCard";
+import { ProjectsToolbar } from "@/components/projects/ProjectsToolbar";
+import {
+  recentlyModifiedProjects,
+  visibleProjects,
+  type Project,
+  type ProjectSort,
+} from "@/features/projects/types";
 
 type HomePageProps = {
   view?: "home" | "projects";

@@ -4,10 +4,10 @@ import { Button } from "@/components/ui/button";
 import { PageLayout } from "@/components/layout/PageLayout";
 import { cn } from "@/lib/utils";
 import type { Project } from "@/features/projects/types";
-import { AdjustmentsPanel } from "./components/AdjustmentsPanel";
-import { EditorCanvas } from "./components/EditorCanvas";
-import { EditorFilmstrip } from "./components/EditorFilmstrip";
-import { defaultAdjustments, type EditorSession } from "./editor-state";
+import { AdjustmentsPanel } from "@/components/editor/AdjustmentsPanel";
+import { EditorCanvas } from "@/components/editor/EditorCanvas";
+import { EditorFilmstrip } from "@/components/editor/EditorFilmstrip";
+import { defaultAdjustments, type EditorSession } from "@/features/editor/editor-state";
 
 export function EditorPage({
   project,

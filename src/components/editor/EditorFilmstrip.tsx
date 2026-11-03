@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import type { ProjectPhoto } from "@/features/projects/types";
 import { cn } from "@/lib/utils";
-import { defaultAdjustments, previewFilter } from "../editor-state";
+import { defaultAdjustments, previewFilter } from "@/features/editor/editor-state";
 
 export function EditorFilmstrip({
   photos,

@@ -8,7 +8,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import type { Project } from "../types";
+import type { Project } from "@/features/projects/types";
 
 export function DeleteProjectDialog({
   project,

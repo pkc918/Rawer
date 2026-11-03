@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { MouseEvent } from "react";
 import { cn } from "@/lib/utils";
-import type { ProjectPhoto } from "../types";
+import type { ProjectPhoto } from "@/features/projects/types";
 
 export function PhotoTile({
   photo,

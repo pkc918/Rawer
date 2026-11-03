@@ -1,8 +1,8 @@
 import { ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { formatProjectDate, type Project } from "../types";
-import { FolderCover } from "./FolderCover";
+import { formatProjectDate, type Project } from "@/features/projects/types";
+import { FolderCover } from "@/components/projects/FolderCover";
 
 export function ContinueProject({ project, onOpen }: { project: Project; onOpen: () => void }) {
   const coverUrl = project.photos.find((photo) => photo.previewUrl)?.previewUrl;

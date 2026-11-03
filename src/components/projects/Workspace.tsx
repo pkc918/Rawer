@@ -3,19 +3,19 @@ import { Images } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { ProductLayout } from "@/components/layout/ProductLayout";
 import { Card } from "@/components/ui/card";
-import { EditorPage } from "@/features/editor/EditorPage";
+import { EditorPage } from "@/components/editor/EditorPage";
 import {
   createEditorSession,
   editorProjectId,
   editorRoute,
   type EditorSession,
 } from "@/features/editor/editor-state";
-import { HomePage } from "./HomePage";
-import { ProjectPage } from "./ProjectPage";
-import { ProjectNameDialog } from "./components/ProjectNameDialog";
-import { DeleteProjectDialog } from "./components/DeleteProjectDialog";
-import { withoutProject, type WorkspaceHistory } from "./workspace-navigation";
-import { isPhotoFile, photoAccept, useProjects } from "./use-projects";
+import { HomePage } from "@/components/projects/HomePage";
+import { ProjectPage } from "@/components/projects/ProjectPage";
+import { ProjectNameDialog } from "@/components/projects/ProjectNameDialog";
+import { DeleteProjectDialog } from "@/components/projects/DeleteProjectDialog";
+import { withoutProject, type WorkspaceHistory } from "@/features/projects/workspace-navigation";
+import { isPhotoFile, photoAccept, useProjects } from "@/features/projects/use-projects";
 
 export function Workspace() {
   const { projects, createProject, importPhotos, renameProject, deleteProject, deletePhoto } =

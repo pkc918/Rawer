@@ -1,4 +1,4 @@
-import { Workspace } from "@/features/projects/Workspace";
+import { Workspace } from "@/components/projects/Workspace";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import "./App.css";
 

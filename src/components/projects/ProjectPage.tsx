@@ -10,12 +10,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { ImportEmptyState } from "./components/ImportEmptyState";
-import { PhotoTile } from "./components/PhotoTile";
-import { DeletePhotoDialog } from "./components/DeletePhotoDialog";
-import { ProjectActionsMenu } from "./components/ProjectActionsMenu";
-import { ProjectNameInput } from "./components/ProjectNameInput";
-import { formatProjectDate, type Project, type ProjectPhoto } from "./types";
+import { ImportEmptyState } from "@/components/projects/ImportEmptyState";
+import { PhotoTile } from "@/components/projects/PhotoTile";
+import { DeletePhotoDialog } from "@/components/projects/DeletePhotoDialog";
+import { ProjectActionsMenu } from "@/components/projects/ProjectActionsMenu";
+import { ProjectNameInput } from "@/components/projects/ProjectNameInput";
+import { formatProjectDate, type Project, type ProjectPhoto } from "@/features/projects/types";
 
 export function ProjectPage({
   project,

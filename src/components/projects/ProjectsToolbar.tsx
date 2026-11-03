@@ -8,7 +8,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import type { ProjectSort } from "../types";
+import type { ProjectSort } from "@/features/projects/types";
 
 const sortLabels: Record<ProjectSort, string> = {
   updated: "最近修改",

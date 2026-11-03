@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
-import { formatProjectDate, type Project } from "../types";
-import { FolderCover } from "./FolderCover";
-import { ProjectActionsMenu } from "./ProjectActionsMenu";
-import { ProjectNameInput } from "./ProjectNameInput";
+import { formatProjectDate, type Project } from "@/features/projects/types";
+import { FolderCover } from "@/components/projects/FolderCover";
+import { ProjectActionsMenu } from "@/components/projects/ProjectActionsMenu";
+import { ProjectNameInput } from "@/components/projects/ProjectNameInput";
 
 export function ProjectCard({
   project,

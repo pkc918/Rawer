@@ -2,8 +2,13 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent } from "rea
 import { FileImage, ImageOff } from "lucide-react";
 import type { PhotoAdjustments, ProjectPhoto } from "@/features/projects/types";
 import { cn } from "@/lib/utils";
-import { previewFilter } from "../editor-state";
-import { fitCanvas, zoomCanvas, type CanvasView, type Point } from "../canvas-viewport";
+import { previewFilter } from "@/features/editor/editor-state";
+import {
+  fitCanvas,
+  zoomCanvas,
+  type CanvasView,
+  type Point,
+} from "@/features/editor/canvas-viewport";
 
 export function EditorCanvas({
   photo,

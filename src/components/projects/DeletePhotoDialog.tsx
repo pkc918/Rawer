@@ -8,7 +8,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import type { ProjectPhoto } from "../types";
+import type { ProjectPhoto } from "@/features/projects/types";
 
 export function DeletePhotoDialog({
   photo,

@@ -57,6 +57,18 @@ theme tokens in `src/App.css`, the `@/` alias pointing to `src/`, and `cn` in
 `src/lib/utils.ts`. The current UI uses Button, Avatar, Tooltip, Scroll Area, and Dropdown Menu;
 additional components are downloaded only when needed.
 
+## Native window appearance
+
+Theme changes also synchronize the native window and WebView backgrounds with
+the `--shell` color in `src/App.css`. Keep the matching colors in
+`src-tauri/src/window.rs` in sync when changing the shell palette.
+
+On macOS, double-clicking the custom topbar uses an `NSAnimationContext` frame
+animation so WebView layout can update during maximize and restore. This is an
+application-level workaround for [Tao's titlebar zoom issue](https://github.com/tauri-apps/tao/pull/1207).
+Native fullscreen controls retain their system behavior. Restart Tauri after
+changing native window code.
+
 ## Recommended IDE Setup
 
 - [VS Code](https://code.visualstudio.com/) + [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode) + [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer)

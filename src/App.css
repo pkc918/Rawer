@@ -51,6 +51,7 @@ html[data-theme-transition="dark"]::view-transition-old(root) {
 }
 
 @theme inline {
+  --color-shell: var(--shell);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -87,6 +88,7 @@ html[data-theme-transition="dark"]::view-transition-old(root) {
 }
 
 :root {
+  --shell: #f4f4f5;
   --radius: 0.5rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.141 0.005 285.823);
@@ -117,6 +119,7 @@ html[data-theme-transition="dark"]::view-transition-old(root) {
 }
 
 .dark {
+  --shell: #18181b;
   --background: oklch(0.141 0.005 285.823);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.21 0.006 285.885);
@@ -151,7 +154,12 @@ html[data-theme-transition="dark"]::view-transition-old(root) {
   }
 
   body {
-    @apply bg-background text-foreground;
+    @apply text-foreground;
+  }
+
+  html,
+  body {
+    @apply bg-shell;
   }
 
   html,

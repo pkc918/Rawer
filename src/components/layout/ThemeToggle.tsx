@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 import { useLocalStorageState } from "ahooks";
 import { Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { syncNativeWindowTheme } from "@/lib/native-window";
 
 function applyTheme(isDark: boolean) {
   document.documentElement.classList.toggle("dark", isDark);
@@ -19,6 +20,9 @@ export function ThemeToggle() {
 
   useEffect(() => {
     applyTheme(isDark);
+    void syncNativeWindowTheme(isDark).catch((error: unknown) => {
+      console.error("Failed to synchronize native window theme:", error);
+    });
   }, [isDark]);
 
   async function toggleTheme(event: MouseEvent<HTMLButtonElement>) {

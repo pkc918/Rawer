@@ -10,6 +10,7 @@ import { ProjectsToolbar } from "./components/ProjectsToolbar";
 import { visibleProjects, type Project, type ProjectSort } from "./types";
 
 type HomePageProps = {
+  view?: "home" | "projects";
   projects: Project[];
   recentProject?: Project;
   onOpenProject: (id: string) => void;
@@ -18,6 +19,7 @@ type HomePageProps = {
 };
 
 export function HomePage({
+  view = "home",
   projects,
   recentProject,
   onOpenProject,
@@ -31,8 +33,8 @@ export function HomePage({
   return (
     <PageLayout>
       <PageHeader
-        title="工作台"
-        description="整理照片，继续你的创作。"
+        title={view === "home" ? "工作台" : "项目"}
+        description={view === "home" ? "整理照片，继续你的创作。" : "浏览和管理你的照片项目。"}
         actions={
           <>
             <Button
@@ -51,7 +53,7 @@ export function HomePage({
         }
       />
 
-      {recentProject && (
+      {view === "home" && recentProject && (
         <ContinueProject project={recentProject} onOpen={() => onOpenProject(recentProject.id)} />
       )}
 

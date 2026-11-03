@@ -32,7 +32,7 @@ export function Workspace() {
   }, [notice]);
 
   function navigate(id: string | null) {
-    if (id) setRecentId(id);
+    if (id && id !== "projects") setRecentId(id);
     setHistory((current) =>
       current.entries[current.index] === id
         ? current
@@ -80,8 +80,9 @@ export function Workspace() {
             index: Math.min(current.entries.length - 1, current.index + 1),
           })),
       }}
-      isHome={!selectedProject}
+      activeMenu={selectedId === null ? "home" : "projects"}
       onHome={() => navigate(null)}
+      onProjects={() => navigate("projects")}
     >
       <ProductLayout>
         <div
@@ -107,10 +108,11 @@ export function Workspace() {
               key={selectedProject.id}
               project={selectedProject}
               onImport={requestImport}
-              onHome={() => navigate(null)}
+              onHome={() => navigate("projects")}
             />
           ) : (
             <HomePage
+              view={selectedId === "projects" ? "projects" : "home"}
               projects={projects}
               recentProject={recentProject}
               onOpenProject={navigate}

@@ -1,7 +1,7 @@
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-type HistoryNavigationProps = {
+export type HistoryNavigationProps = {
   canGoBack?: boolean;
   canGoForward?: boolean;
   onBack?: () => void;

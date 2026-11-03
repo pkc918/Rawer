@@ -1,0 +1,36 @@
+export type ProjectPhoto = {
+  id: string;
+  name: string;
+  previewUrl?: string;
+  file?: File;
+};
+
+export type Project = {
+  id: string;
+  name: string;
+  createdAt: string;
+  photos: ProjectPhoto[];
+};
+
+export type ProjectSort = "newest" | "oldest" | "name";
+
+export const formatProjectDate = (date: string) =>
+  new Intl.DateTimeFormat("zh-CN", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(new Date(date));
+
+export function visibleProjects(projects: Project[], query: string, sort: ProjectSort): Project[] {
+  const search = query.trim().toLocaleLowerCase();
+  return projects
+    .filter((project) => project.name.toLocaleLowerCase().includes(search))
+    .sort((a, b) => {
+      if (sort === "name") return a.name.localeCompare(b.name, "zh-CN");
+      const difference = Date.parse(b.createdAt) - Date.parse(a.createdAt);
+      return sort === "newest" ? difference : -difference;
+    });
+}

@@ -1,0 +1,162 @@
+import { useEffect, useRef, useState, type DragEvent } from "react";
+import { Images } from "lucide-react";
+import { AppShell } from "@/components/layout/AppShell";
+import { ProductLayout } from "@/components/layout/ProductLayout";
+import { Card } from "@/components/ui/card";
+import { HomePage } from "./HomePage";
+import { ProjectPage } from "./ProjectPage";
+import { NewProjectDialog } from "./components/NewProjectDialog";
+import { isPhotoFile, photoAccept, useProjects } from "./use-projects";
+
+export function Workspace() {
+  const { projects, createProject, importPhotos } = useProjects();
+  const [history, setHistory] = useState<{ entries: (string | null)[]; index: number }>({
+    entries: [null],
+    index: 0,
+  });
+  const [recentId, setRecentId] = useState(projects[0]?.id);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const [notice, setNotice] = useState("");
+  const dragDepth = useRef(0);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const importTarget = useRef<string | undefined>(undefined);
+  const selectedId = history.entries[history.index];
+  const selectedProject = projects.find((project) => project.id === selectedId);
+  const recentProject = projects.find((project) => project.id === recentId);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(""), 4000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  function navigate(id: string | null) {
+    if (id) setRecentId(id);
+    setHistory((current) =>
+      current.entries[current.index] === id
+        ? current
+        : {
+            entries: [...current.entries.slice(0, current.index + 1), id],
+            index: current.index + 1,
+          },
+    );
+  }
+
+  function requestImport() {
+    importTarget.current = selectedProject?.id;
+    fileInput.current?.click();
+  }
+
+  function receiveFiles(files: File[], target?: string) {
+    const accepted = files.filter(isPhotoFile).length;
+    const projectId = importPhotos(files, target);
+    if (projectId) navigate(projectId);
+    const skipped = files.length - accepted;
+    setNotice(
+      accepted
+        ? `已导入 ${accepted} 张照片${skipped ? `，忽略 ${skipped} 个不支持的文件` : ""}`
+        : "请选择照片文件",
+    );
+  }
+
+  function onDragEnter(event: DragEvent<HTMLDivElement>) {
+    if (!event.dataTransfer.types.includes("Files")) return;
+    event.preventDefault();
+    dragDepth.current += 1;
+    setIsDragging(true);
+  }
+
+  return (
+    <AppShell
+      navigation={{
+        canGoBack: history.index > 0,
+        canGoForward: history.index < history.entries.length - 1,
+        onBack: () =>
+          setHistory((current) => ({ ...current, index: Math.max(0, current.index - 1) })),
+        onForward: () =>
+          setHistory((current) => ({
+            ...current,
+            index: Math.min(current.entries.length - 1, current.index + 1),
+          })),
+      }}
+      isHome={!selectedProject}
+      onHome={() => navigate(null)}
+    >
+      <ProductLayout>
+        <div
+          className="min-h-[calc(100svh-2.75rem)]"
+          onDragEnter={onDragEnter}
+          onDragOver={(event) => {
+            if (event.dataTransfer.types.includes("Files")) event.preventDefault();
+          }}
+          onDragLeave={() => {
+            dragDepth.current = Math.max(0, dragDepth.current - 1);
+            if (dragDepth.current === 0) setIsDragging(false);
+          }}
+          onDrop={(event) => {
+            event.preventDefault();
+            dragDepth.current = 0;
+            setIsDragging(false);
+            if (event.dataTransfer.files.length)
+              receiveFiles(Array.from(event.dataTransfer.files), selectedProject?.id);
+          }}
+        >
+          {selectedProject ? (
+            <ProjectPage
+              key={selectedProject.id}
+              project={selectedProject}
+              onImport={requestImport}
+              onHome={() => navigate(null)}
+            />
+          ) : (
+            <HomePage
+              projects={projects}
+              recentProject={recentProject}
+              onOpenProject={navigate}
+              onImport={requestImport}
+              onCreateProject={() => setCreateOpen(true)}
+            />
+          )}
+        </div>
+      </ProductLayout>
+
+      <input
+        ref={fileInput}
+        type="file"
+        multiple
+        accept={photoAccept}
+        hidden
+        aria-label="选择照片"
+        onChange={(event) => {
+          const files = Array.from(event.target.files ?? []);
+          if (files.length) receiveFiles(files, importTarget.current);
+          event.target.value = "";
+        }}
+      />
+
+      <NewProjectDialog
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        onCreate={(name) => navigate(createProject(name))}
+      />
+      {notice && (
+        <Card
+          role="status"
+          className="fixed right-4 bottom-4 z-40 rounded-xl px-4 py-3 text-xs shadow-sm"
+        >
+          {notice}
+        </Card>
+      )}
+      {isDragging && (
+        <div className="pointer-events-none fixed top-11 right-0 bottom-0 left-13 z-40 flex flex-col items-center justify-center gap-4 rounded-2xl border-2 border-dashed border-primary/25 bg-background/90 backdrop-blur-sm">
+          <Images aria-hidden="true" className="size-10 text-muted-foreground" strokeWidth={1.3} />
+          <p className="text-base font-medium">
+            {selectedProject ? `添加照片到「${selectedProject.name}」` : "导入照片，创建新项目"}
+          </p>
+          <p className="text-xs text-muted-foreground">松开鼠标即可批量导入</p>
+        </div>
+      )}
+    </AppShell>
+  );
+}

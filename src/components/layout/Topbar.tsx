@@ -2,10 +2,10 @@ import { useRef, type MouseEvent } from "react";
 import { GithubIcon } from "@/components/icons/GithubIcon";
 import { Button } from "@/components/ui/button";
 import { toggleWindowZoom } from "@/lib/native-window";
-import { HistoryNavigation } from "./HistoryNavigation";
+import { HistoryNavigation, type HistoryNavigationProps } from "./HistoryNavigation";
 import { ThemeToggle } from "./ThemeToggle";
 
-export function Topbar() {
+export function Topbar({ navigation }: { navigation?: HistoryNavigationProps }) {
   const zoomPointer = useRef<{ x: number; y: number } | null>(null);
 
   function onMouseDown(event: MouseEvent<HTMLElement>) {
@@ -40,7 +40,7 @@ export function Topbar() {
       onMouseUp={onMouseUp}
       className="flex h-11 shrink-0 items-center justify-between pr-2 pl-24 select-none"
     >
-      <HistoryNavigation />
+      <HistoryNavigation {...navigation} />
       <div className="flex shrink-0 items-center gap-1">
         <ThemeToggle />
         <Button type="button" variant="toolbar" size="icon" aria-label="GitHub" className="size-7">

@@ -54,8 +54,30 @@ vp run ui:add button
 The command downloads the selected component into `src/components/ui/` and
 installs its dependencies. Configuration lives in `components.json`, with Zinc
 theme tokens in `src/App.css`, the `@/` alias pointing to `src/`, and `cn` in
-`src/lib/utils.ts`. The current UI uses Button, Avatar, Tooltip, Scroll Area, and Dropdown Menu;
+`src/lib/utils.ts`. The current UI uses Button, Avatar, Tooltip, Scroll Area,
+Dropdown Menu, Card, Input, and Dialog;
 additional components are downloaded only when needed.
+
+## Project workspace prototype
+
+The homepage and project photo browser live in `src/features/projects/`.
+`HomePage` composes the recent-project panel, search/sort controls, and project
+cards. Folder covers, empty states, project creation, and photo tiles are separate
+components built with shadcn primitives where appropriate.
+
+All pages use `PageLayout` for fixed 20px padding and `PageHeader` for a shared
+18px title in the upper-left corner, with page actions aligned to the right.
+
+Four demo projects use bundled photo previews. New projects and imported `File`
+objects are held in memory for the current session; they are not saved across a
+reload. Ordinary images can be previewed, while RAW files are retained with a
+format placeholder. RAW decoding, persistent project storage, and editing are
+future work. Demo photo credits are in `src/assets/demo/README.md`.
+
+Homepage imports create a new project. Imports inside a project append photos to
+that project. The topbar history buttons and sidebar home button navigate between
+these views. Native file-drop interception is disabled so HTML file drops reach
+the workspace; restart Tauri after this window configuration changes.
 
 ## Native window appearance
 

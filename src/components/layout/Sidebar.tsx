@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { UserMenu } from "./UserMenu";
 
-export function Sidebar() {
+export function Sidebar({ isHome = true, onHome }: { isHome?: boolean; onHome?: () => void }) {
   return (
     <aside
       aria-label="应用侧栏"
@@ -17,7 +17,8 @@ export function Sidebar() {
               variant="toolbar"
               size="icon"
               aria-label="首页"
-              aria-current="page"
+              aria-current={isHome ? "page" : undefined}
+              onClick={onHome}
               className="size-9"
             >
               <House aria-hidden="true" className="size-4.5" strokeWidth={2} />

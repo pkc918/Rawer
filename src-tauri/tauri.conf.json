@@ -13,8 +13,11 @@
     "windows": [
       {
         "title": "rawer",
-        "width": 800,
-        "height": 600
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "trafficLightPosition": { "x": 15, "y": 24 },
+        "width": 1280,
+        "height": 800
       }
     ],
     "security": {

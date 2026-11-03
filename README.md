@@ -14,10 +14,14 @@ vp install
 vp run tauri dev
 ```
 
-The app starts one persistent Node CLI process with `--stdio`. Enter text in the
-page and click **发送到 Node CLI**. Tauri sends it as a JSON string followed by a
-newline over stdin, and Node prints `[agent] Received: ...` in the same terminal.
-Messages may contain newlines. The Node process is stopped when the app exits.
+The frontend provides an app shell with a draggable topbar, a navigation area,
+and an empty product workspace. Tailwind CSS is configured through
+`@tailwindcss/vite` and `src/App.css`; icons can be imported from `lucide-react`.
+
+The app starts one persistent Node CLI process with `--stdio`. The Rust
+`send_to_agent` command sends a JSON string followed by a newline over stdin,
+and Node prints `[agent] Received: ...` in the same terminal. The Node process
+is stopped when the app exits. The frontend has no message controls yet.
 
 This is a local development demo using Node on `PATH` and the repository's TS
 source. Packaging Node and distributing the agent with the app is a later step.

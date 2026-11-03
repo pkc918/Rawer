@@ -1,49 +1,59 @@
 import { useState } from "react";
-import reactLogo from "./assets/react.svg";
 import { invoke } from "@tauri-apps/api/core";
 import "./App.css";
 
 function App() {
-  const [greetMsg, setGreetMsg] = useState("");
-  const [name, setName] = useState("");
+  const [message, setMessage] = useState("");
+  const [sending, setSending] = useState(false);
+  const [status, setStatus] = useState("");
+  const [error, setError] = useState("");
 
-  async function greet() {
-    // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-    setGreetMsg(await invoke("greet", { name }));
+  async function sendToAgent() {
+    if (!message.trim() || sending) return;
+
+    setSending(true);
+    setStatus("");
+    setError("");
+    try {
+      await invoke("send_to_agent", { message });
+      setStatus("已发送，请在启动应用的终端查看 Node CLI 输出。");
+    } catch (error) {
+      setError(String(error));
+    } finally {
+      setSending(false);
+    }
   }
 
   return (
     <main className="container">
-      <h1>Welcome to Tauri + React</h1>
-
-      <div className="row">
-        <a href="https://vite.dev" target="_blank">
-          <img src="/vite.svg" className="logo vite" alt="Vite logo" />
-        </a>
-        <a href="https://tauri.app" target="_blank">
-          <img src="/tauri.svg" className="logo tauri" alt="Tauri logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
-      </div>
-      <p>Click on the Tauri, Vite, and React logos to learn more.</p>
+      <h1>Agent CLI Demo</h1>
+      <p>输入内容并发送，Node CLI 会打印收到的消息。</p>
 
       <form
-        className="row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          greet();
+        onSubmit={(event) => {
+          event.preventDefault();
+          void sendToAgent();
         }}
       >
-        <input
-          id="greet-input"
-          onChange={(e) => setName(e.currentTarget.value)}
-          placeholder="Enter a name..."
+        <label htmlFor="agent-message">消息内容</label>
+        <textarea
+          id="agent-message"
+          value={message}
+          onChange={(event) => setMessage(event.currentTarget.value)}
+          placeholder="输入要发送给 agent 的内容"
+          rows={5}
         />
-        <button type="submit">Greet</button>
+        <button type="submit" disabled={!message.trim() || sending}>
+          {sending ? "发送中…" : "发送到 Node CLI"}
+        </button>
       </form>
-      <p>{greetMsg}</p>
+
+      <p role="status">{status}</p>
+      {error && (
+        <p className="error" role="alert">
+          发送失败：{error}
+        </p>
+      )}
     </main>
   );
 }

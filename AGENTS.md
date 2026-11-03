@@ -25,3 +25,9 @@ release. Add a tool name to select part of the graph. For example, run
 - [ ] If setup, runtime, or package-manager behavior looks wrong, run `vp env doctor` and include its output when asking for help.
 
 <!--VITE PLUS END-->
+
+## UI conventions
+
+- Use Tailwind CSS for styling and `lucide-react` for icons.
+- Use shadcn/ui for UI primitives. Add components only when needed with `vp run ui:add <component>`; do not install the entire component collection.
+- Generated UI components belong in `src/components/ui/`. Use `@/` imports and the `cn` helper from `@/lib/utils`.

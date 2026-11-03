@@ -1,12 +1,15 @@
-import { AppShell } from "./components/layout/AppShell";
-import { ProductLayout } from "./components/layout/ProductLayout";
+import { AppShell } from "@/components/layout/AppShell";
+import { ProductLayout } from "@/components/layout/ProductLayout";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import "./App.css";
 
 function App() {
   return (
-    <AppShell>
-      <ProductLayout />
-    </AppShell>
+    <TooltipProvider delayDuration={300}>
+      <AppShell>
+        <ProductLayout />
+      </AppShell>
+    </TooltipProvider>
   );
 }
 

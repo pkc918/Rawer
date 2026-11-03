@@ -43,6 +43,20 @@ vp run --filter @rawer/agent dev
 vp run --filter @rawer/agent typecheck
 ```
 
+## UI components
+
+Use shadcn/ui for UI primitives and add each component only when it is needed:
+
+```sh
+vp run ui:add button
+```
+
+The command downloads the selected component into `src/components/ui/` and
+installs its dependencies. Configuration lives in `components.json`, with Zinc
+theme tokens in `src/App.css`, the `@/` alias pointing to `src/`, and `cn` in
+`src/lib/utils.ts`. The current UI uses Button, Avatar, Tooltip, Scroll Area, and Dropdown Menu;
+additional components are downloaded only when needed.
+
 ## Recommended IDE Setup
 
 - [VS Code](https://code.visualstudio.com/) + [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode) + [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer)

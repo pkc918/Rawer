@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "agent": "node agent/src/index.ts",
     "dev": "vp dev",
     "build": "tsc && vp build",
     "preview": "vp preview",

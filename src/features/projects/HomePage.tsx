@@ -15,6 +15,7 @@ type HomePageProps = {
   recentProject?: Project;
   onOpenProject: (id: string) => void;
   onAllProjects: () => void;
+  onContinueProject: (id: string) => void;
   onImport: () => void;
   onCreateProject: () => void;
   onRenameProject: (id: string, name: string) => void;
@@ -27,6 +28,7 @@ export function HomePage({
   recentProject,
   onOpenProject,
   onAllProjects,
+  onContinueProject,
   onImport,
   onCreateProject,
   onRenameProject,
@@ -63,7 +65,10 @@ export function HomePage({
       />
 
       {view === "home" && recentProject && (
-        <ContinueProject project={recentProject} onOpen={() => onOpenProject(recentProject.id)} />
+        <ContinueProject
+          project={recentProject}
+          onOpen={() => onContinueProject(recentProject.id)}
+        />
       )}
 
       <section aria-label="项目列表" className="mt-6">

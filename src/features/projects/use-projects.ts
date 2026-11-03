@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { demoProjects } from "./demo-projects";
-import type { Project, ProjectPhoto } from "./types";
+import type { PhotoAdjustments, Project, ProjectPhoto } from "./types";
 
 const rawExtensions = [
   "arw",
@@ -139,5 +139,44 @@ export function useProjects() {
     return true;
   }
 
-  return { projects, createProject, importPhotos, renameProject, deleteProject, deletePhoto };
+  function updatePhotoAdjustments(
+    projectId: string,
+    photoId: string,
+    adjustments: PhotoAdjustments,
+  ) {
+    const photo = projects
+      .find((project) => project.id === projectId)
+      ?.photos.find((item) => item.id === photoId);
+    if (!photo) return;
+    if (
+      (photo.adjustments?.exposure ?? 0) === adjustments.exposure &&
+      (photo.adjustments?.contrast ?? 0) === adjustments.contrast &&
+      (photo.adjustments?.saturation ?? 0) === adjustments.saturation
+    )
+      return;
+    const updatedAt = new Date().toISOString();
+    setProjects((current) =>
+      current.map((project) =>
+        project.id === projectId
+          ? {
+              ...project,
+              updatedAt,
+              photos: project.photos.map((item) =>
+                item.id === photoId ? { ...item, adjustments } : item,
+              ),
+            }
+          : project,
+      ),
+    );
+  }
+
+  return {
+    projects,
+    createProject,
+    importPhotos,
+    renameProject,
+    deleteProject,
+    deletePhoto,
+    updatePhotoAdjustments,
+  };
 }

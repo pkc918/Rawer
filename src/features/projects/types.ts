@@ -1,8 +1,15 @@
+export type PhotoAdjustments = {
+  exposure: number;
+  contrast: number;
+  saturation: number;
+};
+
 export type ProjectPhoto = {
   id: string;
   name: string;
   previewUrl?: string;
   file?: File;
+  adjustments?: PhotoAdjustments;
 };
 
 export type Project = {

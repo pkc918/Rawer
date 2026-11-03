@@ -28,7 +28,7 @@ export function ContinueProject({ project, onOpen }: { project: Project; onOpen:
             variant="outline"
             className="mt-5 h-8 gap-2 rounded-[10px] border-border/60 bg-background/70 px-3 text-xs shadow-none"
           >
-            打开项目 <ArrowUpRight aria-hidden="true" className="size-3.5" />
+            继续编辑 <ArrowUpRight aria-hidden="true" className="size-3.5" />
           </Button>
         </div>
         <FolderCover

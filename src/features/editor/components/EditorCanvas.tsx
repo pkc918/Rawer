@@ -1,0 +1,271 @@
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
+import { FileImage, ImageOff } from "lucide-react";
+import type { PhotoAdjustments, ProjectPhoto } from "@/features/projects/types";
+import { previewFilter } from "../editor-state";
+import { fitCanvas, zoomCanvas, type CanvasView, type Point } from "../canvas-viewport";
+
+export function EditorCanvas({
+  photo,
+  adjustments,
+  original,
+  onDimensions,
+}: {
+  photo: ProjectPhoto;
+  adjustments: PhotoAdjustments;
+  original: boolean;
+  onDimensions: (dimensions: { width: number; height: number }) => void;
+}) {
+  const [failed, setFailed] = useState(false);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const [view, setView] = useState<CanvasView>({ x: 0, y: 0, scale: 1 });
+  const [dragging, setDragging] = useState(false);
+  const viewport = useRef<HTMLDivElement>(null);
+  const currentView = useRef(view);
+  const imageSize = useRef(size);
+  const fitted = useRef(true);
+  const pointers = useRef(new Map<number, Point>());
+  const gesture = useRef<{ view: CanvasView; anchor: Point } | null>(null);
+  const extension = photo.name.split(".").pop()?.toUpperCase() || "IMAGE";
+  const hasPreview = Boolean(photo.previewUrl) && !failed;
+
+  const updateView = useCallback((next: CanvasView) => {
+    currentView.current = next;
+    setView(next);
+  }, []);
+
+  const fit = useCallback(() => {
+    const bounds = viewport.current?.getBoundingClientRect();
+    if (!bounds) return;
+    fitted.current = true;
+    updateView(fitCanvas(imageSize.current, bounds));
+  }, [updateView]);
+
+  function localPoint(x: number, y: number): Point {
+    const bounds = viewport.current!.getBoundingClientRect();
+    return { x: x - bounds.left - bounds.width / 2, y: y - bounds.top - bounds.height / 2 };
+  }
+
+  useEffect(() => {
+    const element = viewport.current;
+    if (!element) return;
+    const observer = new ResizeObserver(() => {
+      if (fitted.current) fit();
+    });
+    observer.observe(element);
+    const onWheel = (event: WheelEvent) => {
+      if (!hasPreview || !imageSize.current.width) return;
+      event.preventDefault();
+      if (gesture.current) return;
+      fitted.current = false;
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? element.clientHeight : 1;
+      if (event.shiftKey) {
+        updateView({
+          ...currentView.current,
+          x: currentView.current.x - event.deltaX * unit,
+          y: currentView.current.y - event.deltaY * unit,
+        });
+      } else {
+        const factor = Math.exp(
+          Math.max(-1, Math.min(1, -event.deltaY * unit * (event.ctrlKey ? 0.01 : 0.002))),
+        );
+        updateView(
+          zoomCanvas(
+            currentView.current,
+            currentView.current.scale * factor,
+            localPoint(event.clientX, event.clientY),
+          ),
+        );
+      }
+    };
+    // WKWebView also exposes native trackpad pinch events.
+    const onGestureStart = (event: Event) => {
+      if (!hasPreview || !imageSize.current.width) return;
+      event.preventDefault();
+      // Touch pointers handle their own pinch; native trackpads use GestureEvent.
+      if (pointers.current.size) return;
+      const point = event as Event & { clientX: number; clientY: number };
+      gesture.current = {
+        view: currentView.current,
+        anchor: localPoint(point.clientX, point.clientY),
+      };
+      fitted.current = false;
+    };
+    const onGestureChange = (event: Event) => {
+      if (!gesture.current) {
+        if (pointers.current.size) event.preventDefault();
+        return;
+      }
+      event.preventDefault();
+      const scale = (event as Event & { scale: number }).scale;
+      if (Number.isFinite(scale) && scale > 0)
+        updateView(
+          zoomCanvas(
+            gesture.current.view,
+            gesture.current.view.scale * scale,
+            gesture.current.anchor,
+          ),
+        );
+    };
+    const onGestureEnd = (event: Event) => {
+      if (gesture.current || pointers.current.size) event.preventDefault();
+      gesture.current = null;
+    };
+    element.addEventListener("wheel", onWheel, { passive: false });
+    element.addEventListener("gesturestart", onGestureStart, { passive: false });
+    element.addEventListener("gesturechange", onGestureChange, { passive: false });
+    element.addEventListener("gestureend", onGestureEnd, { passive: false });
+    return () => {
+      observer.disconnect();
+      element.removeEventListener("wheel", onWheel);
+      element.removeEventListener("gesturestart", onGestureStart);
+      element.removeEventListener("gesturechange", onGestureChange);
+      element.removeEventListener("gestureend", onGestureEnd);
+    };
+  }, [fit, hasPreview, updateView]);
+
+  function pointerDown(event: PointerEvent<HTMLDivElement>) {
+    if (
+      !hasPreview ||
+      !imageSize.current.width ||
+      (event.pointerType !== "touch" && event.button !== 0 && event.button !== 1)
+    )
+      return;
+    event.preventDefault();
+    event.currentTarget.focus({ preventScroll: true });
+    event.currentTarget.setPointerCapture(event.pointerId);
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    setDragging(true);
+  }
+
+  function pointerMove(event: PointerEvent<HTMLDivElement>) {
+    const previous = pointers.current.get(event.pointerId);
+    if (!previous) return;
+    const before = [...pointers.current.values()];
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const after = [...pointers.current.values()];
+    fitted.current = false;
+    if (after.length === 1) {
+      updateView({
+        ...currentView.current,
+        x: currentView.current.x + event.clientX - previous.x,
+        y: currentView.current.y + event.clientY - previous.y,
+      });
+    } else if (after.length === 2) {
+      const center = (points: Point[]) => ({
+        x: (points[0].x + points[1].x) / 2,
+        y: (points[0].y + points[1].y) / 2,
+      });
+      const distance = (points: Point[]) =>
+        Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
+      const from = center(before),
+        to = center(after);
+      const ratio = distance(after) / Math.max(1, distance(before));
+      const next = zoomCanvas(
+        currentView.current,
+        currentView.current.scale * ratio,
+        localPoint(from.x, from.y),
+      );
+      updateView({ ...next, x: next.x + to.x - from.x, y: next.y + to.y - from.y });
+    }
+  }
+
+  function pointerEnd(event: PointerEvent<HTMLDivElement>) {
+    pointers.current.delete(event.pointerId);
+    if (event.currentTarget.hasPointerCapture(event.pointerId))
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    setDragging(pointers.current.size > 0);
+  }
+  return (
+    <div
+      ref={viewport}
+      aria-label="图片画布"
+      tabIndex={0}
+      onPointerDown={pointerDown}
+      onPointerMove={pointerMove}
+      onPointerUp={pointerEnd}
+      onPointerCancel={pointerEnd}
+      onLostPointerCapture={pointerEnd}
+      onDoubleClick={fit}
+      onKeyDown={(event) => {
+        if (!hasPreview) return;
+        if (event.key === "0" || event.key === "Home") {
+          event.preventDefault();
+          fit();
+        }
+        if (["+", "=", "-", "_", "1"].includes(event.key)) {
+          event.preventDefault();
+          fitted.current = false;
+          updateView(
+            zoomCanvas(
+              currentView.current,
+              event.key === "1"
+                ? 1
+                : currentView.current.scale * (["-", "_"].includes(event.key) ? 1 / 1.2 : 1.2),
+              { x: 0, y: 0 },
+            ),
+          );
+        }
+      }}
+      className="relative z-10 min-h-0 min-w-0 flex-1 touch-none overflow-hidden rounded-br-2xl bg-editor-canvas shadow-[0_2px_16px_rgb(0_0_0/0.04)] outline-none select-none [--canvas-grid:rgb(0_0_0/0.04)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring dark:shadow-[0_2px_16px_rgb(0_0_0/0.16)] dark:[--canvas-grid:rgb(255_255_255/0.04)]"
+      style={{
+        cursor: hasPreview ? (dragging ? "grabbing" : "grab") : "default",
+        backgroundImage:
+          "linear-gradient(to right, var(--canvas-grid) 1px, transparent 1px), linear-gradient(to bottom, var(--canvas-grid) 1px, transparent 1px)",
+        backgroundSize: `${40 * 2 ** (((Math.log2(view.scale) % 1) + 1) % 1)}px ${40 * 2 ** (((Math.log2(view.scale) % 1) + 1) % 1)}px`,
+        backgroundPosition: `${view.x}px ${view.y}px`,
+      }}
+    >
+      {hasPreview ? (
+        <div
+          className="absolute top-1/2 left-1/2 origin-top-left will-change-transform"
+          style={{
+            width: size.width,
+            height: size.height,
+            opacity: size.width ? 1 : 0,
+            transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale}) translate(-50%, -50%)`,
+          }}
+        >
+          <img
+            src={photo.previewUrl}
+            alt="当前编辑照片"
+            draggable={false}
+            onError={() => setFailed(true)}
+            onLoad={(event) => {
+              const dimensions = {
+                width: event.currentTarget.naturalWidth,
+                height: event.currentTarget.naturalHeight,
+              };
+              imageSize.current = dimensions;
+              setSize(dimensions);
+              fit();
+              onDimensions(dimensions);
+            }}
+            className="pointer-events-none block size-full max-w-none"
+            style={{
+              filter: original ? undefined : previewFilter(adjustments),
+            }}
+          />
+        </div>
+      ) : (
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-muted-foreground">
+          {failed ? (
+            <ImageOff className="size-9" strokeWidth={1.25} aria-hidden="true" />
+          ) : (
+            <FileImage className="size-9" strokeWidth={1.25} aria-hidden="true" />
+          )}
+          <p className="text-sm font-medium">
+            {failed ? "暂时无法预览这张照片" : `${extension} 照片`}
+          </p>
+          <p className="text-xs">
+            {failed ? "可以切换到其他照片继续编辑" : "暂不支持此格式的预览"}
+          </p>
+        </div>
+      )}
+      {original && (
+        <span className="pointer-events-none absolute top-4 left-4 rounded-md bg-black/60 px-2.5 py-1 text-[11px] text-white">
+          原图
+        </span>
+      )}
+    </div>
+  );
+}

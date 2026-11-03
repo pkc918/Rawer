@@ -2,6 +2,24 @@ import { describe, expect, it } from "vite-plus/test";
 import { withoutProject } from "./workspace-navigation";
 
 describe("navigation after deleting a project", () => {
+  it("cleans the deleted project's editor routes while keeping other editing sessions", () => {
+    expect(
+      withoutProject(
+        {
+          entries: [
+            null,
+            "photo-a",
+            "editor:photo-a",
+            "photo-b",
+            "editor:photo-b",
+            "editor:photo-a",
+          ],
+          index: 5,
+        },
+        "photo-a",
+      ),
+    ).toEqual({ entries: [null, "photo-b", "editor:photo-b", "projects"], index: 3 });
+  });
   it("returns an open deleted project to the project list without duplicate destinations", () => {
     expect(withoutProject({ entries: [null, "projects", "photo-a"], index: 2 }, "photo-a")).toEqual(
       { entries: [null, "projects"], index: 1 },

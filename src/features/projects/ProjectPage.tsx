@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { ArrowLeft, ImagePlus } from "lucide-react";
+import { useRef, useState, type MouseEvent } from "react";
+import { ArrowLeft, ImagePlus, SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageLayout } from "@/components/layout/PageLayout";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -24,6 +24,9 @@ export function ProjectPage({
   onRename,
   onDelete,
   onDeletePhoto,
+  selectedPhotoIds,
+  onSelectionChange,
+  onEdit,
 }: {
   project: Project;
   onImport: () => void;
@@ -31,10 +34,34 @@ export function ProjectPage({
   onRename: (name: string) => void;
   onDelete: () => void;
   onDeletePhoto: (photoId: string) => void;
+  selectedPhotoIds: string[];
+  onSelectionChange: (ids: string[]) => void;
+  onEdit: (photoIds?: string[], activePhotoId?: string) => void;
 }) {
   const [preview, setPreview] = useState<ProjectPhoto | null>(null);
   const [isRenaming, setIsRenaming] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<ProjectPhoto | null>(null);
+  const anchor = useRef<string | null>(null);
+  const selected = selectedPhotoIds.filter((id) => project.photos.some((photo) => photo.id === id));
+
+  function selectPhoto(id: string, event?: MouseEvent<HTMLButtonElement>) {
+    if (event?.shiftKey && anchor.current) {
+      const from = project.photos.findIndex((photo) => photo.id === anchor.current);
+      const to = project.photos.findIndex((photo) => photo.id === id);
+      if (from >= 0 && to >= 0) {
+        onSelectionChange(
+          project.photos.slice(Math.min(from, to), Math.max(from, to) + 1).map((photo) => photo.id),
+        );
+        return;
+      }
+    }
+    if (!event || event.metaKey || event.ctrlKey)
+      onSelectionChange(
+        selected.includes(id) ? selected.filter((item) => item !== id) : [...selected, id],
+      );
+    else onSelectionChange([id]);
+    anchor.current = id;
+  }
   return (
     <PageLayout>
       <PageHeader
@@ -61,9 +88,21 @@ export function ProjectPage({
               <ArrowLeft aria-hidden="true" className="size-3.5" />
               全部项目
             </Button>
-            <Button onClick={onImport} className="h-9 rounded-[10px] px-3.5 text-xs">
+            <Button
+              variant="outline"
+              onClick={onImport}
+              className="h-9 rounded-[10px] px-3.5 text-xs shadow-none"
+            >
               <ImagePlus aria-hidden="true" className="size-3.5" />
               导入照片
+            </Button>
+            <Button
+              disabled={project.photos.length === 0}
+              onClick={() => onEdit(selected.length ? selected : undefined)}
+              className="h-9 rounded-[10px] px-3.5 text-xs"
+            >
+              <SlidersHorizontal aria-hidden="true" className="size-3.5" />
+              {selected.length ? `编辑所选 · ${selected.length}` : "编辑全部"}
             </Button>
             <ProjectActionsMenu
               projectName={project.name}
@@ -73,6 +112,35 @@ export function ProjectPage({
           </>
         }
       />
+      {project.photos.length > 0 && (
+        <div className="mb-4 flex h-8 items-center justify-between gap-3 text-[11px] text-muted-foreground">
+          <span>
+            {selected.length
+              ? `已选择 ${selected.length} 张`
+              : `${project.photos.length} 张照片 · 双击进入编辑`}
+          </span>
+          <div className="flex items-center gap-1">
+            {selected.length > 0 && (
+              <Button
+                variant="toolbar"
+                size="icon"
+                aria-label="取消选择照片"
+                className="size-6"
+                onClick={() => onSelectionChange([])}
+              >
+                <X aria-hidden="true" className="size-3" />
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              onClick={() => onSelectionChange(project.photos.map((photo) => photo.id))}
+              className="h-7 rounded-[10px] px-2 text-[11px]"
+            >
+              全选
+            </Button>
+          </div>
+        </div>
+      )}
       {project.photos.length === 0 ? (
         <ImportEmptyState onImport={onImport} isProject />
       ) : (
@@ -83,6 +151,9 @@ export function ProjectPage({
               photo={photo}
               onPreview={() => setPreview(photo)}
               onDelete={() => setDeleteTarget(photo)}
+              selected={selected.includes(photo.id)}
+              onSelect={(event) => selectPhoto(photo.id, event)}
+              onEdit={() => onEdit(undefined, photo.id)}
             />
           ))}
         </div>

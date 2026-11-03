@@ -55,7 +55,7 @@ The command downloads the selected component into `src/components/ui/` and
 installs its dependencies. Configuration lives in `components.json`, with Zinc
 theme tokens in `src/App.css`, the `@/` alias pointing to `src/`, and `cn` in
 `src/lib/utils.ts`. The current UI uses Button, Avatar, Tooltip, Scroll Area,
-Dropdown Menu, Card, Input, Dialog, and Alert Dialog;
+Dropdown Menu, Card, Input, Dialog, Alert Dialog, Checkbox, and Slider;
 additional components are downloaded only when needed.
 
 ## Project workspace prototype
@@ -88,6 +88,27 @@ Photo tiles show the file extension on a dark overlay when hovered or focused.
 Their delete button removes the selected photo after confirmation and releases
 its temporary preview URL. Original files are retained, and project covers
 automatically use the next available preview.
+
+## Photo editor prototype
+
+Double-click a project photo to open it in the editor with the project's filmstrip.
+Single-click selects a photo; use checkboxes, Command/Ctrl-click, or Shift-click
+for multiple photos, then choose Edit selected. Edit all opens the entire project.
+Space previews a selected ordinary image. The sidebar Edit item and homepage
+Continue editing action resume the last photo and selection for that project.
+
+The editor has no page header or bottom toolbar. Its infinite canvas supports
+pointer-centered wheel zoom, dragging with the primary or middle mouse button,
+Shift-wheel panning, touch pinch, and native WKWebView trackpad pinch. Double-click
+or press 0 to fit the image, 1 for 100%, and +/- to zoom. Canvas navigation stays
+inside the viewport and never scrolls the app. The bottom filmstrip contains only
+photo thumbnails, with large file-extension overlays on hover. The parameter
+panel scrolls independently. Arrow keys navigate photos, while arrow keys on
+sliders adjust their values. Exposure, contrast, and saturation currently
+use CSS filters for ordinary image previews, with per-photo reset and original
+comparison. Parameters are held in the project session and update its modified
+time. This is a preview prototype; RAW decoding, color-managed processing,
+batch synchronization, export, and persistent storage are not implemented.
 
 Homepage imports create a new project. Imports inside a project append photos to
 that project. The topbar history buttons and sidebar home button navigate between

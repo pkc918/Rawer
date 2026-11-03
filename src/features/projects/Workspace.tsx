@@ -18,15 +18,8 @@ import { withoutProject, type WorkspaceHistory } from "./workspace-navigation";
 import { isPhotoFile, photoAccept, useProjects } from "./use-projects";
 
 export function Workspace() {
-  const {
-    projects,
-    createProject,
-    importPhotos,
-    renameProject,
-    deleteProject,
-    deletePhoto,
-    updatePhotoAdjustments,
-  } = useProjects();
+  const { projects, createProject, importPhotos, renameProject, deleteProject, deletePhoto } =
+    useProjects();
   const [history, setHistory] = useState<WorkspaceHistory>({
     entries: [null],
     index: 0,
@@ -190,9 +183,6 @@ export function Workspace() {
                   ...current,
                   [editorId]: { ...current[editorId], activePhotoId: photoId },
                 }));
-              }}
-              onAdjust={(photoId, adjustments) => {
-                if (editorId) updatePhotoAdjustments(editorId, photoId, adjustments);
               }}
               onBack={() => navigate(editorId ?? "projects")}
               onChooseProject={() => navigate("projects")}

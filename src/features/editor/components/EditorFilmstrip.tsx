@@ -10,10 +10,12 @@ export function EditorFilmstrip({
   photos,
   activePhotoId,
   onSelect,
+  className,
 }: {
   photos: ProjectPhoto[];
   activePhotoId: string;
   onSelect: (photoId: string) => void;
+  className?: string;
 }) {
   const active = useRef<HTMLButtonElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
@@ -29,7 +31,10 @@ export function EditorFilmstrip({
     <div className="min-w-0 shrink-0 bg-editor-canvas">
       <section
         aria-label="编辑照片列表"
-        className="h-[156px] min-w-0 overflow-hidden rounded-tl-2xl bg-background"
+        className={cn(
+          "h-(--editor-filmstrip-size) min-w-0 overflow-hidden rounded-tl-2xl bg-background",
+          className,
+        )}
       >
         <ScrollArea
           viewportRef={viewport}
@@ -45,7 +50,7 @@ export function EditorFilmstrip({
                 aria-label={`编辑照片：${photo.name}`}
                 aria-pressed={photo.id === activePhotoId}
                 className={cn(
-                  "group/thumbnail relative h-36 w-48 shrink-0 overflow-hidden rounded-lg p-1 hover:bg-muted/60 dark:hover:bg-muted/60",
+                  "group/thumbnail relative aspect-4/3 h-[calc(var(--editor-filmstrip-size)-0.75rem)] w-auto shrink-0 overflow-hidden rounded-lg p-1 hover:bg-muted/60 dark:hover:bg-muted/60",
                   photo.id === activePhotoId
                     ? "bg-muted shadow-[0_0_12px_rgb(0_0_0/0.08)] dark:shadow-[0_0_12px_rgb(255_255_255/0.05)]"
                     : "bg-muted/20",

@@ -1,19 +1,18 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 import { FileImage, ImageOff } from "lucide-react";
 import type { PhotoAdjustments, ProjectPhoto } from "@/features/projects/types";
+import { cn } from "@/lib/utils";
 import { previewFilter } from "../editor-state";
 import { fitCanvas, zoomCanvas, type CanvasView, type Point } from "../canvas-viewport";
 
 export function EditorCanvas({
   photo,
   adjustments,
-  original,
-  onDimensions,
+  className,
 }: {
   photo: ProjectPhoto;
   adjustments: PhotoAdjustments;
-  original: boolean;
-  onDimensions: (dimensions: { width: number; height: number }) => void;
+  className?: string;
 }) {
   const [failed, setFailed] = useState(false);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -206,7 +205,10 @@ export function EditorCanvas({
           );
         }
       }}
-      className="relative z-10 min-h-0 min-w-0 flex-1 touch-none overflow-hidden rounded-br-2xl bg-editor-canvas shadow-[0_2px_16px_rgb(0_0_0/0.04)] outline-none select-none [--canvas-grid:rgb(0_0_0/0.04)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring dark:shadow-[0_2px_16px_rgb(0_0_0/0.16)] dark:[--canvas-grid:rgb(255_255_255/0.04)]"
+      className={cn(
+        "relative z-10 min-h-0 min-w-0 flex-1 touch-none overflow-hidden bg-editor-canvas shadow-[0_2px_16px_rgb(0_0_0/0.04)] outline-none select-none [--canvas-grid:rgb(0_0_0/0.04)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring dark:shadow-[0_2px_16px_rgb(0_0_0/0.16)] dark:[--canvas-grid:rgb(255_255_255/0.04)]",
+        className,
+      )}
       style={{
         cursor: hasPreview ? (dragging ? "grabbing" : "grab") : "default",
         backgroundImage:
@@ -238,11 +240,10 @@ export function EditorCanvas({
               imageSize.current = dimensions;
               setSize(dimensions);
               fit();
-              onDimensions(dimensions);
             }}
             className="pointer-events-none block size-full max-w-none"
             style={{
-              filter: original ? undefined : previewFilter(adjustments),
+              filter: previewFilter(adjustments),
             }}
           />
         </div>
@@ -260,11 +261,6 @@ export function EditorCanvas({
             {failed ? "可以切换到其他照片继续编辑" : "暂不支持此格式的预览"}
           </p>
         </div>
-      )}
-      {original && (
-        <span className="pointer-events-none absolute top-4 left-4 rounded-md bg-black/60 px-2.5 py-1 text-[11px] text-white">
-          原图
-        </span>
       )}
     </div>
   );

@@ -3,6 +3,7 @@ import { Images } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { ProductLayout } from "@/components/layout/ProductLayout";
 import { Card } from "@/components/ui/card";
+import { EditorPage } from "@/features/editor/EditorPage";
 import { HomePage } from "./HomePage";
 import { ProjectPage } from "./ProjectPage";
 import { NewProjectDialog } from "./components/NewProjectDialog";
@@ -32,7 +33,7 @@ export function Workspace() {
   }, [notice]);
 
   function navigate(id: string | null) {
-    if (id && id !== "projects") setRecentId(id);
+    if (id && id !== "projects" && id !== "editor") setRecentId(id);
     setHistory((current) =>
       current.entries[current.index] === id
         ? current
@@ -80,9 +81,10 @@ export function Workspace() {
             index: Math.min(current.entries.length - 1, current.index + 1),
           })),
       }}
-      activeMenu={selectedId === null ? "home" : "projects"}
+      activeMenu={selectedId === "editor" ? "editor" : selectedId === null ? "home" : "projects"}
       onHome={() => navigate(null)}
       onProjects={() => navigate("projects")}
+      onEdit={() => navigate("editor")}
     >
       <ProductLayout>
         <div
@@ -103,7 +105,9 @@ export function Workspace() {
               receiveFiles(Array.from(event.dataTransfer.files), selectedProject?.id);
           }}
         >
-          {selectedProject ? (
+          {selectedId === "editor" ? (
+            <EditorPage />
+          ) : selectedProject ? (
             <ProjectPage
               key={selectedProject.id}
               project={selectedProject}

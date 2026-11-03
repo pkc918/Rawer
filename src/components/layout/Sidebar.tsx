@@ -1,18 +1,20 @@
-import { FolderOpen, House } from "lucide-react";
+import { FolderOpen, House, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { UserMenu } from "./UserMenu";
 
-export type SidebarMenu = "home" | "projects";
+export type SidebarMenu = "home" | "projects" | "editor";
 
 export function Sidebar({
   activeMenu = "home",
   onHome,
   onProjects,
+  onEdit,
 }: {
   activeMenu?: SidebarMenu;
   onHome?: () => void;
   onProjects?: () => void;
+  onEdit?: () => void;
 }) {
   return (
     <aside
@@ -54,6 +56,24 @@ export function Sidebar({
           </TooltipTrigger>
           <TooltipContent side="right" sideOffset={8}>
             项目
+          </TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="toolbar"
+              size="icon"
+              aria-label="编辑"
+              aria-current={activeMenu === "editor" ? "page" : undefined}
+              onClick={onEdit}
+              className="size-9"
+            >
+              <SlidersHorizontal aria-hidden="true" className="size-4.5" strokeWidth={2} />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="right" sideOffset={8}>
+            编辑
           </TooltipContent>
         </Tooltip>
       </nav>

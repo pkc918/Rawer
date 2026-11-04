@@ -2,7 +2,6 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { FolderOpen, PanelRightClose, PanelRightOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageLayout } from "@/components/layout/PageLayout";
-import { cn } from "@/lib/utils";
 import type { Project } from "@/features/projects/types";
 import { AdjustmentsPanel } from "@/components/editor/AdjustmentsPanel";
 import { EditorCanvas } from "@/components/editor/EditorCanvas";
@@ -76,26 +75,16 @@ export function EditorPage({
       className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden [--editor-filmstrip-size:13.5rem] [--editor-panel-size:20rem] lg:[--editor-filmstrip-size:15rem] lg:[--editor-panel-size:22rem]"
     >
       <div className="relative isolate flex min-h-0 min-w-0 flex-1 overflow-hidden bg-editor-canvas">
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
-          <EditorCanvas
-            key={active.id}
-            className={cn(panelOpen && "rounded-br-2xl")}
-            photo={active}
-            adjustments={active.adjustments ?? defaultAdjustments}
-          />
-          <EditorFilmstrip
-            photos={photos}
-            activePhotoId={active.id}
-            onSelect={onSelect}
-            className={cn(!panelOpen && "rounded-tr-2xl")}
-          />
-        </div>
-        <div
-          aria-hidden="true"
-          className={cn(
-            "shrink-0 motion-safe:transition-[width] motion-safe:duration-250 motion-safe:ease-in-out",
-            panelOpen ? "w-(--editor-panel-size)" : "w-0",
-          )}
+        <EditorCanvas
+          key={active.id}
+          photo={active}
+          adjustments={active.adjustments ?? defaultAdjustments}
+        />
+        <EditorFilmstrip
+          photos={photos}
+          activePhotoId={active.id}
+          onSelect={onSelect}
+          panelOpen={panelOpen}
         />
         <AdjustmentsPanel id={panelId} open={panelOpen} />
         <Button
@@ -106,7 +95,7 @@ export function EditorPage({
           aria-controls={panelId}
           title={panelOpen ? "收起侧栏" : "展开侧栏"}
           onClick={() => setPanelOpen((open) => !open)}
-          className="absolute top-3 right-3 z-30 size-9 bg-background/90 shadow-xs"
+          className="absolute top-4 right-4 z-30 size-9 bg-background/60 shadow-xs backdrop-blur-xl"
         >
           {panelOpen ? (
             <PanelRightClose aria-hidden="true" className="size-4.5" strokeWidth={2} />

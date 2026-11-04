@@ -25,7 +25,7 @@ export function AppShell({
       <Topbar navigation={navigation} />
       <div className="flex min-h-0 min-w-0 flex-1">
         <Sidebar activeMenu={activeMenu} onHome={onHome} onProjects={onProjects} onEdit={onEdit} />
-        <div className="flex min-h-0 min-w-0 flex-1">{children}</div>
+        <div className="flex min-h-0 min-w-0 flex-1 p-1.5">{children}</div>
       </div>
     </div>
   );

@@ -37,12 +37,14 @@ export function AdjustmentsPanel({ id, open }: { id: string; open: boolean }) {
       aria-hidden={!open}
       inert={!open}
       className={cn(
-        "absolute inset-y-0 right-0 z-20 w-(--editor-panel-size) overflow-hidden rounded-t-2xl bg-background motion-safe:transition-transform motion-safe:duration-250 motion-safe:ease-in-out",
-        !open && "translate-x-full",
+        "island absolute inset-y-1 right-1 z-20 w-(--editor-panel-size) overflow-hidden motion-safe:transition-[translate,opacity] motion-safe:duration-250 motion-safe:ease-in-out",
+        open
+          ? "translate-x-0 opacity-100"
+          : "pointer-events-none translate-x-[calc(100%+0.5rem)] opacity-0",
       )}
     >
       <Tabs defaultValue={tools[0].value} orientation="horizontal" className="h-full min-h-0 gap-0">
-        <div className="flex shrink-0 items-center py-2.5 pr-14 pl-2.5">
+        <div className="relative flex shrink-0 items-center py-2.5 pr-17 pl-2.5">
           <div
             ref={toolViewport}
             className="flex h-10 min-w-0 flex-1 touch-pan-x items-center overflow-x-auto overflow-y-hidden overscroll-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
@@ -80,6 +82,10 @@ export function AdjustmentsPanel({ id, open }: { id: string; open: boolean }) {
               ))}
             </TabsList>
           </div>
+          <span
+            aria-hidden="true"
+            className="absolute top-1/2 right-14.5 h-4.5 w-px -translate-y-1/2 bg-foreground/15"
+          />
         </div>
         {tools.map(({ value }) => (
           <TabsContent key={value} value={value} className="min-h-0" />

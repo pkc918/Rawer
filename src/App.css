@@ -3,6 +3,14 @@
 
 @custom-variant dark (&:is(.dark *));
 
+@utility island {
+  @apply rounded-2xl bg-background/65 shadow-[0_8px_24px_rgb(0_0_0/0.1)] ring-1 ring-white/50 ring-inset backdrop-blur-2xl;
+
+  @variant dark {
+    @apply bg-background/60 shadow-[0_8px_24px_rgb(0_0_0/0.3)] ring-white/10;
+  }
+}
+
 html[data-theme-transition]::view-transition-old(root),
 html[data-theme-transition]::view-transition-new(root) {
   animation: none;

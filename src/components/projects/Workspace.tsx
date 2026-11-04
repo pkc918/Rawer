@@ -150,9 +150,7 @@ export function Workspace() {
     >
       <ProductLayout scrollable={!isEditor} viewKey={selectedId ?? "home"}>
         <div
-          className={
-            isEditor ? "flex h-full min-h-0 min-w-0 flex-col" : "min-h-[calc(100svh-2.75rem)]"
-          }
+          className={isEditor ? "flex h-full min-h-0 min-w-0 flex-col" : "min-w-0 flex-1"}
           onDragEnter={onDragEnter}
           onDragOver={(event) => {
             if (event.dataTransfer.types.includes("Files")) event.preventDefault();
@@ -221,6 +219,21 @@ export function Workspace() {
             />
           )}
         </div>
+        {isDragging && (
+          <div className="pointer-events-none absolute inset-0 z-40 flex flex-col items-center justify-center gap-4 border-2 border-dashed border-primary/25 bg-background/90 backdrop-blur-sm">
+            <Images
+              aria-hidden="true"
+              className="size-10 text-muted-foreground"
+              strokeWidth={1.3}
+            />
+            <p className="text-base font-medium">
+              {selectedProject || editingProject
+                ? `添加照片到「${(selectedProject ?? editingProject)?.name}」`
+                : "导入照片，创建新项目"}
+            </p>
+            <p className="text-xs text-muted-foreground">松开鼠标即可批量导入</p>
+          </div>
+        )}
       </ProductLayout>
 
       <input
@@ -258,17 +271,6 @@ export function Workspace() {
         >
           {notice}
         </Card>
-      )}
-      {isDragging && (
-        <div className="pointer-events-none fixed top-11 right-0 bottom-0 left-13 z-40 flex flex-col items-center justify-center gap-4 rounded-2xl border-2 border-dashed border-primary/25 bg-background/90 backdrop-blur-sm">
-          <Images aria-hidden="true" className="size-10 text-muted-foreground" strokeWidth={1.3} />
-          <p className="text-base font-medium">
-            {selectedProject || editingProject
-              ? `添加照片到「${(selectedProject ?? editingProject)?.name}」`
-              : "导入照片，创建新项目"}
-          </p>
-          <p className="text-xs text-muted-foreground">松开鼠标即可批量导入</p>
-        </div>
       )}
     </AppShell>
   );

@@ -1,16 +1,19 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
+import { cn } from "@/lib/utils";
 
 type ProductLayoutProps = {
   children?: ReactNode;
   scrollable?: boolean;
   viewKey?: string;
+  className?: string;
 };
 
 export function ProductLayout({
   children,
   scrollable = true,
   viewKey = "home",
+  className,
 }: ProductLayoutProps) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const positions = useRef(new Map<string, number>());
@@ -25,13 +28,16 @@ export function ProductLayout({
   return (
     <main
       aria-label="产品工作区"
-      className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl bg-background shadow-[-2px_-2px_24px_rgb(0_0_0/0.03)] dark:shadow-[-2px_-2px_24px_rgb(0_0_0/0.1)]"
+      className={cn(
+        "relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl bg-background shadow-[0_4px_20px_rgb(0_0_0/0.04)] ring-1 ring-black/5 dark:shadow-[0_4px_20px_rgb(0_0_0/0.16)] dark:ring-white/5",
+        className,
+      )}
     >
       {scrollable ? (
         <ScrollArea
           viewportRef={viewportRef}
           data-slot="product-content"
-          className="min-h-0 min-w-0 flex-1 [&_[data-slot=scroll-area-viewport]]:overscroll-contain"
+          className="min-h-0 min-w-0 flex-1 [&_[data-slot=scroll-area-viewport]]:overscroll-contain [&_[data-slot=scroll-area-viewport]>div]:!flex [&_[data-slot=scroll-area-viewport]>div]:min-h-full [&_[data-slot=scroll-area-viewport]>div]:flex-col"
         >
           {children}
           <ScrollBar orientation="horizontal" />

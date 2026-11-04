@@ -77,7 +77,7 @@ export function EditorPage({
   return (
     <div
       aria-label="照片编辑器"
-      className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden [--editor-filmstrip-size:13.5rem] [--editor-panel-size:20rem] lg:[--editor-filmstrip-size:15rem] lg:[--editor-panel-size:22rem]"
+      className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden [--editor-filmstrip-size:11.5rem] [--editor-panel-size:20rem] lg:[--editor-filmstrip-size:12.5rem] lg:[--editor-panel-size:22rem]"
     >
       <div className="relative isolate flex min-h-0 min-w-0 flex-1 overflow-hidden bg-editor-canvas">
         <EditorCanvas
@@ -93,11 +93,16 @@ export function EditorPage({
           onSelect={onSelect}
           panelOpen={panelOpen}
           zoom={zoom}
+          editorActions={editorActions}
+        />
+        <AdjustmentsPanel
+          id={panelId}
+          open={panelOpen}
+          photo={active}
           original={original}
           onToggleOriginal={() => setOriginal((show) => !show)}
           editorActions={editorActions}
         />
-        <AdjustmentsPanel id={panelId} open={panelOpen} />
         <Button
           variant="toolbar"
           size="icon"

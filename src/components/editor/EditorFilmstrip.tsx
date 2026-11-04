@@ -1,8 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { FileImage, PanelBottomClose, PanelBottomOpen } from "lucide-react";
-import { BeforeAfterIcon } from "@/components/icons/BeforeAfterIcon";
 import { Button } from "@/components/ui/button";
-import { IconTooltip } from "@/components/ui/icon-tooltip";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import type { ProjectPhoto } from "@/features/projects/types";
 import { cn } from "@/lib/utils";
@@ -20,8 +18,6 @@ export function EditorFilmstrip({
   onSelect,
   panelOpen,
   zoom,
-  original,
-  onToggleOriginal,
   editorActions,
   className,
 }: {
@@ -30,14 +26,11 @@ export function EditorFilmstrip({
   onSelect: (photoId: string) => void;
   panelOpen: boolean;
   zoom: number;
-  original: boolean;
-  onToggleOriginal: () => void;
   editorActions?: EditorToolbarProps;
   className?: string;
 }) {
   const [filmstripOpen, setFilmstripOpen] = useState(true);
   const photosId = useId();
-  const activePhoto = photos.find((photo) => photo.id === activePhotoId);
   const active = useRef<HTMLButtonElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -71,7 +64,7 @@ export function EditorFilmstrip({
           inert={!filmstripOpen}
           className="min-h-0 w-full flex-1 [&_[data-slot=scroll-area-viewport]>div]:!block"
         >
-          <div className="flex w-max min-w-full gap-1 p-1.5">
+          <div className="flex w-max min-w-full gap-3 p-1.5">
             {photos.map((photo) => (
               <Button
                 key={photo.id}
@@ -81,10 +74,10 @@ export function EditorFilmstrip({
                 aria-label={`编辑照片：${photo.name}`}
                 aria-pressed={photo.id === activePhotoId}
                 className={cn(
-                  "group/thumbnail relative aspect-4/3 h-[calc(var(--editor-filmstrip-size)-4.25rem)] w-auto shrink-0 overflow-hidden rounded-lg p-1 hover:bg-muted/60 dark:hover:bg-muted/60",
-                  photo.id === activePhotoId
-                    ? "bg-muted shadow-[0_0_12px_rgb(0_0_0/0.08)] dark:shadow-[0_0_12px_rgb(255_255_255/0.05)]"
-                    : "bg-muted/20",
+                  "group/thumbnail relative h-[calc(var(--editor-filmstrip-size)-4.25rem)] w-auto shrink-0 overflow-hidden rounded-lg bg-transparent p-0 hover:bg-transparent dark:hover:bg-transparent",
+                  !photo.previewUrl && "aspect-4/3 bg-muted/40",
+                  photo.id === activePhotoId &&
+                    "ring-2 ring-foreground/70 ring-offset-2 ring-offset-background",
                 )}
               >
                 {photo.previewUrl ? (
@@ -92,7 +85,7 @@ export function EditorFilmstrip({
                     src={photo.previewUrl}
                     loading="lazy"
                     alt=""
-                    className="size-full rounded object-contain"
+                    className="block h-full w-auto max-w-none rounded-lg object-contain"
                     style={{ filter: previewFilter(photo.adjustments ?? defaultAdjustments) }}
                   />
                 ) : (
@@ -128,25 +121,14 @@ export function EditorFilmstrip({
             {zoomFormatter.format(zoom)}
           </output>
           <div className="flex min-w-0 items-center gap-2">
-            <div className="flex h-10 min-w-0 items-center gap-2 overflow-x-auto overflow-y-hidden overscroll-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {editorActions && <EditorToolbar {...editorActions} />}
-              <IconTooltip label={original ? "查看调整效果" : "查看原图"}>
-                <Button
-                  type="button"
-                  variant="toolbar"
-                  size="icon"
-                  aria-label="原图对比"
-                  aria-pressed={original}
-                  data-state={original ? "open" : "closed"}
-                  disabled={!activePhoto?.previewUrl}
-                  onClick={onToggleOriginal}
-                  className="size-9"
-                >
-                  <BeforeAfterIcon aria-hidden="true" className="size-4.5" strokeWidth={2} />
-                </Button>
-              </IconTooltip>
-            </div>
-            <span aria-hidden="true" className="toolbar-divider mx-1" />
+            {editorActions && (
+              <>
+                <div className="flex h-10 min-w-0 items-center overflow-x-auto overflow-y-hidden overscroll-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  <EditorToolbar {...editorActions} />
+                </div>
+                <span aria-hidden="true" className="toolbar-divider mx-1" />
+              </>
+            )}
             <Button
               type="button"
               variant="toolbar"

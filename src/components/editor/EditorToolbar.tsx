@@ -1,4 +1,5 @@
-import { Download, LoaderCircle, Redo2, RotateCcw, Undo2 } from "lucide-react";
+import { Fragment } from "react";
+import { Redo2, RotateCcw, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { IconTooltip } from "@/components/ui/icon-tooltip";
 
@@ -18,23 +19,14 @@ export function EditorToolbar({
   canUndo,
   canRedo,
   canReset,
-  canExport,
-  exporting = false,
   onUndo,
   onRedo,
   onReset,
-  onExport,
-}: EditorToolbarProps) {
+}: Pick<EditorToolbarProps, "canUndo" | "canRedo" | "canReset" | "onUndo" | "onRedo" | "onReset">) {
   const actions = [
     { label: "撤销编辑", Icon: Undo2, enabled: canUndo, onClick: onUndo },
     { label: "重做编辑", Icon: Redo2, enabled: canRedo, onClick: onRedo },
     { label: "重置编辑", Icon: RotateCcw, enabled: canReset, onClick: onReset },
-    {
-      label: exporting ? "正在导出图片" : "导出图片",
-      Icon: exporting ? LoaderCircle : Download,
-      enabled: canExport && !exporting,
-      onClick: onExport,
-    },
   ];
 
   return (
@@ -42,13 +34,11 @@ export function EditorToolbar({
       role="group"
       aria-label="编辑操作"
       aria-orientation="horizontal"
-      className="flex h-9 shrink-0 items-center gap-2"
+      className="flex h-9 shrink-0 items-center gap-1"
     >
       {actions.map(({ label, Icon, enabled, onClick }, index) => (
-        <div key={label} className="flex shrink-0 items-center gap-2">
-          {index === actions.length - 1 && (
-            <span aria-hidden="true" className="toolbar-divider mx-1" />
-          )}
+        <Fragment key={label}>
+          {index === 2 && <span aria-hidden="true" className="toolbar-divider mx-1" />}
           <IconTooltip label={label} side="top">
             <Button
               type="button"
@@ -57,20 +47,12 @@ export function EditorToolbar({
               aria-label={label}
               disabled={!enabled}
               onClick={onClick}
-              className="size-9"
+              className="size-9 rounded-full"
             >
-              <Icon
-                aria-hidden="true"
-                className={
-                  Icon === LoaderCircle
-                    ? "size-4.5 animate-spin motion-reduce:animate-none"
-                    : "size-4.5"
-                }
-                strokeWidth={2}
-              />
+              <Icon aria-hidden="true" className="size-4.5" strokeWidth={2} />
             </Button>
           </IconTooltip>
-        </div>
+        </Fragment>
       ))}
     </div>
   );

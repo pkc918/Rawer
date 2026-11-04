@@ -1,8 +1,23 @@
-import { useEffect, useRef } from "react";
-import { Bandage, Brush, CircleDot, Crop, Eye, SlidersHorizontal, Square } from "lucide-react";
+import {
+  Bandage,
+  Brush,
+  CircleDot,
+  Crop,
+  Download,
+  Eye,
+  LoaderCircle,
+  SlidersHorizontal,
+  Square,
+} from "lucide-react";
+import { BeforeAfterIcon } from "@/components/icons/BeforeAfterIcon";
+import { Button } from "@/components/ui/button";
+import { IconTooltip } from "@/components/ui/icon-tooltip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { PhotoHistogram } from "@/components/editor/PhotoHistogram";
+import type { EditorToolbarProps } from "@/components/editor/EditorToolbar";
+import type { ProjectPhoto } from "@/features/projects/types";
 
 const tools = [
   { value: "adjust", label: "调整", Icon: SlidersHorizontal },
@@ -14,22 +29,23 @@ const tools = [
   { value: "red-eye", label: "红眼", Icon: Eye },
 ] as const;
 
-export function AdjustmentsPanel({ id, open }: { id: string; open: boolean }) {
-  const toolViewport = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const viewport = toolViewport.current;
-    if (!viewport) return;
-    const onWheel = (event: WheelEvent) => {
-      event.preventDefault();
-      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? viewport.clientWidth : 1;
-      const delta = Math.abs(event.deltaX) >= Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
-      viewport.scrollLeft += delta * unit;
-    };
-    viewport.addEventListener("wheel", onWheel, { passive: false });
-    return () => viewport.removeEventListener("wheel", onWheel);
-  }, []);
-
+export function AdjustmentsPanel({
+  id,
+  open,
+  photo,
+  original,
+  onToggleOriginal,
+  editorActions,
+}: {
+  id: string;
+  open: boolean;
+  photo: ProjectPhoto;
+  original: boolean;
+  onToggleOriginal: () => void;
+  editorActions?: Pick<EditorToolbarProps, "canExport" | "exporting" | "onExport">;
+}) {
+  const exporting = editorActions?.exporting ?? false;
+  const exportLabel = exporting ? "正在导出图片" : "导出图片";
   return (
     <aside
       id={id}
@@ -43,52 +59,78 @@ export function AdjustmentsPanel({ id, open }: { id: string; open: boolean }) {
           : "pointer-events-none translate-x-[calc(100%+0.5rem)] opacity-0",
       )}
     >
-      <Tabs defaultValue={tools[0].value} orientation="horizontal" className="h-full min-h-0 gap-0">
-        <div className="relative flex shrink-0 items-center py-2.5 pr-17 pl-2.5">
-          <div
-            ref={toolViewport}
-            className="flex h-10 min-w-0 flex-1 touch-pan-x items-center overflow-x-auto overflow-y-hidden overscroll-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          >
+      <Tabs defaultValue={tools[0].value} orientation="vertical" className="h-full min-h-0 gap-0">
+        <div className="relative order-last flex min-h-0 w-15 shrink-0 flex-col items-center border-l border-border/60 px-2.5 pt-16 pb-2.5">
+          <div className="flex min-h-0 w-10 flex-1 touch-pan-y flex-col items-center gap-1.5 overflow-x-hidden overflow-y-auto overscroll-contain py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <TabsList
               aria-label="编辑工具"
-              className="flex w-max shrink-0 justify-start gap-2 rounded-none bg-transparent p-0.5 group-data-[orientation=horizontal]/tabs:h-10"
+              className="flex w-full shrink-0 justify-start gap-1.5 rounded-none bg-transparent p-0"
             >
               {tools.map(({ value, label, Icon }) => (
                 <Tooltip key={value}>
                   <TooltipTrigger asChild>
-                    <span className="inline-flex shrink-0">
+                    <span className="inline-flex size-9 shrink-0">
                       <TabsTrigger
                         value={value}
                         aria-label={label}
-                        onFocus={(event) => {
-                          const viewport = toolViewport.current;
-                          if (!viewport) return;
-                          const bounds = viewport.getBoundingClientRect();
-                          const tab = event.currentTarget.getBoundingClientRect();
-                          if (tab.left < bounds.left) viewport.scrollLeft += tab.left - bounds.left;
-                          else if (tab.right > bounds.right)
-                            viewport.scrollLeft += tab.right - bounds.right;
-                        }}
-                        className="size-9 flex-none rounded-[10px] p-0 text-muted-foreground hover:bg-zinc-200/80 hover:text-foreground data-[state=active]:bg-zinc-200/80 data-[state=active]:text-foreground data-[state=active]:shadow-none dark:hover:bg-zinc-800 dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-zinc-800"
+                        className="size-9 flex-none rounded-[10px] p-0 text-muted-foreground group-data-[orientation=vertical]/tabs:w-9 group-data-[orientation=vertical]/tabs:justify-center hover:bg-zinc-200/80 hover:text-foreground group-data-[variant=default]/tabs-list:data-[state=active]:shadow-none data-[state=active]:bg-zinc-200/80 data-[state=active]:text-foreground dark:hover:bg-zinc-800 dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-zinc-800"
                       >
                         <Icon aria-hidden="true" className="size-4.5" strokeWidth={2} />
                       </TabsTrigger>
                     </span>
                   </TooltipTrigger>
-                  <TooltipContent side="bottom" sideOffset={8}>
+                  <TooltipContent side="left" sideOffset={8}>
                     {label}
                   </TooltipContent>
                 </Tooltip>
               ))}
             </TabsList>
+            <IconTooltip label={original ? "查看调整效果" : "查看原图"} side="left">
+              <Button
+                type="button"
+                variant="toolbar"
+                size="icon"
+                aria-label="原图对比"
+                aria-pressed={original}
+                data-state={original ? "open" : "closed"}
+                disabled={!photo.previewUrl}
+                onClick={onToggleOriginal}
+                className="size-9"
+              >
+                <BeforeAfterIcon aria-hidden="true" className="size-4.5" strokeWidth={2} />
+              </Button>
+            </IconTooltip>
           </div>
+          <IconTooltip label={exportLabel} side="left" className="mt-3">
+            <Button
+              type="button"
+              variant="toolbar"
+              size="icon"
+              aria-label={exportLabel}
+              disabled={!editorActions?.canExport || exporting}
+              onClick={editorActions?.onExport}
+              className="size-9"
+            >
+              {exporting ? (
+                <LoaderCircle
+                  aria-hidden="true"
+                  className="size-4.5 animate-spin motion-reduce:animate-none"
+                  strokeWidth={2}
+                />
+              ) : (
+                <Download aria-hidden="true" className="size-4.5" strokeWidth={2} />
+              )}
+            </Button>
+          </IconTooltip>
           <span
             aria-hidden="true"
-            className="toolbar-divider absolute top-1/2 right-14.5 -translate-y-1/2"
+            className="absolute top-14 left-1/2 h-0.5 w-3 -translate-x-1/2 bg-foreground/30"
           />
         </div>
         {tools.map(({ value }) => (
-          <TabsContent key={value} value={value} className="min-h-0" />
+          <TabsContent key={value} value={value} className="min-h-0 min-w-0 overflow-y-auto">
+            {value === "adjust" && <PhotoHistogram photo={photo} original={original} />}
+          </TabsContent>
         ))}
       </Tabs>
     </aside>

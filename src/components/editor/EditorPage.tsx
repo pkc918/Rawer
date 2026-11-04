@@ -1,10 +1,10 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { FolderOpen, PanelRightClose, PanelRightOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import { PageLayout } from "@/components/layout/PageLayout";
 import type { Project } from "@/features/projects/types";
 import { AdjustmentsPanel } from "@/components/editor/AdjustmentsPanel";
+import { AiColorWorkspace } from "@/components/editor/AiColorWorkspace";
 import { EditorCanvas } from "@/components/editor/EditorCanvas";
 import { EditorFilmstrip } from "@/components/editor/EditorFilmstrip";
 import type { EditorToolbarProps } from "@/components/editor/EditorToolbar";
@@ -32,11 +32,15 @@ export function EditorPage({
   onChooseProject: () => void;
 }) {
   const [panelOpen, setPanelOpen] = useState(true);
+  const [aiPanelOpen, setAiPanelOpen] = useState(true);
   const [filmstrip, setFilmstrip] = useState({ mode, open: mode === "manual" });
   const [zoom, setZoom] = useState(1);
   const [original, setOriginal] = useState(false);
   const showPanel = mode === "manual" && panelOpen;
+  const showAiPanel = mode === "ai" && aiPanelOpen;
+  const sidebarOpen = showPanel || showAiPanel;
   const panelId = useId();
+  const aiPanelId = useId();
   // Reset each mode's default without remounting the animated filmstrip.
   if (filmstrip.mode !== mode) setFilmstrip({ mode, open: mode === "manual" });
   const photos = useMemo(() => {
@@ -104,7 +108,7 @@ export function EditorPage({
           photos={photos}
           activePhotoId={active.id}
           onSelect={onSelect}
-          panelOpen={showPanel}
+          panelOpen={sidebarOpen}
           zoom={zoom}
           editorActions={editorActions}
         />
@@ -116,26 +120,27 @@ export function EditorPage({
           onToggleOriginal={() => setOriginal((show) => !show)}
           editorActions={editorActions}
         />
-        <div
-          aria-hidden={mode !== "manual"}
-          inert={mode !== "manual"}
-          className={cn(
-            "absolute top-4 right-4 z-30 motion-safe:transition-[translate,opacity] motion-safe:duration-300 motion-safe:ease-in-out",
-            mode === "manual"
-              ? "translate-x-0 opacity-100"
-              : "pointer-events-none translate-x-14 opacity-0",
-          )}
-        >
+        <AiColorWorkspace
+          id={aiPanelId}
+          open={mode === "ai"}
+          sidebarOpen={showAiPanel}
+          filmstripOpen={filmstrip.open}
+          photo={active}
+        />
+        <div className="absolute top-4 right-4 z-30">
           <Button
             variant="toolbar"
             size="icon"
-            aria-label={panelOpen ? "收起侧栏" : "展开侧栏"}
-            aria-expanded={panelOpen}
-            aria-controls={panelId}
-            onClick={() => setPanelOpen((open) => !open)}
+            aria-label={sidebarOpen ? "收起侧栏" : "展开侧栏"}
+            aria-expanded={sidebarOpen}
+            aria-controls={mode === "manual" ? panelId : aiPanelId}
+            onClick={() => {
+              if (mode === "manual") setPanelOpen((open) => !open);
+              else setAiPanelOpen((open) => !open);
+            }}
             className="size-9 bg-background/60 shadow-xs backdrop-blur-xl"
           >
-            {panelOpen ? (
+            {sidebarOpen ? (
               <PanelRightClose aria-hidden="true" className="size-4.5" strokeWidth={2} />
             ) : (
               <PanelRightOpen aria-hidden="true" className="size-4.5" strokeWidth={2} />

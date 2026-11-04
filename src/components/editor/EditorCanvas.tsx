@@ -13,10 +13,14 @@ import {
 export function EditorCanvas({
   photo,
   adjustments,
+  original,
+  onZoomChange,
   className,
 }: {
   photo: ProjectPhoto;
   adjustments: PhotoAdjustments;
+  original: boolean;
+  onZoomChange: (scale: number) => void;
   className?: string;
 }) {
   const [failed, setFailed] = useState(false);
@@ -31,6 +35,10 @@ export function EditorCanvas({
   const gesture = useRef<{ view: CanvasView; anchor: Point } | null>(null);
   const extension = photo.name.split(".").pop()?.toUpperCase() || "IMAGE";
   const hasPreview = Boolean(photo.previewUrl) && !failed;
+
+  useEffect(() => {
+    onZoomChange(view.scale);
+  }, [view.scale, onZoomChange]);
 
   const updateView = useCallback((next: CanvasView) => {
     currentView.current = next;
@@ -248,7 +256,7 @@ export function EditorCanvas({
             }}
             className="pointer-events-none block size-full max-w-none"
             style={{
-              filter: previewFilter(adjustments),
+              filter: original ? undefined : previewFilter(adjustments),
             }}
           />
         </div>

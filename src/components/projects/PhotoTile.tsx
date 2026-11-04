@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { FileImage, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { IconTooltip } from "@/components/ui/icon-tooltip";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { MouseEvent } from "react";
 import { cn } from "@/lib/utils";
@@ -79,16 +80,18 @@ export function PhotoTile({
             selected && "opacity-100",
           )}
         />
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label={`删除照片：${photo.name}`}
-          onClick={onDelete}
-          className="absolute top-2 right-2 size-7 rounded-[10px] bg-black/20 text-white opacity-0 backdrop-blur-sm transition-opacity hover:bg-white/20 hover:text-white group-hover/photo:opacity-100 group-focus-within/photo:opacity-100 dark:hover:bg-white/20 [@media(hover:none)]:opacity-100"
-        >
-          <Trash2 aria-hidden="true" className="size-3.5" />
-        </Button>
+        <IconTooltip label="删除照片" className="absolute top-2 right-2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={`删除照片：${photo.name}`}
+            onClick={onDelete}
+            className="size-7 rounded-[10px] bg-black/20 text-white opacity-0 backdrop-blur-sm transition-opacity hover:bg-white/20 hover:text-white group-hover/photo:opacity-100 group-focus-within/photo:opacity-100 dark:hover:bg-white/20 [@media(hover:none)]:opacity-100"
+          >
+            <Trash2 aria-hidden="true" className="size-3.5" />
+          </Button>
+        </IconTooltip>
       </div>
     </div>
   );

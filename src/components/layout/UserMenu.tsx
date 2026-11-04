@@ -1,6 +1,7 @@
 import { ChevronRight, Ghost, LifeBuoy, LogOut, Send, Settings, UserRound } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { IconTooltip } from "@/components/ui/icon-tooltip";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,21 +15,23 @@ import {
 export function UserMenu() {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          variant="toolbar"
-          size="icon"
-          aria-label="用户"
-          className="size-9 p-1 focus-visible:ring-0"
-        >
-          <Avatar className="size-7" aria-hidden="true">
-            <AvatarFallback className="bg-teal-600 text-white">
-              <UserRound className="size-4" strokeWidth={1.8} />
-            </AvatarFallback>
-          </Avatar>
-        </Button>
-      </DropdownMenuTrigger>
+      <IconTooltip label="用户菜单" side="right">
+        <DropdownMenuTrigger asChild>
+          <Button
+            type="button"
+            variant="toolbar"
+            size="icon"
+            aria-label="用户"
+            className="size-9 p-1 focus-visible:ring-0"
+          >
+            <Avatar className="size-7" aria-hidden="true">
+              <AvatarFallback className="bg-teal-600 text-white">
+                <UserRound className="size-4" strokeWidth={1.8} />
+              </AvatarFallback>
+            </Avatar>
+          </Button>
+        </DropdownMenuTrigger>
+      </IconTooltip>
 
       <DropdownMenuContent
         aria-label="用户菜单"

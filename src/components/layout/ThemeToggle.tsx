@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 import { useLocalStorageState } from "ahooks";
 import { Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { IconTooltip } from "@/components/ui/icon-tooltip";
 import { syncNativeWindowTheme } from "@/lib/native-window";
 
 function applyTheme(isDark: boolean) {
@@ -74,19 +75,21 @@ export function ThemeToggle() {
   }
 
   return (
-    <Button
-      type="button"
-      variant="toolbar"
-      size="icon"
-      aria-label={label}
-      onClick={toggleTheme}
-      className="size-7"
-    >
-      {isDark ? (
-        <Sun aria-hidden="true" className="size-4" strokeWidth={1.8} />
-      ) : (
-        <Moon aria-hidden="true" className="size-4" strokeWidth={1.8} />
-      )}
-    </Button>
+    <IconTooltip label={label} side="bottom">
+      <Button
+        type="button"
+        variant="toolbar"
+        size="icon"
+        aria-label={label}
+        onClick={toggleTheme}
+        className="size-7"
+      >
+        {isDark ? (
+          <Sun aria-hidden="true" className="size-4" strokeWidth={1.8} />
+        ) : (
+          <Moon aria-hidden="true" className="size-4" strokeWidth={1.8} />
+        )}
+      </Button>
+    </IconTooltip>
   );
 }

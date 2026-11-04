@@ -1,6 +1,7 @@
 import { useRef, type MouseEvent } from "react";
 import { GithubIcon } from "@/components/icons/GithubIcon";
 import { Button } from "@/components/ui/button";
+import { IconTooltip } from "@/components/ui/icon-tooltip";
 import { toggleWindowZoom } from "@/lib/native-window";
 import { HistoryNavigation, type HistoryNavigationProps } from "./HistoryNavigation";
 import { ThemeToggle } from "./ThemeToggle";
@@ -43,9 +44,17 @@ export function Topbar({ navigation }: { navigation?: HistoryNavigationProps }) 
       <HistoryNavigation {...navigation} />
       <div className="flex shrink-0 items-center gap-1">
         <ThemeToggle />
-        <Button type="button" variant="toolbar" size="icon" aria-label="GitHub" className="size-7">
-          <GithubIcon aria-hidden="true" className="size-4" strokeWidth={1.8} />
-        </Button>
+        <IconTooltip label="GitHub" side="bottom">
+          <Button
+            type="button"
+            variant="toolbar"
+            size="icon"
+            aria-label="GitHub"
+            className="size-7"
+          >
+            <GithubIcon aria-hidden="true" className="size-4" strokeWidth={1.8} />
+          </Button>
+        </IconTooltip>
       </div>
     </header>
   );

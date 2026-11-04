@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { Ellipsis, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { IconTooltip } from "@/components/ui/icon-tooltip";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -8,7 +9,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { cn } from "@/lib/utils";
 
 type ProjectActionsMenuProps = {
   projectName: string;
@@ -31,17 +31,19 @@ export function ProjectActionsMenu({
         if (open) restoreFocus.current = true;
       }}
     >
-      <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          variant="toolbar"
-          size="icon"
-          aria-label={`项目操作：${projectName}`}
-          className={cn("size-7 bg-background/80 backdrop-blur-sm", className)}
-        >
-          <Ellipsis aria-hidden="true" className="size-4" />
-        </Button>
-      </DropdownMenuTrigger>
+      <IconTooltip label="项目操作" className={className}>
+        <DropdownMenuTrigger asChild>
+          <Button
+            type="button"
+            variant="toolbar"
+            size="icon"
+            aria-label={`项目操作：${projectName}`}
+            className="size-7 bg-background/80 backdrop-blur-sm"
+          >
+            <Ellipsis aria-hidden="true" className="size-4" />
+          </Button>
+        </DropdownMenuTrigger>
+      </IconTooltip>
       <DropdownMenuContent
         align="end"
         className="min-w-36 rounded-xl"

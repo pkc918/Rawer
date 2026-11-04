@@ -22,6 +22,8 @@ export function EditorPage({
   onChooseProject: () => void;
 }) {
   const [panelOpen, setPanelOpen] = useState(true);
+  const [zoom, setZoom] = useState(1);
+  const [original, setOriginal] = useState(false);
   const panelId = useId();
   const photos = useMemo(() => {
     const ids = new Set(session?.photoIds);
@@ -79,12 +81,17 @@ export function EditorPage({
           key={active.id}
           photo={active}
           adjustments={active.adjustments ?? defaultAdjustments}
+          original={original}
+          onZoomChange={setZoom}
         />
         <EditorFilmstrip
           photos={photos}
           activePhotoId={active.id}
           onSelect={onSelect}
           panelOpen={panelOpen}
+          zoom={zoom}
+          original={original}
+          onToggleOriginal={() => setOriginal((show) => !show)}
         />
         <AdjustmentsPanel id={panelId} open={panelOpen} />
         <Button
@@ -93,7 +100,6 @@ export function EditorPage({
           aria-label={panelOpen ? "收起侧栏" : "展开侧栏"}
           aria-expanded={panelOpen}
           aria-controls={panelId}
-          title={panelOpen ? "收起侧栏" : "展开侧栏"}
           onClick={() => setPanelOpen((open) => !open)}
           className="absolute top-4 right-4 z-30 size-9 bg-background/60 shadow-xs backdrop-blur-xl"
         >

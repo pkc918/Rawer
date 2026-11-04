@@ -1,6 +1,7 @@
 import { useRef, useState, type MouseEvent } from "react";
 import { ArrowLeft, ImagePlus, SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { IconTooltip } from "@/components/ui/icon-tooltip";
 import { PageLayout } from "@/components/layout/PageLayout";
 import { PageHeader } from "@/components/layout/PageHeader";
 import {
@@ -121,15 +122,17 @@ export function ProjectPage({
           </span>
           <div className="flex items-center gap-1">
             {selected.length > 0 && (
-              <Button
-                variant="toolbar"
-                size="icon"
-                aria-label="取消选择照片"
-                className="size-6"
-                onClick={() => onSelectionChange([])}
-              >
-                <X aria-hidden="true" className="size-3" />
-              </Button>
+              <IconTooltip label="取消选择照片">
+                <Button
+                  variant="toolbar"
+                  size="icon"
+                  aria-label="取消选择照片"
+                  className="size-6"
+                  onClick={() => onSelectionChange([])}
+                >
+                  <X aria-hidden="true" className="size-3" />
+                </Button>
+              </IconTooltip>
             )}
             <Button
               variant="ghost"

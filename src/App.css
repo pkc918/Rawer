@@ -3,6 +3,73 @@
 
 @custom-variant dark (&:is(.dark *));
 
+html[data-startup],
+html[data-startup] body {
+  background: transparent;
+}
+
+[data-startup-phase="preparing"] .startup-workspace,
+[data-startup-phase="drawing"] .startup-workspace {
+  clip-path: inset(50% 50% 50% 50% round 24px);
+  visibility: hidden;
+}
+
+[data-startup-phase="preparing"] .startup-logo {
+  opacity: 0;
+}
+
+.startup-wordmark path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+[data-startup-phase="drawing"] .startup-wordmark path {
+  animation: startup-write 1250ms cubic-bezier(0.35, 0, 0.25, 1) both;
+}
+
+[data-startup-phase="revealing"] .startup-wordmark path {
+  stroke-dashoffset: 0;
+}
+
+[data-startup-phase="revealing"] .startup-logo {
+  animation: startup-logo-exit 300ms ease-out both;
+}
+
+[data-startup-phase="revealing"] .startup-workspace {
+  animation: startup-unfold 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes startup-write {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes startup-logo-exit {
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+    filter: blur(3px);
+  }
+}
+
+@keyframes startup-unfold {
+  from {
+    clip-path: inset(50% 50% 50% 50% round 24px);
+  }
+  to {
+    clip-path: inset(0 0 0 0 round 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .startup-wordmark path,
+  .startup-logo,
+  .startup-workspace {
+    animation: none !important;
+  }
+}
+
 @utility toolbar-divider {
   @apply h-3 w-0.5 shrink-0 bg-foreground/30;
 }

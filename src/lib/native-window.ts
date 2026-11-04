@@ -9,3 +9,11 @@ export async function toggleWindowZoom(): Promise<void> {
   if (!isTauri()) return;
   await invoke("toggle_window_zoom");
 }
+
+export async function prepareStartupWindow(): Promise<boolean> {
+  return isTauri() ? invoke<boolean>("prepare_startup") : true;
+}
+
+export async function finishStartupWindow(): Promise<void> {
+  if (isTauri()) await invoke("finish_startup");
+}

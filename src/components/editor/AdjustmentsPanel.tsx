@@ -16,6 +16,16 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { PhotoHistogram } from "@/components/editor/PhotoHistogram";
+import { LightPanel } from "@/components/editor/LightPanel";
+import { ColorPanel } from "@/components/editor/ColorPanel";
+import { EffectsPanel } from "@/components/editor/EffectsPanel";
+import { CurvesPanel } from "@/components/editor/CurvesPanel";
+import { ColorMixerPanel } from "@/components/editor/ColorMixerPanel";
+import { ColorGradingPanel } from "@/components/editor/ColorGradingPanel";
+import { DetailPanel } from "@/components/editor/DetailPanel";
+import { OpticsPanel } from "@/components/editor/OpticsPanel";
+import { LensBlurPanel } from "@/components/editor/LensBlurPanel";
+import { CalibrationPanel } from "@/components/editor/CalibrationPanel";
 import type { EditorToolbarProps } from "@/components/editor/EditorToolbar";
 import type { ProjectPhoto } from "@/features/projects/types";
 
@@ -60,7 +70,7 @@ export function AdjustmentsPanel({
       )}
     >
       <Tabs defaultValue={tools[0].value} orientation="vertical" className="h-full min-h-0 gap-0">
-        <div className="relative order-last flex min-h-0 w-15 shrink-0 flex-col items-center border-l border-border/60 px-2.5 pt-16 pb-2.5">
+        <div className="order-last flex min-h-0 w-15 shrink-0 flex-col items-center bg-foreground/[0.025] px-2.5 pt-16 pb-2.5 dark:bg-white/[0.025]">
           <div className="flex min-h-0 w-10 flex-1 touch-pan-y flex-col items-center gap-1.5 overflow-x-hidden overflow-y-auto overscroll-contain py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <TabsList
               aria-label="编辑工具"
@@ -122,14 +132,24 @@ export function AdjustmentsPanel({
               )}
             </Button>
           </IconTooltip>
-          <span
-            aria-hidden="true"
-            className="absolute top-14 left-1/2 h-0.5 w-3 -translate-x-1/2 bg-foreground/30"
-          />
         </div>
         {tools.map(({ value }) => (
           <TabsContent key={value} value={value} className="min-h-0 min-w-0 overflow-y-auto">
-            {value === "adjust" && <PhotoHistogram photo={photo} original={original} />}
+            {value === "adjust" && (
+              <div className="space-y-2.5 p-2.5">
+                <PhotoHistogram photo={photo} original={original} />
+                <LightPanel key={`light:${photo.id}`} />
+                <ColorPanel key={`color:${photo.id}`} />
+                <EffectsPanel key={`effects:${photo.id}`} />
+                <CurvesPanel key={`curves:${photo.id}`} />
+                <ColorMixerPanel key={`mixer:${photo.id}`} />
+                <ColorGradingPanel key={`grading:${photo.id}`} />
+                <DetailPanel key={`detail:${photo.id}`} />
+                <OpticsPanel key={`optics:${photo.id}`} />
+                <LensBlurPanel key={`blur:${photo.id}`} />
+                <CalibrationPanel key={`calibration:${photo.id}`} />
+              </div>
+            )}
           </TabsContent>
         ))}
       </Tabs>

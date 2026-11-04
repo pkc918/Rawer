@@ -62,7 +62,31 @@ html[data-theme-transition="dark"]::view-transition-old(root) {
   }
 }
 
+@keyframes collapsible-open {
+  from {
+    height: 0;
+    opacity: 0;
+  }
+  to {
+    height: var(--radix-collapsible-content-height);
+    opacity: 1;
+  }
+}
+
+@keyframes collapsible-close {
+  from {
+    height: var(--radix-collapsible-content-height);
+    opacity: 1;
+  }
+  to {
+    height: 0;
+    opacity: 0;
+  }
+}
+
 @theme inline {
+  --animate-collapsible-open: collapsible-open 240ms cubic-bezier(0.2, 0, 0, 1);
+  --animate-collapsible-close: collapsible-close 200ms cubic-bezier(0.4, 0, 0.2, 1) both;
   --color-shell: var(--shell);
   --color-editor-canvas: var(--editor-canvas);
   --color-background: var(--background);

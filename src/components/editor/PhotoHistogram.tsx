@@ -14,7 +14,7 @@ export function PhotoHistogram({ photo, original }: { photo: ProjectPhoto; origi
   const filter = original ? "none" : previewFilter(photo.adjustments ?? defaultAdjustments);
 
   return (
-    <section aria-label="照片直方图与拍摄信息" className="shrink-0 border-b border-border/60 p-3.5">
+    <section aria-label="照片直方图与拍摄信息" className="shrink-0 px-1 pt-1 pb-2">
       <HistogramContent
         key={`${photo.id}:${photo.previewUrl}:${filter}`}
         source={photo.previewUrl}
@@ -114,14 +114,6 @@ function HistogramContent({ source, filter }: { source?: string; filter: string 
         aria-label={paths ? "RGB 叠加直方图，横轴从左到右表示暗部到亮部，纵轴表示像素数量" : status}
         className="block h-32 w-full"
       >
-        <g stroke="white" strokeOpacity="0.07" strokeWidth="1" vectorEffect="non-scaling-stroke">
-          {[63.75, 127.5, 191.25].map((x) => (
-            <line key={x} x1={x} x2={x} y1="0" y2="100" />
-          ))}
-          {[25, 50, 75].map((y) => (
-            <line key={y} x1="0" x2="255" y1={y} y2={y} />
-          ))}
-        </g>
         {paths && (
           <>
             <path d={paths.luminance} fill="#a1a1aa" fillOpacity="0.35" />

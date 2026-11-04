@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef } from "react";
 import { FileImage, PanelBottomClose, PanelBottomOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
@@ -19,6 +19,8 @@ export function EditorFilmstrip({
   panelOpen,
   zoom,
   editorActions,
+  open: filmstripOpen,
+  onOpenChange,
   className,
 }: {
   photos: ProjectPhoto[];
@@ -27,9 +29,10 @@ export function EditorFilmstrip({
   panelOpen: boolean;
   zoom: number;
   editorActions?: EditorToolbarProps;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   className?: string;
 }) {
-  const [filmstripOpen, setFilmstripOpen] = useState(true);
   const photosId = useId();
   const active = useRef<HTMLButtonElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
@@ -45,7 +48,7 @@ export function EditorFilmstrip({
   return (
     <div
       className={cn(
-        "absolute bottom-0 left-0 z-20 min-w-0 p-1 motion-safe:transition-[right,height] motion-safe:duration-250 motion-safe:ease-in-out",
+        "absolute bottom-0 left-0 z-20 min-w-0 p-1 motion-safe:transition-[right,height] motion-safe:duration-300 motion-safe:ease-in-out",
         filmstripOpen ? "h-(--editor-filmstrip-size)" : "h-14",
         panelOpen ? "right-[calc(var(--editor-panel-size)+0.5rem)]" : "right-0",
       )}
@@ -136,7 +139,7 @@ export function EditorFilmstrip({
               aria-label={filmstripOpen ? "收起底栏" : "展开底栏"}
               aria-expanded={filmstripOpen}
               aria-controls={photosId}
-              onClick={() => setFilmstripOpen((open) => !open)}
+              onClick={() => onOpenChange(!filmstripOpen)}
               className="size-9"
             >
               {filmstripOpen ? (

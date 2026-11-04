@@ -10,6 +10,7 @@ import {
   defaultAdjustments,
   editorProjectId,
   editorRoute,
+  type EditorMode,
   type EditorSession,
 } from "@/features/editor/editor-state";
 import { HomePage } from "@/components/projects/HomePage";
@@ -33,6 +34,7 @@ export function Workspace() {
     resetPhotoEdit,
   } = useProjects();
   const [exporting, setExporting] = useState(false);
+  const [editorMode, setEditorMode] = useState<EditorMode>("manual");
   const [history, setHistory] = useState<WorkspaceHistory>({
     entries: [null],
     index: 0,
@@ -164,6 +166,8 @@ export function Workspace() {
   return (
     <AppShell
       projectName={isEditor ? editingProject?.name : undefined}
+      editorMode={isEditor ? editorMode : undefined}
+      onEditorModeChange={setEditorMode}
       navigation={{
         canGoBack: history.index > 0,
         canGoForward: history.index < history.entries.length - 1,
@@ -182,6 +186,9 @@ export function Workspace() {
     >
       <ProductLayout scrollable={!isEditor} viewKey={selectedId ?? "home"}>
         <div
+          id={isEditor ? "editor-workspace" : undefined}
+          role={isEditor ? "tabpanel" : undefined}
+          aria-labelledby={isEditor ? `editor-mode-${editorMode}` : undefined}
           className={isEditor ? "flex h-full min-h-0 min-w-0 flex-col" : "min-w-0 flex-1"}
           onDragEnter={onDragEnter}
           onDragOver={(event) => {
@@ -205,6 +212,7 @@ export function Workspace() {
           {isEditor ? (
             <EditorPage
               key={editorId ?? "empty"}
+              mode={editorMode}
               project={editingProject}
               session={editorId ? editorSessions[editorId] : undefined}
               editorActions={

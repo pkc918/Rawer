@@ -1,8 +1,10 @@
 import { useRef, type MouseEvent } from "react";
-import { FolderClosed } from "lucide-react";
+import { FolderClosed, SlidersHorizontal, Sparkles } from "lucide-react";
 import { GithubIcon } from "@/components/icons/GithubIcon";
 import { Button } from "@/components/ui/button";
 import { IconTooltip } from "@/components/ui/icon-tooltip";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { EditorMode } from "@/features/editor/editor-state";
 import { toggleWindowZoom } from "@/lib/native-window";
 import { HistoryNavigation, type HistoryNavigationProps } from "./HistoryNavigation";
 import { ThemeToggle } from "./ThemeToggle";
@@ -10,9 +12,13 @@ import { ThemeToggle } from "./ThemeToggle";
 export function Topbar({
   navigation,
   projectName,
+  editorMode,
+  onEditorModeChange,
 }: {
   navigation?: HistoryNavigationProps;
   projectName?: string;
+  editorMode?: EditorMode;
+  onEditorModeChange?: (mode: EditorMode) => void;
 }) {
   const zoomPointer = useRef<{ x: number; y: number } | null>(null);
 
@@ -62,7 +68,40 @@ export function Topbar({
           </div>
         )}
       </div>
-      <div className="flex shrink-0 items-center gap-1">
+      {editorMode && (
+        <Tabs
+          value={editorMode}
+          onValueChange={(value) => {
+            if (value === "manual" || value === "ai") onEditorModeChange?.(value);
+          }}
+          className="shrink-0"
+        >
+          <TabsList
+            aria-label="调色模式"
+            className="rounded-full bg-foreground/5 group-data-[orientation=horizontal]/tabs:h-8"
+          >
+            <TabsTrigger
+              id="editor-mode-manual"
+              value="manual"
+              aria-controls="editor-workspace"
+              className="rounded-full px-4 text-xs"
+            >
+              <SlidersHorizontal aria-hidden="true" className="size-3.5" strokeWidth={1.8} />
+              手动调色
+            </TabsTrigger>
+            <TabsTrigger
+              id="editor-mode-ai"
+              value="ai"
+              aria-controls="editor-workspace"
+              className="rounded-full px-4 text-xs"
+            >
+              <Sparkles aria-hidden="true" className="size-3.5" strokeWidth={1.8} />
+              AI调色
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
+      )}
+      <div className="flex shrink-0 items-center gap-1 pl-4">
         <ThemeToggle />
         <IconTooltip label="GitHub" side="bottom">
           <Button

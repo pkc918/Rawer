@@ -63,7 +63,7 @@ export function AdjustmentsPanel({
       aria-hidden={!open}
       inert={!open}
       className={cn(
-        "island absolute inset-y-1 right-1 z-20 w-(--editor-panel-size) overflow-hidden motion-safe:transition-[translate,opacity] motion-safe:duration-250 motion-safe:ease-in-out",
+        "island absolute inset-y-1 right-1 z-20 w-(--editor-panel-size) overflow-hidden motion-safe:transition-[translate,opacity] motion-safe:duration-300 motion-safe:ease-in-out",
         open
           ? "translate-x-0 opacity-100"
           : "pointer-events-none translate-x-[calc(100%+0.5rem)] opacity-0",

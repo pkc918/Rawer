@@ -1,15 +1,21 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { FolderOpen, PanelRightClose, PanelRightOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { PageLayout } from "@/components/layout/PageLayout";
 import type { Project } from "@/features/projects/types";
 import { AdjustmentsPanel } from "@/components/editor/AdjustmentsPanel";
 import { EditorCanvas } from "@/components/editor/EditorCanvas";
 import { EditorFilmstrip } from "@/components/editor/EditorFilmstrip";
 import type { EditorToolbarProps } from "@/components/editor/EditorToolbar";
-import { defaultAdjustments, type EditorSession } from "@/features/editor/editor-state";
+import {
+  defaultAdjustments,
+  type EditorMode,
+  type EditorSession,
+} from "@/features/editor/editor-state";
 
 export function EditorPage({
+  mode = "manual",
   project,
   session,
   editorActions,
@@ -17,6 +23,7 @@ export function EditorPage({
   onBack,
   onChooseProject,
 }: {
+  mode?: EditorMode;
   project?: Project;
   session?: EditorSession;
   editorActions?: EditorToolbarProps;
@@ -25,9 +32,13 @@ export function EditorPage({
   onChooseProject: () => void;
 }) {
   const [panelOpen, setPanelOpen] = useState(true);
+  const [filmstrip, setFilmstrip] = useState({ mode, open: mode === "manual" });
   const [zoom, setZoom] = useState(1);
   const [original, setOriginal] = useState(false);
+  const showPanel = mode === "manual" && panelOpen;
   const panelId = useId();
+  // Reset each mode's default without remounting the animated filmstrip.
+  if (filmstrip.mode !== mode) setFilmstrip({ mode, open: mode === "manual" });
   const photos = useMemo(() => {
     const ids = new Set(session?.photoIds);
     return project?.photos.filter((photo) => ids.has(photo.id)) ?? [];
@@ -88,36 +99,49 @@ export function EditorPage({
           onZoomChange={setZoom}
         />
         <EditorFilmstrip
+          open={filmstrip.open}
+          onOpenChange={(open) => setFilmstrip({ mode, open })}
           photos={photos}
           activePhotoId={active.id}
           onSelect={onSelect}
-          panelOpen={panelOpen}
+          panelOpen={showPanel}
           zoom={zoom}
           editorActions={editorActions}
         />
         <AdjustmentsPanel
           id={panelId}
-          open={panelOpen}
+          open={showPanel}
           photo={active}
           original={original}
           onToggleOriginal={() => setOriginal((show) => !show)}
           editorActions={editorActions}
         />
-        <Button
-          variant="toolbar"
-          size="icon"
-          aria-label={panelOpen ? "收起侧栏" : "展开侧栏"}
-          aria-expanded={panelOpen}
-          aria-controls={panelId}
-          onClick={() => setPanelOpen((open) => !open)}
-          className="absolute top-4 right-4 z-30 size-9 bg-background/60 shadow-xs backdrop-blur-xl"
-        >
-          {panelOpen ? (
-            <PanelRightClose aria-hidden="true" className="size-4.5" strokeWidth={2} />
-          ) : (
-            <PanelRightOpen aria-hidden="true" className="size-4.5" strokeWidth={2} />
+        <div
+          aria-hidden={mode !== "manual"}
+          inert={mode !== "manual"}
+          className={cn(
+            "absolute top-4 right-4 z-30 motion-safe:transition-[translate,opacity] motion-safe:duration-300 motion-safe:ease-in-out",
+            mode === "manual"
+              ? "translate-x-0 opacity-100"
+              : "pointer-events-none translate-x-14 opacity-0",
           )}
-        </Button>
+        >
+          <Button
+            variant="toolbar"
+            size="icon"
+            aria-label={panelOpen ? "收起侧栏" : "展开侧栏"}
+            aria-expanded={panelOpen}
+            aria-controls={panelId}
+            onClick={() => setPanelOpen((open) => !open)}
+            className="size-9 bg-background/60 shadow-xs backdrop-blur-xl"
+          >
+            {panelOpen ? (
+              <PanelRightClose aria-hidden="true" className="size-4.5" strokeWidth={2} />
+            ) : (
+              <PanelRightOpen aria-hidden="true" className="size-4.5" strokeWidth={2} />
+            )}
+          </Button>
+        </div>
       </div>
     </div>
   );

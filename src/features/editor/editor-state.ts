@@ -1,5 +1,7 @@
 import type { PhotoAdjustments, Project } from "@/features/projects/types";
 
+export type EditorMode = "manual" | "ai";
+
 export type EditorSession = {
   projectId: string;
   photoIds: string[];

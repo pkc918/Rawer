@@ -4,8 +4,10 @@ import { AppShell } from "@/components/layout/AppShell";
 import { ProductLayout } from "@/components/layout/ProductLayout";
 import { Card } from "@/components/ui/card";
 import { EditorPage } from "@/components/editor/EditorPage";
+import { exportPhoto } from "@/features/editor/export-photo";
 import {
   createEditorSession,
+  defaultAdjustments,
   editorProjectId,
   editorRoute,
   type EditorSession,
@@ -18,8 +20,19 @@ import { withoutProject, type WorkspaceHistory } from "@/features/projects/works
 import { isPhotoFile, photoAccept, useProjects } from "@/features/projects/use-projects";
 
 export function Workspace() {
-  const { projects, createProject, importPhotos, renameProject, deleteProject, deletePhoto } =
-    useProjects();
+  const {
+    projects,
+    createProject,
+    importPhotos,
+    renameProject,
+    deleteProject,
+    deletePhoto,
+    editHistories,
+    undoPhotoEdit,
+    redoPhotoEdit,
+    resetPhotoEdit,
+  } = useProjects();
+  const [exporting, setExporting] = useState(false);
   const [history, setHistory] = useState<WorkspaceHistory>({
     entries: [null],
     index: 0,
@@ -39,6 +52,11 @@ export function Workspace() {
   const editorId = editorProjectId(selectedId);
   const isEditor = selectedId === "editor" || editorId !== undefined;
   const editingProject = projects.find((project) => project.id === editorId);
+  const editorSession = editorId ? editorSessions[editorId] : undefined;
+  const activePhoto = editingProject?.photos.find(
+    (photo) => photo.id === editorSession?.activePhotoId,
+  );
+  const activeEditHistory = activePhoto ? editHistories[activePhoto.id] : undefined;
   const selectedProject = projects.find((project) => project.id === selectedId);
   const recentProject = projects.find((project) => project.id === recentId);
   const deleteTarget = projects.find((project) => project.id === deleteId);
@@ -130,8 +148,22 @@ export function Workspace() {
     setIsDragging(true);
   }
 
+  async function exportCurrentPhoto() {
+    if (!activePhoto || exporting) return;
+    setExporting(true);
+    try {
+      await exportPhoto(activePhoto);
+      setNotice("已生成导出图片");
+    } catch {
+      setNotice("导出失败，请确认照片可以正常预览后重试");
+    } finally {
+      setExporting(false);
+    }
+  }
+
   return (
     <AppShell
+      projectName={isEditor ? editingProject?.name : undefined}
       navigation={{
         canGoBack: history.index > 0,
         canGoForward: history.index < history.entries.length - 1,
@@ -175,6 +207,23 @@ export function Workspace() {
               key={editorId ?? "empty"}
               project={editingProject}
               session={editorId ? editorSessions[editorId] : undefined}
+              editorActions={
+                isEditor && editingProject && activePhoto
+                  ? {
+                      canUndo: Boolean(activeEditHistory?.past.length),
+                      canRedo: Boolean(activeEditHistory?.future.length),
+                      canReset: Object.values(activePhoto.adjustments ?? defaultAdjustments).some(
+                        Boolean,
+                      ),
+                      canExport: Boolean(activePhoto.previewUrl),
+                      exporting,
+                      onUndo: () => undoPhotoEdit(editingProject.id, activePhoto.id),
+                      onRedo: () => redoPhotoEdit(editingProject.id, activePhoto.id),
+                      onReset: () => resetPhotoEdit(editingProject.id, activePhoto.id),
+                      onExport: exportCurrentPhoto,
+                    }
+                  : undefined
+              }
               onSelect={(photoId) => {
                 if (!editorId) return;
                 setEditorSessions((current) => ({

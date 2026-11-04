@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { demoProjects } from "./demo-projects";
 import type { PhotoAdjustments, Project, ProjectPhoto } from "./types";
+import {
+  createPhotoEditHistory,
+  photoEditHistoryReducer,
+  type PhotoEditAction,
+  type PhotoEditHistory,
+} from "@/features/editor/photo-edit-history";
 
 const rawExtensions = [
   "arw",
@@ -50,8 +56,15 @@ export function isPhotoFile(file: Pick<File, "name" | "type">): boolean {
 }
 
 export function useProjects() {
-  const [projects, setProjects] = useState<Project[]>(demoProjects);
+  const [{ projects, editHistories }, setProjectState] = useState<{
+    projects: Project[];
+    editHistories: Record<string, PhotoEditHistory>;
+  }>({ projects: demoProjects, editHistories: {} });
   const previewUrls = useRef(new Set<string>());
+
+  function setProjects(update: (current: Project[]) => Project[]) {
+    setProjectState((current) => ({ ...current, projects: update(current.projects) }));
+  }
 
   useEffect(() => {
     const urls = previewUrls.current;
@@ -144,30 +157,34 @@ export function useProjects() {
     photoId: string,
     adjustments: PhotoAdjustments,
   ) {
-    const photo = projects
-      .find((project) => project.id === projectId)
-      ?.photos.find((item) => item.id === photoId);
-    if (!photo) return;
-    if (
-      (photo.adjustments?.exposure ?? 0) === adjustments.exposure &&
-      (photo.adjustments?.contrast ?? 0) === adjustments.contrast &&
-      (photo.adjustments?.saturation ?? 0) === adjustments.saturation
-    )
-      return;
+    applyPhotoEdit(projectId, photoId, { type: "adjust", adjustments });
+  }
+
+  function applyPhotoEdit(projectId: string, photoId: string, action: PhotoEditAction) {
     const updatedAt = new Date().toISOString();
-    setProjects((current) =>
-      current.map((project) =>
-        project.id === projectId
-          ? {
-              ...project,
-              updatedAt,
-              photos: project.photos.map((item) =>
-                item.id === photoId ? { ...item, adjustments } : item,
-              ),
-            }
-          : project,
-      ),
-    );
+    setProjectState((current) => {
+      const photo = current.projects
+        .find((project) => project.id === projectId)
+        ?.photos.find((item) => item.id === photoId);
+      if (!photo) return current;
+      const history = current.editHistories[photoId] ?? createPhotoEditHistory(photo.adjustments);
+      const next = photoEditHistoryReducer(history, action);
+      if (next === history) return current;
+      return {
+        editHistories: { ...current.editHistories, [photoId]: next },
+        projects: current.projects.map((project) =>
+          project.id === projectId
+            ? {
+                ...project,
+                updatedAt,
+                photos: project.photos.map((item) =>
+                  item.id === photoId ? { ...item, adjustments: next.present } : item,
+                ),
+              }
+            : project,
+        ),
+      };
+    });
   }
 
   return {
@@ -178,5 +195,12 @@ export function useProjects() {
     deleteProject,
     deletePhoto,
     updatePhotoAdjustments,
+    editHistories,
+    undoPhotoEdit: (projectId: string, photoId: string) =>
+      applyPhotoEdit(projectId, photoId, { type: "undo" }),
+    redoPhotoEdit: (projectId: string, photoId: string) =>
+      applyPhotoEdit(projectId, photoId, { type: "redo" }),
+    resetPhotoEdit: (projectId: string, photoId: string) =>
+      applyPhotoEdit(projectId, photoId, { type: "reset" }),
   };
 }

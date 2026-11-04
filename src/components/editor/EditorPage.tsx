@@ -6,17 +6,20 @@ import type { Project } from "@/features/projects/types";
 import { AdjustmentsPanel } from "@/components/editor/AdjustmentsPanel";
 import { EditorCanvas } from "@/components/editor/EditorCanvas";
 import { EditorFilmstrip } from "@/components/editor/EditorFilmstrip";
+import type { EditorToolbarProps } from "@/components/editor/EditorToolbar";
 import { defaultAdjustments, type EditorSession } from "@/features/editor/editor-state";
 
 export function EditorPage({
   project,
   session,
+  editorActions,
   onSelect,
   onBack,
   onChooseProject,
 }: {
   project?: Project;
   session?: EditorSession;
+  editorActions?: EditorToolbarProps;
   onSelect: (photoId: string) => void;
   onBack: () => void;
   onChooseProject: () => void;
@@ -92,6 +95,7 @@ export function EditorPage({
           zoom={zoom}
           original={original}
           onToggleOriginal={() => setOriginal((show) => !show)}
+          editorActions={editorActions}
         />
         <AdjustmentsPanel id={panelId} open={panelOpen} />
         <Button

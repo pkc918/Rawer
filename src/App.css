@@ -3,6 +3,10 @@
 
 @custom-variant dark (&:is(.dark *));
 
+@utility toolbar-divider {
+  @apply h-3 w-0.5 shrink-0 bg-foreground/30;
+}
+
 @utility island {
   @apply rounded-2xl bg-background/65 shadow-[0_8px_24px_rgb(0_0_0/0.1)] ring-1 ring-white/50 ring-inset backdrop-blur-2xl;
 

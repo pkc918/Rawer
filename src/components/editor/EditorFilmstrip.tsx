@@ -7,6 +7,7 @@ import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import type { ProjectPhoto } from "@/features/projects/types";
 import { cn } from "@/lib/utils";
 import { defaultAdjustments, previewFilter } from "@/features/editor/editor-state";
+import { EditorToolbar, type EditorToolbarProps } from "@/components/editor/EditorToolbar";
 
 const zoomFormatter = new Intl.NumberFormat("zh-CN", {
   style: "percent",
@@ -21,6 +22,7 @@ export function EditorFilmstrip({
   zoom,
   original,
   onToggleOriginal,
+  editorActions,
   className,
 }: {
   photos: ProjectPhoto[];
@@ -30,6 +32,7 @@ export function EditorFilmstrip({
   zoom: number;
   original: boolean;
   onToggleOriginal: () => void;
+  editorActions?: EditorToolbarProps;
   className?: string;
 }) {
   const [filmstripOpen, setFilmstripOpen] = useState(true);
@@ -120,27 +123,30 @@ export function EditorFilmstrip({
           <output
             aria-label="当前图片缩放比例"
             aria-live="off"
-            className="text-xs tabular-nums text-muted-foreground"
+            className="shrink-0 text-xs tabular-nums text-muted-foreground"
           >
             {zoomFormatter.format(zoom)}
           </output>
-          <div className="flex items-center gap-2">
-            <IconTooltip label={original ? "查看调整效果" : "查看原图"}>
-              <Button
-                type="button"
-                variant="toolbar"
-                size="icon"
-                aria-label="原图对比"
-                aria-pressed={original}
-                data-state={original ? "open" : "closed"}
-                disabled={!activePhoto?.previewUrl}
-                onClick={onToggleOriginal}
-                className="size-9"
-              >
-                <BeforeAfterIcon aria-hidden="true" className="size-4.5" strokeWidth={2} />
-              </Button>
-            </IconTooltip>
-            <span aria-hidden="true" className="mx-1 h-4.5 w-px bg-foreground/15" />
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="flex h-10 min-w-0 items-center gap-2 overflow-x-auto overflow-y-hidden overscroll-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {editorActions && <EditorToolbar {...editorActions} />}
+              <IconTooltip label={original ? "查看调整效果" : "查看原图"}>
+                <Button
+                  type="button"
+                  variant="toolbar"
+                  size="icon"
+                  aria-label="原图对比"
+                  aria-pressed={original}
+                  data-state={original ? "open" : "closed"}
+                  disabled={!activePhoto?.previewUrl}
+                  onClick={onToggleOriginal}
+                  className="size-9"
+                >
+                  <BeforeAfterIcon aria-hidden="true" className="size-4.5" strokeWidth={2} />
+                </Button>
+              </IconTooltip>
+            </div>
+            <span aria-hidden="true" className="toolbar-divider mx-1" />
             <Button
               type="button"
               variant="toolbar"

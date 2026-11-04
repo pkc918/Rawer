@@ -84,7 +84,7 @@ export function AdjustmentsPanel({ id, open }: { id: string; open: boolean }) {
           </div>
           <span
             aria-hidden="true"
-            className="absolute top-1/2 right-14.5 h-4.5 w-px -translate-y-1/2 bg-foreground/15"
+            className="toolbar-divider absolute top-1/2 right-14.5 -translate-y-1/2"
           />
         </div>
         {tools.map(({ value }) => (

@@ -1,4 +1,5 @@
 import { useRef, type MouseEvent } from "react";
+import { FolderClosed } from "lucide-react";
 import { GithubIcon } from "@/components/icons/GithubIcon";
 import { Button } from "@/components/ui/button";
 import { IconTooltip } from "@/components/ui/icon-tooltip";
@@ -6,7 +7,13 @@ import { toggleWindowZoom } from "@/lib/native-window";
 import { HistoryNavigation, type HistoryNavigationProps } from "./HistoryNavigation";
 import { ThemeToggle } from "./ThemeToggle";
 
-export function Topbar({ navigation }: { navigation?: HistoryNavigationProps }) {
+export function Topbar({
+  navigation,
+  projectName,
+}: {
+  navigation?: HistoryNavigationProps;
+  projectName?: string;
+}) {
   const zoomPointer = useRef<{ x: number; y: number } | null>(null);
 
   function onMouseDown(event: MouseEvent<HTMLElement>) {
@@ -39,9 +46,22 @@ export function Topbar({ navigation }: { navigation?: HistoryNavigationProps }) 
       data-tauri-drag-region
       onMouseDown={onMouseDown}
       onMouseUp={onMouseUp}
-      className="flex h-11 shrink-0 items-center justify-between pr-2 pl-24 select-none"
+      className="relative flex h-11 shrink-0 items-center justify-between pr-2 pl-24 select-none"
     >
-      <HistoryNavigation {...navigation} />
+      <div className="pointer-events-none flex min-w-0 flex-1 items-center gap-4 pr-4">
+        <div className="pointer-events-auto shrink-0">
+          <HistoryNavigation {...navigation} />
+        </div>
+        {projectName && (
+          <div
+            aria-label="当前编辑项目"
+            className="pointer-events-none flex min-w-0 items-center gap-2 overflow-hidden"
+          >
+            <FolderClosed aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.8} />
+            <span className="truncate text-sm font-medium">{projectName}</span>
+          </div>
+        )}
+      </div>
       <div className="flex shrink-0 items-center gap-1">
         <ThemeToggle />
         <IconTooltip label="GitHub" side="bottom">

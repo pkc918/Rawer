@@ -1,0 +1,33 @@
+import type { ProjectPhoto } from "@/features/projects/types";
+import { defaultAdjustments, previewFilter } from "./editor-state";
+
+export async function exportPhoto(photo: ProjectPhoto): Promise<void> {
+  if (!photo.previewUrl) throw new Error("这张照片暂不支持导出");
+  const image = new Image();
+  image.src = photo.previewUrl;
+  await image.decode();
+
+  const canvas = document.createElement("canvas");
+  canvas.width = image.naturalWidth;
+  canvas.height = image.naturalHeight;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("无法生成导出图片");
+  context.filter = previewFilter(photo.adjustments ?? defaultAdjustments);
+  context.drawImage(image, 0, 0);
+  const blob = await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob(
+      (result) => (result ? resolve(result) : reject(new Error("无法生成导出图片"))),
+      "image/png",
+    );
+  });
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `${photo.name.replace(/\.[^.]+$/, "") || "photo"}-edited.png`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  // Allow the browser/WebView to consume the download before releasing the blob.
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}

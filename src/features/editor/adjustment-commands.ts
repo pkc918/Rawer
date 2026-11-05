@@ -1,6 +1,13 @@
 import type { PhotoAdjustments } from "@/features/projects/types";
 import { engineAdjustments } from "./adjustments";
 import { resolveCurves, validateCurves, type CurveChanges } from "./curves";
+import {
+  mixerAxes,
+  mixerColors,
+  resolveMixer,
+  validateMixer,
+  type MixerChanges,
+} from "./color-mixer";
 
 export const lightKeys = [
   "exposure",
@@ -33,7 +40,8 @@ export type AdjustmentCommand =
   | { module: "light"; changes: LightChanges }
   | { module: "color"; changes: ColorChanges }
   | { module: "effects"; changes: EffectsChanges }
-  | { module: "curves"; changes: CurveChanges };
+  | { module: "curves"; changes: CurveChanges }
+  | { module: "mixer"; changes: MixerChanges };
 
 function changeModule(
   current: PhotoAdjustments | undefined,
@@ -100,6 +108,35 @@ export function changeCurveAdjustments(
   });
 }
 
+export function changeMixerAdjustments(
+  current: PhotoAdjustments | undefined,
+  changes: MixerChanges,
+) {
+  if (!changes || typeof changes !== "object" || Array.isArray(changes))
+    throw new Error("无效的混色器修改");
+  const mixer = resolveMixer(current?.mixer);
+  for (const key of Object.keys(changes)) {
+    if (key === "enabled") {
+      if (typeof changes.enabled !== "boolean") throw new Error("混色器启用状态必须是布尔值");
+      mixer.enabled = changes.enabled;
+      continue;
+    }
+    const color = mixerColors.find((c) => c.key === key);
+    if (!color) throw new Error(`不支持的混色器色域 ${key}`);
+    const patch = changes[color.key];
+    if (
+      !patch ||
+      typeof patch !== "object" ||
+      Array.isArray(patch) ||
+      Object.keys(patch).some((axis) => !mixerAxes.includes(axis as (typeof mixerAxes)[number]))
+    )
+      throw new Error("无效的混色器色域修改");
+    mixer[color.key] = { ...mixer[color.key], ...patch };
+  }
+  validateMixer(mixer);
+  return engineAdjustments({ exposure: 0, contrast: 0, saturation: 0, ...current, mixer });
+}
+
 /** Transport-neutral dispatcher. Persistence/history stay in the application layer. */
 export function applyAdjustmentCommand(
   current: PhotoAdjustments | undefined,
@@ -114,6 +151,8 @@ export function applyAdjustmentCommand(
       return changeEffectsAdjustments(current, command.changes);
     case "curves":
       return changeCurveAdjustments(current, command.changes);
+    case "mixer":
+      return changeMixerAdjustments(current, command.changes);
     default:
       throw new Error("不支持的调参组件");
   }

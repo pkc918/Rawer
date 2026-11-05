@@ -1,4 +1,4 @@
-import { useId, useState, type CSSProperties } from "react";
+import { useId, useRef, useState, type CSSProperties } from "react";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
@@ -17,6 +17,10 @@ export function AdjustmentSlider({
   disabled = false,
   unit,
   kelvinScale = false,
+  onCommit,
+  onCancel,
+  onReset,
+  centered = false,
 }: {
   label: string;
   ariaLabel?: string;
@@ -30,15 +34,20 @@ export function AdjustmentSlider({
   disabled?: boolean;
   unit?: string;
   kelvinScale?: boolean;
+  onCommit?: (value: number) => void;
+  onCancel?: () => void;
+  onReset?: () => void;
+  centered?: boolean;
 }) {
   const inputId = useId();
   const [draft, setDraft] = useState<string | null>(null);
+  const cancelled = useRef(false);
   const unavailable = disabled || value === undefined;
   const commitInput = () => {
     const parsed = draft?.trim() ? Number(draft) : NaN;
     if (Number.isFinite(parsed)) {
       const clamped = Math.max(min, Math.min(max, parsed));
-      onChange(Number((Math.round(clamped / step) * step).toFixed(decimals)));
+      (onCommit ?? onChange)(Number((Math.round(clamped / step) * step).toFixed(decimals)));
     }
     setDraft(null);
   };
@@ -46,7 +55,12 @@ export function AdjustmentSlider({
   return (
     <div className={unavailable ? "space-y-1 opacity-40" : "space-y-1"}>
       <div className="flex items-center justify-between gap-3">
-        <label htmlFor={inputId} className="text-[11px] text-foreground/85">
+        <label
+          htmlFor={inputId}
+          onDoubleClick={() => !unavailable && onReset?.()}
+          title={onReset ? "双击归零" : undefined}
+          className="text-[11px] text-foreground/85"
+        >
           {label}
         </label>
         <div className="relative">
@@ -60,7 +74,11 @@ export function AdjustmentSlider({
             onBlur={commitInput}
             onKeyDown={(event) => {
               if (event.key === "Enter") event.currentTarget.blur();
-              if (event.key === "Escape") setDraft(null);
+              if (event.key === "Escape") {
+                event.preventDefault();
+                event.stopPropagation();
+                setDraft(null);
+              }
             }}
             className={cn(
               "h-6 w-13 rounded-md border-0 bg-foreground/[0.04] px-1.5 py-0 text-right text-[11px] shadow-none tabular-nums hover:bg-foreground/[0.07] focus-visible:bg-background/80 md:text-[11px] dark:bg-white/[0.06]",
@@ -77,36 +95,69 @@ export function AdjustmentSlider({
           )}
         </div>
       </div>
-      <Slider
-        aria-label={ariaLabel}
-        disabled={unavailable}
-        min={kelvinScale ? 0 : min}
-        max={kelvinScale ? 1000 : max}
-        step={kelvinScale ? 1 : step}
-        value={[kelvinScale ? kelvinToSlider(value ?? min) : (value ?? min)]}
-        aria-valuetext={
-          value === undefined ? "暂无数值" : `${value.toFixed(decimals)}${unit ? ` ${unit}` : ""}`
-        }
-        onValueChange={([next]) => {
-          onChange(kelvinScale ? sliderToKelvin(next) : next);
-          setDraft(null);
-        }}
-        onKeyDown={(event) => {
-          if (!kelvinScale || value === undefined || unavailable) return;
-          const direction = ["ArrowRight", "ArrowUp"].includes(event.key)
-            ? 1
-            : ["ArrowLeft", "ArrowDown"].includes(event.key)
-              ? -1
-              : 0;
-          if (!direction) return;
-          event.preventDefault();
-          onChange(
-            Math.max(min, Math.min(max, value + direction * step * (event.shiftKey ? 10 : 1))),
-          );
-        }}
-        style={{ "--adjustment-track": gradient } as CSSProperties}
-        className="h-4 [&_[data-slot=slider-range]]:bg-transparent [&_[data-slot=slider-thumb]]:size-3 [&_[data-slot=slider-thumb]]:rounded-[3px] [&_[data-slot=slider-thumb]]:border-foreground/30 [&_[data-slot=slider-thumb]]:bg-zinc-50 [&_[data-slot=slider-track]]:h-1 [&_[data-slot=slider-track]]:rounded-none [&_[data-slot=slider-track]]:[background:var(--adjustment-track)]"
-      />
+      <div className="relative">
+        {centered && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-1/2 z-10 h-2 w-px -translate-y-1/2 bg-foreground/35"
+          />
+        )}
+        <Slider
+          aria-label={ariaLabel}
+          disabled={unavailable}
+          min={kelvinScale ? 0 : min}
+          max={kelvinScale ? 1000 : max}
+          step={kelvinScale ? 1 : step}
+          value={[kelvinScale ? kelvinToSlider(value ?? min) : (value ?? min)]}
+          aria-valuetext={
+            value === undefined ? "暂无数值" : `${value.toFixed(decimals)}${unit ? ` ${unit}` : ""}`
+          }
+          onValueChange={([next]) => {
+            if (cancelled.current) return;
+            onChange(kelvinScale ? sliderToKelvin(next) : next);
+            setDraft(null);
+          }}
+          onValueCommit={
+            onCommit
+              ? ([next]) => {
+                  if (!cancelled.current) onCommit(kelvinScale ? sliderToKelvin(next) : next);
+                }
+              : undefined
+          }
+          onPointerDownCapture={() => {
+            cancelled.current = false;
+          }}
+          onPointerCancel={() => {
+            if (onCancel) {
+              cancelled.current = true;
+              onCancel();
+            }
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && onCancel) {
+              event.preventDefault();
+              event.stopPropagation();
+              cancelled.current = true;
+              onCancel();
+              return;
+            }
+            cancelled.current = false;
+            if (!kelvinScale || value === undefined || unavailable) return;
+            const direction = ["ArrowRight", "ArrowUp"].includes(event.key)
+              ? 1
+              : ["ArrowLeft", "ArrowDown"].includes(event.key)
+                ? -1
+                : 0;
+            if (!direction) return;
+            event.preventDefault();
+            onChange(
+              Math.max(min, Math.min(max, value + direction * step * (event.shiftKey ? 10 : 1))),
+            );
+          }}
+          style={{ "--adjustment-track": gradient } as CSSProperties}
+          className="h-4 [&_[data-slot=slider-range]]:bg-transparent [&_[data-slot=slider-thumb]]:size-3 [&_[data-slot=slider-thumb]]:rounded-[3px] [&_[data-slot=slider-thumb]]:border-foreground/30 [&_[data-slot=slider-thumb]]:bg-zinc-50 [&_[data-slot=slider-track]]:h-1 [&_[data-slot=slider-track]]:rounded-none [&_[data-slot=slider-track]]:[background:var(--adjustment-track)]"
+        />
+      </div>
     </div>
   );
 }

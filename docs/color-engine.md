@@ -287,7 +287,7 @@ Y >  0.75: targetY = 0.75 + 0.25*(1-exp(-(Y-0.75)/0.25))
 - 已有 ColorMatrix 倒色温插值；尚无完整 ForwardMatrix／CameraCalibration／AnalogBalance、DCP 创作配置、
   基线曝光补偿和镜头／Opcode 校正流程，不承诺完整 DNG 颜色规范兼容。
 - 没有 Camera Raw 的同参数像素兼容性，不保证与 Canon Picture Style 或相机内嵌 JPEG 一致。
-- HSL、色彩分级、降噪、锐化和镜头校正等尚未接入显影计算；RAW 侧栏保留全部面板组件，未接通的控件仍作为界面交互。
+- 色彩分级、降噪、锐化和镜头校正等尚未接入显影计算；RAW 侧栏保留全部面板组件，未接通的控件仍作为界面交互。
 - 不支持 100% 原尺寸分块预览；当前画布的 100% 是预览像素比例。
 - 全尺寸 RAW 导出的 EXIF 不会随 PNG 一起保留。
 - 解码错误、颜色矩阵问题或未知引擎版本会返回明确错误，保留原始照片。
@@ -351,3 +351,36 @@ cargo run --manifest-path src-tauri/Cargo.toml -p rawer-engine --example gpu_ref
 线性像素传输次数保持 1。首次 prepare 在 React StrictMode 下可能执行两次，原生缓存避免重复解码。
 本机 WebKit 验证的 23 组参数最大通道误差为 0；R6 1600px 预览的已测交互呈现耗时约 22～26ms，
 该测量用于记录本次环境结果，不是对所有设备的帧率承诺。
+
+## 八色混色器
+
+对照 Lightroom Classic 的基础 Color Mixer（颜色视图、HSL 视图、Targeted Adjustment），
+混色器使用 `PhotoAdjustments.mixer` 保存八个色段的色相／饱和度／明亮度，取值均为 -100 到 100。
+缺省为启用且所有色段归零，旧照片保持原样。`enabled=false` 暂停效果并保留数值，可撤销。
+UI、照片保存、历史、RAW IPC、普通图片预览和 PNG 导出使用同一参数结构。
+
+```ts
+applyAdjustmentCommand(current, {
+  module: "mixer",
+  changes: { orange: { saturation: -20, luminance: 10 }, blue: { hue: -15 } },
+});
+```
+
+处理顺序为基础明暗／白平衡／全局饱和度 → sRGB 显示变换（RAW）→ 混色器 → 曲线 → 效果。
+八色色相中心为 0、30、60、120、180、240、270、300 度；相邻中心之间使用 smoothstep 权重，
+洋红与红色跨 360 度连续。所有调整从同一个输入色相计算，不会因前一个色段移动色相而重复选色。
+这是 Rawer 自己的 SDR sRGB HSL 算法，并不保证与 Adobe 或 Capture One 的同参数像素相同：
+色相最大偏移 ±30°；饱和度乘以 `1 + amount/100` 并限制到 [0,1]；明亮度采用
+`L + amount/100 * 0.5 * 4*L*(1-L) * min(1,4*S)`，接近中性时衰减，保留黑白端点与中性灰。
+GPU GLSL、Rust 浮点导出和 TypeScript 普通图片处理采用对应公式。
+
+交互包括：八色选择、H／S／L 八色总览、双击参数名称归零、当前颜色／全部重置、修改标记、
+模块独立启停对比，以及编辑器会话内只复制／粘贴混色器设置。滑杆与画面拖动先临时预览，
+释放后只提交一次历史；Esc 可取消临时预览或退出画面工具。
+画面目标调整以混色器之前、曲线和效果之前的像素取色，避免调过的颜色跳到另一个色段；
+使用邻近色段权重联动调整，上拖增加、下拖减少，Shift 将拖动灵敏度降为 1/10。
+仅在启用画面目标调整时创建取色预览，退出时释放 GPU 资源。
+
+本轮范围是基础 Mixer；Lightroom Point Color 的自定义色样、可编辑 HSL 选区、选区可视化，
+以及局部蒙版内的颜色调整尚未实现。
+参考：[Adobe Color Mixer 官方说明](https://helpx.adobe.com/lightroom-classic/desktop/process-and-develop-photos/color-mixer.html)。

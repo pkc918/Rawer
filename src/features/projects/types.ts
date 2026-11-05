@@ -1,4 +1,5 @@
 import type { CurveSettings } from "@/features/editor/curves";
+import type { MixerSettings } from "@/features/editor/color-mixer";
 
 export type PhotoAdjustments = {
   engineVersion?: number;
@@ -21,6 +22,7 @@ export type PhotoAdjustments = {
   grainSize?: number;
   grainRoughness?: number;
   curves?: CurveSettings;
+  mixer?: MixerSettings;
 };
 
 export type ProjectPhoto = {

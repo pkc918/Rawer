@@ -2,6 +2,7 @@ import type { PhotoAdjustments } from "@/features/projects/types";
 import { engineAdjustments } from "./adjustments";
 import { rawWhiteBalanceMatrix, type RawWhiteBalanceCalibration } from "./white-balance";
 import { buildCurveLut, hasCurves, curveLutSize } from "./curves";
+import { hasActiveMixer, mixerColors, mixerAxes, resolveMixer } from "./color-mixer";
 
 export type RawPreviewPixels = { width: number; height: number; pixels: Float32Array };
 export type RawPreviewFrame = { canvas: HTMLCanvasElement; revision: number };
@@ -101,6 +102,8 @@ export class RawPreviewRenderer {
         "curveEnabled",
         "curvesInInput",
         "refineSaturation",
+        "mixerEnabled",
+        "mixerBands[0]",
       ]) {
         const location = gl.getUniformLocation(program, name);
         if (location === null) throw new Error(`调色着色器缺少参数：${name}`);
@@ -213,6 +216,12 @@ export class RawPreviewRenderer {
     gl.uniform1f(this.uniforms.get("contrast")!, 2 ** (p.contrast / 100));
     gl.uniform4f(this.uniforms.get("tones")!, p.highlights, p.shadows, p.whites, p.blacks);
     gl.uniform2f(this.uniforms.get("saturation")!, p.saturation, p.vibrance);
+    const mixer = resolveMixer(p.mixer);
+    gl.uniform1i(this.uniforms.get("mixerEnabled")!, hasActiveMixer(p.mixer) ? 1 : 0);
+    gl.uniform3fv(
+      this.uniforms.get("mixerBands[0]")!,
+      mixerColors.flatMap(({ key }) => mixerAxes.map((axis) => mixer[key][axis])),
+    );
     const curveKey = JSON.stringify(p.curves) ?? "";
     if (curveKey !== this.curveKey) {
       gl.activeTexture(gl.TEXTURE1);

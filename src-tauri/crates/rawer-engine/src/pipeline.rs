@@ -118,6 +118,11 @@ pub fn write_png(
             process_with(pixel, p, gain, contrast, white_balance),
             output_matrix,
         );
+        let c = p
+            .mixer
+            .as_ref()
+            .filter(|m| m.active())
+            .map_or(c, |m| m.apply(c));
         curves.as_ref().map_or(c, |lut| lut.apply(c))
     };
     let effects = crate::effects::Effects {
@@ -292,6 +297,14 @@ mod tests {
         let p = Adjustments {
             exposure: 0.4,
             temperature: 20.0,
+            mixer: Some(crate::MixerSettings {
+                blue: crate::ColorMix {
+                    hue: -40.0,
+                    saturation: 35.0,
+                    luminance: -20.0,
+                },
+                ..Default::default()
+            }),
             ..Default::default()
         };
         let mut outputs = Vec::new();

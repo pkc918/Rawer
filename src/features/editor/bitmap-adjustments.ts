@@ -3,6 +3,7 @@ import { defaultAdjustments, previewFilter } from "./editor-state";
 import { applyBitmapEffects, hasEffects } from "./bitmap-effects";
 import { drawBitmapEffects } from "./bitmap-effects-renderer";
 import { applyBitmapCurves, hasCurves } from "./curves";
+import { applyBitmapMixer, hasActiveMixer } from "./color-mixer";
 
 const tableSize = 1024;
 const decodeSrgb = Float32Array.from({ length: 256 }, (_, i) => {
@@ -108,15 +109,17 @@ export function drawBitmapAdjustments(
     !values.vibrance &&
     !values.saturation &&
     !hasEffects(values) &&
-    !hasCurves(values.curves)
+    !hasCurves(values.curves) &&
+    !hasActiveMixer(values.mixer)
   )
     return;
   const pixels = context.getImageData(0, 0, width, height);
   applyBitmapTones(pixels.data, values);
   applyBitmapColors(pixels.data, values);
   context.putImageData(pixels, 0, 0);
-  if (!hasEffects(values) && !hasCurves(values.curves)) return;
+  if (!hasEffects(values) && !hasCurves(values.curves) && !hasActiveMixer(values.mixer)) return;
   if (options.gpuEffects && drawBitmapEffects(context, pixels.data, values)) return;
+  applyBitmapMixer(pixels.data, values.mixer);
   applyBitmapCurves(pixels.data, values.curves);
   applyBitmapEffects(pixels.data, width, height, values);
   context.putImageData(pixels, 0, 0);

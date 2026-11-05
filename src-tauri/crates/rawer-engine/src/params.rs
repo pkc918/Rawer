@@ -29,6 +29,8 @@ pub struct Adjustments {
     pub grain_roughness: f32,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub curves: Option<crate::CurveSettings>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mixer: Option<crate::MixerSettings>,
 }
 
 impl Default for Adjustments {
@@ -54,12 +56,16 @@ impl Default for Adjustments {
             grain_size: 25.0,
             grain_roughness: 50.0,
             curves: None,
+            mixer: None,
         }
     }
 }
 
 impl Adjustments {
     pub fn validate(&self) -> crate::Result<()> {
+        if let Some(mixer) = &self.mixer {
+            mixer.validate()?;
+        }
         if let Some(curves) = &self.curves {
             curves.validate()?;
         }

@@ -6,11 +6,13 @@ export function IconTooltip({
   label,
   side = "top",
   className,
+  contentClassName,
   children,
 }: {
   label: string;
   side?: ComponentProps<typeof TooltipContent>["side"];
   className?: string;
+  contentClassName?: string;
   children: ReactElement;
 }) {
   return (
@@ -20,7 +22,7 @@ export function IconTooltip({
           {children}
         </span>
       </TooltipTrigger>
-      <TooltipContent side={side} sideOffset={8}>
+      <TooltipContent side={side} sideOffset={8} className={contentClassName}>
         {label}
       </TooltipContent>
     </Tooltip>

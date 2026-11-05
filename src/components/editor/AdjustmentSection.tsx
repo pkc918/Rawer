@@ -8,11 +8,13 @@ export function AdjustmentSection({
   children,
   defaultOpen = false,
   onOpenChange,
+  modified = false,
 }: {
   title: string;
   children: ReactNode;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
+  modified?: boolean;
 }) {
   const titleId = useId();
 
@@ -30,7 +32,12 @@ export function AdjustmentSection({
               id={titleId}
               className="group h-10 w-full justify-between gap-2 rounded-xl px-3 text-xs font-semibold hover:bg-foreground/[0.035] focus-visible:ring-inset"
             >
-              <span>{title}</span>
+              <span className="flex items-center gap-2">
+                <span>{title}</span>
+                {modified && (
+                  <span aria-label="已修改" className="size-1.5 rounded-full bg-primary" />
+                )}
+              </span>
               <ChevronDown
                 aria-hidden="true"
                 className="size-3.5 text-muted-foreground transition-transform duration-200 ease-out group-data-[state=closed]:-rotate-90 motion-reduce:transition-none"

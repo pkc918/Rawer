@@ -194,6 +194,30 @@ fn main() -> Result<(), String> {
             ..Default::default()
         });
     }
+    for band in [
+        "red", "orange", "yellow", "green", "aqua", "blue", "purple", "magenta",
+    ] {
+        for axis in ["hue", "saturation", "luminance"] {
+            for amount in [-100, 100] {
+                let mut mixer = json!({});
+                mixer[band] = json!({axis: amount});
+                settings.push(Adjustments {
+                    mixer: Some(serde_json::from_value(mixer).unwrap()),
+                    ..Default::default()
+                });
+            }
+        }
+    }
+    for enabled in [true, false] {
+        settings.push(Adjustments {
+            mixer: Some(serde_json::from_value(json!({"enabled": enabled, "red":{"hue":85,"saturation":-60,"luminance":30}, "blue":{"hue":-75,"saturation":50,"luminance":-35}})).unwrap()),
+            curves: Some(serde_json::from_value(json!({"rgb":[{"x":0,"y":12},{"x":128,"y":150},{"x":255,"y":245}]})).unwrap()),
+            texture: 35.0,
+            clarity: -25.0,
+            grain: 30.0,
+            ..Default::default()
+        });
+    }
     let cases: Vec<_> = settings
         .into_iter()
         .map(|settings| {

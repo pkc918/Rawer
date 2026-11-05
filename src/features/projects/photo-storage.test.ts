@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { loadProjects, saveProjects, workspaceSnapshot } from "./photo-storage";
 import { demoDefinitions, demoProjects } from "./demo-projects";
 import type { Project } from "./types";
+import { changeMixerAdjustments } from "@/features/editor/adjustment-commands";
 
 const native = vi.hoisted(() => ({ invoke: vi.fn(), isTauri: vi.fn(() => true) }));
 vi.mock("@tauri-apps/api/core", () => ({
@@ -31,6 +32,37 @@ function rawAsset(id: string, name: string) {
 }
 
 describe("persisted photo library", () => {
+  it("saves and reopens mixer edits per photo including disabled values", async () => {
+    let catalog: ReturnType<typeof workspaceSnapshot> = [];
+    native.invoke.mockImplementation(async (command, args) => {
+      if (command === "save_workspace") {
+        catalog = JSON.parse(JSON.stringify(args.projects));
+        return;
+      }
+      if (command === "load_workspace") return catalog;
+      if (command === "load_photo") return rawAsset(args.id, `${args.id}.CR3`);
+      throw new Error(`Unexpected command: ${command}`);
+    });
+    const adjustments = changeMixerAdjustments(undefined, {
+      enabled: false,
+      orange: { hue: 25, saturation: -45, luminance: 12 },
+    });
+    await saveProjects([
+      {
+        id: "mixer-library",
+        name: "Mixer",
+        createdAt: "now",
+        updatedAt: "now",
+        photos: [
+          { id: "edited", assetId: "edited", name: "edited.CR3", adjustments },
+          { id: "untouched", assetId: "untouched", name: "untouched.CR3" },
+        ],
+      },
+    ]);
+    const reopened = await loadProjects();
+    expect(reopened?.[0].photos[0].adjustments).toEqual(adjustments);
+    expect(reopened?.[0].photos[1].adjustments).toBeUndefined();
+  });
   it("imports all four bundled RAW originals on first use and reuses saved assets on reopen", async () => {
     let catalog: ReturnType<typeof workspaceSnapshot> | null = null;
     const assets = new Map<string, ReturnType<typeof rawAsset>>();

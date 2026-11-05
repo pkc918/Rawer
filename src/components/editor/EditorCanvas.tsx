@@ -56,6 +56,7 @@ export function EditorCanvas({
   const [dragging, setDragging] = useState(false);
   const viewport = useRef<HTMLDivElement>(null);
   const imageSurface = useRef<HTMLDivElement>(null);
+  const lastSample = useRef<PhotoSample | undefined>(undefined);
   const sampleCallback = useRef(onSample);
   sampleCallback.current = onSample;
   const currentView = useRef(view);
@@ -63,7 +64,9 @@ export function EditorCanvas({
   const fitted = useRef(true);
   const pointers = useRef(new Map<number, Point>());
   const gesture = useRef<{ view: CanvasView; anchor: Point } | null>(null);
-  const targetDrag = useRef<{ pointerId: number; startY: number } | undefined>(undefined);
+  const targetDrag = useRef<{ pointerId: number; lastY: number; delta: number } | undefined>(
+    undefined,
+  );
 
   function photoPoint(clientX: number, clientY: number): PhotoSample | undefined {
     const bounds = imageSurface.current?.getBoundingClientRect();
@@ -81,6 +84,7 @@ export function EditorCanvas({
 
   const updateView = useCallback((next: CanvasView) => {
     sampleCallback.current?.();
+    lastSample.current = undefined;
     currentView.current = next;
     setView(next);
   }, []);
@@ -201,8 +205,9 @@ export function EditorCanvas({
     event.currentTarget.focus({ preventScroll: true });
     if (targetAdjustment && event.button !== 1) {
       const point = photoPoint(event.clientX, event.clientY);
+      lastSample.current = point;
       if (!point || targetDrag.current || !targetAdjustment.onStart(point)) return;
-      targetDrag.current = { pointerId: event.pointerId, startY: event.clientY };
+      targetDrag.current = { pointerId: event.pointerId, lastY: event.clientY, delta: 0 };
       event.currentTarget.setPointerCapture(event.pointerId);
       return;
     }
@@ -214,7 +219,10 @@ export function EditorCanvas({
 
   function pointerMove(event: PointerEvent<HTMLDivElement>) {
     if (targetDrag.current?.pointerId === event.pointerId) {
-      targetAdjustment?.onDrag(event.clientY - targetDrag.current.startY);
+      const drag = targetDrag.current;
+      drag.delta += (event.clientY - drag.lastY) * (event.shiftKey ? 0.1 : 1);
+      drag.lastY = event.clientY;
+      targetAdjustment?.onDrag(drag.delta);
       return;
     }
     const previous = pointers.current.get(event.pointerId);
@@ -223,7 +231,8 @@ export function EditorCanvas({
       if (event.pointerType === "touch" || !bounds?.width || !bounds.height) return;
       const x = (event.clientX - bounds.left) / bounds.width;
       const y = (event.clientY - bounds.top) / bounds.height;
-      onSample?.(x >= 0 && x < 1 && y >= 0 && y < 1 ? { x, y } : undefined);
+      lastSample.current = x >= 0 && x < 1 && y >= 0 && y < 1 ? { x, y } : undefined;
+      onSample?.(lastSample.current);
       return;
     }
     const before = [...pointers.current.values()];
@@ -272,7 +281,10 @@ export function EditorCanvas({
       tabIndex={0}
       onPointerDown={pointerDown}
       onPointerMove={pointerMove}
-      onPointerLeave={() => onSample?.()}
+      onPointerLeave={() => {
+        lastSample.current = undefined;
+        onSample?.();
+      }}
       onPointerUp={pointerEnd}
       onPointerCancel={pointerEnd}
       onLostPointerCapture={pointerEnd}
@@ -281,6 +293,18 @@ export function EditorCanvas({
       }}
       onKeyDown={(event) => {
         if (!hasPreview) return;
+        if (targetAdjustment && ["ArrowUp", "ArrowDown"].includes(event.key)) {
+          event.preventDefault();
+          if (
+            !targetDrag.current &&
+            lastSample.current &&
+            targetAdjustment.onStart(lastSample.current)
+          ) {
+            targetAdjustment.onDrag((event.key === "ArrowUp" ? -2 : 2) * (event.shiftKey ? 10 : 1));
+            targetAdjustment.onEnd(false);
+          }
+          return;
+        }
         if (event.key === "0" || event.key === "Home") {
           event.preventDefault();
           fit();

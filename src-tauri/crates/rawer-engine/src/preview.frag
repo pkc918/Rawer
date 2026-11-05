@@ -14,6 +14,8 @@ uniform sampler2D curveTable;
 uniform bool curveEnabled;
 uniform bool curvesInInput;
 uniform float refineSaturation;
+uniform bool mixerEnabled;
+uniform vec3 mixerBands[8]; // hue, saturation, luminance, -100..100
 out vec4 outputColor;
 
 // Same scene-linear Rec.2020/D65 -> sRGB view as pipeline.rs / color.rs.
@@ -82,11 +84,33 @@ vec3 applyCurves(vec3 c) {
     for (int i = 0; i < 3; i++) c[i] = curveValue(mix(preserved[i], curveValue(c[i], 0), refineSaturation), i + 1);
     return c;
 }
+vec3 applyMixer(vec3 c) {
+    if (!mixerEnabled || curvesInInput) return c;
+    float hi = max(c.r, max(c.g, c.b));
+    float lo = min(c.r, min(c.g, c.b));
+    float d = hi - lo;
+    float l = (hi + lo) / 2.0;
+    if (d < 1e-7) return c;
+    float h = hi == c.r ? (c.g - c.b) / d : hi == c.g ? (c.b - c.r) / d + 2.0 : (c.r - c.g) / d + 4.0;
+    h = mod(h * 60.0 + 360.0, 360.0);
+    float s = d / (1.0 - abs(2.0 * l - 1.0));
+    float centers[9] = float[9](0.0, 30.0, 60.0, 120.0, 180.0, 240.0, 270.0, 300.0, 360.0);
+    int index = 0;
+    for (int i = 1; i < 8; i++) if (h >= centers[i]) index = i;
+    float t = smoothstep(centers[index], centers[index + 1], h);
+    vec3 delta = mix(mixerBands[index], mixerBands[(index + 1) % 8], t);
+    h = mod(h + delta.x * 0.3 + 360.0, 360.0);
+    float sat = clamp(s * (1.0 + delta.y / 100.0), 0.0, 1.0);
+    float light = clamp(l + delta.z / 100.0 * 0.5 * (4.0 * l * (1.0 - l)) * min(1.0, s * 4.0), 0.0, 1.0);
+    float chroma = (1.0 - abs(2.0 * light - 1.0)) * sat;
+    vec3 k = mod(vec3(0.0, 8.0, 4.0) + h / 30.0, 12.0);
+    return clamp(vec3(light) - chroma / 2.0 * clamp(min(k - 3.0, 9.0 - k), -1.0, 1.0), 0.0, 1.0);
+}
 vec3 base(ivec2 position) {
     ivec2 size = textureSize(pixels, 0);
     position = clamp(position, ivec2(0), size - 1);
-    if (displayInput) return applyCurves(texelFetch(pixels, ivec2(position.x, size.y - 1 - position.y), 0).rgb);
-    return applyCurves(display(process(texelFetch(pixels, position, 0).rgb)));
+    if (displayInput) return applyCurves(applyMixer(texelFetch(pixels, ivec2(position.x, size.y - 1 - position.y), 0).rgb));
+    return applyCurves(applyMixer(display(process(texelFetch(pixels, position, 0).rgb))));
 }
 float luminance(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 float average(ivec2 position, int radius) {

@@ -10,6 +10,7 @@ import { rawEngine } from "@/features/editor/raw-engine";
 import { drawBitmapAdjustments } from "@/features/editor/bitmap-adjustments";
 import { applyBitmapEffects } from "@/features/editor/bitmap-effects";
 import { applyBitmapCurves, resolveCurves } from "@/features/editor/curves";
+import { applyBitmapMixer, mixerColors, resolveMixer } from "@/features/editor/color-mixer";
 import { drawBitmapEffects, disposeBitmapEffects } from "@/features/editor/bitmap-effects-renderer";
 import { useProjects } from "@/features/projects/use-projects";
 import type referenceFixture from "../src-tauri/crates/rawer-engine/tests/fixtures/gpu-reference.json";
@@ -95,6 +96,10 @@ try {
       rasterContext.fillRect(index * 80, 240, 80, 80);
     },
   );
+  for (let x = 0; x < raster.width; x++) {
+    rasterContext.fillStyle = `hsl(${(x / raster.width) * 360} 65% 50%)`;
+    rasterContext.fillRect(x, 200, 1, 40);
+  }
   const rasterUrl = raster.toDataURL();
   // Independently compare the GPU effects stage against CPU/export equations,
   // including distinct fine/broad radii and nonuniform color/edge samples.
@@ -140,6 +145,20 @@ try {
       grain: 45,
       vignette: -30,
     })),
+    ...mixerColors.flatMap(({ key }) =>
+      [-100, 100].map((amount) => {
+        const mixer = resolveMixer();
+        mixer[key] = { hue: amount, saturation: amount, luminance: amount / 2 };
+        return { mixer };
+      }),
+    ),
+    ...[true, false].map((enabled) => {
+      const mixer = resolveMixer();
+      mixer.enabled = enabled;
+      mixer.red = { hue: 80, saturation: -60, luminance: 30 };
+      mixer.blue = { hue: -70, saturation: 50, luminance: -35 };
+      return { mixer, curves: curveSettings, texture: 35, clarity: -25 };
+    }),
   ];
   for (const patch of previewSettings) {
     const settings = { exposure: 0, contrast: 0, saturation: 0, ...patch };
@@ -147,6 +166,7 @@ try {
     if (drawBitmapEffects(effectsContext, basePixels.data, settings)) metrics.bitmapGpuRenders++;
     else throw new Error("Bitmap GPU effects unexpectedly unavailable");
     const expected = basePixels.data.slice();
+    applyBitmapMixer(expected, settings.mixer);
     applyBitmapCurves(expected, settings.curves);
     applyBitmapEffects(expected, raster.width, raster.height, settings);
     const actual = effectsContext.getImageData(0, 0, raster.width, raster.height).data;

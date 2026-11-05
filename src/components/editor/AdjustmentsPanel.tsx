@@ -36,8 +36,10 @@ import {
   changeColorAdjustments,
   changeEffectsAdjustments,
   changeCurveAdjustments,
+  changeMixerAdjustments,
 } from "@/features/editor/adjustment-commands";
 import type { CurveSettings, CurveTool } from "@/features/editor/curves";
+import type { MixerSettings, MixerAxis, MixerColorSample } from "@/features/editor/color-mixer";
 
 const tools = [
   { value: "adjust", label: "调整", Icon: SlidersHorizontal },
@@ -65,6 +67,13 @@ export function AdjustmentsPanel({
   onCurveTargetChange,
   curveSampleInput,
   curveTargetPoint,
+  onMixerPreview,
+  mixerTarget,
+  onMixerTargetChange,
+  mixerSampledColor,
+  onMixerCopy,
+  onMixerPaste,
+  canPasteMixer,
 }: {
   id: string;
   open: boolean;
@@ -81,6 +90,13 @@ export function AdjustmentsPanel({
   onCurveTargetChange?: (tool?: CurveTool) => void;
   curveSampleInput?: number;
   curveTargetPoint?: { index: number };
+  onMixerPreview?: (settings?: MixerSettings) => void;
+  mixerTarget?: MixerAxis;
+  onMixerTargetChange?: (axis?: MixerAxis) => void;
+  mixerSampledColor?: MixerColorSample;
+  onMixerCopy?: (settings: MixerSettings) => void;
+  onMixerPaste?: () => void;
+  canPasteMixer?: boolean;
 }) {
   const exporting = editorActions?.exporting ?? false;
   const exportLabel = exporting ? "正在导出图片" : "导出图片";
@@ -216,7 +232,22 @@ export function AdjustmentsPanel({
                   sampleInput={curveSampleInput}
                   targetPoint={curveTargetPoint}
                 />
-                <ColorMixerPanel key={`mixer:${photoKey}`} />
+                <ColorMixerPanel
+                  key={`mixer:${photoKey}`}
+                  values={photo.adjustments ?? defaultAdjustments}
+                  onChange={(changes) =>
+                    onAdjustmentsChange(changeMixerAdjustments(photo.adjustments, changes))
+                  }
+                  onPreview={(settings) => onMixerPreview?.(settings)}
+                  disabled={!editingEnabled}
+                  target={mixerTarget}
+                  onTargetChange={onMixerTargetChange}
+                  sampledColor={mixerSampledColor}
+                  canTarget={Boolean(histogram?.analysis)}
+                  onCopy={onMixerCopy}
+                  onPaste={onMixerPaste}
+                  canPaste={canPasteMixer}
+                />
                 <ColorGradingPanel key={`grading:${photoKey}`} />
                 <DetailPanel key={`detail:${photoKey}`} />
                 <OpticsPanel key={`optics:${photoKey}`} />

@@ -23,6 +23,9 @@ import { isPhotoFile, photoAccept, useProjects } from "@/features/projects/use-p
 export function Workspace() {
   const {
     projects,
+    ready,
+    storageError,
+    importProgress,
     createProject,
     importPhotos,
     renameProject,
@@ -108,6 +111,10 @@ export function Workspace() {
   }
 
   function requestImport() {
+    if (importProgress) {
+      setNotice("正在导入照片，请稍候");
+      return;
+    }
     importTarget.current = selectedProject?.id ?? editingProject?.id;
     fileInput.current?.click();
   }
@@ -131,16 +138,20 @@ export function Workspace() {
     if (renameProject(id, name)) setNotice("项目已重命名");
   }
 
-  function receiveFiles(files: File[], target?: string) {
+  async function receiveFiles(files: File[], target?: string) {
     const accepted = files.filter(isPhotoFile).length;
-    const projectId = importPhotos(files, target);
-    if (projectId) navigate(projectId);
     const skipped = files.length - accepted;
-    setNotice(
-      accepted
-        ? `已导入 ${accepted} 张照片${skipped ? `，忽略 ${skipped} 个不支持的文件` : ""}`
-        : "请选择照片文件",
-    );
+    try {
+      const result = await importPhotos(files, target);
+      if (result.projectId) navigate(result.projectId);
+      setNotice(
+        accepted
+          ? `已导入 ${result.imported} 张照片${result.failed ? `，${result.failed} 张导入失败` : ""}${skipped ? `，忽略 ${skipped} 个不支持的文件` : ""}`
+          : "请选择照片文件",
+      );
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "导入失败，请重试");
+    }
   }
 
   function onDragEnter(event: DragEvent<HTMLDivElement>) {
@@ -162,6 +173,17 @@ export function Workspace() {
       setExporting(false);
     }
   }
+
+  if (!ready)
+    return (
+      <AppShell>
+        <ProductLayout>
+          <p role="status" className="m-auto p-8 text-xs text-muted-foreground">
+            正在读取本地照片库…
+          </p>
+        </ProductLayout>
+      </AppShell>
+    );
 
   return (
     <AppShell
@@ -203,7 +225,7 @@ export function Workspace() {
             dragDepth.current = 0;
             setIsDragging(false);
             if (event.dataTransfer.files.length)
-              receiveFiles(
+              void receiveFiles(
                 Array.from(event.dataTransfer.files),
                 selectedProject?.id ?? editingProject?.id,
               );
@@ -302,7 +324,7 @@ export function Workspace() {
         aria-label="选择照片"
         onChange={(event) => {
           const files = Array.from(event.target.files ?? []);
-          if (files.length) receiveFiles(files, importTarget.current);
+          if (files.length) void receiveFiles(files, importTarget.current);
           event.target.value = "";
         }}
       />
@@ -321,12 +343,15 @@ export function Workspace() {
           onConfirm={() => confirmDelete(deleteTarget.id)}
         />
       )}
-      {notice && (
+      {(notice || storageError || importProgress) && (
         <Card
-          role="status"
+          role={storageError ? "alert" : "status"}
           className="fixed right-4 bottom-4 z-40 rounded-xl px-4 py-3 text-xs shadow-sm"
         >
-          {notice}
+          {storageError ||
+            (importProgress
+              ? `正在导入并解析照片 ${importProgress.completed}/${importProgress.total}…`
+              : notice)}
         </Card>
       )}
     </AppShell>

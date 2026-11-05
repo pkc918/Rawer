@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { demoProjects } from "./demo-projects";
 import type { PhotoAdjustments, Project, ProjectPhoto } from "./types";
+import { loadProjects, rawExtensions, saveProjects, storeImportedPhoto } from "./photo-storage";
 import {
   createPhotoEditHistory,
   photoEditHistoryReducer,
@@ -8,20 +9,6 @@ import {
   type PhotoEditHistory,
 } from "@/features/editor/photo-edit-history";
 
-const rawExtensions = [
-  "arw",
-  "cr2",
-  "cr3",
-  "dng",
-  "nef",
-  "nrw",
-  "orf",
-  "pef",
-  "raf",
-  "raw",
-  "rw2",
-  "srw",
-];
 const previewExtensions = [
   "avif",
   "bmp",
@@ -60,6 +47,14 @@ export function useProjects() {
     projects: Project[];
     editHistories: Record<string, PhotoEditHistory>;
   }>({ projects: demoProjects, editHistories: {} });
+  const [ready, setReady] = useState(false);
+  const [storageError, setStorageError] = useState("");
+  const [importProgress, setImportProgress] = useState<{ completed: number; total: number }>();
+  const loaded = useRef(false);
+  const saveQueue = useRef(Promise.resolve());
+  const importing = useRef(false);
+  const projectsRef = useRef(projects);
+  projectsRef.current = projects;
   const previewUrls = useRef(new Set<string>());
 
   function setProjects(update: (current: Project[]) => Project[]) {
@@ -67,9 +62,51 @@ export function useProjects() {
   }
 
   useEffect(() => {
+    let cancelled = false;
     const urls = previewUrls.current;
-    return () => urls.forEach((url) => URL.revokeObjectURL(url));
+    void loadProjects()
+      .then((stored) => {
+        if (cancelled) {
+          stored?.forEach((project) =>
+            project.photos.forEach((photo) => {
+              if (photo.previewUrl?.startsWith("blob:")) URL.revokeObjectURL(photo.previewUrl);
+            }),
+          );
+          return;
+        }
+        stored?.forEach((project) =>
+          project.photos.forEach((photo) => {
+            if (photo.previewUrl?.startsWith("blob:")) urls.add(photo.previewUrl);
+          }),
+        );
+        if (stored) setProjectState({ projects: stored, editHistories: {} });
+        loaded.current = true;
+        setReady(true);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setStorageError("无法读取本地照片库，请重新打开应用后重试");
+          setReady(true);
+        }
+      });
+    return () => {
+      cancelled = true;
+      urls.forEach((url) => URL.revokeObjectURL(url));
+    };
   }, []);
+
+  useEffect(() => {
+    if (!ready || !loaded.current) return;
+    saveQueue.current = saveQueue.current
+      .catch(() => undefined)
+      .then(() => saveProjects(projects))
+      .then(() => {
+        setStorageError("");
+      })
+      .catch(() => {
+        setStorageError("照片库保存失败，请检查可用存储空间后重试");
+      });
+  }, [projects, ready]);
 
   function createProject(name: string, photos: ProjectPhoto[] = []) {
     const now = new Date().toISOString();
@@ -84,27 +121,52 @@ export function useProjects() {
     return project.id;
   }
 
-  function importPhotos(files: File[], projectId?: string) {
-    const photos: ProjectPhoto[] = files.filter(isPhotoFile).map((file) => {
-      const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
-      let previewUrl: string | undefined;
-      if (!rawExtensions.includes(extension)) {
-        previewUrl = URL.createObjectURL(file);
-        previewUrls.current.add(previewUrl);
+  async function importPhotos(files: File[], projectId?: string) {
+    if (!loaded.current) throw new Error("照片库尚未就绪");
+    if (importing.current) throw new Error("正在导入照片，请稍候");
+    const accepted = files.filter(isPhotoFile);
+    const photos: ProjectPhoto[] = [];
+    let failed = 0;
+    importing.current = true;
+    setImportProgress({ completed: 0, total: accepted.length });
+    try {
+      for (const [index, file] of accepted.entries()) {
+        try {
+          const photo = await storeImportedPhoto(file);
+          if (photo.previewUrl?.startsWith("blob:")) previewUrls.current.add(photo.previewUrl);
+          photos.push(photo);
+        } catch {
+          failed += 1;
+        }
+        setImportProgress({ completed: index + 1, total: accepted.length });
       }
-      return { id: createId(), name: file.name, file, previewUrl };
-    });
-    if (photos.length === 0) return undefined;
-    if (!projectId) return createProject(`未命名项目 ${projects.length + 1}`, photos);
-    const updatedAt = new Date().toISOString();
-    setProjects((current) =>
-      current.map((project) =>
-        project.id === projectId
-          ? { ...project, updatedAt, photos: [...project.photos, ...photos] }
-          : project,
-      ),
-    );
-    return projectId;
+      if (!photos.length) return { projectId: undefined, imported: 0, failed };
+      const existing = projectsRef.current.find((project) => project.id === projectId);
+      const targetId = existing?.id ?? createId();
+      const now = new Date().toISOString();
+      setProjects((current) =>
+        existing
+          ? current.map((project) =>
+              project.id === targetId
+                ? { ...project, updatedAt: now, photos: [...project.photos, ...photos] }
+                : project,
+            )
+          : [
+              {
+                id: targetId,
+                name: `未命名项目 ${current.length + 1}`,
+                createdAt: now,
+                updatedAt: now,
+                photos,
+              },
+              ...current,
+            ],
+      );
+      return { projectId: targetId, imported: photos.length, failed };
+    } finally {
+      importing.current = false;
+      setImportProgress(undefined);
+    }
   }
 
   function renameProject(id: string, name: string): boolean {
@@ -189,6 +251,9 @@ export function useProjects() {
 
   return {
     projects,
+    ready,
+    storageError,
+    importProgress,
     createProject,
     importPhotos,
     renameProject,

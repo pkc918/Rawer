@@ -1,9 +1,73 @@
 mod agent;
+mod photo_library;
 mod window;
 
 use agent::AgentProcess;
 use std::sync::Mutex;
 use tauri::Manager;
+
+fn library_root(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+    app.path()
+        .app_data_dir()
+        .map(|path| path.join("photo-library"))
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn import_photo(
+    app: tauri::AppHandle,
+    request: tauri::ipc::Request<'_>,
+) -> Result<photo_library::StoredPhoto, String> {
+    let root = library_root(&app)?;
+    let name = request
+        .headers()
+        .get("x-file-name")
+        .and_then(|v| v.to_str().ok())
+        .ok_or("缺少图片名称")?;
+    let name = percent_encoding::percent_decode_str(name)
+        .decode_utf8()
+        .map_err(|e| e.to_string())?
+        .into_owned();
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err("缺少图片数据".into());
+    };
+    let bytes = bytes.clone();
+    tauri::async_runtime::spawn_blocking(move || photo_library::import_photo(&root, &name, &bytes))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn load_photo(
+    app: tauri::AppHandle,
+    id: String,
+) -> Result<photo_library::StoredPhoto, String> {
+    let root = library_root(&app)?;
+    tauri::async_runtime::spawn_blocking(move || photo_library::load_photo(&root, &id))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn load_workspace(
+    app: tauri::AppHandle,
+) -> Result<Option<Vec<photo_library::CatalogProject>>, String> {
+    let root = library_root(&app)?;
+    tauri::async_runtime::spawn_blocking(move || photo_library::load_workspace(&root))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn save_workspace(
+    app: tauri::AppHandle,
+    projects: Vec<photo_library::CatalogProject>,
+) -> Result<(), String> {
+    let root = library_root(&app)?;
+    tauri::async_runtime::spawn_blocking(move || photo_library::save_workspace(&root, projects))
+        .await
+        .map_err(|e| e.to_string())?
+}
 
 #[tauri::command]
 fn send_to_agent(
@@ -45,6 +109,10 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            import_photo,
+            load_photo,
+            load_workspace,
+            save_workspace,
             send_to_agent,
             window::set_window_theme,
             window::toggle_window_zoom,

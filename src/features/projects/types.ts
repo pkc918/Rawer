@@ -10,6 +10,13 @@ export type ProjectPhoto = {
   previewUrl?: string;
   file?: File;
   adjustments?: PhotoAdjustments;
+  assetId?: string;
+  originalPath?: string;
+  byteLength?: number;
+  metadata?: PhotoMetadata;
+  metadataStatus?: "ready" | "unavailable";
+  previewKind?: "original" | "embedded" | "none";
+  isRaw?: boolean;
 };
 
 export type Project = {
@@ -52,3 +59,4 @@ export function visibleProjects(projects: Project[], query: string, sort: Projec
 export function recentlyModifiedProjects(projects: Project[]): Project[] {
   return visibleProjects(projects, "", "updated").slice(0, 6);
 }
+import type { PhotoMetadata } from "@/features/editor/photo-metadata";

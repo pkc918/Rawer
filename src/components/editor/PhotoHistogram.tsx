@@ -30,7 +30,7 @@ function PhotoInfo({ photo }: { photo: ProjectPhoto }) {
   const [result, setResult] = useState<{ source: typeof source; metadata: PhotoMetadata }>();
 
   useEffect(() => {
-    if (!source) return;
+    if (!source || photo.metadata !== undefined) return;
     let cancelled = false;
     void readPhotoMetadata(source).then((metadata) => {
       if (!cancelled) setResult({ source, metadata });
@@ -38,30 +38,62 @@ function PhotoInfo({ photo }: { photo: ProjectPhoto }) {
     return () => {
       cancelled = true;
     };
-  }, [source]);
+  }, [source, photo.metadata]);
 
-  const metadata = result?.source === source ? (result?.metadata ?? {}) : {};
-  // Temporary sample values make the information row visible while reviewing the layout.
-  const previewMetadata: PhotoMetadata = {
-    iso: metadata.iso ?? 100,
-    focalLength: metadata.focalLength ?? 35,
-    lensRange: metadata.lensRange ?? [24, 105],
-    aperture: metadata.aperture ?? 2.8,
-    exposureTime: metadata.exposureTime ?? 1 / 250,
-  };
+  const metadata =
+    photo.metadata ?? (result?.source === source ? result?.metadata : undefined) ?? {};
+  const camera = [metadata.make, metadata.model].filter(Boolean).join(" ");
+  const details = [
+    { label: "相机", value: camera || "—" },
+    { label: "镜头", value: metadata.lensModel || "—" },
+    {
+      label: "尺寸",
+      value: metadata.width && metadata.height ? `${metadata.width} × ${metadata.height}` : "—",
+    },
+    { label: "拍摄时间", value: metadata.capturedAt || "—" },
+    ...(metadata.bitDepth ? [{ label: "位深", value: `${metadata.bitDepth} bit` }] : []),
+  ];
 
   return (
-    <dl
-      aria-label="拍摄参数"
-      className="mt-2.5 flex items-center justify-between gap-2 text-[11px] leading-5 whitespace-nowrap text-muted-foreground tabular-nums"
-    >
-      {formatPhotoMetadata(previewMetadata).map(({ label, value }) => (
-        <div key={label} className="min-w-0">
-          <dt className="sr-only">{label}</dt>
-          <dd>{value}</dd>
-        </div>
-      ))}
-    </dl>
+    <div className="mt-2.5 space-y-2.5">
+      <dl
+        aria-label="拍摄参数"
+        className="flex items-center justify-between gap-2 text-[11px] leading-5 whitespace-nowrap text-muted-foreground tabular-nums"
+      >
+        {formatPhotoMetadata(metadata).map(({ label, value }) => (
+          <div key={label} className="min-w-0">
+            <dt className="sr-only">{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="border-t border-foreground/[0.06] pt-2.5">
+        <p className="mb-2 text-[10px] font-medium text-muted-foreground">原图信息 · 只读</p>
+        <dl
+          aria-label="照片信息"
+          className="space-y-1.5 text-[10px] leading-4 text-muted-foreground"
+        >
+          {details.map(({ label, value }) => (
+            <div key={label} className="flex min-w-0 items-start justify-between gap-3">
+              <dt className="shrink-0">{label}</dt>
+              <dd className="min-w-0 truncate text-right" title={value}>
+                {value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        {photo.metadataStatus === "unavailable" && (
+          <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">
+            这张照片的部分信息暂时无法读取。
+          </p>
+        )}
+        {photo.previewKind === "embedded" && (
+          <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">
+            当前显示相机内嵌预览
+          </p>
+        )}
+      </div>
+    </div>
   );
 }
 

@@ -4,6 +4,16 @@ export type PhotoMetadata = {
   lensRange?: [number, number];
   aperture?: number;
   exposureTime?: number;
+  exposureBias?: number;
+  make?: string;
+  model?: string;
+  lensModel?: string;
+  capturedAt?: string;
+  width?: number;
+  height?: number;
+  orientation?: number;
+  bitDepth?: number;
+  whiteBalanceCoefficients?: number[];
 };
 
 function positiveNumber(value: unknown): number | undefined {
@@ -16,8 +26,26 @@ export async function readPhotoMetadata(
   try {
     const { parse } = await import("exifr");
     const tags: Record<string, unknown> | undefined = await parse(source, {
-      pick: ["ISO", "FocalLength", "FNumber", "ExposureTime", "LensInfo", "DNGLensInfo"],
+      pick: [
+        "ISO",
+        "FocalLength",
+        "FNumber",
+        "ExposureTime",
+        "LensInfo",
+        "DNGLensInfo",
+        "Make",
+        "Model",
+        "LensModel",
+        "DateTimeOriginal",
+        "ExifImageWidth",
+        "ExifImageHeight",
+        "ImageWidth",
+        "ImageHeight",
+        "Orientation",
+        "ExposureCompensation",
+      ],
       gps: false,
+      translateValues: false,
     });
     if (!tags) return {};
     const lens = tags.LensInfo ?? tags.DNGLensInfo;
@@ -30,6 +58,22 @@ export async function readPhotoMetadata(
       lensRange: minFocal && maxFocal && minFocal <= maxFocal ? [minFocal, maxFocal] : undefined,
       aperture: positiveNumber(tags.FNumber),
       exposureTime: positiveNumber(tags.ExposureTime),
+      make: typeof tags.Make === "string" ? tags.Make.trim() : undefined,
+      model: typeof tags.Model === "string" ? tags.Model.trim() : undefined,
+      lensModel: typeof tags.LensModel === "string" ? tags.LensModel.trim() : undefined,
+      capturedAt:
+        tags.DateTimeOriginal instanceof Date
+          ? tags.DateTimeOriginal.toISOString()
+          : typeof tags.DateTimeOriginal === "string"
+            ? tags.DateTimeOriginal
+            : undefined,
+      width: positiveNumber(tags.ExifImageWidth ?? tags.ImageWidth),
+      height: positiveNumber(tags.ExifImageHeight ?? tags.ImageHeight),
+      orientation: positiveNumber(tags.Orientation),
+      exposureBias:
+        typeof tags.ExposureCompensation === "number" && Number.isFinite(tags.ExposureCompensation)
+          ? tags.ExposureCompensation
+          : undefined,
     };
   } catch {
     // Missing EXIF, unsupported formats, and unreadable files all have an empty info row.

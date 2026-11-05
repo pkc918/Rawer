@@ -155,6 +155,17 @@ fn lens_range(min: f64, max: f64) -> Option<[f64; 2]> {
     (positive(min).is_some() && positive(max).is_some() && min <= max).then_some([min, max])
 }
 
+fn capture_details(mut raw: rawler::decoders::RawMetadata) -> Result<serde_json::Value, String> {
+    // CR3 carries a 128-bit image ID. JSON numbers cannot preserve it; store
+    // it losslessly as hexadecimal instead of letting json! panic on overflow.
+    let unique_image_id = raw.unique_image_id.take();
+    let mut capture = serde_json::to_value(raw).map_err(|e| e.to_string())?;
+    if let Some(id) = unique_image_id {
+        capture["unique_image_id"] = serde_json::Value::String(format!("{id:032x}"));
+    }
+    Ok(capture)
+}
+
 fn read_raw_metadata(
     path: &Path,
 ) -> Result<
@@ -206,7 +217,7 @@ fn read_raw_metadata(
         orientation: exif.orientation,
         ..PhotoMetadata::default()
     };
-    let mut details = serde_json::json!({ "capture": raw });
+    let mut details = serde_json::json!({ "capture": capture_details(raw)? });
     // Request image properties in dummy mode. Some formats still decompress pixels.
     if let Ok(Ok(image)) = catch_unwind(AssertUnwindSafe(|| {
         decoder.raw_image(&source, &params, true)
@@ -542,6 +553,101 @@ mod tests {
         .unwrap();
         assert_eq!(record["rawDetails"]["capture"]["make"], "Rawer");
         assert!(record["rawDetails"]["rawParameters"].is_object());
+    }
+
+    #[test]
+    fn raw_capture_details_preserve_128_bit_image_ids_without_overflow() {
+        let details = capture_details(rawler::decoders::RawMetadata {
+            make: "Canon".into(),
+            model: "EOS R6".into(),
+            unique_image_id: Some(u128::MAX),
+            ..Default::default()
+        })
+        .unwrap();
+        assert_eq!(details["make"], "Canon");
+        assert_eq!(
+            details["unique_image_id"],
+            "ffffffffffffffffffffffffffffffff"
+        );
+    }
+
+    #[test]
+    #[ignore = "full-resolution bundled RAW smoke test; run explicitly when changing demo assets"]
+    fn bundled_raw_demos_import_develop_adjust_and_export() {
+        use rawer_engine::{Adjustments, OutputDepth, render_png};
+        let samples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/assets/demo");
+        let manifest: Vec<serde_json::Value> =
+            serde_json::from_slice(&fs::read(samples.join("sources.json")).unwrap()).unwrap();
+        assert_eq!(manifest.len(), 4);
+        for sample in manifest {
+            let name = sample["file"].as_str().unwrap();
+            let library = TestLibrary::new();
+            let bytes = fs::read(samples.join(name)).unwrap();
+            let photo = import_photo(&library.0, name, &bytes).unwrap();
+            assert!(photo.is_raw, "{name}");
+            assert_eq!(photo.metadata_status, "ready", "{name}");
+            assert!(photo.preview_path.is_some(), "{name}: embedded thumbnail");
+            let mut service = crate::raw_render::RawRenderService::default();
+            let (preview, _) = service.prepare(&library.0, &photo.id).unwrap();
+            let render = |settings: &Adjustments| {
+                image::load_from_memory(
+                    &render_png(&preview, settings, OutputDepth::Eight).unwrap(),
+                )
+                .unwrap()
+                .to_rgb8()
+            };
+            let baseline = render(&Adjustments::default());
+            for settings in [
+                Adjustments {
+                    highlights: -80.0,
+                    ..Default::default()
+                },
+                Adjustments {
+                    shadows: 80.0,
+                    ..Default::default()
+                },
+                Adjustments {
+                    whites: -80.0,
+                    ..Default::default()
+                },
+                Adjustments {
+                    blacks: 80.0,
+                    ..Default::default()
+                },
+            ] {
+                assert_ne!(
+                    baseline.as_raw(),
+                    render(&settings).as_raw(),
+                    "{name}: {settings:?}"
+                );
+            }
+            let exported = crate::raw_render::export_to(
+                &library.0,
+                &photo.id,
+                &Adjustments {
+                    exposure: 0.5,
+                    highlights: -50.0,
+                    ..Default::default()
+                },
+                &library.0.join("exports"),
+            )
+            .unwrap();
+            let full = image::open(exported).unwrap();
+            assert_eq!(full.color(), image::ColorType::Rgb16, "{name}");
+            assert!(
+                full.width() > preview.width && full.height() > preview.height,
+                "{name}"
+            );
+            assert_eq!(fs::read(photo.original_path).unwrap(), bytes, "{name}");
+            eprintln!(
+                "{name}: {:?}, {}×{} → {}×{} preview; tonal controls and 16-bit export OK",
+                photo.metadata.model,
+                full.width(),
+                full.height(),
+                preview.width,
+                preview.height
+            );
+        }
     }
 
     #[test]

@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { FolderOpen, PanelRightClose, PanelRightOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageLayout } from "@/components/layout/PageLayout";
@@ -10,6 +10,7 @@ import { EditorCanvas } from "@/components/editor/EditorCanvas";
 import { EditorFilmstrip } from "@/components/editor/EditorFilmstrip";
 import type { EditorToolbarProps } from "@/components/editor/EditorToolbar";
 import { defaultAdjustments, type EditorMode } from "@/features/editor/editor-state";
+import { resolveAdjustments } from "@/features/editor/adjustments";
 
 export function EditorPage({
   mode = "manual",
@@ -40,7 +41,15 @@ export function EditorPage({
   const aiPanelId = useId();
   // Reset each mode's default without remounting the animated filmstrip.
   if (filmstrip.mode !== mode) setFilmstrip({ mode, open: mode === "manual" });
-  const active = photos.find((photo) => photo.id === activePhotoId) ?? photos[0];
+  const selected = photos.find((photo) => photo.id === activePhotoId) ?? photos[0];
+  const active = useMemo(
+    () =>
+      selected && {
+        ...selected,
+        adjustments: resolveAdjustments(selected.adjustments),
+      },
+    [selected],
+  );
   const rawPreview = useRawPreview(active, original);
   const displayed = rawPreview.photo ?? active;
   const editingEnabled = active?.isRaw ? rawPreview.ready : Boolean(active?.previewUrl);
@@ -92,6 +101,7 @@ export function EditorPage({
         <EditorCanvas
           key={active.id}
           photo={displayed}
+          frame={rawPreview.frame}
           adjustments={active.adjustments ?? defaultAdjustments}
           original={original}
           onZoomChange={setZoom}
@@ -99,7 +109,8 @@ export function EditorPage({
         <EditorFilmstrip
           open={filmstrip.open}
           onOpenChange={(open) => setFilmstrip({ mode, open })}
-          photos={photos}
+          photos={photos.map((photo) => (photo.id === active.id ? displayed : photo))}
+          activeFrame={rawPreview.frame}
           activePhotoId={active.id}
           onSelect={onSelect}
           panelOpen={sidebarOpen}
@@ -110,17 +121,19 @@ export function EditorPage({
           id={panelId}
           open={showPanel}
           photo={displayed}
+          frame={rawPreview.frame}
           original={original}
           onToggleOriginal={() => setOriginal((show) => !show)}
           editorActions={actions}
           editingEnabled={editingEnabled}
-          onAdjustmentsChange={(patch) =>
+          onAdjustmentsChange={(patch) => {
+            setOriginal(false);
             onAdjustmentsChange(active.id, {
               ...(active.adjustments ?? defaultAdjustments),
               ...patch,
               ...(active.isRaw ? { engineVersion: 1 } : {}),
-            })
-          }
+            });
+          }}
         />
         <AiColorWorkspace
           id={aiPanelId}
@@ -129,18 +142,10 @@ export function EditorPage({
           filmstripOpen={filmstrip.open}
           photo={active}
         />
-        {(rawPreview.busy ||
-          rawPreview.error ||
-          (active.isRaw && !rawPreview.enabled) ||
-          rawPreview.warnings.length > 0) && (
+        {(rawPreview.error || (active.isRaw && !rawPreview.enabled)) && (
           <div className="pointer-events-none absolute top-4 left-4 z-20 max-w-sm rounded-xl bg-background/90 px-3 py-2 text-xs text-muted-foreground shadow-sm backdrop-blur-xl">
             <p role={rawPreview.error ? "alert" : "status"}>
-              {rawPreview.error ??
-                (active.isRaw && !rawPreview.enabled
-                  ? "请在桌面版中打开 RAW 照片进行调色"
-                  : rawPreview.busy
-                    ? "正在显影…"
-                    : rawPreview.warnings.join("；"))}
+              {rawPreview.error ?? "请在桌面版中打开 RAW 照片进行调色"}
             </p>
           </div>
         )}

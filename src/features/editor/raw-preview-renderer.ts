@@ -1,0 +1,142 @@
+import type { PhotoAdjustments } from "@/features/projects/types";
+import { engineAdjustments } from "./adjustments";
+
+export type RawPreviewPixels = { width: number; height: number; pixels: Float32Array };
+export type RawPreviewFrame = { canvas: HTMLCanvasElement; revision: number };
+
+/** RWR1 transports unbounded scene-linear Rec.2020, never an already toned JPEG. */
+export function decodePreviewPixels(buffer: ArrayBuffer): RawPreviewPixels {
+  if (buffer.byteLength < 16) throw new Error("RAW 预览数据不完整");
+  const header = new DataView(buffer);
+  const width = header.getUint32(4, true);
+  const height = header.getUint32(8, true);
+  if (
+    header.getUint32(0, true) !== 0x31525752 ||
+    header.getUint32(12, true) !== 3 ||
+    !width ||
+    !height ||
+    width > 1600 ||
+    height > 1600 ||
+    buffer.byteLength !== 16 + width * height * 12
+  )
+    throw new Error("RAW 预览数据格式不支持");
+  return { width, height, pixels: new Float32Array(buffer, 16) };
+}
+
+const vertexShader = `#version 300 es
+void main() {
+  vec2 position = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+  gl_Position = vec4(position * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+/** Upload once, then update only uniforms. No IPC, pixel loop or PNG per edit. */
+export class RawPreviewRenderer {
+  readonly canvas = document.createElement("canvas");
+  private gl: WebGL2RenderingContext;
+  private program?: WebGLProgram;
+  private texture?: WebGLTexture;
+  private revision = 0;
+  private uniforms = new Map<string, WebGLUniformLocation>();
+
+  constructor(source: RawPreviewPixels, fragmentShader: string) {
+    this.canvas.width = source.width;
+    this.canvas.height = source.height;
+    const gl = this.canvas.getContext("webgl2", {
+      alpha: false,
+      antialias: false,
+      depth: false,
+      stencil: false,
+      preserveDrawingBuffer: true,
+      powerPreference: "high-performance",
+    });
+    if (!gl) throw new Error("GPU 预览暂不可用");
+    this.gl = gl;
+    try {
+      const program = gl.createProgram();
+      if (!program) throw new Error("无法创建 GPU 预览");
+      this.program = program;
+      for (const [type, code] of [
+        [gl.VERTEX_SHADER, vertexShader],
+        [gl.FRAGMENT_SHADER, fragmentShader],
+      ] as const) {
+        const shader = gl.createShader(type);
+        if (!shader) throw new Error("无法创建调色着色器");
+        gl.shaderSource(shader, code);
+        gl.compileShader(shader);
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+          const message = gl.getShaderInfoLog(shader);
+          gl.deleteShader(shader);
+          throw new Error(`调色着色器编译失败：${message}`);
+        }
+        gl.attachShader(program, shader);
+        gl.deleteShader(shader);
+      }
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS))
+        throw new Error(`调色着色器链接失败：${gl.getProgramInfoLog(program)}`);
+      gl.useProgram(program);
+      for (const name of ["pixels", "gains", "contrast", "tones", "saturation"]) {
+        const location = gl.getUniformLocation(program, name);
+        if (location === null) throw new Error(`调色着色器缺少参数：${name}`);
+        this.uniforms.set(name, location);
+      }
+      const texture = gl.createTexture();
+      if (!texture) throw new Error("无法创建 RAW 纹理");
+      this.texture = texture;
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texImage2D(
+        gl.TEXTURE_2D,
+        0,
+        gl.RGB32F,
+        source.width,
+        source.height,
+        0,
+        gl.RGB,
+        gl.FLOAT,
+        source.pixels,
+      );
+      gl.uniform1i(this.uniforms.get("pixels")!, 0);
+      gl.disable(gl.DITHER);
+      gl.viewport(0, 0, source.width, source.height);
+      if (gl.getError() !== gl.NO_ERROR) throw new Error("GPU 无法载入 RAW 预览纹理");
+    } catch (error) {
+      this.dispose();
+      throw error;
+    }
+  }
+
+  render(values?: PhotoAdjustments): RawPreviewFrame {
+    const gl = this.gl;
+    if (gl.isContextLost() || !this.program) throw new Error("GPU 预览已中断");
+    const p = engineAdjustments(values);
+    const gains = [2 ** (p.temperature / 200), 2 ** (-p.tint / 200), 2 ** (-p.temperature / 200)];
+    const norm = gains[0] * 0.2627002 + gains[1] * 0.67799807 + gains[2] * 0.059301715;
+    gl.useProgram(this.program);
+    gl.uniform3fv(
+      this.uniforms.get("gains")!,
+      gains.map((v) => (v / norm) * 2 ** p.exposure),
+    );
+    gl.uniform1f(this.uniforms.get("contrast")!, 2 ** (p.contrast / 100));
+    gl.uniform4f(this.uniforms.get("tones")!, p.highlights, p.shadows, p.whites, p.blacks);
+    gl.uniform2f(this.uniforms.get("saturation")!, p.saturation, p.vibrance);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    return { canvas: this.canvas, revision: ++this.revision };
+  }
+
+  get available() {
+    return Boolean(this.program) && !this.gl.isContextLost();
+  }
+
+  dispose() {
+    this.gl.deleteTexture(this.texture ?? null);
+    this.gl.deleteProgram(this.program ?? null);
+    this.gl.getExtension("WEBGL_lose_context")?.loseContext();
+    this.program = undefined;
+    this.texture = undefined;
+  }
+}

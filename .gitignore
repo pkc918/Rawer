@@ -10,6 +10,7 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+tests/fixtures/__raw-preview.bin*
 *.local
 
 # Editor directories and files

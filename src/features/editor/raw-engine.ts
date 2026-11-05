@@ -11,6 +11,7 @@ export type RawPreviewInfo = {
   baselinePath: string;
   camera: string;
   warnings: string[];
+  fragmentShader: string;
 };
 
 export function nativeRawPhoto(photo?: ProjectPhoto): boolean {
@@ -19,6 +20,7 @@ export function nativeRawPhoto(photo?: ProjectPhoto): boolean {
 
 export const rawEngine = {
   prepare: (assetId: string) => invoke<RawPreviewInfo>("prepare_raw_photo", { assetId }),
+  pixels: (assetId: string) => invoke<ArrayBuffer>("load_raw_preview_pixels", { assetId }),
   render: (assetId: string, adjustments: PhotoAdjustments) =>
     invoke<ArrayBuffer>("render_raw_preview", {
       assetId,

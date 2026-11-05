@@ -26,6 +26,7 @@ pub struct RawPreviewInfo {
     baseline_path: String,
     camera: String,
     warnings: Vec<String>,
+    fragment_shader: &'static str,
 }
 
 struct CachedPreview {
@@ -70,6 +71,7 @@ impl RawRenderService {
             baseline_path: baseline.to_string_lossy().into_owned(),
             camera: decoded.camera,
             warnings: decoded.warnings,
+            fragment_shader: rawer_engine::PREVIEW_FRAGMENT_SHADER,
         };
         self.cache.push_back(CachedPreview {
             id: id.to_owned(),
@@ -101,6 +103,60 @@ pub async fn prepare_raw_photo(
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn load_raw_preview_pixels(
+    app: tauri::AppHandle,
+    asset_id: String,
+) -> Result<tauri::ipc::Response, String> {
+    let root = library_root(&app)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let service = app.state::<Mutex<RawRenderService>>();
+        let (image, _) = service
+            .lock()
+            .map_err(|_| "显影服务不可用")?
+            .prepare(&root, &asset_id)?;
+        Ok(tauri::ipc::Response::new(preview_pixels(&image)))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+// RWR1, width/height/channels as u32 LE, then row-major scene-linear Rec.2020
+// RGB f32 LE. Transfer once per photo; slider changes stay entirely on the GPU.
+fn preview_pixels(image: &LinearImage) -> Vec<u8> {
+    let mut bytes = Vec::with_capacity(16 + image.pixels.len() * 12);
+    bytes.extend_from_slice(b"RWR1");
+    for value in [image.width, image.height, 3] {
+        bytes.extend_from_slice(&value.to_le_bytes());
+    }
+    for pixel in &image.pixels {
+        for value in pixel {
+            bytes.extend_from_slice(&value.to_le_bytes());
+        }
+    }
+    bytes
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn gpu_preview_transport_preserves_linear_hdr_and_channel_order() {
+        let image = LinearImage::new(2, 1, vec![[-0.25, 0.0, 0.5], [1.0, 4.0, 16.0]]).unwrap();
+        let bytes = preview_pixels(&image);
+        assert_eq!(&bytes[..4], b"RWR1");
+        assert_eq!(&bytes[4..8], &2_u32.to_le_bytes());
+        assert_eq!(&bytes[8..12], &1_u32.to_le_bytes());
+        assert_eq!(&bytes[12..16], &3_u32.to_le_bytes());
+        let pixels: Vec<_> = bytes[16..]
+            .chunks_exact(4)
+            .map(|value| f32::from_le_bytes(value.try_into().unwrap()))
+            .collect();
+        assert_eq!(pixels, [-0.25, 0.0, 0.5, 1.0, 4.0, 16.0]);
+    }
 }
 
 #[tauri::command]

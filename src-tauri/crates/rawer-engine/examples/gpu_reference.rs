@@ -1,0 +1,109 @@
+//! Browser GPU parity fixture (stdout), or a real RAW linear preview (INPUT OUTPUT.bin).
+use rawer_engine::{
+    Adjustments, LinearImage, OutputDepth, PREVIEW_FRAGMENT_SHADER, decode_raw, render_png,
+};
+use serde_json::json;
+use std::{fs, path::Path};
+
+fn main() -> Result<(), String> {
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    if args.len() == 2 {
+        let decoded = decode_raw(Path::new(&args[0]))?;
+        let image = decoded.image.preview(1600)?;
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(b"RWR1");
+        for value in [image.width, image.height, 3] {
+            bytes.extend_from_slice(&value.to_le_bytes());
+        }
+        for pixel in &image.pixels {
+            for value in pixel {
+                bytes.extend_from_slice(&value.to_le_bytes());
+            }
+        }
+        fs::write(&args[1], bytes).map_err(|e| e.to_string())?;
+        fs::write(
+            format!("{}.png", args[1]),
+            render_png(&image, &Adjustments::default(), OutputDepth::Eight)?,
+        )
+        .map_err(|e| e.to_string())?;
+        return Ok(());
+    }
+    if !args.is_empty() {
+        return Err("Usage: gpu_reference [INPUT.RAW OUTPUT.bin]".into());
+    }
+    let image = LinearImage::new(
+        4,
+        4,
+        vec![
+            [0.0; 3],
+            [0.001; 3],
+            [0.02; 3],
+            [0.18; 3],
+            [0.75; 3],
+            [1.0; 3],
+            [4.0; 3],
+            [0.1, 0.3, 1.2],
+            [-0.2, 0.5, 2.0],
+            [1.2, 0.1, 0.1],
+            [0.1, 1.2, 0.1],
+            [0.1, 0.1, 1.2],
+            [0.4, 0.2, 0.1],
+            [0.1, 0.4, 0.2],
+            [0.2, 0.1, 0.4],
+            [-0.5, -0.2, -0.1],
+        ],
+    )?;
+    let mut settings = vec![Adjustments::default()];
+    for key in [
+        "exposure",
+        "contrast",
+        "highlights",
+        "shadows",
+        "whites",
+        "blacks",
+        "temperature",
+        "tint",
+        "saturation",
+        "vibrance",
+    ] {
+        let max = if key == "exposure" { 5.0 } else { 100.0 };
+        for value in [-max, max] {
+            let mut parameters = serde_json::to_value(Adjustments::default()).unwrap();
+            parameters[key] = json!(value);
+            settings.push(serde_json::from_value(parameters).unwrap());
+        }
+    }
+    settings.push(Adjustments {
+        exposure: -0.76,
+        contrast: 100.0,
+        highlights: -9.0,
+        ..Default::default()
+    });
+    settings.push(Adjustments {
+        exposure: 0.7,
+        temperature: 35.0,
+        tint: -22.0,
+        shadows: 40.0,
+        highlights: -60.0,
+        vibrance: 35.0,
+        ..Default::default()
+    });
+    let cases: Vec<_> = settings
+        .into_iter()
+        .map(|settings| {
+            let png = render_png(&image, &settings, OutputDepth::Eight).unwrap();
+            let mut reader = png::Decoder::new(std::io::Cursor::new(png))
+                .read_info()
+                .unwrap();
+            let mut data = vec![0; reader.output_buffer_size().unwrap()];
+            let frame = reader.next_frame(&mut data).unwrap();
+            json!({ "settings": settings, "expected": &data[..frame.buffer_size()] })
+        })
+        .collect();
+    println!(
+        "{}",
+        json!({ "width": image.width, "height": image.height, "pixels": image.pixels,
+        "fragmentShader": PREVIEW_FRAGMENT_SHADER, "cases": cases })
+    );
+    Ok(())
+}

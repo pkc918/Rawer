@@ -1,8 +1,17 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type PointerEvent,
+} from "react";
 import { FileImage, ImageOff } from "lucide-react";
 import type { PhotoAdjustments, ProjectPhoto } from "@/features/projects/types";
 import { cn } from "@/lib/utils";
 import { previewFilter } from "@/features/editor/editor-state";
+import type { RawPreviewFrame } from "@/features/editor/raw-preview-renderer";
+import { PreviewImage } from "@/components/editor/PreviewImage";
 import {
   fitCanvas,
   zoomCanvas,
@@ -12,12 +21,14 @@ import {
 
 export function EditorCanvas({
   photo,
+  frame,
   adjustments,
   original,
   onZoomChange,
   className,
 }: {
   photo: ProjectPhoto;
+  frame?: RawPreviewFrame;
   adjustments: PhotoAdjustments;
   original: boolean;
   onZoomChange: (scale: number) => void;
@@ -35,7 +46,7 @@ export function EditorCanvas({
   const pointers = useRef(new Map<number, Point>());
   const gesture = useRef<{ view: CanvasView; anchor: Point } | null>(null);
   const extension = photo.name.split(".").pop()?.toUpperCase() || "IMAGE";
-  const hasPreview = Boolean(photo.previewUrl) && !failed;
+  const hasPreview = Boolean(frame || (photo.previewUrl && !failed));
 
   useEffect(() => {
     onZoomChange(view.scale);
@@ -52,6 +63,21 @@ export function EditorCanvas({
     fitted.current = true;
     updateView(fitCanvas(imageSize.current, bounds));
   }, [updateView]);
+
+  const updateSize = useCallback(
+    (width: number, height: number) => {
+      if (imageSize.current.width === width && imageSize.current.height === height) return;
+      const dimensions = { width, height };
+      imageSize.current = dimensions;
+      setSize(dimensions);
+      fit();
+    },
+    [fit],
+  );
+
+  useLayoutEffect(() => {
+    if (frame) updateSize(frame.canvas.width, frame.canvas.height);
+  }, [frame, updateSize]);
 
   function localPoint(x: number, y: number): Point {
     const bounds = viewport.current!.getBoundingClientRect();
@@ -241,22 +267,14 @@ export function EditorCanvas({
             transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale}) translate(-50%, -50%)`,
           }}
         >
-          <img
+          <PreviewImage
+            frame={frame}
             src={photo.previewUrl}
             alt="当前编辑照片"
             draggable={false}
             onError={() => setFailedSource(photo.previewUrl)}
             onLoad={(event) => {
-              const dimensions = {
-                width: event.currentTarget.naturalWidth,
-                height: event.currentTarget.naturalHeight,
-              };
-              const changed =
-                imageSize.current.width !== dimensions.width ||
-                imageSize.current.height !== dimensions.height;
-              imageSize.current = dimensions;
-              setSize(dimensions);
-              if (changed) fit();
+              updateSize(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight);
             }}
             className="pointer-events-none block size-full max-w-none"
             style={{

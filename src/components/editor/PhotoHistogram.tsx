@@ -7,17 +7,26 @@ import {
   type PhotoMetadata,
 } from "@/features/editor/photo-metadata";
 import type { ProjectPhoto } from "@/features/projects/types";
+import type { RawPreviewFrame } from "@/features/editor/raw-preview-renderer";
 
 type Paths = ReturnType<typeof histogramPaths>;
 
-export function PhotoHistogram({ photo, original }: { photo: ProjectPhoto; original: boolean }) {
+export function PhotoHistogram({
+  photo,
+  frame,
+  original,
+}: {
+  photo: ProjectPhoto;
+  frame?: RawPreviewFrame;
+  original: boolean;
+}) {
   const filter =
     original || photo.isRaw ? "none" : previewFilter(photo.adjustments ?? defaultAdjustments);
 
   return (
     <section aria-label="照片直方图与拍摄信息" className="shrink-0 px-1 pt-1 pb-2">
       <h3 className="mb-2.5 text-xs leading-5 font-semibold">直方图</h3>
-      <HistogramContent key={photo.id} source={photo.previewUrl} filter={filter} />
+      <HistogramContent key={photo.id} source={photo.previewUrl} frame={frame} filter={filter} />
       <PhotoInfo key={photo.id} photo={photo} />
     </section>
   );
@@ -66,7 +75,7 @@ function PhotoInfo({ photo }: { photo: ProjectPhoto }) {
         ))}
       </dl>
       <div className="border-t border-foreground/[0.06] pt-2.5">
-        <p className="mb-2 text-[10px] font-medium text-muted-foreground">原图信息 · 只读</p>
+        <p className="mb-2 text-[10px] font-medium text-muted-foreground">照片信息</p>
         <dl
           aria-label="照片信息"
           className="space-y-1.5 text-[10px] leading-4 text-muted-foreground"
@@ -80,41 +89,38 @@ function PhotoInfo({ photo }: { photo: ProjectPhoto }) {
             </div>
           ))}
         </dl>
-        {photo.metadataStatus === "unavailable" && (
-          <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">
-            这张照片的部分信息暂时无法读取。
-          </p>
-        )}
-        {photo.previewKind === "embedded" && (
-          <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">
-            当前显示相机内嵌预览
-          </p>
-        )}
-        {photo.previewKind === "developed" && (
-          <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">RAW 显影预览</p>
-        )}
       </div>
     </div>
   );
 }
 
-function HistogramContent({ source, filter }: { source?: string; filter: string }) {
+function HistogramContent({
+  source,
+  frame,
+  filter,
+}: {
+  source?: string;
+  frame?: RawPreviewFrame;
+  filter: string;
+}) {
   const [paths, setPaths] = useState<Paths>();
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (!source) return;
+    if (!source && !frame) return;
     let cancelled = false;
-    const image = new Image();
-    image.crossOrigin = "anonymous";
-    image.onload = () => {
+    const analyze = (
+      image: HTMLImageElement | HTMLCanvasElement,
+      width: number,
+      height: number,
+    ) => {
       if (cancelled) return;
       try {
         // A bounded preview keeps analysis cheap even for large imported photos.
-        const scale = Math.min(1, 512 / Math.max(image.naturalWidth, image.naturalHeight));
+        const scale = Math.min(1, 512 / Math.max(width, height));
         const canvas = document.createElement("canvas");
-        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+        canvas.width = Math.max(1, Math.round(width * scale));
+        canvas.height = Math.max(1, Math.round(height * scale));
         const context = canvas.getContext("2d", { willReadFrequently: true });
         if (!context) throw new Error("无法读取照片像素");
         context.filter = filter;
@@ -126,16 +132,23 @@ function HistogramContent({ source, filter }: { source?: string; filter: string 
         setFailed(true);
       }
     };
+    if (frame) {
+      analyze(frame.canvas, frame.canvas.width, frame.canvas.height);
+      return;
+    }
+    const image = new Image();
+    image.crossOrigin = "anonymous";
+    image.onload = () => analyze(image, image.naturalWidth, image.naturalHeight);
     image.onerror = () => {
       if (!cancelled) setFailed(true);
     };
-    image.src = source;
+    image.src = source!;
     return () => {
       cancelled = true;
       image.onload = null;
       image.onerror = null;
     };
-  }, [source, filter]);
+  }, [source, frame, filter]);
 
   const status = !source || failed ? "这张照片暂无直方图" : "正在分析照片…";
 

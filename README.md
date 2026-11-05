@@ -73,7 +73,13 @@ project's modification time; opening or previewing does not.
 All pages use `PageLayout` for fixed 20px padding and `PageHeader` for a shared
 18px title in the upper-left corner, with page actions aligned to the right.
 
-Four demo projects use bundled photo previews. Project assets and edit parameters
+Four demo projects bundle actual camera originals: Canon EOS 5D (CR2), Canon EOS
+R6 (CR3), Nikon D70 (NEF), and Sony α7S (ARW), about 34 MiB total. First use imports
+them through the normal photo library; later launches reuse the saved assets.
+Existing JPEG demo references migrate automatically while preserving user imports,
+custom project names, their saved edits, and deletions. Replacement demo originals
+start with default adjustments rather than inheriting edits from the old JPEGs.
+Project assets and edit parameters
 are persisted in the native photo library (IndexedDB in the browser). Desktop
 RAW imports keep the original and extract embedded previews for browsing;
 opening the editor develops the sensor data through the RAW engine described
@@ -97,7 +103,10 @@ automatically use the next available preview.
 The desktop editor now develops RAW sensor data through the independent
 `src-tauri/crates/rawer-engine` library. Its v1 working space is scene-linear
 Rec.2020/D65 in f32; exposure, relative white balance, tonal controls, saturation
-and vibrance share one versioned pipeline for preview and export. RAW editing
+and vibrance share one versioned color contract for preview and export. After a
+one-time linear pixel transfer, WebGL2 renders edits locally without per-slider
+PNG encoding or IPC. The canvas, active thumbnail and histogram share the same
+frame; Rust retains full-resolution export and a CPU preview fallback. RAW editing
 uses a developed baseline rather than the camera's embedded JPEG. Native exports
 are full-resolution 16-bit sRGB PNGs in the system Pictures/Rawer directory.
 See [the engine contract](docs/color-engine.md) for the exact formulas, standards,
@@ -123,8 +132,9 @@ sliders adjust their values. Exposure, contrast, and saturation currently
 use CSS filters for ordinary image previews, with per-photo reset and original
 comparison. Project edit parameters are persisted and update its modified time;
 direct local editing keeps its selection and parameters in the current session.
-RAW uses the native pipeline above. Batch synchronization and advanced editing
-panels are still future work.
+RAW uses the native pipeline above. All adjustment panels remain visible; the
+remaining advanced controls currently provide UI interactions without image
+processing. Batch synchronization and those processing implementations are future work.
 
 Homepage imports create a new project. Imports inside a project append photos to
 that project. The topbar history buttons and sidebar home button navigate between

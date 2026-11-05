@@ -1,0 +1,42 @@
+[
+  {
+    "file": "canon-eos-5d.CR2",
+    "make": "Canon",
+    "model": "EOS 5D",
+    "mode": "RAW (3:2)",
+    "source": "https://raw.pixls.us/getfile.php/1346/nice/Canon - EOS 5D - RAW (3:2).CR2",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "b30089172973388d03e192a14a63f750e22914dfc01db5713b6b3bce3c9baeee",
+    "bytes": 12841893
+  },
+  {
+    "file": "canon-eos-r6.CR3",
+    "make": "Canon",
+    "model": "EOS R6",
+    "mode": "3:2",
+    "source": "https://raw.pixls.us/getfile.php/4660/nice/Canon - EOS R6 - 3:2.CR3",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "4775df76433b1e5844bc7a42b95d93efc8438c0a4cd9681e120e23fe3e3007e8",
+    "bytes": 11205206
+  },
+  {
+    "file": "nikon-d70.NEF",
+    "make": "Nikon",
+    "model": "D70",
+    "mode": "12bit 12bit compressed (Lossy (type 1)) (3:2)",
+    "source": "https://raw.pixls.us/getfile.php/2060/nice/Nikon - D70 - 12bit 12bit compressed (Lossy (type 1)) (3:2).NEF",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "dd6405aeb33b0cd5bf66c98ba98ccbb478a765450cfd130810e470dab8d1f4b4",
+    "bytes": 5488179
+  },
+  {
+    "file": "sony-a7s.ARW",
+    "make": "Sony",
+    "model": "ILCE-7S",
+    "mode": "14bit 14bit compressed (3:2)",
+    "source": "https://raw.pixls.us/getfile.php/1582/nice/Sony - ILCE-7S - 14bit 14bit compressed (3:2).ARW",
+    "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "sha256": "a35ebb2fbec929daa5beb20d1ce5c15a8aac7b1a7a231455387f3df8a7442e07",
+    "bytes": 6160384
+  }
+]

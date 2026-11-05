@@ -13,6 +13,7 @@ const info: RawPreviewInfo = {
   baselinePath: "/baseline.png",
   camera: "Canon",
   warnings: [],
+  fragmentShader: "",
 };
 function deferred<T>() {
   let resolve!: (value: T) => void;

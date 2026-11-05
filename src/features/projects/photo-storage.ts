@@ -1,6 +1,6 @@
 import { convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
 import { readPhotoMetadata, type PhotoMetadata } from "@/features/editor/photo-metadata";
-import { demoProjects } from "./demo-projects";
+import { demoDefinitions, demoProjects } from "./demo-projects";
 import type { Project, ProjectPhoto } from "./types";
 
 export const rawExtensions = [
@@ -184,6 +184,24 @@ export async function saveProjects(projects: Project[]) {
   else await writeValue("workspace", { version: 1, projects: snapshot }, "current");
 }
 
+// React StrictMode may load the library twice. Share pending imports so a RAW
+// original is copied into the library only once during concurrent loads.
+const pendingDemoImports = new Map<string, Promise<ProjectPhoto>>();
+
+function importDemoPhoto(demo: (typeof demoDefinitions)[number]): Promise<ProjectPhoto> {
+  const pending = pendingDemoImports.get(demo.photoId);
+  if (pending) return pending;
+  const importing = (async () => {
+    const response = await fetch(demo.source);
+    if (!response.ok) throw new Error(`无法读取 RAW 示例：${demo.fileName}`);
+    const file = new File([await response.blob()], demo.fileName);
+    const photo = await storeImportedPhoto(file);
+    return { ...photo, id: demo.photoId };
+  })().finally(() => pendingDemoImports.delete(demo.photoId));
+  pendingDemoImports.set(demo.photoId, importing);
+  return importing;
+}
+
 export async function loadProjects(): Promise<Project[] | undefined> {
   let catalog: CatalogProject[] | null | undefined;
   if (isTauri()) catalog = await invoke<CatalogProject[] | null>("load_workspace");
@@ -195,16 +213,17 @@ export async function loadProjects(): Promise<Project[] | undefined> {
     if (stored && stored.version !== 1) throw new Error("照片库版本暂不支持");
     catalog = stored?.projects;
   }
-  if (!catalog) return undefined;
-  const demos = new Map(
-    demoProjects.flatMap((project) => project.photos.map((photo) => [photo.id, photo] as const)),
-  );
+  // An empty saved library stays empty; only a missing catalog seeds the demos.
+  catalog ??= demoProjects;
   const result: Project[] = [];
   for (const project of catalog) {
+    const demo = demoDefinitions.find((item) => item.projectId === project.id);
     const photos: ProjectPhoto[] = [];
     for (const photo of project.photos) {
       if (!photo.assetId) {
-        photos.push({ ...demos.get(photo.id), ...photo });
+        // Replacing a JPEG fixture changes the actual photo: its edits must
+        // not carry over to the new RAW. Existing RAW assets load their own edits.
+        photos.push(demo?.photoId === photo.id ? await importDemoPhoto(demo) : { ...photo });
         continue;
       }
       try {
@@ -219,7 +238,11 @@ export async function loadProjects(): Promise<Project[] | undefined> {
         photos.push({ ...photo, metadata: {}, metadataStatus: "unavailable", previewKind: "none" });
       }
     }
-    result.push({ ...project, photos });
+    result.push({
+      ...project,
+      name: demo?.legacyName === project.name ? demo.name : project.name,
+      photos,
+    });
   }
   return result;
 }

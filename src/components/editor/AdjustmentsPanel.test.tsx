@@ -1,0 +1,37 @@
+import { renderToString } from "react-dom/server";
+import { describe, expect, it } from "vite-plus/test";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { AdjustmentsPanel } from "./AdjustmentsPanel";
+
+describe("editor adjustment panels", () => {
+  it("keeps all adjustment sections visible for RAW and ordinary photos", () => {
+    for (const isRaw of [true, false]) {
+      const markup = renderToString(
+        <TooltipProvider>
+          <AdjustmentsPanel
+            id="adjustments"
+            open
+            photo={{ id: "photo", name: "photo.CR3", isRaw }}
+            original={false}
+            onToggleOriginal={() => {}}
+            onAdjustmentsChange={() => {}}
+          />
+        </TooltipProvider>,
+      );
+      for (const title of [
+        "亮",
+        "颜色",
+        "效果",
+        "曲线",
+        "混色器",
+        "颜色分级",
+        "细节",
+        "光学",
+        "镜头模糊",
+        "校准",
+      ]) {
+        expect(markup).toContain(`>${title}</span>`);
+      }
+    }
+  });
+});

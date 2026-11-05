@@ -6,6 +6,8 @@ import type { ProjectPhoto } from "@/features/projects/types";
 import { cn } from "@/lib/utils";
 import { defaultAdjustments, previewFilter } from "@/features/editor/editor-state";
 import { EditorToolbar, type EditorToolbarProps } from "@/components/editor/EditorToolbar";
+import type { RawPreviewFrame } from "@/features/editor/raw-preview-renderer";
+import { PreviewImage } from "@/components/editor/PreviewImage";
 
 const zoomFormatter = new Intl.NumberFormat("zh-CN", {
   style: "percent",
@@ -14,6 +16,7 @@ const zoomFormatter = new Intl.NumberFormat("zh-CN", {
 
 export function EditorFilmstrip({
   photos,
+  activeFrame,
   activePhotoId,
   onSelect,
   panelOpen,
@@ -24,6 +27,7 @@ export function EditorFilmstrip({
   className,
 }: {
   photos: ProjectPhoto[];
+  activeFrame?: RawPreviewFrame;
   activePhotoId: string;
   onSelect: (photoId: string) => void;
   panelOpen: boolean;
@@ -83,13 +87,18 @@ export function EditorFilmstrip({
                     "ring-2 ring-foreground/70 ring-offset-2 ring-offset-background",
                 )}
               >
-                {photo.previewUrl ? (
-                  <img
+                {photo.previewUrl || (photo.id === activePhotoId && activeFrame) ? (
+                  <PreviewImage
+                    frame={photo.id === activePhotoId ? activeFrame : undefined}
                     src={photo.previewUrl}
                     loading="lazy"
                     alt=""
                     className="block h-full w-auto max-w-none rounded-lg object-contain"
-                    style={{ filter: previewFilter(photo.adjustments ?? defaultAdjustments) }}
+                    style={{
+                      filter: photo.isRaw
+                        ? undefined
+                        : previewFilter(photo.adjustments ?? defaultAdjustments),
+                    }}
                   />
                 ) : (
                   <FileImage aria-hidden="true" className="size-6 text-muted-foreground" />

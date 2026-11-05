@@ -29,6 +29,7 @@ import { CalibrationPanel } from "@/components/editor/CalibrationPanel";
 import type { EditorToolbarProps } from "@/components/editor/EditorToolbar";
 import type { PhotoAdjustments, ProjectPhoto } from "@/features/projects/types";
 import { defaultAdjustments } from "@/features/editor/editor-state";
+import type { RawPreviewFrame } from "@/features/editor/raw-preview-renderer";
 
 const tools = [
   { value: "adjust", label: "调整", Icon: SlidersHorizontal },
@@ -44,6 +45,7 @@ export function AdjustmentsPanel({
   id,
   open,
   photo,
+  frame,
   original,
   onToggleOriginal,
   editorActions,
@@ -53,6 +55,7 @@ export function AdjustmentsPanel({
   id: string;
   open: boolean;
   photo: ProjectPhoto;
+  frame?: RawPreviewFrame;
   original: boolean;
   onToggleOriginal: () => void;
   editorActions?: Pick<EditorToolbarProps, "canExport" | "exporting" | "onExport">;
@@ -61,6 +64,7 @@ export function AdjustmentsPanel({
 }) {
   const exporting = editorActions?.exporting ?? false;
   const exportLabel = exporting ? "正在导出图片" : "导出图片";
+  const photoKey = `${photo.id}:${photo.assetId ?? ""}`;
   return (
     <aside
       id={id}
@@ -142,31 +146,29 @@ export function AdjustmentsPanel({
           <TabsContent key={value} value={value} className="min-h-0 min-w-0 overflow-y-auto">
             {value === "adjust" && (
               <div className="space-y-2.5 p-2.5">
-                <PhotoHistogram photo={photo} original={original} />
+                <PhotoHistogram photo={photo} frame={frame} original={original} />
                 <LightPanel
+                  key={`light:${photoKey}`}
                   values={photo.adjustments ?? defaultAdjustments}
                   onChange={onAdjustmentsChange}
                   raw={photo.isRaw}
                   disabled={!editingEnabled}
                 />
                 <ColorPanel
+                  key={`color:${photoKey}`}
                   values={photo.adjustments ?? defaultAdjustments}
                   onChange={onAdjustmentsChange}
                   raw={photo.isRaw}
                   disabled={!editingEnabled}
                 />
-                {!photo.isRaw && (
-                  <>
-                    <EffectsPanel key={`effects:${photo.id}`} />
-                    <CurvesPanel key={`curves:${photo.id}`} />
-                    <ColorMixerPanel key={`mixer:${photo.id}`} />
-                    <ColorGradingPanel key={`grading:${photo.id}`} />
-                    <DetailPanel key={`detail:${photo.id}`} />
-                    <OpticsPanel key={`optics:${photo.id}`} />
-                    <LensBlurPanel key={`blur:${photo.id}`} />
-                    <CalibrationPanel key={`calibration:${photo.id}`} />
-                  </>
-                )}
+                <EffectsPanel key={`effects:${photoKey}`} />
+                <CurvesPanel key={`curves:${photoKey}`} />
+                <ColorMixerPanel key={`mixer:${photoKey}`} />
+                <ColorGradingPanel key={`grading:${photoKey}`} />
+                <DetailPanel key={`detail:${photoKey}`} />
+                <OpticsPanel key={`optics:${photoKey}`} />
+                <LensBlurPanel key={`blur:${photoKey}`} />
+                <CalibrationPanel key={`calibration:${photoKey}`} />
               </div>
             )}
           </TabsContent>

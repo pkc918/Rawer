@@ -152,15 +152,22 @@ Y >  0.75: targetY = 0.75 + 0.25*(1-exp(-(Y-0.75)/0.25))
 
 ## 预览、导出与资源生命周期
 
-- 原生 RAW 预览固定最长边 1600px，在场景线性空间做 box 平均后调用共享像素处理流程。
+- 原生 RAW 预览固定最长边 1600px，在场景线性空间做 box 平均。
 - Rust 最多缓存两张线性预览；不长期缓存全尺寸浮点照片。首次打开和原尺寸导出需要完整解码。
-- 前端约 70ms 合并连续参数变动，同一会话只允许一个渲染请求执行；旧版本结果不会覆盖新设置。
-- 原图对比使用同一引擎默认参数显影的基线，不使用相机内嵌 JPEG。
-- RAW 画布和直方图不再叠加 CSS 滤镜，避免二次调色。切换渲染结果不会重置画布缩放。
-- 预览是带 sRGB 标记的 8 位 RGB PNG，通过二进制 IPC 返回；对象 URL 替换／离开页面时释放。
-- 导出重新读取原始 RAW，复用同一个像素处理函数，流式写入 **原尺寸 16 位 sRGB PNG**。
+- 首次打开通过 `load_raw_preview_pixels` 传输一次线性 RGB f32 数据，并上传 WebGL2 RGB32F 纹理。
+  协议为 `RWR1` + u32 LE 宽／高／通道数（3）+ 按行 RGB f32 LE；保留负值和 HDR 高光。
+- 拖动滑杆仅更新 GPU uniforms，通过 `preview.frag` 执行同一 v1 公式；没有逐次 IPC、PNG 编码、
+  对象 URL 创建或 loading。着色器与 CPU 导出实现一起保存在 `rawer-engine`，由原生接口提供给前端。
+- 每张照片只使用自己的已存参数；缺失项逐项补齐默认值。输入草稿和未接通面板的临时状态按照片隔离，切图不继承上一张设置。
+- 主画布、当前缩略图和直方图读取同一份开发帧；RAW 不叠加 CSS 滤镜。更新不重置画布缩放。
+- 原图对比在 GPU 上使用默认参数，不使用相机内嵌 JPEG；编辑参数会自动返回调整效果。
+- WebGL2 不可用时保留原生 PNG 预览：约 70ms 合并请求、最多一个执行、丢弃过时结果；
+  PNG 对象 URL 在替换／离开时释放。这个回退模式的交互速度取决于 CPU。
+- 切换照片或离开编辑器会释放 GPU 纹理、着色器和 WebGL 上下文；过时加载结果不会被展示。
+- 相机配置诊断留在引擎返回数据中，不在编辑界面展示技术说明或直出差异提示。
+- 导出重新读取原始 RAW，通过 CPU 的相同 v1 色彩公式，流式写入 **原尺寸 16 位 sRGB PNG**。
 - 默认导出至系统“图片”目录下的 `Rawer/`；唯一文件名、create_new，避免覆盖原图和已有导出。
-- 同分辨率下预览／导出的数值差异应仅来自输出量化。缩图发生在非线性调色之前，所以缩略预览
+- 同分辨率下 GPU 预览／CPU 导出的数值差异包括浮点运算与输出量化；浏览器参考测试允许 8 位通道误差不超过 2。缩图发生在非线性调色之前，所以缩略预览
   不保证逐像素等于“全尺寸调色后再缩小”的图像。
 - 浏览器模式没有原生 RAW 引擎，给出桌面版提示。普通 JPEG／PNG 暂沿用已有三参数预览和导出流程。
 
@@ -175,7 +182,7 @@ Y >  0.75: targetY = 0.75 + 0.25*(1-exp(-(Y-0.75)/0.25))
 - 没有完整 DNG 双光源插值、ForwardMatrix／CameraCalibration／AnalogBalance、DCP 创作配置、
   基线曝光补偿和镜头／Opcode 校正流程，不承诺完整 DNG 颜色规范兼容。
 - 没有 Camera Raw 的同参数像素兼容性，不保证与 Canon Picture Style 或相机内嵌 JPEG 一致。
-- 不支持曲线、HSL、色彩分级、降噪、锐化和镜头校正的调色实现；RAW 侧栏暂只展示已接通的亮度与颜色面板。
+- 曲线、HSL、色彩分级、降噪、锐化和镜头校正等尚未接入显影计算；RAW 侧栏保留全部面板组件，未接通的控件仍作为界面交互。
 - 不支持 100% 原尺寸分块预览；当前画布的 100% 是预览像素比例。
 - 全尺寸 RAW 导出的 EXIF 不会随 PNG 一起保留。
 - 解码错误、颜色矩阵问题或未知引擎版本会返回明确错误，保留原始照片。
@@ -205,7 +212,7 @@ cargo run --manifest-path src-tauri/Cargo.toml -p rawer-engine --example develop
 
 ### Canon 实际原片冒烟验证
 
-以下 CC0 样本来自 [raw.pixls.us](https://raw.pixls.us/)，仅下载到临时目录验证，没有纳入仓库：
+以下 CC0 样本来自 [raw.pixls.us](https://raw.pixls.us/)，现作为 demo 原片打包；完整清单见 `src/assets/demo/sources.json`：
 
 | 相机／模式              | 样本                                                                                                | 输出尺寸    | SHA-256                                                            |
 | ----------------------- | --------------------------------------------------------------------------------------------------- | ----------- | ------------------------------------------------------------------ |
@@ -214,3 +221,28 @@ cargo run --manifest-path src-tauri/Cargo.toml -p rawer-engine --example develop
 
 两份样本已通过完整传感器解码、默认调色与原尺寸 16 位 PNG 导出，并检查输出图像。
 这是格式和流程验证，不是色彩准确度认证，也不代表所有 Canon 机型／压缩模式都已覆盖。
+
+### GPU 预览与 CPU 导出一致性
+
+`tests/raw-preview.html` 是浏览器专用验证页，不是应用入口。它加载 Rust 生成的参考数据，
+对 23 组默认、单参数极值及组合参数逐通道比较 GPU 输出（含负值、HDR 和二维方向检查）。
+随后挂载实际 `EditorPage`，模拟原生像素传输，记录 IPC 次数、调参到呈现耗时、主图与缩略图校验值。
+验证页中的读取和统计仅用于测试，不进入正式编辑器。
+
+```sh
+cargo run --manifest-path src-tauri/Cargo.toml -p rawer-engine --example gpu_reference --offline > src-tauri/crates/rawer-engine/tests/fixtures/gpu-reference.json
+vp dev
+# 浏览器打开 http://localhost:1420/tests/raw-preview.html
+```
+
+可用真实 R6 原片验证完整尺寸预览（产生的 bin/PNG 已忽略，不打包）：
+
+```sh
+cargo run --manifest-path src-tauri/Cargo.toml -p rawer-engine --example gpu_reference --offline -- src/assets/demo/canon-eos-r6.CR3 tests/fixtures/__raw-preview.bin
+# 浏览器打开 http://localhost:1420/tests/raw-preview.html?raw=1
+```
+
+手动调整曝光、对比度、高光及原图对比：两份画布校验值应相同、PNG 渲染次数应保持 0，
+线性像素传输次数保持 1。首次 prepare 在 React StrictMode 下可能执行两次，原生缓存避免重复解码。
+本机 WebKit 验证的 23 组参数最大通道误差为 0；R6 1600px 预览的已测交互呈现耗时约 22～26ms，
+该测量用于记录本次环境结果，不是对所有设备的帧率承诺。

@@ -117,6 +117,7 @@ pub fn run() {
             save_workspace,
             send_to_agent,
             raw_render::prepare_raw_photo,
+            raw_render::load_raw_preview_pixels,
             raw_render::render_raw_preview,
             raw_render::export_raw_photo,
             window::set_window_theme,

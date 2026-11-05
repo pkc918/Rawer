@@ -10,4 +10,8 @@ pub use image::LinearImage;
 pub use params::{Adjustments, ENGINE_VERSION};
 pub use pipeline::{OutputDepth, render_png, write_png};
 
+/// GPU implementation of the v1 preview pipeline. Kept with its CPU/export
+/// counterpart and checked against native reference pixels by the browser test.
+pub const PREVIEW_FRAGMENT_SHADER: &str = include_str!("preview.frag");
+
 pub type Result<T> = std::result::Result<T, String>;

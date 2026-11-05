@@ -125,6 +125,27 @@ pub fn write_png(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gpu_reference_vectors_match_the_current_cpu_pipeline_and_shader() {
+        let reference: serde_json::Value =
+            serde_json::from_str(include_str!("../tests/fixtures/gpu-reference.json")).unwrap();
+        assert_eq!(reference["fragmentShader"], crate::PREVIEW_FRAGMENT_SHADER);
+        let pixels = serde_json::from_value(reference["pixels"].clone()).unwrap();
+        let image = LinearImage::new(4, 4, pixels).unwrap();
+        for case in reference["cases"].as_array().unwrap() {
+            let settings = serde_json::from_value(case["settings"].clone()).unwrap();
+            let expected: Vec<u8> = serde_json::from_value(case["expected"].clone()).unwrap();
+            let png = render_png(&image, &settings, OutputDepth::Eight).unwrap();
+            let mut reader = png::Decoder::new(std::io::Cursor::new(png))
+                .read_info()
+                .unwrap();
+            let mut data = vec![0; reader.output_buffer_size().unwrap()];
+            let frame = reader.next_frame(&mut data).unwrap();
+            assert_eq!(&data[..frame.buffer_size()], expected, "{settings:?}");
+        }
+    }
+
     fn process(c: [f32; 3], p: &Adjustments) -> [f32; 3] {
         process_with(c, p, gains(p), (p.contrast / 100.0).exp2())
     }

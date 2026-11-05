@@ -1,6 +1,6 @@
 import type { PhotoAdjustments } from "@/features/projects/types";
 
-export const adjustmentDefaults = {
+export const adjustmentDefaults = Object.freeze({
   exposure: 0,
   contrast: 0,
   saturation: 0,
@@ -11,12 +11,22 @@ export const adjustmentDefaults = {
   temperature: 0,
   tint: 0,
   vibrance: 0,
-} as const;
+} as const);
 export type AdjustmentKey = keyof typeof adjustmentDefaults;
+
+/** Fill only this photo's missing controls. Never merge with the previous photo. */
+export function resolveAdjustments(values?: Partial<PhotoAdjustments>) {
+  const result = { engineVersion: values?.engineVersion ?? 1, ...adjustmentDefaults, ...values };
+  result.engineVersion = values?.engineVersion ?? 1;
+  for (const key of Object.keys(adjustmentDefaults) as AdjustmentKey[]) {
+    result[key] = values?.[key] ?? adjustmentDefaults[key];
+  }
+  return result;
+}
 
 /** Shared v1 parameter boundary for manual edits, native IPC and future Agent tools. */
 export function engineAdjustments(values?: PhotoAdjustments) {
-  const result = { engineVersion: values?.engineVersion ?? 1, ...adjustmentDefaults, ...values };
+  const result = resolveAdjustments(values);
   if (result.engineVersion !== 1) throw new Error("照片使用了暂不支持的调色引擎版本");
   for (const key of Object.keys(adjustmentDefaults) as AdjustmentKey[]) {
     const value = result[key];

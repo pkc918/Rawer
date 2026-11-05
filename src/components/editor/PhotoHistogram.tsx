@@ -15,6 +15,7 @@ export function PhotoHistogram({ photo, original }: { photo: ProjectPhoto; origi
 
   return (
     <section aria-label="照片直方图与拍摄信息" className="shrink-0 px-1 pt-1 pb-2">
+      <h3 className="mb-2.5 text-xs leading-5 font-semibold">直方图</h3>
       <HistogramContent
         key={`${photo.id}:${photo.previewUrl}:${filter}`}
         source={photo.previewUrl}

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { HistogramGraph, type HistogramGraphProps } from "@/components/editor/HistogramGraph";
 import {
   formatPhotoMetadata,
+  formatCapturedAt,
   readPhotoMetadata,
   type PhotoMetadata,
 } from "@/features/editor/photo-metadata";
@@ -44,7 +45,7 @@ function PhotoInfo({ photo }: { photo: ProjectPhoto }) {
       label: "尺寸",
       value: metadata.width && metadata.height ? `${metadata.width} × ${metadata.height}` : "—",
     },
-    { label: "拍摄时间", value: metadata.capturedAt || "—" },
+    { label: "拍摄时间", value: formatCapturedAt(metadata.capturedAt) },
     ...(metadata.bitDepth ? [{ label: "位深", value: `${metadata.bitDepth} bit` }] : []),
   ];
 

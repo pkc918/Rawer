@@ -81,6 +81,19 @@ export async function readPhotoMetadata(
   }
 }
 
+/** Normalize the date prefix without shifting the capture time or its timezone. */
+export function formatCapturedAt(value?: string) {
+  return (
+    value
+      ?.trim()
+      .replace(
+        /^(\d{4})[-:/](\d{1,2})[-:/](\d{1,2})(?=$|[T\s])/,
+        (_, year: string, month: string, day: string) =>
+          `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`,
+      ) || "—"
+  );
+}
+
 export function formatPhotoMetadata(metadata: PhotoMetadata) {
   const decimal = (value: number) => String(Number(value.toFixed(1)));
   const focal = positiveNumber(metadata.focalLength);

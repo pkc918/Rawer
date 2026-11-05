@@ -12,6 +12,9 @@ import { cn } from "@/lib/utils";
 import { previewFilter } from "@/features/editor/editor-state";
 import type { RawPreviewFrame } from "@/features/editor/raw-preview-renderer";
 import { PreviewImage } from "@/components/editor/PreviewImage";
+import { ClippingOverlay } from "@/components/editor/ClippingOverlay";
+import type { PhotoAnalysis } from "@/features/editor/use-photo-analysis";
+import type { ClippingWarnings, PhotoSample } from "@/features/editor/histogram";
 import {
   fitCanvas,
   zoomCanvas,
@@ -26,6 +29,9 @@ export function EditorCanvas({
   original,
   onZoomChange,
   className,
+  analysis,
+  warnings = { shadows: false, highlights: false },
+  onSample,
 }: {
   photo: ProjectPhoto;
   frame?: RawPreviewFrame;
@@ -33,6 +39,9 @@ export function EditorCanvas({
   original: boolean;
   onZoomChange: (scale: number) => void;
   className?: string;
+  analysis?: PhotoAnalysis;
+  warnings?: ClippingWarnings;
+  onSample?: (point?: PhotoSample) => void;
 }) {
   const [failedSource, setFailedSource] = useState<string>();
   const failed = Boolean(photo.previewUrl && failedSource === photo.previewUrl);
@@ -40,6 +49,9 @@ export function EditorCanvas({
   const [view, setView] = useState<CanvasView>({ x: 0, y: 0, scale: 1 });
   const [dragging, setDragging] = useState(false);
   const viewport = useRef<HTMLDivElement>(null);
+  const imageSurface = useRef<HTMLDivElement>(null);
+  const sampleCallback = useRef(onSample);
+  sampleCallback.current = onSample;
   const currentView = useRef(view);
   const imageSize = useRef(size);
   const fitted = useRef(true);
@@ -53,6 +65,7 @@ export function EditorCanvas({
   }, [view.scale, onZoomChange]);
 
   const updateView = useCallback((next: CanvasView) => {
+    sampleCallback.current?.();
     currentView.current = next;
     setView(next);
   }, []);
@@ -174,11 +187,19 @@ export function EditorCanvas({
     event.currentTarget.setPointerCapture(event.pointerId);
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
     setDragging(true);
+    onSample?.();
   }
 
   function pointerMove(event: PointerEvent<HTMLDivElement>) {
     const previous = pointers.current.get(event.pointerId);
-    if (!previous) return;
+    if (!previous) {
+      const bounds = imageSurface.current?.getBoundingClientRect();
+      if (event.pointerType === "touch" || !bounds?.width || !bounds.height) return;
+      const x = (event.clientX - bounds.left) / bounds.width;
+      const y = (event.clientY - bounds.top) / bounds.height;
+      onSample?.(x >= 0 && x < 1 && y >= 0 && y < 1 ? { x, y } : undefined);
+      return;
+    }
     const before = [...pointers.current.values()];
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
     const after = [...pointers.current.values()];
@@ -221,6 +242,7 @@ export function EditorCanvas({
       tabIndex={0}
       onPointerDown={pointerDown}
       onPointerMove={pointerMove}
+      onPointerLeave={() => onSample?.()}
       onPointerUp={pointerEnd}
       onPointerCancel={pointerEnd}
       onLostPointerCapture={pointerEnd}
@@ -259,6 +281,7 @@ export function EditorCanvas({
     >
       {hasPreview ? (
         <div
+          ref={imageSurface}
           className="absolute top-1/2 left-1/2 origin-top-left will-change-transform"
           style={{
             width: size.width,
@@ -281,6 +304,7 @@ export function EditorCanvas({
               filter: original || photo.isRaw ? undefined : previewFilter(adjustments),
             }}
           />
+          <ClippingOverlay analysis={analysis} warnings={warnings} />
         </div>
       ) : (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-muted-foreground">

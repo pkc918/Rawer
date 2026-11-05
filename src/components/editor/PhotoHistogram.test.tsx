@@ -6,7 +6,6 @@ describe("editor capture information", () => {
   it("displays cached capture settings without treating them as editing values", () => {
     const markup = renderToString(
       <PhotoHistogram
-        original={false}
         photo={{
           id: "photo",
           name: "photo.CR3",
@@ -31,7 +30,7 @@ describe("editor capture information", () => {
 
   it("does not replace missing capture settings with sample ISO, aperture or shutter values", () => {
     const markup = renderToString(
-      <PhotoHistogram original={false} photo={{ id: "photo", name: "photo.png", metadata: {} }} />,
+      <PhotoHistogram photo={{ id: "photo", name: "photo.png", metadata: {} }} />,
     );
     expect(markup).toContain("—");
     expect(markup).not.toContain("ISO 100");
@@ -43,7 +42,6 @@ describe("editor capture information", () => {
     for (const previewKind of ["embedded", "developed"] as const) {
       const markup = renderToString(
         <PhotoHistogram
-          original={false}
           photo={{
             id: "raw",
             name: "photo.CR3",

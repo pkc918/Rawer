@@ -1,6 +1,6 @@
 // Browser-only integration harness. It mounts the actual editor with native
 // reference pixels, exercises the real hook, and counts all mocked IPC calls.
-import { StrictMode, useEffect, useState } from "react";
+import { StrictMode, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { mockIPC, mockConvertFileSrc } from "@tauri-apps/api/mocks";
 import { EditorPage } from "@/components/editor/EditorPage";
@@ -22,6 +22,8 @@ const metrics = {
   edits: 0,
   frameHashes: [] as number[],
   lastFrameMs: 0,
+  undoDepth: 0,
+  redoDepth: 0,
 };
 let editAt = 0;
 const report = () => {
@@ -61,6 +63,16 @@ try {
     new Float32Array(bytes, 16).set(pixels);
   }
   const image = decodePreviewPixels(bytes);
+  const raster = document.createElement("canvas");
+  raster.width = 480;
+  raster.height = 320;
+  const rasterContext = raster.getContext("2d")!;
+  const gradient = rasterContext.createLinearGradient(80, 0, 400, 0);
+  gradient.addColorStop(0, "black");
+  gradient.addColorStop(1, "white");
+  rasterContext.fillStyle = gradient;
+  rasterContext.fillRect(0, 0, 480, 320);
+  const rasterUrl = raster.toDataURL();
   (window as Window & { isTauri: boolean }).isTauri = true;
   mockConvertFileSrc("macos");
   const baselineUrl = usingRaw ? "/tests/fixtures/__raw-preview.bin.png" : readback.toDataURL();
@@ -86,6 +98,7 @@ try {
             highlights: -21,
           },
         },
+        { id: "raster", assetId: "raster", name: "灰阶测试.png" },
       ],
     },
   ];
@@ -132,13 +145,32 @@ try {
     throw new Error(`Unexpected command: ${command}`);
   });
   function EditorHarness() {
-    const { projects, ready, updatePhotoAdjustments } = useProjects();
+    const {
+      projects,
+      ready,
+      updatePhotoAdjustments,
+      editHistories,
+      undoPhotoEdit,
+      redoPhotoEdit,
+      resetPhotoEdit,
+    } = useProjects();
     const [activePhotoId, setActivePhotoId] = useState("test");
-    const photos = projects.find((project) => project.id === "isolation-test")?.photos ?? [];
+    const photos = useMemo(
+      () =>
+        (projects.find((project) => project.id === "isolation-test")?.photos ?? []).map((photo) =>
+          photo.id === "raster"
+            ? { ...photo, isRaw: false, previewUrl: rasterUrl, metadata: {} }
+            : photo,
+        ),
+      [projects],
+    );
     const adjustments = photos.find((photo) => photo.id === activePhotoId)?.adjustments;
+    const history = editHistories[activePhotoId];
     useEffect(() => {
       const frame = requestAnimationFrame(() => {
         metrics.lastFrameMs = editAt ? Math.round((performance.now() - editAt) * 10) / 10 : 0;
+        metrics.undoDepth = history?.past.length ?? 0;
+        metrics.redoDepth = history?.future.length ?? 0;
         metrics.frameHashes = Array.from(document.querySelectorAll("canvas")).map((canvas) => {
           const data = canvas
             .getContext("2d")!
@@ -150,7 +182,7 @@ try {
         report();
       });
       return () => cancelAnimationFrame(frame);
-    }, [adjustments, activePhotoId]);
+    }, [adjustments, activePhotoId, history]);
     if (!ready) return <p>Loading test library</p>;
     return (
       <TooltipProvider>
@@ -162,6 +194,16 @@ try {
             setActivePhotoId(id);
           }}
           onBack={() => {}}
+          editorActions={{
+            canUndo: Boolean(history?.past.length),
+            canRedo: Boolean(history?.future.length),
+            canReset: Boolean(history?.past.length),
+            canExport: false,
+            onUndo: () => undoPhotoEdit("isolation-test", activePhotoId),
+            onRedo: () => redoPhotoEdit("isolation-test", activePhotoId),
+            onReset: () => resetPhotoEdit("isolation-test", activePhotoId),
+            onExport: () => {},
+          }}
           onAdjustmentsChange={(photoId, next) => {
             editAt = performance.now();
             metrics.edits++;

@@ -1,32 +1,19 @@
 import { useEffect, useState } from "react";
-import { defaultAdjustments, previewFilter } from "@/features/editor/editor-state";
-import { calculateHistogram, histogramPaths } from "@/features/editor/histogram";
+import { HistogramGraph, type HistogramGraphProps } from "@/components/editor/HistogramGraph";
 import {
   formatPhotoMetadata,
   readPhotoMetadata,
   type PhotoMetadata,
 } from "@/features/editor/photo-metadata";
 import type { ProjectPhoto } from "@/features/projects/types";
-import type { RawPreviewFrame } from "@/features/editor/raw-preview-renderer";
-
-type Paths = ReturnType<typeof histogramPaths>;
 
 export function PhotoHistogram({
   photo,
-  frame,
-  original,
-}: {
-  photo: ProjectPhoto;
-  frame?: RawPreviewFrame;
-  original: boolean;
-}) {
-  const filter =
-    original || photo.isRaw ? "none" : previewFilter(photo.adjustments ?? defaultAdjustments);
-
+  ...graphProps
+}: { photo: ProjectPhoto } & HistogramGraphProps) {
   return (
     <section aria-label="照片直方图与拍摄信息" className="shrink-0 px-1 pt-1 pb-2">
-      <h3 className="mb-2.5 text-xs leading-5 font-semibold">直方图</h3>
-      <HistogramContent key={photo.id} source={photo.previewUrl} frame={frame} filter={filter} />
+      <HistogramGraph {...graphProps} />
       <PhotoInfo key={photo.id} photo={photo} />
     </section>
   );
@@ -90,112 +77,6 @@ function PhotoInfo({ photo }: { photo: ProjectPhoto }) {
           ))}
         </dl>
       </div>
-    </div>
-  );
-}
-
-function HistogramContent({
-  source,
-  frame,
-  filter,
-}: {
-  source?: string;
-  frame?: RawPreviewFrame;
-  filter: string;
-}) {
-  const [paths, setPaths] = useState<Paths>();
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    if (!source && !frame) return;
-    let cancelled = false;
-    const analyze = (
-      image: HTMLImageElement | HTMLCanvasElement,
-      width: number,
-      height: number,
-    ) => {
-      if (cancelled) return;
-      try {
-        // A bounded preview keeps analysis cheap even for large imported photos.
-        const scale = Math.min(1, 512 / Math.max(width, height));
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.max(1, Math.round(width * scale));
-        canvas.height = Math.max(1, Math.round(height * scale));
-        const context = canvas.getContext("2d", { willReadFrequently: true });
-        if (!context) throw new Error("无法读取照片像素");
-        context.filter = filter;
-        context.drawImage(image, 0, 0, canvas.width, canvas.height);
-        const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
-        setPaths(histogramPaths(calculateHistogram(pixels.data)));
-        setFailed(false);
-      } catch {
-        setFailed(true);
-      }
-    };
-    if (frame) {
-      analyze(frame.canvas, frame.canvas.width, frame.canvas.height);
-      return;
-    }
-    const image = new Image();
-    image.crossOrigin = "anonymous";
-    image.onload = () => analyze(image, image.naturalWidth, image.naturalHeight);
-    image.onerror = () => {
-      if (!cancelled) setFailed(true);
-    };
-    image.src = source!;
-    return () => {
-      cancelled = true;
-      image.onload = null;
-      image.onerror = null;
-    };
-  }, [source, frame, filter]);
-
-  const status = !source || failed ? "这张照片暂无直方图" : "正在分析照片…";
-
-  return (
-    <div className="relative overflow-hidden rounded-lg bg-zinc-900 ring-1 ring-white/5 ring-inset">
-      <svg
-        viewBox="0 0 255 100"
-        preserveAspectRatio="none"
-        role="img"
-        aria-label={paths ? "RGB 叠加直方图，横轴从左到右表示暗部到亮部，纵轴表示像素数量" : status}
-        className="block h-32 w-full"
-      >
-        {paths && (
-          <>
-            <path d={paths.luminance} fill="#a1a1aa" fillOpacity="0.35" />
-            <g className="isolate">
-              {(
-                [
-                  ["red", "#f87171"],
-                  ["green", "#4ade80"],
-                  ["blue", "#60a5fa"],
-                ] as const
-              ).map(([channel, color]) => (
-                <path
-                  key={channel}
-                  d={paths[channel]}
-                  fill={color}
-                  fillOpacity="0.55"
-                  stroke={color}
-                  strokeOpacity="0.9"
-                  strokeWidth="0.8"
-                  vectorEffect="non-scaling-stroke"
-                  className="mix-blend-screen"
-                />
-              ))}
-            </g>
-          </>
-        )}
-      </svg>
-      {!paths && (
-        <div
-          role="status"
-          className="absolute inset-0 flex items-center justify-center text-[11px] text-zinc-400"
-        >
-          {status}
-        </div>
-      )}
     </div>
   );
 }

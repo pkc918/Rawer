@@ -29,7 +29,7 @@ import { CalibrationPanel } from "@/components/editor/CalibrationPanel";
 import type { EditorToolbarProps } from "@/components/editor/EditorToolbar";
 import type { PhotoAdjustments, ProjectPhoto } from "@/features/projects/types";
 import { defaultAdjustments } from "@/features/editor/editor-state";
-import type { RawPreviewFrame } from "@/features/editor/raw-preview-renderer";
+import type { HistogramGraphProps } from "@/components/editor/HistogramGraph";
 
 const tools = [
   { value: "adjust", label: "调整", Icon: SlidersHorizontal },
@@ -45,22 +45,22 @@ export function AdjustmentsPanel({
   id,
   open,
   photo,
-  frame,
   original,
   onToggleOriginal,
   editorActions,
   onAdjustmentsChange,
   editingEnabled = true,
+  histogram,
 }: {
   id: string;
   open: boolean;
   photo: ProjectPhoto;
-  frame?: RawPreviewFrame;
   original: boolean;
   onToggleOriginal: () => void;
   editorActions?: Pick<EditorToolbarProps, "canExport" | "exporting" | "onExport">;
   onAdjustmentsChange: (patch: Partial<PhotoAdjustments>) => void;
   editingEnabled?: boolean;
+  histogram?: HistogramGraphProps;
 }) {
   const exporting = editorActions?.exporting ?? false;
   const exportLabel = exporting ? "正在导出图片" : "导出图片";
@@ -146,7 +146,15 @@ export function AdjustmentsPanel({
           <TabsContent key={value} value={value} className="min-h-0 min-w-0 overflow-y-auto">
             {value === "adjust" && (
               <div className="space-y-2.5 p-2.5">
-                <PhotoHistogram photo={photo} frame={frame} original={original} />
+                <PhotoHistogram
+                  key={`histogram:${photoKey}`}
+                  photo={photo}
+                  {...histogram}
+                  values={photo.adjustments ?? defaultAdjustments}
+                  raw={photo.isRaw}
+                  disabled={!editingEnabled}
+                  onChange={onAdjustmentsChange}
+                />
                 <LightPanel
                   key={`light:${photoKey}`}
                   values={photo.adjustments ?? defaultAdjustments}

@@ -11,6 +11,8 @@ import { EditorFilmstrip } from "@/components/editor/EditorFilmstrip";
 import type { EditorToolbarProps } from "@/components/editor/EditorToolbar";
 import { defaultAdjustments, type EditorMode } from "@/features/editor/editor-state";
 import { resolveAdjustments } from "@/features/editor/adjustments";
+import { usePhotoAnalysis } from "@/features/editor/use-photo-analysis";
+import { samplePixel, type ClippingWarnings, type PhotoSample } from "@/features/editor/histogram";
 
 export function EditorPage({
   mode = "manual",
@@ -34,6 +36,19 @@ export function EditorPage({
   const [filmstrip, setFilmstrip] = useState({ mode, open: mode === "manual" });
   const [zoom, setZoom] = useState(1);
   const [original, setOriginal] = useState(false);
+  const [previewEdit, setPreviewEdit] = useState<{
+    photoId: string;
+    adjustments: PhotoAdjustments;
+  }>();
+  const [warningState, setWarningState] = useState<{
+    photoId: string;
+    warnings: ClippingWarnings;
+  }>();
+  const [warningPreview, setWarningPreview] = useState<{
+    photoId: string;
+    warning: keyof ClippingWarnings;
+  }>();
+  const [sample, setSample] = useState<{ photoId: string; point: PhotoSample }>();
   const showPanel = mode === "manual" && panelOpen;
   const showAiPanel = mode === "ai" && aiPanelOpen;
   const sidebarOpen = showPanel || showAiPanel;
@@ -46,12 +61,26 @@ export function EditorPage({
     () =>
       selected && {
         ...selected,
-        adjustments: resolveAdjustments(selected.adjustments),
+        adjustments:
+          previewEdit?.photoId === selected.id
+            ? previewEdit.adjustments
+            : resolveAdjustments(selected.adjustments),
       },
-    [selected],
+    [selected, previewEdit],
   );
   const rawPreview = useRawPreview(active, original);
   const displayed = rawPreview.photo ?? active;
+  const { analysis } = usePhotoAnalysis(displayed, rawPreview.frame, original);
+  const warnings =
+    warningState && warningState.photoId === active?.id
+      ? warningState.warnings
+      : { shadows: false, highlights: false };
+  const hoveredWarning =
+    warningPreview?.photoId === active?.id ? warningPreview?.warning : undefined;
+  const rgb =
+    analysis && sample?.photoId === active?.id
+      ? samplePixel(analysis.pixels, sample?.point)
+      : undefined;
   const editingEnabled = active?.isRaw ? rawPreview.ready : Boolean(active?.previewUrl);
   const actions = editorActions && {
     ...editorActions,
@@ -63,9 +92,29 @@ export function EditorPage({
       if (event.defaultPrevented) return;
       if (
         event.target instanceof HTMLElement &&
-        event.target.closest(
-          'input, textarea, [contenteditable="true"], [role="slider"], [role="tablist"]',
-        )
+        event.target.closest('input, textarea, [contenteditable="true"]')
+      )
+        return;
+      if (
+        event.key.toLowerCase() === "j" &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !event.altKey &&
+        active &&
+        analysis
+      ) {
+        event.preventDefault();
+        setWarningState((current) => {
+          const enabled =
+            current?.photoId === active.id &&
+            (current.warnings.shadows || current.warnings.highlights);
+          return { photoId: active.id, warnings: { shadows: !enabled, highlights: !enabled } };
+        });
+        return;
+      }
+      if (
+        event.target instanceof HTMLElement &&
+        event.target.closest('[role="slider"], [role="tablist"]')
       )
         return;
       if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
@@ -77,7 +126,7 @@ export function EditorPage({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [photos, index, onSelect]);
+  }, [photos, index, onSelect, active, analysis]);
 
   if (!active)
     return (
@@ -105,6 +154,12 @@ export function EditorPage({
           adjustments={active.adjustments ?? defaultAdjustments}
           original={original}
           onZoomChange={setZoom}
+          analysis={analysis}
+          warnings={{
+            shadows: warnings.shadows || hoveredWarning === "shadows",
+            highlights: warnings.highlights || hoveredWarning === "highlights",
+          }}
+          onSample={(point) => setSample(point ? { photoId: active.id, point } : undefined)}
         />
         <EditorFilmstrip
           open={filmstrip.open}
@@ -121,7 +176,6 @@ export function EditorPage({
           id={panelId}
           open={showPanel}
           photo={displayed}
-          frame={rawPreview.frame}
           original={original}
           onToggleOriginal={() => setOriginal((show) => !show)}
           editorActions={actions}
@@ -133,6 +187,30 @@ export function EditorPage({
               ...patch,
               ...(active.isRaw ? { engineVersion: 1 } : {}),
             });
+            setPreviewEdit(undefined);
+          }}
+          histogram={{
+            analysis,
+            warnings,
+            rgb,
+            onWarningsChange: (next) => setWarningState({ photoId: active.id, warnings: next }),
+            onWarningPreview: (warning) =>
+              setWarningPreview(warning ? { photoId: active.id, warning } : undefined),
+            onPreview: (patch) => {
+              if (!patch) {
+                setPreviewEdit(undefined);
+                return;
+              }
+              setOriginal(false);
+              setPreviewEdit({
+                photoId: active.id,
+                adjustments: {
+                  ...active.adjustments!,
+                  ...patch,
+                  ...(active.isRaw ? { engineVersion: 1 } : {}),
+                },
+              });
+            },
           }}
         />
         <AiColorWorkspace

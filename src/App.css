@@ -259,6 +259,18 @@ html[data-theme-transition="dark"]::view-transition-old(root) {
     @apply border-border outline-ring/50;
   }
 
+  html {
+    @apply select-none;
+  }
+
+  input,
+  textarea,
+  [contenteditable=""],
+  [contenteditable="true"],
+  [contenteditable="plaintext-only"] {
+    @apply select-text;
+  }
+
   body {
     @apply text-foreground;
   }

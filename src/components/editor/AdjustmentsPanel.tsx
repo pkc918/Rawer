@@ -27,7 +27,8 @@ import { OpticsPanel } from "@/components/editor/OpticsPanel";
 import { LensBlurPanel } from "@/components/editor/LensBlurPanel";
 import { CalibrationPanel } from "@/components/editor/CalibrationPanel";
 import type { EditorToolbarProps } from "@/components/editor/EditorToolbar";
-import type { ProjectPhoto } from "@/features/projects/types";
+import type { PhotoAdjustments, ProjectPhoto } from "@/features/projects/types";
+import { defaultAdjustments } from "@/features/editor/editor-state";
 
 const tools = [
   { value: "adjust", label: "调整", Icon: SlidersHorizontal },
@@ -46,6 +47,8 @@ export function AdjustmentsPanel({
   original,
   onToggleOriginal,
   editorActions,
+  onAdjustmentsChange,
+  editingEnabled = true,
 }: {
   id: string;
   open: boolean;
@@ -53,6 +56,8 @@ export function AdjustmentsPanel({
   original: boolean;
   onToggleOriginal: () => void;
   editorActions?: Pick<EditorToolbarProps, "canExport" | "exporting" | "onExport">;
+  onAdjustmentsChange: (patch: Partial<PhotoAdjustments>) => void;
+  editingEnabled?: boolean;
 }) {
   const exporting = editorActions?.exporting ?? false;
   const exportLabel = exporting ? "正在导出图片" : "导出图片";
@@ -138,16 +143,30 @@ export function AdjustmentsPanel({
             {value === "adjust" && (
               <div className="space-y-2.5 p-2.5">
                 <PhotoHistogram photo={photo} original={original} />
-                <LightPanel key={`light:${photo.id}`} />
-                <ColorPanel key={`color:${photo.id}`} />
-                <EffectsPanel key={`effects:${photo.id}`} />
-                <CurvesPanel key={`curves:${photo.id}`} />
-                <ColorMixerPanel key={`mixer:${photo.id}`} />
-                <ColorGradingPanel key={`grading:${photo.id}`} />
-                <DetailPanel key={`detail:${photo.id}`} />
-                <OpticsPanel key={`optics:${photo.id}`} />
-                <LensBlurPanel key={`blur:${photo.id}`} />
-                <CalibrationPanel key={`calibration:${photo.id}`} />
+                <LightPanel
+                  values={photo.adjustments ?? defaultAdjustments}
+                  onChange={onAdjustmentsChange}
+                  raw={photo.isRaw}
+                  disabled={!editingEnabled}
+                />
+                <ColorPanel
+                  values={photo.adjustments ?? defaultAdjustments}
+                  onChange={onAdjustmentsChange}
+                  raw={photo.isRaw}
+                  disabled={!editingEnabled}
+                />
+                {!photo.isRaw && (
+                  <>
+                    <EffectsPanel key={`effects:${photo.id}`} />
+                    <CurvesPanel key={`curves:${photo.id}`} />
+                    <ColorMixerPanel key={`mixer:${photo.id}`} />
+                    <ColorGradingPanel key={`grading:${photo.id}`} />
+                    <DetailPanel key={`detail:${photo.id}`} />
+                    <OpticsPanel key={`optics:${photo.id}`} />
+                    <LensBlurPanel key={`blur:${photo.id}`} />
+                    <CalibrationPanel key={`calibration:${photo.id}`} />
+                  </>
+                )}
               </div>
             )}
           </TabsContent>

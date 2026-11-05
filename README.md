@@ -73,11 +73,12 @@ project's modification time; opening or previewing does not.
 All pages use `PageLayout` for fixed 20px padding and `PageHeader` for a shared
 18px title in the upper-left corner, with page actions aligned to the right.
 
-Four demo projects use bundled photo previews. New projects and imported `File`
-objects are held in memory for the current session; they are not saved across a
-reload. Ordinary images can be previewed, while RAW files are retained with a
-format placeholder. RAW decoding, persistent project storage, and editing are
-future work. Demo photo credits are in `src/assets/demo/README.md`.
+Four demo projects use bundled photo previews. Project assets and edit parameters
+are persisted in the native photo library (IndexedDB in the browser). Desktop
+RAW imports keep the original and extract embedded previews for browsing;
+opening the editor develops the sensor data through the RAW engine described
+below. Unsupported files retain their originals and report a development error.
+Demo photo credits are in `src/assets/demo/README.md`.
 
 Project cards and the project page have an actions menu for renaming and deleting
 projects. Renaming edits the name inline: Enter or blur saves, Escape cancels,
@@ -90,6 +91,20 @@ its temporary preview URL. Original files are retained, and project covers
 automatically use the next available preview.
 
 ## Photo editor prototype
+
+### RAW color engine
+
+The desktop editor now develops RAW sensor data through the independent
+`src-tauri/crates/rawer-engine` library. Its v1 working space is scene-linear
+Rec.2020/D65 in f32; exposure, relative white balance, tonal controls, saturation
+and vibrance share one versioned pipeline for preview and export. RAW editing
+uses a developed baseline rather than the camera's embedded JPEG. Native exports
+are full-resolution 16-bit sRGB PNGs in the system Pictures/Rawer directory.
+See [the engine contract](docs/color-engine.md) for the exact formulas, standards,
+architecture, camera limitations, validation commands and future extensions.
+Canon CR2/CR3 is the initial compatibility focus; individual camera modes still
+depend on rawler support and available calibration. Browser RAW development is
+not available. Ordinary image previews keep the existing CSS pipeline.
 
 Double-click a project photo to open it in the editor with the project's filmstrip.
 Single-click selects a photo; use checkboxes, Command/Ctrl-click, or Shift-click
@@ -106,9 +121,10 @@ photo thumbnails, with large file-extension overlays on hover. The parameter
 panel scrolls independently. Arrow keys navigate photos, while arrow keys on
 sliders adjust their values. Exposure, contrast, and saturation currently
 use CSS filters for ordinary image previews, with per-photo reset and original
-comparison. Parameters are held in the project session and update its modified
-time. This is a preview prototype; RAW decoding, color-managed processing,
-batch synchronization, export, and persistent storage are not implemented.
+comparison. Project edit parameters are persisted and update its modified time;
+direct local editing keeps its selection and parameters in the current session.
+RAW uses the native pipeline above. Batch synchronization and advanced editing
+panels are still future work.
 
 Homepage imports create a new project. Imports inside a project append photos to
 that project. The topbar history buttons and sidebar home button navigate between

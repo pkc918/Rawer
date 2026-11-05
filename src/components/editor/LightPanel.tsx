@@ -1,4 +1,4 @@
-import { useState } from "react";
+import type { PhotoAdjustments } from "@/features/projects/types";
 import { AdjustmentSection } from "@/components/editor/AdjustmentSection";
 import { AdjustmentSlider } from "@/components/editor/AdjustmentSlider";
 
@@ -11,24 +11,26 @@ const lightControls = [
   { key: "blacks", label: "黑色" },
 ] as const;
 
-export function LightPanel() {
-  const [values, setValues] = useState({
-    exposure: 0,
-    contrast: 0,
-    highlights: 0,
-    shadows: 0,
-    whites: 0,
-    blacks: 0,
-  });
-
+export function LightPanel({
+  values,
+  onChange,
+  raw = false,
+  disabled = false,
+}: {
+  values: PhotoAdjustments;
+  onChange: (patch: Partial<PhotoAdjustments>) => void;
+  raw?: boolean;
+  disabled?: boolean;
+}) {
   return (
     <AdjustmentSection title="亮">
       {lightControls.map(({ key, ...control }) => (
         <AdjustmentSlider
           key={key}
           {...control}
-          value={values[key]}
-          onChange={(value) => setValues((current) => ({ ...current, [key]: value }))}
+          value={values[key] ?? 0}
+          disabled={disabled || (!raw && key !== "exposure" && key !== "contrast")}
+          onChange={(value) => onChange({ [key]: value })}
         />
       ))}
     </AdjustmentSection>

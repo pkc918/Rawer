@@ -4,10 +4,12 @@ import { AppShell } from "@/components/layout/AppShell";
 import { ProductLayout } from "@/components/layout/ProductLayout";
 import { Card } from "@/components/ui/card";
 import { EditorPage } from "@/components/editor/EditorPage";
+import { EditorStartPage } from "@/components/editor/EditorStartPage";
+import { useLocalEditor } from "@/features/editor/use-local-editor";
 import { exportPhoto } from "@/features/editor/export-photo";
+import { hasAdjustments } from "@/features/editor/adjustments";
 import {
   createEditorSession,
-  defaultAdjustments,
   editorProjectId,
   editorRoute,
   type EditorMode,
@@ -35,7 +37,9 @@ export function Workspace() {
     undoPhotoEdit,
     redoPhotoEdit,
     resetPhotoEdit,
+    updatePhotoAdjustments,
   } = useProjects();
+  const localEditor = useLocalEditor();
   const [exporting, setExporting] = useState(false);
   const [editorMode, setEditorMode] = useState<EditorMode>("manual");
   const [history, setHistory] = useState<WorkspaceHistory>({
@@ -44,7 +48,6 @@ export function Workspace() {
   });
   const [recentId, setRecentId] = useState<string | undefined>(projects[0]?.id);
   const [editorSessions, setEditorSessions] = useState<Record<string, EditorSession>>({});
-  const [lastEditorProjectId, setLastEditorProjectId] = useState<string>();
   const [photoSelections, setPhotoSelections] = useState<Record<string, string[]>>({});
   const [createOpen, setCreateOpen] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
@@ -53,22 +56,29 @@ export function Workspace() {
   const dragDepth = useRef(0);
   const fileInput = useRef<HTMLInputElement>(null);
   const importTarget = useRef<string | undefined>(undefined);
+  const importSource = useRef<"project" | "local">("project");
   const selectedId = history.entries[history.index];
   const editorId = editorProjectId(selectedId);
-  const isEditor = selectedId === "editor" || editorId !== undefined;
+  const isLocalEditor = selectedId === "editor-local";
+  const isEditor = isLocalEditor || editorId !== undefined;
+  const isEditorStart = selectedId === "editor";
   const editingProject = projects.find((project) => project.id === editorId);
   const editorSession = editorId ? editorSessions[editorId] : undefined;
-  const activePhoto = editingProject?.photos.find(
-    (photo) => photo.id === editorSession?.activePhotoId,
-  );
-  const activeEditHistory = activePhoto ? editHistories[activePhoto.id] : undefined;
+  const editorPhotos = isLocalEditor
+    ? localEditor.photos
+    : (editingProject?.photos.filter((photo) => editorSession?.photoIds.includes(photo.id)) ?? []);
+  const activePhotoId = isLocalEditor ? localEditor.activePhotoId : editorSession?.activePhotoId;
+  const activePhoto = editorPhotos.find((photo) => photo.id === activePhotoId) ?? editorPhotos[0];
+  const activeEditHistory = activePhoto
+    ? (isLocalEditor ? localEditor.histories : editHistories)[activePhoto.id]
+    : undefined;
+  const progress = localEditor.progress ?? importProgress;
   const selectedProject = projects.find((project) => project.id === selectedId);
   const recentProject = projects.find((project) => project.id === recentId);
   const deleteTarget = projects.find((project) => project.id === deleteId);
 
   useEffect(() => {
     if (editorId) {
-      setLastEditorProjectId(editorId);
       setRecentId(editorId);
     }
   }, [editorId]);
@@ -80,7 +90,8 @@ export function Workspace() {
   }, [notice]);
 
   function navigate(id: string | null) {
-    if (id && id !== "projects" && id !== "editor" && !editorProjectId(id)) setRecentId(id);
+    if (id && id !== "projects" && id !== "editor" && id !== "editor-local" && !editorProjectId(id))
+      setRecentId(id);
     setHistory((current) =>
       current.entries[current.index] === id
         ? current
@@ -100,7 +111,6 @@ export function Workspace() {
       return;
     }
     setEditorSessions((current) => ({ ...current, [projectId]: session }));
-    setLastEditorProjectId(projectId);
     setRecentId(projectId);
     navigate(editorRoute(projectId));
   }
@@ -110,11 +120,12 @@ export function Workspace() {
     openEditor(projectId, session?.photoIds, session?.activePhotoId);
   }
 
-  function requestImport() {
-    if (importProgress) {
+  function requestImport(source: "project" | "local" = "project") {
+    if (progress) {
       setNotice("正在导入照片，请稍候");
       return;
     }
+    importSource.current = source;
     importTarget.current = selectedProject?.id ?? editingProject?.id;
     fileInput.current?.click();
   }
@@ -123,7 +134,6 @@ export function Workspace() {
     if (!deleteProject(id)) return;
     setHistory((current) => withoutProject(current, id));
     if (recentId === id) setRecentId(projects.find((project) => project.id !== id)?.id);
-    if (lastEditorProjectId === id) setLastEditorProjectId(undefined);
     setEditorSessions((current) =>
       Object.fromEntries(Object.entries(current).filter(([projectId]) => projectId !== id)),
     );
@@ -138,10 +148,24 @@ export function Workspace() {
     if (renameProject(id, name)) setNotice("项目已重命名");
   }
 
-  async function receiveFiles(files: File[], target?: string) {
+  async function receiveFiles(
+    files: File[],
+    target?: string,
+    source: "project" | "local" = "project",
+  ) {
     const accepted = files.filter(isPhotoFile).length;
     const skipped = files.length - accepted;
     try {
+      if (source === "local") {
+        const result = await localEditor.importPhotos(files);
+        if (result.imported) navigate("editor-local");
+        setNotice(
+          accepted
+            ? `已打开 ${result.imported} 张照片${result.failed ? `，${result.failed} 张打开失败` : ""}${skipped ? `，忽略 ${skipped} 个不支持的文件` : ""}`
+            : "请选择照片文件",
+        );
+        return;
+      }
       const result = await importPhotos(files, target);
       if (result.projectId) navigate(result.projectId);
       setNotice(
@@ -165,10 +189,10 @@ export function Workspace() {
     if (!activePhoto || exporting) return;
     setExporting(true);
     try {
-      await exportPhoto(activePhoto);
-      setNotice("已生成导出图片");
-    } catch {
-      setNotice("导出失败，请确认照片可以正常预览后重试");
+      const path = await exportPhoto(activePhoto);
+      setNotice(path ? `已导出至 ${path}` : "已生成导出图片");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : String(error));
     } finally {
       setExporting(false);
     }
@@ -201,10 +225,10 @@ export function Workspace() {
             index: Math.min(current.entries.length - 1, current.index + 1),
           })),
       }}
-      activeMenu={isEditor ? "editor" : selectedId === null ? "home" : "projects"}
+      activeMenu={isEditor || isEditorStart ? "editor" : selectedId === null ? "home" : "projects"}
       onHome={() => navigate(null)}
       onProjects={() => navigate("projects")}
-      onEdit={() => (lastEditorProjectId ? resumeEditor(lastEditorProjectId) : navigate("editor"))}
+      onEdit={() => navigate("editor")}
     >
       <ProductLayout scrollable={!isEditor} viewKey={selectedId ?? "home"}>
         <div
@@ -228,47 +252,72 @@ export function Workspace() {
               void receiveFiles(
                 Array.from(event.dataTransfer.files),
                 selectedProject?.id ?? editingProject?.id,
+                isEditorStart || isLocalEditor ? "local" : "project",
               );
           }}
         >
-          {isEditor ? (
+          {isEditorStart ? (
+            <EditorStartPage
+              projects={projects}
+              localPhotoCount={localEditor.photos.length}
+              importing={Boolean(progress)}
+              onUpload={() => requestImport("local")}
+              onOpenProject={resumeEditor}
+              onResumeLocal={() => navigate("editor-local")}
+            />
+          ) : isEditor ? (
             <EditorPage
-              key={editorId ?? "empty"}
+              key={editorId ?? "local"}
               mode={editorMode}
-              project={editingProject}
-              session={editorId ? editorSessions[editorId] : undefined}
+              photos={editorPhotos}
+              activePhotoId={activePhotoId}
               editorActions={
-                isEditor && editingProject && activePhoto
+                activePhoto
                   ? {
                       canUndo: Boolean(activeEditHistory?.past.length),
                       canRedo: Boolean(activeEditHistory?.future.length),
-                      canReset: Object.values(activePhoto.adjustments ?? defaultAdjustments).some(
-                        Boolean,
-                      ),
+                      canReset: hasAdjustments(activePhoto.adjustments),
                       canExport: Boolean(activePhoto.previewUrl),
                       exporting,
-                      onUndo: () => undoPhotoEdit(editingProject.id, activePhoto.id),
-                      onRedo: () => redoPhotoEdit(editingProject.id, activePhoto.id),
-                      onReset: () => resetPhotoEdit(editingProject.id, activePhoto.id),
+                      onUndo: () => {
+                        if (isLocalEditor) localEditor.applyEdit(activePhoto.id, { type: "undo" });
+                        else if (editingProject) undoPhotoEdit(editingProject.id, activePhoto.id);
+                      },
+                      onRedo: () => {
+                        if (isLocalEditor) localEditor.applyEdit(activePhoto.id, { type: "redo" });
+                        else if (editingProject) redoPhotoEdit(editingProject.id, activePhoto.id);
+                      },
+                      onReset: () => {
+                        if (isLocalEditor) localEditor.applyEdit(activePhoto.id, { type: "reset" });
+                        else if (editingProject) resetPhotoEdit(editingProject.id, activePhoto.id);
+                      },
                       onExport: exportCurrentPhoto,
                     }
                   : undefined
               }
               onSelect={(photoId) => {
+                if (isLocalEditor) {
+                  localEditor.selectPhoto(photoId);
+                  return;
+                }
                 if (!editorId) return;
                 setEditorSessions((current) => ({
                   ...current,
                   [editorId]: { ...current[editorId], activePhotoId: photoId },
                 }));
               }}
-              onBack={() => navigate(editorId ?? "projects")}
-              onChooseProject={() => navigate("projects")}
+              onBack={() => navigate("editor")}
+              onAdjustmentsChange={(photoId, adjustments) => {
+                if (isLocalEditor) localEditor.applyEdit(photoId, { type: "adjust", adjustments });
+                else if (editingProject)
+                  updatePhotoAdjustments(editingProject.id, photoId, adjustments);
+              }}
             />
           ) : selectedProject ? (
             <ProjectPage
               key={selectedProject.id}
               project={selectedProject}
-              onImport={requestImport}
+              onImport={() => requestImport()}
               onHome={() => navigate("projects")}
               onRename={(name) => saveProjectName(selectedProject.id, name)}
               onDelete={() => setDeleteId(selectedProject.id)}
@@ -291,7 +340,7 @@ export function Workspace() {
               onOpenProject={navigate}
               onAllProjects={() => navigate("projects")}
               onContinueProject={resumeEditor}
-              onImport={requestImport}
+              onImport={() => requestImport()}
               onCreateProject={() => setCreateOpen(true)}
               onRenameProject={saveProjectName}
               onDeleteProject={setDeleteId}
@@ -306,9 +355,11 @@ export function Workspace() {
               strokeWidth={1.3}
             />
             <p className="text-base font-medium">
-              {selectedProject || editingProject
-                ? `添加照片到「${(selectedProject ?? editingProject)?.name}」`
-                : "导入照片，创建新项目"}
+              {isEditorStart || isLocalEditor
+                ? "打开本地照片，直接进入编辑"
+                : selectedProject || editingProject
+                  ? `添加照片到「${(selectedProject ?? editingProject)?.name}」`
+                  : "导入照片，创建新项目"}
             </p>
             <p className="text-xs text-muted-foreground">松开鼠标即可批量导入</p>
           </div>
@@ -324,7 +375,7 @@ export function Workspace() {
         aria-label="选择照片"
         onChange={(event) => {
           const files = Array.from(event.target.files ?? []);
-          if (files.length) void receiveFiles(files, importTarget.current);
+          if (files.length) void receiveFiles(files, importTarget.current, importSource.current);
           event.target.value = "";
         }}
       />
@@ -343,14 +394,14 @@ export function Workspace() {
           onConfirm={() => confirmDelete(deleteTarget.id)}
         />
       )}
-      {(notice || storageError || importProgress) && (
+      {(notice || storageError || progress) && (
         <Card
           role={storageError ? "alert" : "status"}
           className="fixed right-4 bottom-4 z-40 rounded-xl px-4 py-3 text-xs shadow-sm"
         >
           {storageError ||
-            (importProgress
-              ? `正在导入并解析照片 ${importProgress.completed}/${importProgress.total}…`
+            (progress
+              ? `正在${localEditor.progress ? "打开" : "导入"}并解析照片 ${progress.completed}/${progress.total}…`
               : notice)}
         </Card>
       )}

@@ -135,19 +135,18 @@ fn read_standard_metadata(bytes: &[u8]) -> PhotoMetadata {
         metadata.orientation = exif_number(&exif, Tag::Orientation).map(|v| v as u16);
         metadata.width = exif_number(&exif, Tag::PixelXDimension).map(|v| v as u32);
         metadata.height = exif_number(&exif, Tag::PixelYDimension).map(|v| v as u32);
-        if let Some(field) = exif.get_field(Tag::LensSpecification, In::PRIMARY) {
-            if let Value::Rational(values) = &field.value {
-                if values.len() >= 2 {
-                    metadata.lens_range = lens_range(values[0].to_f64(), values[1].to_f64());
-                }
-            }
+        if let Some(field) = exif.get_field(Tag::LensSpecification, In::PRIMARY)
+            && let Value::Rational(values) = &field.value
+            && values.len() >= 2
+        {
+            metadata.lens_range = lens_range(values[0].to_f64(), values[1].to_f64());
         }
     }
-    if let Ok(reader) = image::ImageReader::new(Cursor::new(bytes)).with_guessed_format() {
-        if let Ok((width, height)) = reader.into_dimensions() {
-            metadata.width = Some(width);
-            metadata.height = Some(height);
-        }
+    if let Ok(reader) = image::ImageReader::new(Cursor::new(bytes)).with_guessed_format()
+        && let Ok((width, height)) = reader.into_dimensions()
+    {
+        metadata.width = Some(width);
+        metadata.height = Some(height);
     }
     metadata
 }
@@ -495,7 +494,7 @@ mod tests {
                 let offset = bytes.len() as u32;
                 bytes[entry + 8..entry + 12].copy_from_slice(&offset.to_le_bytes());
                 bytes.extend(data);
-                if bytes.len() % 2 != 0 {
+                if !bytes.len().is_multiple_of(2) {
                     bytes.push(0);
                 }
             }
@@ -543,6 +542,59 @@ mod tests {
         .unwrap();
         assert_eq!(record["rawDetails"]["capture"]["make"], "Rawer");
         assert!(record["rawDetails"]["rawParameters"].is_object());
+    }
+
+    #[test]
+    fn sensor_development_preview_cache_and_full_depth_export_share_one_engine() {
+        use rawer_engine::{Adjustments, OutputDepth, render_png};
+        let library = TestLibrary::new();
+        let bytes = dng_fixture();
+        let photo = import_photo(&library.0, "sensor.DNG", &bytes).unwrap();
+        let mut service = crate::raw_render::RawRenderService::default();
+        let (preview, _) = service.prepare(&library.0, &photo.id).unwrap();
+        let (cached, _) = service.prepare(&library.0, &photo.id).unwrap();
+        assert!(std::sync::Arc::ptr_eq(&preview, &cached));
+        assert_eq!((preview.width, preview.height), (8, 8));
+        let settings = Adjustments {
+            exposure: 0.7,
+            temperature: 20.0,
+            shadows: 30.0,
+            ..Default::default()
+        };
+        let small = render_png(&preview, &settings, OutputDepth::Eight).unwrap();
+        let full = crate::raw_render::export_to(
+            &library.0,
+            &photo.id,
+            &settings,
+            &library.0.join("exports"),
+        )
+        .unwrap();
+        let small = image::load_from_memory(&small).unwrap().to_rgb8();
+        let full = image::open(full).unwrap().to_rgb16();
+        assert_eq!(small.dimensions(), full.dimensions());
+        for (a, b) in small.as_raw().iter().zip(full.as_raw()) {
+            assert!((*a as f32 / 255.0 - *b as f32 / 65535.0).abs() <= 1.0 / 255.0);
+        }
+        assert_eq!(fs::read(&photo.original_path).unwrap(), bytes);
+    }
+
+    #[test]
+    fn raw_engine_rejects_corruption_and_unknown_versions_without_fake_previews() {
+        let library = TestLibrary::new();
+        let photo = import_photo(&library.0, "broken.CR3", b"not a RAW").unwrap();
+        assert!(
+            crate::raw_render::RawRenderService::default()
+                .prepare(&library.0, &photo.id)
+                .is_err()
+        );
+        let output = library.0.join("exports");
+        let invalid = rawer_engine::Adjustments {
+            engine_version: 9,
+            ..Default::default()
+        };
+        assert!(crate::raw_render::export_to(&library.0, &photo.id, &invalid, &output).is_err());
+        assert!(!output.exists());
+        assert_eq!(fs::read(photo.original_path).unwrap(), b"not a RAW");
     }
 
     #[test]

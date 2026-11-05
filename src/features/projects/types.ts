@@ -1,7 +1,15 @@
 export type PhotoAdjustments = {
+  engineVersion?: number;
   exposure: number;
   contrast: number;
   saturation: number;
+  highlights?: number;
+  shadows?: number;
+  whites?: number;
+  blacks?: number;
+  temperature?: number;
+  tint?: number;
+  vibrance?: number;
 };
 
 export type ProjectPhoto = {
@@ -15,7 +23,7 @@ export type ProjectPhoto = {
   byteLength?: number;
   metadata?: PhotoMetadata;
   metadataStatus?: "ready" | "unavailable";
-  previewKind?: "original" | "embedded" | "none";
+  previewKind?: "original" | "embedded" | "developed" | "none";
   isRaw?: boolean;
 };
 

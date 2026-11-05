@@ -133,7 +133,10 @@ function hydrateBrowser(asset: BrowserAsset): ProjectPhoto {
   };
 }
 
-export async function storeImportedPhoto(file: File): Promise<ProjectPhoto> {
+export async function storeImportedPhoto(
+  file: File,
+  { persist = true }: { persist?: boolean } = {},
+): Promise<ProjectPhoto> {
   if (isTauri()) {
     const asset = await invoke<StoredPhoto>(
       "import_photo",
@@ -159,7 +162,7 @@ export async function storeImportedPhoto(file: File): Promise<ProjectPhoto> {
     isRaw,
     previewKind: isRaw ? "none" : "original",
   };
-  await writeValue("assets", asset);
+  if (persist) await writeValue("assets", asset);
   return hydrateBrowser(asset);
 }
 

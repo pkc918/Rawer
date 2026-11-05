@@ -1,5 +1,6 @@
 import type { PhotoAdjustments } from "@/features/projects/types";
 import { defaultAdjustments } from "./editor-state";
+import { sameAdjustments } from "./adjustments";
 
 export type PhotoEditHistory = {
   past: PhotoAdjustments[];
@@ -42,12 +43,7 @@ export function photoEditHistoryReducer(
       : history;
   }
   const adjustments = action.type === "reset" ? defaultAdjustments : action.adjustments;
-  if (
-    history.present.exposure === adjustments.exposure &&
-    history.present.contrast === adjustments.contrast &&
-    history.present.saturation === adjustments.saturation
-  )
-    return history;
+  if (sameAdjustments(history.present, adjustments)) return history;
   return {
     past: [...history.past, history.present],
     present: { ...adjustments },

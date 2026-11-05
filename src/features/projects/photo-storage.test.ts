@@ -9,6 +9,26 @@ vi.mock("@tauri-apps/api/core", () => ({
 }));
 
 describe("persisted photo library", () => {
+  it("opens local browser photos without writing them to the project library", async () => {
+    const { storeImportedPhoto } = await import("./photo-storage");
+    const open = vi.fn();
+    vi.stubGlobal("indexedDB", { open });
+    native.isTauri.mockReturnValue(false);
+    let previewUrl: string | undefined;
+    try {
+      const file = new File([new Uint8Array([1, 2, 3])], "local.png", { type: "image/png" });
+      const photo = await storeImportedPhoto(file, { persist: false });
+      previewUrl = photo.previewUrl;
+      expect(photo).toMatchObject({ name: "local.png", file, previewKind: "original" });
+      expect(photo.previewUrl).toMatch(/^blob:/);
+      expect(open).not.toHaveBeenCalled();
+    } finally {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      native.isTauri.mockReturnValue(true);
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("stores stable asset references and adjustments without runtime preview URLs or original bytes", () => {
     const project: Project = {
       id: "project",

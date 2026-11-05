@@ -1,0 +1,216 @@
+# Rawer RAW 调色引擎规范 v1
+
+本版本面向相机拍摄的 RAW：解码实际传感器数据，并将编辑参数应用到浮点像素。
+相机内嵌 JPEG 只继续用于项目封面和缩略图，不作为 RAW 显影或导出的数据源。
+这是 Rawer 自己的版本化渲染引擎，不声称复现 Adobe Camera Raw、ACES 或 ASC CDL。
+
+## 架构边界
+
+| 模块                                     | 责任                                                                                            |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `src-tauri/crates/rawer-engine`          | 独立 Rust library：RAW 适配、颜色矩阵、调色、SDR 输出、PNG 编码；不依赖 Tauri、React、账户或 AI |
+| `src-tauri/src/raw_render.rs`            | 应用服务：校验资产 ID、缓存预览、阻塞线程调度、Tauri 命令、导出文件                             |
+| `src/features/editor/adjustments.ts`     | 前端参数边界，默认值、版本与范围校验；未来 Agent 工具也应经过此入口                             |
+| `src/features/editor/raw-engine.ts`      | 原生命令客户端、合并请求、串行渲染、旧结果丢弃和对象 URL 生命周期                               |
+| `src/features/editor/use-raw-preview.ts` | React 生命周期与预览连接；没有像素调色公式                                                      |
+| 编辑面板／编辑历史                       | 修改照片参数、撤销重做、持久化；不单独维护另一套面板参数                                        |
+
+手动滑块和未来 Agent 应修改同一份照片参数，再调用同一渲染接口。
+未来可以替换 CPU 实现为 GPU 实现，但需要通过同一参数版本的参考图像测试。
+
+## 标准与自行定义的行为
+
+| 内容                                            | 依据／边界                                                                                                           |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| RAW 文件解码、相机配置、Bayer／X-Trans 去马赛克 | 固定依赖 `rawler 0.8.0`；Bayer 使用其 PPG 路径，X-Trans 使用其双线性路径                                             |
+| 相机 XYZ 颜色矩阵                               | 使用 rawler 从文件或相机数据库得到的 XYZ→camera 矩阵；参考 DNG 的相机颜色矩阵概念，但不是完整 DNG 颜色处理规范的实现 |
+| 白点转换                                        | 必要时使用 Bradford 变换：将输入 D65 XYZ 适配到矩阵的标定光源后，再进入 XYZ→camera                                   |
+| 工作空间                                        | **线性 Rec.2020 RGB、D65 白点、32 位浮点**。原色来自 ITU-R BT.2020；没有使用 BT.2020 视频编码曲线                    |
+| 输出空间                                        | **sRGB、D65**，使用标准分段 sRGB 传递函数；PNG 写入 sRGB 色彩标记                                                    |
+| 曝光单位                                        | EV；在线性工作空间乘以 `2^exposure`                                                                                  |
+| 明暗、对比度、相对色温、饱和度、视图映射        | **Rawer v1 的产品定义**，公式见下文；相同数字不对应 ACR／Lightroom 的同名滑块                                        |
+
+资料：
+
+- [ITU-R BT.2020](https://www.itu.int/rec/R-REC-BT.2020/en)
+- [W3C 色彩转换参考代码：RGB／XYZ 矩阵与 sRGB 编码](https://www.w3.org/TR/css-color-4/#color-conversion-code)
+- [Adobe DNG 规范与 SDK](https://www.adobe.com/support/downloads/dng/dng_sdk.html)
+- [rawler 0.8.0](https://docs.rs/rawler/0.8.0/rawler/)
+
+## 固定处理顺序
+
+```text
+原始文件 → rawler 解码传感器数据
+→ 按实际黑电平重复布局归一化 (sample-black)/(white-black)
+→ 去马赛克、有效区域裁切／必要的 Fuji 旋转、默认裁切
+→ 相机拍摄白平衡（以绿色通道为基准归一化增益）
+→ 相机 RGB → 线性 Rec.2020 D65
+→ EXIF 方向变换
+→ 相对色温／色调 → 曝光
+→ 基于亮度的阴影／高光／黑色／白色调整 → 对比度
+→ 饱和度／自然饱和度
+→ Rec.2020 → XYZ D65 → 线性 sRGB
+→ Rawer SDR v1 亮部肩部曲线、沿灰轴的色度压缩
+→ 标准 sRGB 编码 → PNG
+```
+
+不在相机颜色转换后将所有数值裁切到 0～1。宽色域的负通道和大于 1 的亮度保留到输出阶段，
+以便降低曝光时仍能使用这些数据。传感器减黑电平时，低于黑电平的噪声样本归零。
+传感器已经完全饱和而丢失的数据不会凭空恢复。
+
+相机矩阵选择顺序是 D65、D50、D55、D75、A、B、C、Daylight、Flash。
+选择单个矩阵，适配到 D65，与 Rec.2020→XYZ 矩阵相乘，每行按 D65 中性白归一化，再求逆。
+这是 dcraw 风格的基础矩阵标定。矩阵缺失、非有限或不可逆时返回错误，不使用单位矩阵假装正确显影。
+颜色 RAW 缺失有效拍摄白平衡时也返回错误；单色传感器不需要彩色白平衡和颜色矩阵。
+
+## 参数协议
+
+保存／传递结构使用 camelCase。所有数值必须有限；越界或未来版本返回错误，不静默裁切。
+
+```json
+{
+  "engineVersion": 1,
+  "exposure": 0,
+  "contrast": 0,
+  "highlights": 0,
+  "shadows": 0,
+  "whites": 0,
+  "blacks": 0,
+  "temperature": 0,
+  "tint": 0,
+  "saturation": 0,
+  "vibrance": 0
+}
+```
+
+| 参数            | 范围      | 中性值／含义                                                     |
+| --------------- | --------- | ---------------------------------------------------------------- |
+| `engineVersion` | 仅 1      | 包含解码适配、调色、视图映射的版本；未来改变视觉语义必须新增版本 |
+| `exposure`      | -5～5 EV  | 0；+1 在线性数据上乘 2                                           |
+| 其他调色参数    | -100～100 | 0；Rawer 相对单位                                                |
+
+兼容旧项目缺少的字段：缺少 `engineVersion` 按 1 读取，其余缺失控件按 0。
+新 RAW 编辑会写入版本 1。已有三个参数的旧 RAW 记录会进入新显影流程，不能保证与旧 CSS 预览相同。
+变更过的引擎算法不应在未来继续复用版本 1 来悄悄改变已保存图片的效果。
+
+### 相对色温、色调和曝光
+
+拍摄白平衡在相机空间执行。以下控件是在其基础上进行的创作调整，不是绝对开尔文色温：
+
+```text
+g = [2^(temperature/200), 2^(-tint/200), 2^(-temperature/200)]
+g = g / dot(Rec2020_luminance_weights, g)
+RGB = RGB * g * 2^exposure
+```
+
+因此 UI 明确写“相对色温”。亮度归一化只让中性输入的亮度保持一致，不保证所有颜色的亮度不变。
+v1 没有皮肤识别、光源估计或绝对 Kelvin 白平衡工具。
+
+### 明暗与对比度
+
+Rec.2020 的线性亮度 `Y = 0.2627002 R + 0.67799807 G + 0.059301715 B`。
+令 `z = log2(Y/0.18)`，它是相对 18% 中灰的档位位置：
+
+```text
+shadowWeight    = 1 / (1 + 2^(z+1))
+highlightWeight = 1 / (1 + 2^(1-z))
+blackWeight     = shadowWeight²
+whiteWeight     = highlightWeight²
+EV = 2*(shadows*shadowWeight + highlights*highlightWeight)/100
+     + (blacks*blackWeight + whites*whiteWeight)/100
+newY = 0.18 * 2^((z+EV) * 2^(contrast/100))
+RGB *= newY / Y
+```
+
+`0.18` 是本引擎选择的工作中灰中心，不是所有调色软件必须采用的中心。
+这些是平滑的全局亮度权重，**尚非 ACR 的局部拉普拉斯／边缘保持算法**。
+v1 的黑色、白色也是明暗端权重，并非 Photoshop 的黑白裁切点滑块。
+
+### 饱和度与自然饱和度
+
+```text
+chroma = clamp((max(RGB)-min(RGB))/max(max(RGB),epsilon), 0, 1)
+factor = (1+saturation/100) * (1+vibrance/100*(1-chroma))
+RGB = newY + (RGB-newY)*factor
+```
+
+这是工作空间里相对灰轴的色度缩放，保持该空间的线性亮度；`saturation=-100` 输出灰度。
+自然饱和度对已鲜艳颜色的影响更小，但没有肤色保护，不能宣称等同于 Adobe Vibrance。
+
+### SDR 视图与输出
+
+将像素转换到线性 sRGB 后计算亮度 Y：
+
+```text
+Y <= 0.75: targetY = Y
+Y >  0.75: targetY = 0.75 + 0.25*(1-exp(-(Y-0.75)/0.25))
+```
+
+按 `targetY/Y` 缩放 RGB，再沿目标亮度的灰轴缩小色度，直到所有通道位于 sRGB 的 0～1 范围。
+最后执行标准 sRGB 分段编码。`0.75`、`0.25` 是 Rawer v1 的肩部设计常数，**不是色彩标准规定的调色强度**。
+这是基础 SDR 色调映射；尚无 HDR 输出、感知均匀的高级色域映射或 ACES 视图变换。
+
+## 预览、导出与资源生命周期
+
+- 原生 RAW 预览固定最长边 1600px，在场景线性空间做 box 平均后调用共享像素处理流程。
+- Rust 最多缓存两张线性预览；不长期缓存全尺寸浮点照片。首次打开和原尺寸导出需要完整解码。
+- 前端约 70ms 合并连续参数变动，同一会话只允许一个渲染请求执行；旧版本结果不会覆盖新设置。
+- 原图对比使用同一引擎默认参数显影的基线，不使用相机内嵌 JPEG。
+- RAW 画布和直方图不再叠加 CSS 滤镜，避免二次调色。切换渲染结果不会重置画布缩放。
+- 预览是带 sRGB 标记的 8 位 RGB PNG，通过二进制 IPC 返回；对象 URL 替换／离开页面时释放。
+- 导出重新读取原始 RAW，复用同一个像素处理函数，流式写入 **原尺寸 16 位 sRGB PNG**。
+- 默认导出至系统“图片”目录下的 `Rawer/`；唯一文件名、create_new，避免覆盖原图和已有导出。
+- 同分辨率下预览／导出的数值差异应仅来自输出量化。缩图发生在非线性调色之前，所以缩略预览
+  不保证逐像素等于“全尺寸调色后再缩小”的图像。
+- 浏览器模式没有原生 RAW 引擎，给出桌面版提示。普通 JPEG／PNG 暂沿用已有三参数预览和导出流程。
+
+## 支持范围与已知限制
+
+主要验证目标为 Canon CR2／CR3；其他相机通过相同 rawler 适配层进入。文件扩展名列表不是机型兼容承诺。
+实际支持取决于具体机型、压缩模式、CFA、相机矩阵与拍摄白平衡。
+
+- 当前仅接受不超过 256 MiB、8000 万像素的文件，1／3 样本通道；四颜色 CFA、Foveon 和浮点 RAW 暂不支持。
+- rawler 的某些 dummy 模式仍会解码，尺寸预检并不是对恶意文件的完整隔离。真实文件初次处理仍可能有较高内存占用。
+- 支持基础 Bayer／X-Trans 及 rawler 支持的特殊传感器路径；X-Trans 的双线性质量需要继续改进。
+- 没有完整 DNG 双光源插值、ForwardMatrix／CameraCalibration／AnalogBalance、DCP 创作配置、
+  基线曝光补偿和镜头／Opcode 校正流程，不承诺完整 DNG 颜色规范兼容。
+- 没有 Camera Raw 的同参数像素兼容性，不保证与 Canon Picture Style 或相机内嵌 JPEG 一致。
+- 不支持曲线、HSL、色彩分级、降噪、锐化和镜头校正的调色实现；RAW 侧栏暂只展示已接通的亮度与颜色面板。
+- 不支持 100% 原尺寸分块预览；当前画布的 100% 是预览像素比例。
+- 全尺寸 RAW 导出的 EXIF 不会随 PNG 一起保留。
+- 解码错误、颜色矩阵问题或未知引擎版本会返回明确错误，保留原始照片。
+
+## 验证
+
+```sh
+vp check
+vp test
+vp run build
+cargo test --manifest-path src-tauri/Cargo.toml --workspace --offline
+cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets --offline -- -D warnings
+```
+
+测试覆盖标准矩阵／中性白与 sRGB 编码、曝光档位、超范围亮部保留、灰度与色度不变量、
+版本与范围拒绝、8／16 位 PNG 色彩标记、真实 DNG 解码链路、缓存复用、原图不变、
+同尺寸预览导出一致性、编辑撤销重做、过时异步结果丢弃与资源释放。
+
+可以独立于桌面应用测试本地相机原片（输出文件必须不存在）：
+
+```sh
+cargo run --manifest-path src-tauri/Cargo.toml -p rawer-engine --example develop --release -- input.CR3 output.png
+```
+
+也可以加第三个参数 `adjustments.json` 读取上述参数协议。例子会报告解码、预览与导出耗时。
+开发模式为 `rawer-engine`、`rawler` 和 PNG 编码开启单独优化，外层 Tauri 保持可调试。
+
+### Canon 实际原片冒烟验证
+
+以下 CC0 样本来自 [raw.pixls.us](https://raw.pixls.us/)，仅下载到临时目录验证，没有纳入仓库：
+
+| 相机／模式              | 样本                                                                                                | 输出尺寸    | SHA-256                                                            |
+| ----------------------- | --------------------------------------------------------------------------------------------------- | ----------- | ------------------------------------------------------------------ |
+| Canon EOS 5D，CR2 RAW   | [1346](https://raw.pixls.us/getfile.php/1346/nice/Canon%20-%20EOS%205D%20-%20RAW%20%283%3A2%29.CR2) | 4368 × 2912 | `b30089172973388d03e192a14a63f750e22914dfc01db5713b6b3bce3c9baeee` |
+| Canon EOS R6，CR3 C-RAW | [4660](https://raw.pixls.us/getfile.php/4660/nice/Canon%20-%20EOS%20R6%20-%203%3A2.CR3)             | 5472 × 3648 | `4775df76433b1e5844bc7a42b95d93efc8438c0a4cd9681e120e23fe3e3007e8` |
+
+两份样本已通过完整传感器解码、默认调色与原尺寸 16 位 PNG 导出，并检查输出图像。
+这是格式和流程验证，不是色彩准确度认证，也不代表所有 Canon 机型／压缩模式都已覆盖。

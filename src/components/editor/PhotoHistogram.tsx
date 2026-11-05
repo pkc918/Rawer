@@ -11,16 +11,13 @@ import type { ProjectPhoto } from "@/features/projects/types";
 type Paths = ReturnType<typeof histogramPaths>;
 
 export function PhotoHistogram({ photo, original }: { photo: ProjectPhoto; original: boolean }) {
-  const filter = original ? "none" : previewFilter(photo.adjustments ?? defaultAdjustments);
+  const filter =
+    original || photo.isRaw ? "none" : previewFilter(photo.adjustments ?? defaultAdjustments);
 
   return (
     <section aria-label="照片直方图与拍摄信息" className="shrink-0 px-1 pt-1 pb-2">
       <h3 className="mb-2.5 text-xs leading-5 font-semibold">直方图</h3>
-      <HistogramContent
-        key={`${photo.id}:${photo.previewUrl}:${filter}`}
-        source={photo.previewUrl}
-        filter={filter}
-      />
+      <HistogramContent key={photo.id} source={photo.previewUrl} filter={filter} />
       <PhotoInfo key={photo.id} photo={photo} />
     </section>
   );
@@ -93,6 +90,9 @@ function PhotoInfo({ photo }: { photo: ProjectPhoto }) {
             当前显示相机内嵌预览
           </p>
         )}
+        {photo.previewKind === "developed" && (
+          <p className="mt-2 text-[10px] leading-relaxed text-muted-foreground">RAW 显影预览</p>
+        )}
       </div>
     </div>
   );
@@ -121,6 +121,7 @@ function HistogramContent({ source, filter }: { source?: string; filter: string 
         context.drawImage(image, 0, 0, canvas.width, canvas.height);
         const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
         setPaths(histogramPaths(calculateHistogram(pixels.data)));
+        setFailed(false);
       } catch {
         setFailed(true);
       }

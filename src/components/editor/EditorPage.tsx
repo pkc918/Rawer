@@ -1,35 +1,32 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { FolderOpen, PanelRightClose, PanelRightOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageLayout } from "@/components/layout/PageLayout";
-import type { Project } from "@/features/projects/types";
+import type { PhotoAdjustments, ProjectPhoto } from "@/features/projects/types";
+import { useRawPreview } from "@/features/editor/use-raw-preview";
 import { AdjustmentsPanel } from "@/components/editor/AdjustmentsPanel";
 import { AiColorWorkspace } from "@/components/editor/AiColorWorkspace";
 import { EditorCanvas } from "@/components/editor/EditorCanvas";
 import { EditorFilmstrip } from "@/components/editor/EditorFilmstrip";
 import type { EditorToolbarProps } from "@/components/editor/EditorToolbar";
-import {
-  defaultAdjustments,
-  type EditorMode,
-  type EditorSession,
-} from "@/features/editor/editor-state";
+import { defaultAdjustments, type EditorMode } from "@/features/editor/editor-state";
 
 export function EditorPage({
   mode = "manual",
-  project,
-  session,
+  photos,
+  activePhotoId,
   editorActions,
   onSelect,
   onBack,
-  onChooseProject,
+  onAdjustmentsChange,
 }: {
   mode?: EditorMode;
-  project?: Project;
-  session?: EditorSession;
+  photos: ProjectPhoto[];
+  activePhotoId?: string;
   editorActions?: EditorToolbarProps;
   onSelect: (photoId: string) => void;
   onBack: () => void;
-  onChooseProject: () => void;
+  onAdjustmentsChange: (photoId: string, adjustments: PhotoAdjustments) => void;
 }) {
   const [panelOpen, setPanelOpen] = useState(true);
   const [aiPanelOpen, setAiPanelOpen] = useState(true);
@@ -43,11 +40,14 @@ export function EditorPage({
   const aiPanelId = useId();
   // Reset each mode's default without remounting the animated filmstrip.
   if (filmstrip.mode !== mode) setFilmstrip({ mode, open: mode === "manual" });
-  const photos = useMemo(() => {
-    const ids = new Set(session?.photoIds);
-    return project?.photos.filter((photo) => ids.has(photo.id)) ?? [];
-  }, [project?.photos, session?.photoIds]);
-  const active = photos.find((photo) => photo.id === session?.activePhotoId) ?? photos[0];
+  const active = photos.find((photo) => photo.id === activePhotoId) ?? photos[0];
+  const rawPreview = useRawPreview(active, original);
+  const displayed = rawPreview.photo ?? active;
+  const editingEnabled = active?.isRaw ? rawPreview.ready : Boolean(active?.previewUrl);
+  const actions = editorActions && {
+    ...editorActions,
+    canExport: active?.isRaw ? rawPreview.ready && !rawPreview.busy : editorActions.canExport,
+  };
   const index = photos.findIndex((photo) => photo.id === active?.id);
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -70,20 +70,14 @@ export function EditorPage({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [photos, index, onSelect]);
 
-  if (!project || !active)
+  if (!active)
     return (
       <PageLayout>
         <div className="flex min-h-80 flex-col items-center justify-center gap-4 text-muted-foreground">
           <FolderOpen aria-hidden="true" className="size-9" strokeWidth={1.2} />
-          <p className="text-sm">
-            {project ? "这个项目还没有可编辑的照片" : "选择一个项目，开始编辑照片"}
-          </p>
-          <Button
-            variant="outline"
-            className="rounded-[10px] text-xs"
-            onClick={project ? onBack : onChooseProject}
-          >
-            {project ? "返回项目" : "浏览项目"}
+          <p className="text-sm">没有可编辑的照片，请重新选择照片来源</p>
+          <Button variant="outline" className="rounded-[10px] text-xs" onClick={onBack}>
+            返回编辑首页
           </Button>
         </div>
       </PageLayout>
@@ -97,7 +91,7 @@ export function EditorPage({
       <div className="relative isolate flex min-h-0 min-w-0 flex-1 overflow-hidden bg-editor-canvas">
         <EditorCanvas
           key={active.id}
-          photo={active}
+          photo={displayed}
           adjustments={active.adjustments ?? defaultAdjustments}
           original={original}
           onZoomChange={setZoom}
@@ -110,15 +104,23 @@ export function EditorPage({
           onSelect={onSelect}
           panelOpen={sidebarOpen}
           zoom={zoom}
-          editorActions={editorActions}
+          editorActions={actions}
         />
         <AdjustmentsPanel
           id={panelId}
           open={showPanel}
-          photo={active}
+          photo={displayed}
           original={original}
           onToggleOriginal={() => setOriginal((show) => !show)}
-          editorActions={editorActions}
+          editorActions={actions}
+          editingEnabled={editingEnabled}
+          onAdjustmentsChange={(patch) =>
+            onAdjustmentsChange(active.id, {
+              ...(active.adjustments ?? defaultAdjustments),
+              ...patch,
+              ...(active.isRaw ? { engineVersion: 1 } : {}),
+            })
+          }
         />
         <AiColorWorkspace
           id={aiPanelId}
@@ -127,6 +129,21 @@ export function EditorPage({
           filmstripOpen={filmstrip.open}
           photo={active}
         />
+        {(rawPreview.busy ||
+          rawPreview.error ||
+          (active.isRaw && !rawPreview.enabled) ||
+          rawPreview.warnings.length > 0) && (
+          <div className="pointer-events-none absolute top-4 left-4 z-20 max-w-sm rounded-xl bg-background/90 px-3 py-2 text-xs text-muted-foreground shadow-sm backdrop-blur-xl">
+            <p role={rawPreview.error ? "alert" : "status"}>
+              {rawPreview.error ??
+                (active.isRaw && !rawPreview.enabled
+                  ? "请在桌面版中打开 RAW 照片进行调色"
+                  : rawPreview.busy
+                    ? "正在显影…"
+                    : rawPreview.warnings.join("；"))}
+            </p>
+          </div>
+        )}
         <div className="absolute top-4 right-4 z-30">
           <Button
             variant="toolbar"

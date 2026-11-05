@@ -23,7 +23,8 @@ export function EditorCanvas({
   onZoomChange: (scale: number) => void;
   className?: string;
 }) {
-  const [failed, setFailed] = useState(false);
+  const [failedSource, setFailedSource] = useState<string>();
+  const failed = Boolean(photo.previewUrl && failedSource === photo.previewUrl);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [view, setView] = useState<CanvasView>({ x: 0, y: 0, scale: 1 });
   const [dragging, setDragging] = useState(false);
@@ -244,19 +245,22 @@ export function EditorCanvas({
             src={photo.previewUrl}
             alt="当前编辑照片"
             draggable={false}
-            onError={() => setFailed(true)}
+            onError={() => setFailedSource(photo.previewUrl)}
             onLoad={(event) => {
               const dimensions = {
                 width: event.currentTarget.naturalWidth,
                 height: event.currentTarget.naturalHeight,
               };
+              const changed =
+                imageSize.current.width !== dimensions.width ||
+                imageSize.current.height !== dimensions.height;
               imageSize.current = dimensions;
               setSize(dimensions);
-              fit();
+              if (changed) fit();
             }}
             className="pointer-events-none block size-full max-w-none"
             style={{
-              filter: original ? undefined : previewFilter(adjustments),
+              filter: original || photo.isRaw ? undefined : previewFilter(adjustments),
             }}
           />
         </div>

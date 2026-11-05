@@ -1,5 +1,6 @@
 mod agent;
 mod photo_library;
+mod raw_render;
 mod window;
 
 use agent::AgentProcess;
@@ -89,6 +90,7 @@ pub fn run() {
     tauri::Builder::default()
         .manage(window::ZoomState::default())
         .manage(window::StartupState::default())
+        .manage(Mutex::new(raw_render::RawRenderService::default()))
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             if let Some(main) = app.get_webview_window("main") {
@@ -98,10 +100,10 @@ pub fn run() {
                 std::thread::spawn(move || {
                     std::thread::sleep(std::time::Duration::from_secs(8));
                     let startup = handle.state::<window::StartupState>();
-                    if let Some(main) = handle.get_webview_window("main") {
-                        if let Err(error) = window::complete_startup(&main, &startup) {
-                            eprintln!("Failed to restore startup window: {error}");
-                        }
+                    if let Some(main) = handle.get_webview_window("main")
+                        && let Err(error) = window::complete_startup(&main, &startup)
+                    {
+                        eprintln!("Failed to restore startup window: {error}");
                     }
                 });
             }
@@ -114,6 +116,9 @@ pub fn run() {
             load_workspace,
             save_workspace,
             send_to_agent,
+            raw_render::prepare_raw_photo,
+            raw_render::render_raw_preview,
+            raw_render::export_raw_photo,
             window::set_window_theme,
             window::toggle_window_zoom,
             window::prepare_startup,

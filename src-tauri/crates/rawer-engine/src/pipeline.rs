@@ -1,0 +1,239 @@
+use crate::{Adjustments, LinearImage, Result, color};
+use std::io::Write;
+
+#[derive(Clone, Copy)]
+pub enum OutputDepth {
+    Eight,
+    Sixteen,
+}
+
+/// v1 global, luminance-weighted tone controls. No early SDR clipping and no
+/// claimed equivalence to ACR, CDL or ACES. See the explicit equations in docs.
+fn gains(p: &Adjustments) -> [f32; 3] {
+    let wb = [
+        2.0f32.powf(p.temperature / 200.0),
+        2.0f32.powf(-p.tint / 200.0),
+        2.0f32.powf(-p.temperature / 200.0),
+    ];
+    let norm = color::luminance(wb);
+    wb.map(|v| v / norm * p.exposure.exp2())
+}
+
+fn process_with(mut c: [f32; 3], p: &Adjustments, gains: [f32; 3], contrast: f32) -> [f32; 3] {
+    c = std::array::from_fn(|i| c[i] * gains[i]);
+    let y = color::luminance(c);
+    if y <= 1e-10 {
+        return [0.0; 3];
+    }
+    let z = (y / 0.18).log2();
+    let shadow = 1.0 / (1.0 + (z + 1.0).exp2());
+    let highlight = 1.0 / (1.0 + (1.0 - z).exp2());
+    let black = shadow * shadow;
+    let white = highlight * highlight;
+    let ev = 2.0 * (p.shadows * shadow + p.highlights * highlight) / 100.0
+        + (p.blacks * black + p.whites * white) / 100.0;
+    let tone_y = 0.18 * ((z + ev) * contrast).exp2();
+    c = c.map(|v| v * tone_y / y);
+    let max = c.into_iter().fold(f32::NEG_INFINITY, f32::max).max(1e-8);
+    let min = c.into_iter().fold(f32::INFINITY, f32::min);
+    let chroma = ((max - min) / max).clamp(0.0, 1.0);
+    let sat = (1.0 + p.saturation / 100.0) * (1.0 + p.vibrance / 100.0 * (1.0 - chroma));
+    c = c.map(|v| tone_y + (v - tone_y) * sat);
+    c
+}
+
+/// Rawer SDR view v1: identity below Y=.75, exponential shoulder above; then
+/// neutral-axis chroma compression into sRGB. This is a versioned creative view,
+/// not the BT.2020 transfer function or an ACES Output Transform.
+fn display_with(c: [f32; 3], matrix: color::Matrix) -> [f32; 3] {
+    let rgb = color::apply(matrix, c);
+    let y = (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]).max(0.0);
+    if y <= 1e-10 {
+        return [0.0; 3];
+    }
+    let target = if y <= 0.75 {
+        y
+    } else {
+        0.75 + 0.25 * (1.0 - (-(y - 0.75) / 0.25).exp())
+    };
+    let scaled = rgb.map(|v| v * target / y);
+    let mut chroma_scale = 1.0f32;
+    for v in scaled {
+        let delta = v - target;
+        if delta > 0.0 {
+            chroma_scale = chroma_scale.min((1.0 - target) / delta);
+        }
+        if delta < 0.0 {
+            chroma_scale = chroma_scale.min(-target / delta);
+        }
+    }
+    scaled.map(|v| color::encode_srgb((target + (v - target) * chroma_scale).clamp(0.0, 1.0)))
+}
+
+pub fn render_png(image: &LinearImage, p: &Adjustments, depth: OutputDepth) -> Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    write_png(image, p, depth, &mut bytes)?;
+    Ok(bytes)
+}
+
+/// Preview and full-resolution export share this exact pixel pipeline. PNG
+/// includes an sRGB chunk; 16-bit samples are written in network byte order.
+pub fn write_png(
+    image: &LinearImage,
+    p: &Adjustments,
+    depth: OutputDepth,
+    out: impl Write,
+) -> Result<()> {
+    p.validate()?;
+    let gain = gains(p);
+    let contrast = (p.contrast / 100.0).exp2();
+    let output_matrix = color::multiply(color::XYZ_TO_SRGB, color::REC2020_TO_XYZ);
+    let mut encoder = png::Encoder::new(out, image.width, image.height);
+    encoder.set_color(png::ColorType::Rgb);
+    encoder.set_depth(match depth {
+        OutputDepth::Eight => png::BitDepth::Eight,
+        OutputDepth::Sixteen => png::BitDepth::Sixteen,
+    });
+    encoder.set_source_srgb(png::SrgbRenderingIntent::RelativeColorimetric);
+    encoder.set_compression(png::Compression::Fast);
+    let mut writer = encoder.write_header().map_err(|e| e.to_string())?;
+    {
+        let mut stream = writer.stream_writer().map_err(|e| e.to_string())?;
+        let mut row = Vec::with_capacity(image.width as usize * 6);
+        for source in image.pixels.chunks_exact(image.width as usize) {
+            row.clear();
+            for &pixel in source {
+                let result = display_with(process_with(pixel, p, gain, contrast), output_matrix);
+                if result.iter().any(|v| !v.is_finite()) {
+                    return Err("调色结果超出可计算范围".into());
+                }
+                for channel in result {
+                    match depth {
+                        OutputDepth::Eight => row.push((channel * 255.0).round() as u8),
+                        OutputDepth::Sixteen => row
+                            .extend_from_slice(&((channel * 65535.0).round() as u16).to_be_bytes()),
+                    }
+                }
+            }
+            stream.write_all(&row).map_err(|e| e.to_string())?;
+        }
+        stream.finish().map_err(|e| e.to_string())?;
+    }
+    writer.finish().map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn process(c: [f32; 3], p: &Adjustments) -> [f32; 3] {
+        process_with(c, p, gains(p), (p.contrast / 100.0).exp2())
+    }
+    fn display(c: [f32; 3]) -> [f32; 3] {
+        display_with(
+            c,
+            color::multiply(color::XYZ_TO_SRGB, color::REC2020_TO_XYZ),
+        )
+    }
+    #[test]
+    fn exposure_is_linear_and_unbounded_until_display() {
+        let p = Adjustments {
+            exposure: 1.0,
+            ..Default::default()
+        };
+        for (a, b) in process([0.1, 0.3, 1.2], &p)
+            .into_iter()
+            .zip([0.2, 0.6, 2.4])
+        {
+            assert!((a - b).abs() < 2e-6);
+        }
+        let neutral = Adjustments::default();
+        let before = [0.1, 0.3, 1.2];
+        for (a, b) in process(before, &neutral).into_iter().zip(before) {
+            assert!((a - b).abs() < 2e-6);
+        }
+        let reduced = process(
+            [2.0; 3],
+            &Adjustments {
+                exposure: -2.0,
+                ..Default::default()
+            },
+        );
+        assert!(
+            (reduced[0] - 0.5).abs() < 1e-6,
+            "highlight data survives until exposure"
+        );
+    }
+    #[test]
+    fn tone_ranges_and_neutral_color_invariants() {
+        let neutral = Adjustments::default();
+        for level in [0.001, 0.02, 0.18, 0.8, 4.0] {
+            let c = [level; 3];
+            let bright = process(
+                c,
+                &Adjustments {
+                    shadows: 60.0,
+                    ..neutral.clone()
+                },
+            );
+            assert!(bright[0] > level);
+            let dark = process(
+                c,
+                &Adjustments {
+                    highlights: -60.0,
+                    ..neutral.clone()
+                },
+            );
+            assert!(dark[0] < level);
+            let saturated = process(
+                c,
+                &Adjustments {
+                    saturation: 100.0,
+                    vibrance: 100.0,
+                    ..neutral.clone()
+                },
+            );
+            assert!((saturated[0] - saturated[1]).abs() < 1e-6);
+        }
+        let c = process(
+            [0.4, 0.2, 0.1],
+            &Adjustments {
+                saturation: -100.0,
+                ..neutral
+            },
+        );
+        assert!((c[0] - c[1]).abs() < 1e-7 && (c[1] - c[2]).abs() < 1e-7);
+        for c in [[-0.2, 0.5, 2.0], [4.0; 3], [0.0; 3]] {
+            assert!(
+                display(c)
+                    .iter()
+                    .all(|v| v.is_finite() && (0.0..=1.0).contains(v))
+            );
+        }
+    }
+    #[test]
+    fn png_export_has_srgb_tag_correct_depth_and_matches_preview() {
+        let image = LinearImage::new(2, 1, vec![[0.18; 3], [0.1, 0.4, 1.2]]).unwrap();
+        let p = Adjustments {
+            exposure: 0.4,
+            temperature: 20.0,
+            ..Default::default()
+        };
+        let mut outputs = Vec::new();
+        for depth in [OutputDepth::Eight, OutputDepth::Sixteen] {
+            let bytes = render_png(&image, &p, depth).unwrap();
+            let mut reader = png::Decoder::new(std::io::Cursor::new(bytes))
+                .read_info()
+                .unwrap();
+            assert!(reader.info().srgb.is_some());
+            let mut data = vec![0; reader.output_buffer_size().unwrap()];
+            let frame = reader.next_frame(&mut data).unwrap();
+            outputs.push((frame.bit_depth, data[..frame.buffer_size()].to_vec()));
+        }
+        assert_eq!(outputs[0].0, png::BitDepth::Eight);
+        assert_eq!(outputs[1].0, png::BitDepth::Sixteen);
+        for (a, b) in outputs[0].1.iter().zip(outputs[1].1.chunks_exact(2)) {
+            let high = u16::from_be_bytes([b[0], b[1]]) as f32 / 65535.0;
+            assert!((*a as f32 / 255.0 - high).abs() <= 1.0 / 255.0);
+        }
+    }
+}

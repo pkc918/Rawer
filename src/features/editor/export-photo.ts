@@ -1,7 +1,12 @@
 import type { ProjectPhoto } from "@/features/projects/types";
 import { defaultAdjustments, previewFilter } from "./editor-state";
+import { nativeRawPhoto, rawEngine } from "./raw-engine";
 
-export async function exportPhoto(photo: ProjectPhoto): Promise<void> {
+export async function exportPhoto(photo: ProjectPhoto): Promise<string | undefined> {
+  if (photo.isRaw) {
+    if (!nativeRawPhoto(photo) || !photo.assetId) throw new Error("请在桌面版中导出 RAW 显影结果");
+    return rawEngine.export(photo.assetId, photo.adjustments);
+  }
   if (!photo.previewUrl) throw new Error("这张照片暂不支持导出");
   const image = new Image();
   image.src = photo.previewUrl;

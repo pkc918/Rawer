@@ -1,4 +1,5 @@
-import { useId, useState } from "react";
+import { useId } from "react";
+import type { PhotoAdjustments } from "@/features/projects/types";
 import { AdjustmentSection } from "@/components/editor/AdjustmentSection";
 import { AdjustmentSlider } from "@/components/editor/AdjustmentSlider";
 import {
@@ -10,7 +11,11 @@ import {
 } from "@/components/ui/select";
 
 const colorControls = [
-  { key: "temperature", label: "色温", gradient: "linear-gradient(to right, #4263eb, #e8d44d)" },
+  {
+    key: "temperature",
+    label: "相对色温",
+    gradient: "linear-gradient(to right, #4263eb, #e8d44d)",
+  },
   { key: "tint", label: "色调", gradient: "linear-gradient(to right, #49a85c, #b951bd)" },
   {
     key: "vibrance",
@@ -24,10 +29,19 @@ const colorControls = [
   },
 ] as const;
 
-export function ColorPanel() {
+export function ColorPanel({
+  values,
+  onChange,
+  raw = false,
+  disabled = false,
+}: {
+  values: PhotoAdjustments;
+  onChange: (patch: Partial<PhotoAdjustments>) => void;
+  raw?: boolean;
+  disabled?: boolean;
+}) {
   const whiteBalanceId = useId();
-  const [whiteBalance, setWhiteBalance] = useState("as-shot");
-  const [values, setValues] = useState({ temperature: 0, tint: 0, vibrance: 0, saturation: 0 });
+  const whiteBalance = values.temperature || values.tint ? "custom" : "as-shot";
 
   return (
     <AdjustmentSection title="颜色">
@@ -37,10 +51,10 @@ export function ColorPanel() {
         </label>
         <Select
           value={whiteBalance}
+          disabled={disabled || !raw}
           onValueChange={(value) => {
-            setWhiteBalance(value);
             if (value === "as-shot") {
-              setValues((current) => ({ ...current, temperature: 0, tint: 0 }));
+              onChange({ temperature: 0, tint: 0 });
             }
           }}
         >
@@ -53,7 +67,9 @@ export function ColorPanel() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="as-shot">原照设置</SelectItem>
-            <SelectItem value="custom">自定义</SelectItem>
+            <SelectItem value="custom" disabled={whiteBalance === "as-shot"}>
+              自定义
+            </SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -61,11 +77,9 @@ export function ColorPanel() {
         <AdjustmentSlider
           key={key}
           {...control}
-          value={values[key]}
-          onChange={(value) => {
-            setValues((current) => ({ ...current, [key]: value }));
-            if (key === "temperature" || key === "tint") setWhiteBalance("custom");
-          }}
+          value={values[key] ?? 0}
+          disabled={disabled || (!raw && key !== "saturation")}
+          onChange={(value) => onChange({ [key]: value })}
         />
       ))}
     </AdjustmentSection>

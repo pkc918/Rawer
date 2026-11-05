@@ -1,6 +1,7 @@
 //! Browser GPU parity fixture (stdout), or a real RAW linear preview (INPUT OUTPUT.bin).
 use rawer_engine::{
-    Adjustments, LinearImage, OutputDepth, PREVIEW_FRAGMENT_SHADER, decode_raw, render_png,
+    Adjustments, LinearImage, OutputDepth, PREVIEW_FRAGMENT_SHADER, WhiteBalanceCalibration,
+    decode_raw, render_png,
 };
 use serde_json::json;
 use std::{fs, path::Path};
@@ -26,12 +27,25 @@ fn main() -> Result<(), String> {
             render_png(&image, &Adjustments::default(), OutputDepth::Eight)?,
         )
         .map_err(|e| e.to_string())?;
+        fs::write(
+            format!("{}.json", args[1]),
+            json!({"whiteBalance": image.white_balance}).to_string(),
+        )
+        .map_err(|e| e.to_string())?;
+        eprintln!(
+            "{}: as-shot {:?} K",
+            decoded.camera,
+            image
+                .white_balance
+                .as_ref()
+                .map(|c| c.as_shot_temperature_kelvin)
+        );
         return Ok(());
     }
     if !args.is_empty() {
         return Err("Usage: gpu_reference [INPUT.RAW OUTPUT.bin]".into());
     }
-    let image = LinearImage::new(
+    let mut image = LinearImage::new(
         4,
         4,
         vec![
@@ -53,6 +67,11 @@ fn main() -> Result<(), String> {
             [-0.5, -0.2, -0.1],
         ],
     )?;
+    image.white_balance = Some(WhiteBalanceCalibration::new(
+        [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+        [[1.1, -0.1, 0.0], [-0.05, 1.1, -0.05], [0.0, -0.1, 1.1]],
+        [1.0 / 0.95047, 1.0, 1.0 / 1.08883],
+    )?);
     let mut settings = vec![Adjustments::default()];
     for key in [
         "exposure",
@@ -79,6 +98,30 @@ fn main() -> Result<(), String> {
         highlights: -9.0,
         ..Default::default()
     });
+    for kelvin in [
+        2000.0,
+        2850.0,
+        5000.0,
+        10000.0,
+        50000.0,
+        image
+            .white_balance
+            .as_ref()
+            .unwrap()
+            .as_shot_temperature_kelvin,
+    ] {
+        settings.push(Adjustments {
+            temperature_kelvin: Some(kelvin),
+            ..Default::default()
+        });
+    }
+    settings.push(Adjustments {
+        temperature_kelvin: Some(5300.0),
+        tint: 25.0,
+        exposure: 0.4,
+        saturation: 20.0,
+        ..Default::default()
+    });
     settings.push(Adjustments {
         exposure: 0.7,
         temperature: 35.0,
@@ -103,7 +146,7 @@ fn main() -> Result<(), String> {
     println!(
         "{}",
         json!({ "width": image.width, "height": image.height, "pixels": image.pixels,
-        "fragmentShader": PREVIEW_FRAGMENT_SHADER, "cases": cases })
+        "fragmentShader": PREVIEW_FRAGMENT_SHADER, "whiteBalance": image.white_balance, "cases": cases })
     );
     Ok(())
 }

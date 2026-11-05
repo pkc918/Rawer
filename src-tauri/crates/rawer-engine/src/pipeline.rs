@@ -10,16 +10,28 @@ pub enum OutputDepth {
 /// v1 global, luminance-weighted tone controls. No early SDR clipping and no
 /// claimed equivalence to ACR, CDL or ACES. See the explicit equations in docs.
 fn gains(p: &Adjustments) -> [f32; 3] {
+    let temperature = if p.temperature_kelvin.is_some() {
+        0.0
+    } else {
+        p.temperature
+    };
     let wb = [
-        2.0f32.powf(p.temperature / 200.0),
+        2.0f32.powf(temperature / 200.0),
         2.0f32.powf(-p.tint / 200.0),
-        2.0f32.powf(-p.temperature / 200.0),
+        2.0f32.powf(-temperature / 200.0),
     ];
     let norm = color::luminance(wb);
     wb.map(|v| v / norm * p.exposure.exp2())
 }
 
-fn process_with(mut c: [f32; 3], p: &Adjustments, gains: [f32; 3], contrast: f32) -> [f32; 3] {
+fn process_with(
+    mut c: [f32; 3],
+    p: &Adjustments,
+    gains: [f32; 3],
+    contrast: f32,
+    white_balance: color::Matrix,
+) -> [f32; 3] {
+    c = color::apply(white_balance, c);
     c = std::array::from_fn(|i| c[i] * gains[i]);
     let y = color::luminance(c);
     if y <= 1e-10 {
@@ -85,6 +97,14 @@ pub fn write_png(
     out: impl Write,
 ) -> Result<()> {
     p.validate()?;
+    let white_balance = match p.temperature_kelvin {
+        Some(kelvin) => image
+            .white_balance
+            .as_ref()
+            .ok_or("此 RAW 缺少可用的开尔文白平衡校准")?
+            .matrix(kelvin)?,
+        None => crate::white_balance::IDENTITY,
+    };
     let gain = gains(p);
     let contrast = (p.contrast / 100.0).exp2();
     let output_matrix = color::multiply(color::XYZ_TO_SRGB, color::REC2020_TO_XYZ);
@@ -103,7 +123,10 @@ pub fn write_png(
         for source in image.pixels.chunks_exact(image.width as usize) {
             row.clear();
             for &pixel in source {
-                let result = display_with(process_with(pixel, p, gain, contrast), output_matrix);
+                let result = display_with(
+                    process_with(pixel, p, gain, contrast, white_balance),
+                    output_matrix,
+                );
                 if result.iter().any(|v| !v.is_finite()) {
                     return Err("调色结果超出可计算范围".into());
                 }
@@ -132,7 +155,8 @@ mod tests {
             serde_json::from_str(include_str!("../tests/fixtures/gpu-reference.json")).unwrap();
         assert_eq!(reference["fragmentShader"], crate::PREVIEW_FRAGMENT_SHADER);
         let pixels = serde_json::from_value(reference["pixels"].clone()).unwrap();
-        let image = LinearImage::new(4, 4, pixels).unwrap();
+        let mut image = LinearImage::new(4, 4, pixels).unwrap();
+        image.white_balance = serde_json::from_value(reference["whiteBalance"].clone()).unwrap();
         for case in reference["cases"].as_array().unwrap() {
             let settings = serde_json::from_value(case["settings"].clone()).unwrap();
             let expected: Vec<u8> = serde_json::from_value(case["expected"].clone()).unwrap();
@@ -147,7 +171,13 @@ mod tests {
     }
 
     fn process(c: [f32; 3], p: &Adjustments) -> [f32; 3] {
-        process_with(c, p, gains(p), (p.contrast / 100.0).exp2())
+        process_with(
+            c,
+            p,
+            gains(p),
+            (p.contrast / 100.0).exp2(),
+            crate::white_balance::IDENTITY,
+        )
     }
     fn display(c: [f32; 3]) -> [f32; 3] {
         display_with(
@@ -256,5 +286,39 @@ mod tests {
             let high = u16::from_be_bytes([b[0], b[1]]) as f32 / 65535.0;
             assert!((*a as f32 / 255.0 - high).abs() <= 1.0 / 255.0);
         }
+    }
+
+    #[test]
+    fn kelvin_requires_camera_calibration_and_survives_preview_scaling() {
+        let mut image = LinearImage::new(2, 1, vec![[0.18; 3]; 2]).unwrap();
+        let settings = Adjustments {
+            temperature_kelvin: Some(5000.0),
+            ..Default::default()
+        };
+        assert!(render_png(&image, &settings, OutputDepth::Eight).is_err());
+        image.white_balance = Some(
+            crate::WhiteBalanceCalibration::new(
+                color::inverse(color::REC2020_TO_XYZ).unwrap(),
+                crate::white_balance::IDENTITY,
+                [1.0; 3],
+            )
+            .unwrap(),
+        );
+        let preview = image.preview(1).unwrap();
+        let full = render_png(&image, &settings, OutputDepth::Eight).unwrap();
+        let small = render_png(&preview, &settings, OutputDepth::Eight).unwrap();
+        assert!(!full.is_empty() && !small.is_empty());
+        assert_eq!(
+            preview
+                .white_balance
+                .as_ref()
+                .unwrap()
+                .as_shot_temperature_kelvin,
+            image
+                .white_balance
+                .as_ref()
+                .unwrap()
+                .as_shot_temperature_kelvin
+        );
     }
 }

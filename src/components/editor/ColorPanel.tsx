@@ -1,14 +1,17 @@
-import { useId } from "react";
+import { useState } from "react";
 import type { PhotoAdjustments } from "@/features/projects/types";
 import { AdjustmentSection } from "@/components/editor/AdjustmentSection";
 import { AdjustmentSlider } from "@/components/editor/AdjustmentSlider";
+import { AdjustmentChoices } from "@/components/editor/AdjustmentChoices";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  rawTemperatureKelvin,
+  type RawWhiteBalanceCalibration,
+} from "@/features/editor/white-balance";
+
+const whiteBalanceOptions = [
+  { value: "as-shot", label: "原照设置" },
+  { value: "custom", label: "自定义" },
+] as const;
 
 const colorControls = [
   {
@@ -32,54 +35,61 @@ const colorControls = [
 export function ColorPanel({
   values,
   onChange,
-  raw = false,
   disabled = false,
+  raw = false,
+  whiteBalanceCalibration,
 }: {
   values: PhotoAdjustments;
   onChange: (patch: Partial<PhotoAdjustments>) => void;
-  raw?: boolean;
   disabled?: boolean;
+  raw?: boolean;
+  whiteBalanceCalibration?: RawWhiteBalanceCalibration | null;
 }) {
-  const whiteBalanceId = useId();
-  const whiteBalance = values.temperature || values.tint ? "custom" : "as-shot";
+  const [customSelected, setCustomSelected] = useState(false);
+  const whiteBalance =
+    customSelected || values.temperatureKelvin !== undefined || values.temperature || values.tint
+      ? "custom"
+      : "as-shot";
 
   return (
     <AdjustmentSection title="颜色">
       <div className="mb-4 flex items-center gap-2">
-        <label htmlFor={whiteBalanceId} className="shrink-0 text-[11px] text-foreground/85">
-          白平衡
-        </label>
-        <Select
-          value={whiteBalance}
-          disabled={disabled || !raw}
-          onValueChange={(value) => {
-            if (value === "as-shot") {
-              onChange({ temperature: 0, tint: 0 });
-            }
-          }}
-        >
-          <SelectTrigger
-            id={whiteBalanceId}
-            size="sm"
-            className="h-7 min-w-0 flex-1 rounded-md border-0 bg-foreground/[0.04] px-2 text-[11px] shadow-none dark:bg-white/[0.06]"
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="as-shot">原照设置</SelectItem>
-            <SelectItem value="custom" disabled={whiteBalance === "as-shot"}>
-              自定义
-            </SelectItem>
-          </SelectContent>
-        </Select>
+        <span className="shrink-0 text-[11px] text-foreground/85">白平衡</span>
+        <div className="ml-auto w-32 min-w-0">
+          <AdjustmentChoices
+            compact
+            label="白平衡"
+            options={whiteBalanceOptions}
+            value={whiteBalance}
+            disabled={disabled}
+            onChange={(value) => {
+              setCustomSelected(value === "custom");
+              if (value === "as-shot")
+                onChange({ temperature: 0, temperatureKelvin: undefined, tint: 0 });
+            }}
+          />
+        </div>
       </div>
       {colorControls.map(({ key, ...control }) => (
         <AdjustmentSlider
           key={key}
           {...control}
-          value={values[key] ?? 0}
-          disabled={disabled || (!raw && key !== "saturation")}
-          onChange={(value) => onChange({ [key]: value })}
+          {...(raw && key === "temperature"
+            ? { label: "色温", min: 2000, max: 50000, step: 1, unit: "K", kelvinScale: true }
+            : {})}
+          value={
+            raw && key === "temperature"
+              ? rawTemperatureKelvin(values, whiteBalanceCalibration)
+              : (values[key] ?? 0)
+          }
+          disabled={disabled || (raw && key === "temperature" && !whiteBalanceCalibration)}
+          onChange={(value) =>
+            onChange(
+              raw && key === "temperature"
+                ? { temperatureKelvin: value, temperature: 0 }
+                : { [key]: value },
+            )
+          }
         />
       ))}
     </AdjustmentSection>

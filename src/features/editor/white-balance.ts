@@ -1,0 +1,68 @@
+import type { PhotoAdjustments } from "@/features/projects/types";
+
+/** Per-photo, native-calibrated camera-space gains. The frontend only interpolates. */
+export type RawWhiteBalanceCalibration = {
+  asShotTemperatureKelvin: number;
+  cameraToWorking: readonly (readonly number[])[];
+  workingToCamera: readonly (readonly number[])[];
+  samples: readonly { temperatureKelvin: number; cameraGains: readonly number[] }[];
+  legacyTemperatures: readonly number[];
+};
+
+export const kelvinToSlider = (kelvin: number) =>
+  ((1 / 2000 - 1 / kelvin) / (1 / 2000 - 1 / 50000)) * 1000;
+export const sliderToKelvin = (position: number) =>
+  Math.max(
+    2000,
+    Math.min(50000, Math.round(1 / (1 / 2000 - (position / 1000) * (1 / 2000 - 1 / 50000)))),
+  );
+
+export function rawTemperatureKelvin(
+  values: PhotoAdjustments,
+  calibration?: RawWhiteBalanceCalibration | null,
+) {
+  if (values.temperatureKelvin !== undefined) return values.temperatureKelvin;
+  if (!calibration) return undefined;
+  const legacy = values.temperature ?? 0;
+  if (!legacy) return calibration.asShotTemperatureKelvin;
+  const position = Math.max(0, Math.min(200, legacy + 100));
+  const start = Math.floor(position),
+    end = Math.ceil(position);
+  return Math.round(
+    calibration.legacyTemperatures[start] +
+      (position - start) *
+        (calibration.legacyTemperatures[end] - calibration.legacyTemperatures[start]),
+  );
+}
+
+/** Column-major matrix for WebGL; matches WhiteBalanceCalibration::matrix. */
+export function rawWhiteBalanceMatrix(
+  calibration?: RawWhiteBalanceCalibration | null,
+  kelvin?: number,
+) {
+  const identity = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
+  if (kelvin === undefined) return identity;
+  if (!calibration) throw new Error("此 RAW 缺少可用的开尔文白平衡校准");
+  if (!Number.isFinite(kelvin) || kelvin < 2000 || kelvin > 50000)
+    throw new Error("色温必须在 2000 到 50000 K 之间");
+  if (Math.abs(kelvin - calibration.asShotTemperatureKelvin) < 0.5) return identity;
+  const index = calibration.samples.findIndex(
+    (sample, i) => i > 0 && kelvin <= sample.temperatureKelvin,
+  );
+  if (index < 1) throw new Error("色温校准数据不完整");
+  const left = calibration.samples[index - 1],
+    right = calibration.samples[index];
+  const t =
+    (1 / kelvin - 1 / left.temperatureKelvin) /
+    (1 / right.temperatureKelvin - 1 / left.temperatureKelvin);
+  const gains = left.cameraGains.map((gain, i) => gain + t * (right.cameraGains[i] - gain));
+  const matrix = new Float32Array(9);
+  for (let row = 0; row < 3; row++) {
+    for (let col = 0; col < 3; col++) {
+      for (let k = 0; k < 3; k++)
+        matrix[col * 3 + row] +=
+          calibration.cameraToWorking[row][k] * gains[k] * calibration.workingToCamera[k][col];
+    }
+  }
+  return matrix;
+}

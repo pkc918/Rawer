@@ -8,6 +8,7 @@ export type PhotoAdjustments = {
   whites?: number;
   blacks?: number;
   temperature?: number;
+  temperatureKelvin?: number;
   tint?: number;
   vibrance?: number;
 };

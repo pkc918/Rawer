@@ -27,6 +27,7 @@ pub struct RawPreviewInfo {
     camera: String,
     warnings: Vec<String>,
     fragment_shader: &'static str,
+    white_balance: Option<rawer_engine::WhiteBalanceCalibration>,
 }
 
 struct CachedPreview {
@@ -72,6 +73,7 @@ impl RawRenderService {
             camera: decoded.camera,
             warnings: decoded.warnings,
             fragment_shader: rawer_engine::PREVIEW_FRAGMENT_SHADER,
+            white_balance: preview.white_balance.clone(),
         };
         self.cache.push_back(CachedPreview {
             id: id.to_owned(),

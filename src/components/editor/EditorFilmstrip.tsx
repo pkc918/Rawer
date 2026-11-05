@@ -159,10 +159,17 @@ export function EditorFilmstrip({
 
 function FilmstripImage({ photo, frame }: { photo: ProjectPhoto; frame?: RawPreviewFrame }) {
   const values = photo.adjustments;
-  const needsTones = Boolean(
-    values?.highlights || values?.shadows || values?.whites || values?.blacks,
+  const needsProcessing = Boolean(
+    values?.highlights ||
+    values?.shadows ||
+    values?.whites ||
+    values?.blacks ||
+    values?.temperature ||
+    values?.tint ||
+    values?.vibrance ||
+    values?.saturation,
   );
-  const bitmapFrame = useBitmapPreview(!frame && needsTones ? photo : undefined, false, 320);
+  const bitmapFrame = useBitmapPreview(!frame && needsProcessing ? photo : undefined, false, 320);
   return (
     <PreviewImage
       frame={frame ?? bitmapFrame}

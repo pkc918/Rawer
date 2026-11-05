@@ -9,8 +9,7 @@ import { RawPreviewRenderer, decodePreviewPixels } from "@/features/editor/raw-p
 import { rawEngine } from "@/features/editor/raw-engine";
 import { drawBitmapAdjustments } from "@/features/editor/bitmap-adjustments";
 import { useProjects } from "@/features/projects/use-projects";
-import reference from "../src-tauri/crates/rawer-engine/tests/fixtures/gpu-reference.json";
-import fragmentShader from "../src-tauri/crates/rawer-engine/src/preview.frag?raw";
+import type referenceFixture from "../src-tauri/crates/rawer-engine/tests/fixtures/gpu-reference.json";
 import "@/App.css";
 
 const result = document.querySelector("#result")!;
@@ -33,9 +32,15 @@ const report = () => {
   result.textContent = JSON.stringify(metrics);
 };
 try {
+  // Vite intentionally ignores src-tauri watches. Fetch the current native
+  // fixture so regenerated shaders/calibration never remain in its module cache.
+  const reference = (await fetch(
+    `/src-tauri/crates/rawer-engine/tests/fixtures/gpu-reference.json?t=${Date.now()}`,
+  ).then((r) => r.json())) as typeof referenceFixture;
+  const fragmentShader = reference.fragmentShader;
   const pixels = new Float32Array(reference.pixels.flat());
   const source = { width: reference.width, height: reference.height, pixels };
-  const renderer = new RawPreviewRenderer(source, fragmentShader);
+  const renderer = new RawPreviewRenderer(source, fragmentShader, reference.whiteBalance);
   const readback = document.createElement("canvas");
   readback.width = source.width;
   readback.height = source.height;
@@ -54,6 +59,9 @@ try {
   if (metrics.maxChannelError > 2)
     throw new Error(`GPU/CPU pixels differ: ${metrics.maxChannelError}`);
   const usingRaw = new URLSearchParams(location.search).has("raw");
+  const whiteBalance = usingRaw
+    ? (await fetch("/tests/fixtures/__raw-preview.bin.json").then((r) => r.json())).whiteBalance
+    : reference.whiteBalance;
   let bytes: ArrayBuffer;
   if (usingRaw) {
     bytes = await fetch("/tests/fixtures/__raw-preview.bin").then((r) => r.arrayBuffer());
@@ -75,6 +83,12 @@ try {
   gradient.addColorStop(1, "white");
   rasterContext.fillStyle = gradient;
   rasterContext.fillRect(0, 0, 480, 320);
+  ["rgb(100,120,140)", "rgb(150,110,90)", "rgb(110,140,100)", "red", "lime", "blue"].forEach(
+    (color, index) => {
+      rasterContext.fillStyle = color;
+      rasterContext.fillRect(index * 80, 240, 80, 80);
+    },
+  );
   const rasterUrl = raster.toDataURL();
   (window as Window & { isTauri: boolean }).isTauri = true;
   mockConvertFileSrc("macos");
@@ -133,6 +147,7 @@ try {
         camera: "Canon",
         warnings: ["此照片使用基础相机色彩配置，颜色可能与相机直出不同"],
         fragmentShader,
+        whiteBalance,
       };
     }
     if (command === "load_raw_preview_pixels") {

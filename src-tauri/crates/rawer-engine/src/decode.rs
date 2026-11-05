@@ -96,7 +96,7 @@ fn decode(path: &Path) -> Result<DecodedRaw> {
         .map_err(|e| e.to_string())?;
     let (w, h, pixels) = match intermediate {
         Intermediate::ThreeColor(p) => {
-            let m = matrix.ok_or("不支持的单色 RAW 输出")?;
+            let (m, _) = matrix.ok_or("不支持的单色 RAW 输出")?;
             let pixels = p
                 .data
                 .into_iter()
@@ -111,7 +111,37 @@ fn decode(path: &Path) -> Result<DecodedRaw> {
         ),
         _ => return Err("此 RAW 的 CFA 或颜色通道暂不支持".into()),
     };
-    let image = LinearImage::new(w as u32, h as u32, pixels)?.orient(orientation)?;
+    let mut image = LinearImage::new(w as u32, h as u32, pixels)?;
+    image.white_balance = matrix.and_then(|(working, xyz_to_camera)| {
+        let mut profiles = Vec::new();
+        for (illuminant, matrix) in &raw.color_matrix {
+            let temperature = match illuminant {
+                Illuminant::A | Illuminant::Tungsten => 2856.0,
+                Illuminant::D50 => 5003.0,
+                Illuminant::D55 => 5503.0,
+                Illuminant::D65 => 6504.0,
+                Illuminant::D75 => 7504.0,
+                _ => continue,
+            };
+            if matrix.len() == 9 && matrix.iter().all(|v| v.is_finite()) {
+                profiles.push((
+                    temperature,
+                    std::array::from_fn(|i| std::array::from_fn(|j| matrix[i * 3 + j])),
+                ));
+            }
+        }
+        if profiles.is_empty() {
+            profiles.push((6504.0, xyz_to_camera));
+        }
+        match crate::WhiteBalanceCalibration::with_profiles(profiles, working, wb) {
+            Ok(calibration) => Some(calibration),
+            Err(error) => {
+                warnings.push(error);
+                None
+            }
+        }
+    });
+    let image = image.orient(orientation)?;
     Ok(DecodedRaw {
         image,
         camera,
@@ -119,7 +149,7 @@ fn decode(path: &Path) -> Result<DecodedRaw> {
     })
 }
 
-fn camera_matrix(raw: &RawImage, warnings: &mut Vec<String>) -> Result<Matrix> {
+fn camera_matrix(raw: &RawImage, warnings: &mut Vec<String>) -> Result<(Matrix, Matrix)> {
     use rawler::imgop::chromatic_adaption::bradford_adaption_matrix;
     let (illuminant, flat) = raw
         .color_matrix_find_first([
@@ -139,6 +169,7 @@ fn camera_matrix(raw: &RawImage, warnings: &mut Vec<String>) -> Result<Matrix> {
     }
     let mut xyz_to_camera: Matrix =
         std::array::from_fn(|i| std::array::from_fn(|j| flat[i * 3 + j]));
+    let calibration_matrix = xyz_to_camera;
     if illuminant != Illuminant::D65 {
         // The matrix consumes source-illuminant XYZ: first adapt D65 XYZ BACK
         // to that illuminant, then apply XYZ->camera (not the opposite CAT).
@@ -162,7 +193,7 @@ fn camera_matrix(raw: &RawImage, warnings: &mut Vec<String>) -> Result<Matrix> {
             *v /= sum;
         }
     }
-    color::inverse(rgb_to_camera)
+    Ok((color::inverse(rgb_to_camera)?, calibration_matrix))
 }
 
 /// Normalize the actual repeat pattern, including X-Trans. rawler's generic

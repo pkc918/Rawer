@@ -2,8 +2,8 @@ use serde::{Deserialize, Serialize};
 
 pub const ENGINE_VERSION: u32 = 1;
 
-/// All controls are relative to the camera's as-shot baseline. Exposure is EV;
-/// other controls are Rawer v1 units, NOT Adobe-compatible units or Kelvin.
+/// Existing controls retain v1 semantics. Optional absolute Kelvin overrides the
+/// legacy relative temperature without reinterpreting saved relative edits.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub struct Adjustments {
@@ -15,6 +15,8 @@ pub struct Adjustments {
     pub whites: f32,
     pub blacks: f32,
     pub temperature: f32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub temperature_kelvin: Option<f32>,
     pub tint: f32,
     pub saturation: f32,
     pub vibrance: f32,
@@ -31,6 +33,7 @@ impl Default for Adjustments {
             whites: 0.0,
             blacks: 0.0,
             temperature: 0.0,
+            temperature_kelvin: None,
             tint: 0.0,
             saturation: 0.0,
             vibrance: 0.0,
@@ -42,6 +45,11 @@ impl Adjustments {
     pub fn validate(&self) -> crate::Result<()> {
         if self.engine_version != ENGINE_VERSION {
             return Err(format!("不支持的调色引擎版本：{}", self.engine_version));
+        }
+        if let Some(kelvin) = self.temperature_kelvin
+            && (!kelvin.is_finite() || !(2000.0..=50000.0).contains(&kelvin))
+        {
+            return Err("色温必须在 2000 到 50000 K 之间".into());
         }
         for (name, value, max) in [
             ("exposure", self.exposure, 5.0),
@@ -72,6 +80,27 @@ mod tests {
             serde_json::from_str(r#"{"exposure":1,"contrast":0,"saturation":0}"#).unwrap();
         assert_eq!(old.engine_version, 1);
         assert_eq!(old.temperature, 0.0);
+        assert_eq!(old.temperature_kelvin, None);
+        for kelvin in [2000.0, 5000.0, 50000.0] {
+            assert!(
+                Adjustments {
+                    temperature_kelvin: Some(kelvin),
+                    ..old.clone()
+                }
+                .validate()
+                .is_ok()
+            );
+        }
+        for kelvin in [1999.0, 50001.0, f32::NAN, f32::INFINITY] {
+            assert!(
+                Adjustments {
+                    temperature_kelvin: Some(kelvin),
+                    ..old.clone()
+                }
+                .validate()
+                .is_err()
+            );
+        }
         for invalid in [
             Adjustments {
                 engine_version: 2,

@@ -2,10 +2,50 @@ import type { PhotoAdjustments } from "@/features/projects/types";
 import { defaultAdjustments, previewFilter } from "./editor-state";
 
 const tableSize = 1024;
+const decodeSrgb = Float32Array.from({ length: 256 }, (_, i) => {
+  const v = i / 255;
+  return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+});
+const encodeSrgb = Uint8ClampedArray.from({ length: 4097 }, (_, i) => {
+  const v = i / 4096;
+  return 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
+});
 const smoothstep = (min: number, max: number, value: number) => {
   const t = Math.max(0, Math.min(1, (value - min) / (max - min)));
   return t * t * (3 - 2 * t);
 };
+
+/** Relative white balance in linear sRGB, then chroma-weighted color intensity. */
+export function applyBitmapColors(pixels: Uint8ClampedArray, values: PhotoAdjustments) {
+  const { temperature = 0, tint = 0, vibrance = 0, saturation = 0 } = values;
+  if (!temperature && !tint && !vibrance && !saturation) return;
+  const balance = Boolean(temperature || tint);
+  const gains = [2 ** (temperature / 200), 2 ** (-tint / 200), 2 ** (-temperature / 200)];
+  const norm = 0.2126 * gains[0] + 0.7152 * gains[1] + 0.0722 * gains[2];
+  const channels = gains.map((gain) =>
+    Uint8ClampedArray.from(
+      decodeSrgb,
+      (v) => encodeSrgb[Math.round(Math.min(1, (v * gain) / norm) * 4096)],
+    ),
+  );
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (!pixels[i + 3]) continue;
+    const r = balance ? channels[0][pixels[i]] : pixels[i];
+    const g = balance ? channels[1][pixels[i + 1]] : pixels[i + 1];
+    const b = balance ? channels[2][pixels[i + 2]] : pixels[i + 2];
+    const y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    const high = Math.max(r, g, b);
+    const low = Math.min(r, g, b);
+    const chroma = high ? (high - low) / high : 0;
+    let strength = (1 + saturation / 100) * (1 + (vibrance / 100) * (1 - chroma));
+    // Keep the hue and luminance when increased saturation reaches the gamut edge.
+    if (high > y) strength = Math.min(strength, (255 - y) / (high - y));
+    if (low < y) strength = Math.min(strength, y / (y - low));
+    pixels[i] = y + (r - y) * strength;
+    pixels[i + 1] = y + (g - y) * strength;
+    pixels[i + 2] = y + (b - y) * strength;
+  }
+}
 
 /** Display-referred tone controls for already rendered JPEG/PNG pixels. */
 export function applyBitmapTones(pixels: Uint8ClampedArray, values: PhotoAdjustments) {
@@ -51,10 +91,22 @@ export function drawBitmapAdjustments(
 ) {
   const { width, height } = context.canvas;
   context.clearRect(0, 0, width, height);
-  context.filter = previewFilter(values);
+  // Saturation follows white balance so -100 always produces neutral grayscale.
+  context.filter = previewFilter({ ...values, saturation: 0 });
   context.drawImage(image, 0, 0, width, height);
-  if (!values.highlights && !values.shadows && !values.whites && !values.blacks) return;
+  if (
+    !values.highlights &&
+    !values.shadows &&
+    !values.whites &&
+    !values.blacks &&
+    !values.temperature &&
+    !values.tint &&
+    !values.vibrance &&
+    !values.saturation
+  )
+    return;
   const pixels = context.getImageData(0, 0, width, height);
   applyBitmapTones(pixels.data, values);
+  applyBitmapColors(pixels.data, values);
   context.putImageData(pixels, 0, 0);
 }

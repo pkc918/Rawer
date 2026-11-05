@@ -1,5 +1,6 @@
 import type { PhotoAdjustments } from "@/features/projects/types";
 import { engineAdjustments } from "./adjustments";
+import { rawWhiteBalanceMatrix, type RawWhiteBalanceCalibration } from "./white-balance";
 
 export type RawPreviewPixels = { width: number; height: number; pixels: Float32Array };
 export type RawPreviewFrame = { canvas: HTMLCanvasElement; revision: number };
@@ -38,7 +39,11 @@ export class RawPreviewRenderer {
   private revision = 0;
   private uniforms = new Map<string, WebGLUniformLocation>();
 
-  constructor(source: RawPreviewPixels, fragmentShader: string) {
+  constructor(
+    source: RawPreviewPixels,
+    fragmentShader: string,
+    private whiteBalance?: RawWhiteBalanceCalibration | null,
+  ) {
     this.canvas.width = source.width;
     this.canvas.height = source.height;
     const gl = this.canvas.getContext("webgl2", {
@@ -75,7 +80,7 @@ export class RawPreviewRenderer {
       if (!gl.getProgramParameter(program, gl.LINK_STATUS))
         throw new Error(`调色着色器链接失败：${gl.getProgramInfoLog(program)}`);
       gl.useProgram(program);
-      for (const name of ["pixels", "gains", "contrast", "tones", "saturation"]) {
+      for (const name of ["pixels", "gains", "whiteBalance", "contrast", "tones", "saturation"]) {
         const location = gl.getUniformLocation(program, name);
         if (location === null) throw new Error(`调色着色器缺少参数：${name}`);
         this.uniforms.set(name, location);
@@ -114,9 +119,15 @@ export class RawPreviewRenderer {
     const gl = this.gl;
     if (gl.isContextLost() || !this.program) throw new Error("GPU 预览已中断");
     const p = engineAdjustments(values);
-    const gains = [2 ** (p.temperature / 200), 2 ** (-p.tint / 200), 2 ** (-p.temperature / 200)];
+    const temperature = p.temperatureKelvin === undefined ? p.temperature : 0;
+    const gains = [2 ** (temperature / 200), 2 ** (-p.tint / 200), 2 ** (-temperature / 200)];
     const norm = gains[0] * 0.2627002 + gains[1] * 0.67799807 + gains[2] * 0.059301715;
     gl.useProgram(this.program);
+    gl.uniformMatrix3fv(
+      this.uniforms.get("whiteBalance")!,
+      false,
+      rawWhiteBalanceMatrix(this.whiteBalance, p.temperatureKelvin),
+    );
     gl.uniform3fv(
       this.uniforms.get("gains")!,
       gains.map((v) => (v / norm) * 2 ** p.exposure),

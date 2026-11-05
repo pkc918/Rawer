@@ -4,11 +4,13 @@ mod decode;
 mod image;
 mod params;
 mod pipeline;
+mod white_balance;
 
 pub use decode::{DecodedRaw, decode_raw};
 pub use image::LinearImage;
 pub use params::{Adjustments, ENGINE_VERSION};
 pub use pipeline::{OutputDepth, render_png, write_png};
+pub use white_balance::WhiteBalanceCalibration;
 
 /// GPU implementation of the v1 preview pipeline. Kept with its CPU/export
 /// counterpart and checked against native reference pixels by the browser test.

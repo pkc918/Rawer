@@ -1,6 +1,8 @@
 import { useId, useState, type CSSProperties } from "react";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
+import { cn } from "@/lib/utils";
+import { kelvinToSlider, sliderToKelvin } from "@/features/editor/white-balance";
 
 export function AdjustmentSlider({
   label,
@@ -13,10 +15,12 @@ export function AdjustmentSlider({
   decimals = 0,
   gradient = "linear-gradient(to right, #52525b, #d4d4d8)",
   disabled = false,
+  unit,
+  kelvinScale = false,
 }: {
   label: string;
   ariaLabel?: string;
-  value: number;
+  value: number | undefined;
   onChange: (value: number) => void;
   min?: number;
   max?: number;
@@ -24,9 +28,12 @@ export function AdjustmentSlider({
   decimals?: number;
   gradient?: string;
   disabled?: boolean;
+  unit?: string;
+  kelvinScale?: boolean;
 }) {
   const inputId = useId();
   const [draft, setDraft] = useState<string | null>(null);
+  const unavailable = disabled || value === undefined;
   const commitInput = () => {
     const parsed = draft?.trim() ? Number(draft) : NaN;
     if (Number.isFinite(parsed)) {
@@ -37,36 +44,65 @@ export function AdjustmentSlider({
   };
 
   return (
-    <div className={disabled ? "space-y-1 opacity-40" : "space-y-1"}>
+    <div className={unavailable ? "space-y-1 opacity-40" : "space-y-1"}>
       <div className="flex items-center justify-between gap-3">
         <label htmlFor={inputId} className="text-[11px] text-foreground/85">
           {label}
         </label>
-        <Input
-          id={inputId}
-          aria-label={`${ariaLabel}数值`}
-          disabled={disabled}
-          inputMode="decimal"
-          value={draft ?? value.toFixed(decimals)}
-          onChange={(event) => setDraft(event.target.value)}
-          onBlur={commitInput}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") event.currentTarget.blur();
-            if (event.key === "Escape") setDraft(null);
-          }}
-          className="h-6 w-13 rounded-md border-0 bg-foreground/[0.04] px-1.5 py-0 text-right text-[11px] shadow-none tabular-nums hover:bg-foreground/[0.07] focus-visible:bg-background/80 md:text-[11px] dark:bg-white/[0.06]"
-        />
+        <div className="relative">
+          <Input
+            id={inputId}
+            aria-label={`${ariaLabel}数值`}
+            disabled={unavailable}
+            inputMode="decimal"
+            value={draft ?? value?.toFixed(decimals) ?? "—"}
+            onChange={(event) => setDraft(event.target.value)}
+            onBlur={commitInput}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") event.currentTarget.blur();
+              if (event.key === "Escape") setDraft(null);
+            }}
+            className={cn(
+              "h-6 w-13 rounded-md border-0 bg-foreground/[0.04] px-1.5 py-0 text-right text-[11px] shadow-none tabular-nums hover:bg-foreground/[0.07] focus-visible:bg-background/80 md:text-[11px] dark:bg-white/[0.06]",
+              unit && "w-20 pr-5",
+            )}
+          />
+          {unit && (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 right-1.5 flex items-center text-[10px] text-muted-foreground"
+            >
+              {unit}
+            </span>
+          )}
+        </div>
       </div>
       <Slider
         aria-label={ariaLabel}
-        disabled={disabled}
-        min={min}
-        max={max}
-        step={step}
-        value={[value]}
+        disabled={unavailable}
+        min={kelvinScale ? 0 : min}
+        max={kelvinScale ? 1000 : max}
+        step={kelvinScale ? 1 : step}
+        value={[kelvinScale ? kelvinToSlider(value ?? min) : (value ?? min)]}
+        aria-valuetext={
+          value === undefined ? "暂无数值" : `${value.toFixed(decimals)}${unit ? ` ${unit}` : ""}`
+        }
         onValueChange={([next]) => {
-          onChange(next);
+          onChange(kelvinScale ? sliderToKelvin(next) : next);
           setDraft(null);
+        }}
+        onKeyDown={(event) => {
+          if (!kelvinScale || value === undefined || unavailable) return;
+          const direction = ["ArrowRight", "ArrowUp"].includes(event.key)
+            ? 1
+            : ["ArrowLeft", "ArrowDown"].includes(event.key)
+              ? -1
+              : 0;
+          if (!direction) return;
+          event.preventDefault();
+          onChange(
+            Math.max(min, Math.min(max, value + direction * step * (event.shiftKey ? 10 : 1))),
+          );
         }}
         style={{ "--adjustment-track": gradient } as CSSProperties}
         className="h-4 [&_[data-slot=slider-range]]:bg-transparent [&_[data-slot=slider-thumb]]:size-3 [&_[data-slot=slider-thumb]]:rounded-[3px] [&_[data-slot=slider-thumb]]:border-foreground/30 [&_[data-slot=slider-thumb]]:bg-zinc-50 [&_[data-slot=slider-track]]:h-1 [&_[data-slot=slider-track]]:rounded-none [&_[data-slot=slider-track]]:[background:var(--adjustment-track)]"

@@ -30,7 +30,11 @@ export function useRawPreview(photo: ProjectPhoto | undefined, original: boolean
         try {
           const bytes = await rawEngine.pixels(assetId);
           if (cancelled) return;
-          renderer = new RawPreviewRenderer(decodePreviewPixels(bytes), info.fragmentShader);
+          renderer = new RawPreviewRenderer(
+            decodePreviewPixels(bytes),
+            info.fragmentShader,
+            info.whiteBalance,
+          );
           setGpu({ assetId, renderer });
           setState({ assetId, info, busy: false });
         } catch {
@@ -91,6 +95,7 @@ export function useRawPreview(photo: ProjectPhoto | undefined, original: boolean
     busy: enabled && (current?.busy ?? true),
     error: current?.error,
     frame,
+    whiteBalance: current?.info?.whiteBalance,
     photo: photo && enabled ? { ...photo, previewUrl, previewKind: "developed" as const } : photo,
   };
 }

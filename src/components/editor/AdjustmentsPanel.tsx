@@ -30,6 +30,7 @@ import type { EditorToolbarProps } from "@/components/editor/EditorToolbar";
 import type { PhotoAdjustments, ProjectPhoto } from "@/features/projects/types";
 import { defaultAdjustments } from "@/features/editor/editor-state";
 import type { HistogramGraphProps } from "@/components/editor/HistogramGraph";
+import type { RawWhiteBalanceCalibration } from "@/features/editor/white-balance";
 
 const tools = [
   { value: "adjust", label: "调整", Icon: SlidersHorizontal },
@@ -51,6 +52,7 @@ export function AdjustmentsPanel({
   onAdjustmentsChange,
   editingEnabled = true,
   histogram,
+  whiteBalance,
 }: {
   id: string;
   open: boolean;
@@ -61,6 +63,7 @@ export function AdjustmentsPanel({
   onAdjustmentsChange: (patch: Partial<PhotoAdjustments>) => void;
   editingEnabled?: boolean;
   histogram?: HistogramGraphProps;
+  whiteBalance?: RawWhiteBalanceCalibration | null;
 }) {
   const exporting = editorActions?.exporting ?? false;
   const exportLabel = exporting ? "正在导出图片" : "导出图片";
@@ -165,6 +168,7 @@ export function AdjustmentsPanel({
                   values={photo.adjustments ?? defaultAdjustments}
                   onChange={onAdjustmentsChange}
                   raw={photo.isRaw}
+                  whiteBalanceCalibration={whiteBalance}
                   disabled={!editingEnabled}
                 />
                 <EffectsPanel key={`effects:${photoKey}`} />

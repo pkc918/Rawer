@@ -183,6 +183,7 @@ export function EditorPage({
           onToggleOriginal={() => setOriginal((show) => !show)}
           editorActions={actions}
           editingEnabled={editingEnabled}
+          whiteBalance={rawPreview.whiteBalance}
           onAdjustmentsChange={(patch) => {
             setOriginal(false);
             onAdjustmentsChange(active.id, {

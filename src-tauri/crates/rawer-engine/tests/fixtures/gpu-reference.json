@@ -441,6 +441,153 @@
     },
     {
       "expected": [
+        0, 0, 0, 0, 2, 27, 9, 26, 128, 100, 111, 255, 236, 237, 255, 250, 250, 255, 255, 255, 255,
+        192, 194, 255, 235, 236, 255, 255, 91, 234, 206, 244, 255, 168, 168, 255, 151, 110, 255,
+        112, 159, 255, 118, 111, 255, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "contrast": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "temperatureKelvin": 2000.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        0, 0, 0, 2, 3, 13, 30, 36, 78, 97, 110, 217, 224, 227, 255, 245, 246, 255, 255, 255, 255,
+        145, 158, 255, 178, 192, 255, 255, 115, 164, 153, 255, 221, 116, 119, 255, 177, 114, 169, 0,
+        166, 212, 111, 81, 255, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "contrast": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "temperatureKelvin": 2850.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        0, 0, 0, 3, 3, 5, 38, 38, 46, 115, 117, 137, 221, 223, 255, 243, 244, 255, 255, 255, 255,
+        91, 150, 255, 104, 179, 255, 255, 128, 144, 160, 255, 198, 82, 97, 255, 192, 116, 100, 0,
+        171, 143, 133, 79, 200, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "contrast": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "temperatureKelvin": 5000.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        0, 0, 0, 3, 3, 2, 39, 39, 31, 118, 119, 99, 225, 226, 190, 246, 247, 208, 255, 255, 255, 0,
+        155, 232, 0, 181, 232, 255, 129, 137, 161, 255, 191, 51, 93, 253, 194, 117, 63, 0, 172, 110,
+        136, 85, 153, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "contrast": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "temperatureKelvin": 10000.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        0, 0, 0, 3, 3, 1, 38, 40, 23, 115, 120, 77, 219, 228, 152, 240, 250, 166, 255, 255, 255, 0,
+        157, 199, 0, 182, 208, 255, 125, 130, 160, 255, 187, 55, 99, 216, 190, 118, 39, 0, 172, 94,
+        134, 88, 128, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "contrast": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "temperatureKelvin": 50000.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        0, 0, 0, 3, 3, 3, 39, 39, 39, 118, 118, 118, 225, 225, 225, 244, 244, 244, 255, 255, 255,
+        44, 152, 255, 30, 181, 255, 255, 129, 141, 161, 255, 194, 70, 94, 255, 194, 116, 82, 0, 172,
+        126, 135, 82, 176, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "contrast": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "temperatureKelvin": 6502.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        0, 0, 0, 5, 4, 6, 47, 44, 55, 139, 130, 158, 247, 242, 255, 253, 252, 255, 255, 255, 255,
+        133, 170, 255, 154, 199, 255, 255, 170, 179, 225, 255, 235, 109, 118, 255, 236, 123, 101, 0,
+        192, 160, 163, 80, 239, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "contrast": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.4000000059604645,
+        "highlights": 0.0,
+        "saturation": 20.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "temperatureKelvin": 5300.0,
+        "tint": 25.0,
+        "vibrance": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
         0, 0, 0, 10, 9, 7, 64, 60, 52, 138, 131, 115, 223, 212, 187, 246, 234, 206, 255, 255, 255,
         12, 159, 255, 0, 181, 241, 255, 136, 145, 1, 255, 142, 94, 109, 255, 216, 122, 69, 0, 179,
         120, 166, 92, 190, 0, 0, 0
@@ -460,7 +607,7 @@
       }
     }
   ],
-  "fragmentShader": "#version 300 es\nprecision highp float;\nprecision highp sampler2D;\nuniform sampler2D pixels;\nuniform vec3 gains;\nuniform float contrast;\nuniform vec4 tones; // highlights, shadows, whites, blacks, in v1 units\nuniform vec2 saturation; // saturation, vibrance, in v1 units\nout vec4 outputColor;\n\n// Same scene-linear Rec.2020/D65 -> sRGB view as pipeline.rs / color.rs.\nvec3 process(vec3 c) {\n    c *= gains;\n    float y = dot(c, vec3(0.2627002, 0.67799807, 0.059301715));\n    if (y <= 1e-10) return vec3(0.0);\n    float z = log2(y / 0.18);\n    float shadow = 1.0 / (1.0 + exp2(z + 1.0));\n    float highlight = 1.0 / (1.0 + exp2(1.0 - z));\n    float ev = 2.0 * (tones.y * shadow + tones.x * highlight) / 100.0\n        + (tones.w * shadow * shadow + tones.z * highlight * highlight) / 100.0;\n    float toneY = 0.18 * exp2((z + ev) * contrast);\n    c *= toneY / y;\n    float hi = max(max(max(c.r, c.g), c.b), 1e-8);\n    float lo = min(min(c.r, c.g), c.b);\n    float chroma = clamp((hi - lo) / hi, 0.0, 1.0);\n    float sat = (1.0 + saturation.x / 100.0)\n        * (1.0 + saturation.y / 100.0 * (1.0 - chroma));\n    return vec3(toneY) + (c - toneY) * sat;\n}\n\nvec3 display(vec3 c) {\n    vec3 xyz = vec3(\n        dot(vec3(0.636958, 0.1446169, 0.16888098), c),\n        dot(vec3(0.2627002, 0.67799807, 0.059301715), c),\n        dot(vec3(0.0, 0.028072692, 1.0609851), c)\n    );\n    vec3 rgb = vec3(\n        dot(vec3(3.24097, -1.5373832, -0.49861076), xyz),\n        dot(vec3(-0.96924365, 1.8759675, 0.04155506), xyz),\n        dot(vec3(0.05563008, -0.20397696, 1.0569715), xyz)\n    );\n    float y = max(dot(rgb, vec3(0.2126, 0.7152, 0.0722)), 0.0);\n    if (y <= 1e-10) return vec3(0.0);\n    float target = y <= 0.75 ? y : 0.75 + 0.25 * (1.0 - exp(-(y - 0.75) / 0.25));\n    vec3 scaled = rgb * (target / y);\n    vec3 delta = scaled - target;\n    float scale = 1.0;\n    for (int i = 0; i < 3; i++) {\n        if (delta[i] > 0.0) scale = min(scale, (1.0 - target) / delta[i]);\n        if (delta[i] < 0.0) scale = min(scale, -target / delta[i]);\n    }\n    vec3 linear = clamp(vec3(target) + delta * scale, 0.0, 1.0);\n    return mix(1.055 * pow(linear, vec3(1.0 / 2.4)) - 0.055,\n        12.92 * linear, lessThanEqual(linear, vec3(0.0031308)));\n}\n\nvoid main() {\n    ivec2 position = ivec2(gl_FragCoord.xy);\n    position.y = textureSize(pixels, 0).y - 1 - position.y;\n    outputColor = vec4(display(process(texelFetch(pixels, position, 0).rgb)), 1.0);\n}\n",
+  "fragmentShader": "#version 300 es\nprecision highp float;\nprecision highp sampler2D;\nuniform sampler2D pixels;\nuniform vec3 gains;\nuniform mat3 whiteBalance;\nuniform float contrast;\nuniform vec4 tones; // highlights, shadows, whites, blacks, in v1 units\nuniform vec2 saturation; // saturation, vibrance, in v1 units\nout vec4 outputColor;\n\n// Same scene-linear Rec.2020/D65 -> sRGB view as pipeline.rs / color.rs.\nvec3 process(vec3 c) {\n    c = (whiteBalance * c) * gains;\n    float y = dot(c, vec3(0.2627002, 0.67799807, 0.059301715));\n    if (y <= 1e-10) return vec3(0.0);\n    float z = log2(y / 0.18);\n    float shadow = 1.0 / (1.0 + exp2(z + 1.0));\n    float highlight = 1.0 / (1.0 + exp2(1.0 - z));\n    float ev = 2.0 * (tones.y * shadow + tones.x * highlight) / 100.0\n        + (tones.w * shadow * shadow + tones.z * highlight * highlight) / 100.0;\n    float toneY = 0.18 * exp2((z + ev) * contrast);\n    c *= toneY / y;\n    float hi = max(max(max(c.r, c.g), c.b), 1e-8);\n    float lo = min(min(c.r, c.g), c.b);\n    float chroma = clamp((hi - lo) / hi, 0.0, 1.0);\n    float sat = (1.0 + saturation.x / 100.0)\n        * (1.0 + saturation.y / 100.0 * (1.0 - chroma));\n    return vec3(toneY) + (c - toneY) * sat;\n}\n\nvec3 display(vec3 c) {\n    vec3 xyz = vec3(\n        dot(vec3(0.636958, 0.1446169, 0.16888098), c),\n        dot(vec3(0.2627002, 0.67799807, 0.059301715), c),\n        dot(vec3(0.0, 0.028072692, 1.0609851), c)\n    );\n    vec3 rgb = vec3(\n        dot(vec3(3.24097, -1.5373832, -0.49861076), xyz),\n        dot(vec3(-0.96924365, 1.8759675, 0.04155506), xyz),\n        dot(vec3(0.05563008, -0.20397696, 1.0569715), xyz)\n    );\n    float y = max(dot(rgb, vec3(0.2126, 0.7152, 0.0722)), 0.0);\n    if (y <= 1e-10) return vec3(0.0);\n    float target = y <= 0.75 ? y : 0.75 + 0.25 * (1.0 - exp(-(y - 0.75) / 0.25));\n    vec3 scaled = rgb * (target / y);\n    vec3 delta = scaled - target;\n    float scale = 1.0;\n    for (int i = 0; i < 3; i++) {\n        if (delta[i] > 0.0) scale = min(scale, (1.0 - target) / delta[i]);\n        if (delta[i] < 0.0) scale = min(scale, -target / delta[i]);\n    }\n    vec3 linear = clamp(vec3(target) + delta * scale, 0.0, 1.0);\n    return mix(1.055 * pow(linear, vec3(1.0 / 2.4)) - 0.055,\n        12.92 * linear, lessThanEqual(linear, vec3(0.0031308)));\n}\n\nvoid main() {\n    ivec2 position = ivec2(gl_FragCoord.xy);\n    position.y = textureSize(pixels, 0).y - 1 - position.y;\n    outputColor = vec4(display(process(texelFetch(pixels, position, 0).rgb)), 1.0);\n}\n",
   "height": 4,
   "pixels": [
     [0.0, 0.0, 0.0],
@@ -480,5 +627,561 @@
     [0.20000000298023224, 0.10000000149011612, 0.4000000059604645],
     [-0.5, -0.20000000298023224, -0.10000000149011612]
   ],
+  "whiteBalance": {
+    "asShotTemperatureKelvin": 6502.0,
+    "cameraToWorking": [
+      [1.100000023841858, -0.10000000149011612, 0.0],
+      [-0.05000000074505806, 1.100000023841858, -0.05000000074505806],
+      [0.0, -0.10000000149011612, 1.100000023841858]
+    ],
+    "legacyTemperatures": [
+      2523.0, 2544.0, 2566.0, 2588.0, 2610.0, 2632.0, 2655.0, 2678.0, 2702.0, 2726.0, 2751.0,
+      2775.0, 2800.0, 2826.0, 2851.0, 2878.0, 2905.0, 2932.0, 2959.0, 2987.0, 3015.0, 3044.0,
+      3073.0, 3103.0, 3133.0, 3164.0, 3195.0, 3226.0, 3258.0, 3290.0, 3322.0, 3355.0, 3389.0,
+      3423.0, 3458.0, 3492.0, 3528.0, 3563.0, 3599.0, 3636.0, 3673.0, 3710.0, 3748.0, 3786.0,
+      3825.0, 3864.0, 3903.0, 3943.0, 3983.0, 4024.0, 4065.0, 4106.0, 4147.0, 4189.0, 4232.0,
+      4274.0, 4317.0, 4361.0, 4405.0, 4449.0, 4493.0, 4537.0, 4582.0, 4627.0, 4673.0, 4718.0,
+      4765.0, 4811.0, 4858.0, 4905.0, 4953.0, 5000.0, 5048.0, 5096.0, 5144.0, 5192.0, 5241.0,
+      5290.0, 5340.0, 5389.0, 5440.0, 5490.0, 5541.0, 5592.0, 5643.0, 5695.0, 5747.0, 5799.0,
+      5851.0, 5903.0, 5956.0, 6009.0, 6062.0, 6116.0, 6170.0, 6225.0, 6279.0, 6334.0, 6390.0,
+      6446.0, 6502.0, 6559.0, 6616.0, 6673.0, 6731.0, 6788.0, 6847.0, 6905.0, 6964.0, 7023.0,
+      7083.0, 7143.0, 7204.0, 7265.0, 7326.0, 7388.0, 7451.0, 7513.0, 7577.0, 7640.0, 7705.0,
+      7769.0, 7835.0, 7900.0, 7966.0, 8033.0, 8102.0, 8170.0, 8240.0, 8309.0, 8380.0, 8451.0,
+      8522.0, 8595.0, 8667.0, 8741.0, 8815.0, 8890.0, 8965.0, 9041.0, 9118.0, 9195.0, 9273.0,
+      9352.0, 9432.0, 9512.0, 9593.0, 9675.0, 9758.0, 9841.0, 9926.0, 10011.0, 10099.0, 10189.0,
+      10279.0, 10370.0, 10463.0, 10556.0, 10650.0, 10746.0, 10842.0, 10939.0, 11038.0, 11138.0,
+      11242.0, 11346.0, 11452.0, 11559.0, 11668.0, 11778.0, 11889.0, 12001.0, 12116.0, 12231.0,
+      12348.0, 12467.0, 12590.0, 12716.0, 12844.0, 12973.0, 13105.0, 13238.0, 13373.0, 13511.0,
+      13650.0, 13792.0, 13936.0, 14082.0, 14230.0, 14385.0, 14544.0, 14706.0, 14872.0, 15039.0,
+      15210.0, 15384.0, 15562.0, 15742.0, 15926.0, 16113.0, 6502.0
+    ],
+    "samples": [
+      {
+        "cameraGains": [0.7563610076904297, 1.0, 8.955694198608398],
+        "temperatureKelvin": 2000.0
+      },
+      {
+        "cameraGains": [0.7591847777366638, 1.0, 8.705605506896973],
+        "temperatureKelvin": 2015.1134033203125
+      },
+      {
+        "cameraGains": [0.7620317339897156, 1.0, 8.468944549560547],
+        "temperatureKelvin": 2030.4569091796875
+      },
+      {
+        "cameraGains": [0.7649021148681641, 1.0, 8.244657516479492],
+        "temperatureKelvin": 2046.0357666015625
+      },
+      {
+        "cameraGains": [0.7677962779998779, 1.0, 8.03179931640625],
+        "temperatureKelvin": 2061.855712890625
+      },
+      {
+        "cameraGains": [0.7707144021987915, 1.0, 7.829517364501953],
+        "temperatureKelvin": 2077.922119140625
+      },
+      {
+        "cameraGains": [0.7736569046974182, 1.0, 7.637067794799805],
+        "temperatureKelvin": 2094.24072265625
+      },
+      {
+        "cameraGains": [0.7765997648239136, 1.0, 7.44451379776001],
+        "temperatureKelvin": 2110.81787109375
+      },
+      {
+        "cameraGains": [0.7795186042785645, 1.0, 7.243914604187012],
+        "temperatureKelvin": 2127.65966796875
+      },
+      {
+        "cameraGains": [0.7824620008468628, 1.0, 7.053656101226807],
+        "temperatureKelvin": 2144.772216796875
+      },
+      {
+        "cameraGains": [0.7854305505752563, 1.0, 6.872974395751953],
+        "temperatureKelvin": 2162.162109375
+      },
+      {
+        "cameraGains": [0.7884242534637451, 1.0, 6.70116662979126],
+        "temperatureKelvin": 2179.83642578125
+      },
+      {
+        "cameraGains": [0.7914438247680664, 1.0, 6.537593364715576],
+        "temperatureKelvin": 2197.80224609375
+      },
+      {
+        "cameraGains": [0.7944893836975098, 1.0, 6.38167667388916],
+        "temperatureKelvin": 2216.06640625
+      },
+      {
+        "cameraGains": [0.7975045442581177, 1.0, 6.218423843383789],
+        "temperatureKelvin": 2234.636962890625
+      },
+      {
+        "cameraGains": [0.8005176186561584, 1.0, 6.0562825202941895],
+        "temperatureKelvin": 2253.521240234375
+      },
+      {
+        "cameraGains": [0.8035569190979004, 1.0, 5.902224540710449],
+        "temperatureKelvin": 2272.727294921875
+      },
+      {
+        "cameraGains": [0.8066229820251465, 1.0, 5.755631446838379],
+        "temperatureKelvin": 2292.263671875
+      },
+      {
+        "cameraGains": [0.8097161650657654, 1.0, 5.616001129150391],
+        "temperatureKelvin": 2312.138671875
+      },
+      {
+        "cameraGains": [0.8128367066383362, 1.0, 5.48283576965332],
+        "temperatureKelvin": 2332.361572265625
+      },
+      {
+        "cameraGains": [0.8159849643707275, 1.0, 5.355684280395508],
+        "temperatureKelvin": 2352.941162109375
+      },
+      {
+        "cameraGains": [0.8190346360206604, 1.0, 5.216233730316162],
+        "temperatureKelvin": 2373.88720703125
+      },
+      {
+        "cameraGains": [0.8221114873886108, 1.0, 5.083675861358643],
+        "temperatureKelvin": 2395.20947265625
+      },
+      {
+        "cameraGains": [0.8252162337303162, 1.0, 4.957523345947266],
+        "temperatureKelvin": 2416.91845703125
+      },
+      {
+        "cameraGains": [0.8283489346504211, 1.0, 4.8373122215271],
+        "temperatureKelvin": 2439.0244140625
+      },
+      {
+        "cameraGains": [0.8315099477767944, 1.0, 4.722614288330078],
+        "temperatureKelvin": 2461.53857421875
+      },
+      {
+        "cameraGains": [0.8346998691558838, 1.0, 4.613094329833984],
+        "temperatureKelvin": 2484.47216796875
+      },
+      {
+        "cameraGains": [0.8378706574440002, 1.0, 4.503345012664795],
+        "temperatureKelvin": 2507.8369140625
+      },
+      {
+        "cameraGains": [0.8409736752510071, 1.0, 4.388935565948486],
+        "temperatureKelvin": 2531.6455078125
+      },
+      {
+        "cameraGains": [0.8441053032875061, 1.0, 4.28001070022583],
+        "temperatureKelvin": 2555.91064453125
+      },
+      {
+        "cameraGains": [0.8472657203674316, 1.0, 4.176177024841309],
+        "temperatureKelvin": 2580.645263671875
+      },
+      {
+        "cameraGains": [0.8504554629325867, 1.0, 4.077099800109863],
+        "temperatureKelvin": 2605.86328125
+      },
+      {
+        "cameraGains": [0.8536751866340637, 1.0, 3.9824533462524414],
+        "temperatureKelvin": 2631.578857421875
+      },
+      {
+        "cameraGains": [0.8569250106811523, 1.0, 3.89194655418396],
+        "temperatureKelvin": 2657.807373046875
+      },
+      {
+        "cameraGains": [0.8600735068321228, 1.0, 3.797144651412964],
+        "temperatureKelvin": 2684.563720703125
+      },
+      {
+        "cameraGains": [0.8631853461265564, 1.0, 3.7027924060821533],
+        "temperatureKelvin": 2711.864501953125
+      },
+      {
+        "cameraGains": [0.8663263916969299, 1.0, 3.612840175628662],
+        "temperatureKelvin": 2739.72607421875
+      },
+      {
+        "cameraGains": [0.8694972991943359, 1.0, 3.526968002319336],
+        "temperatureKelvin": 2768.166015625
+      },
+      {
+        "cameraGains": [0.8726980686187744, 1.0, 3.444912910461426],
+        "temperatureKelvin": 2797.202880859375
+      },
+      {
+        "cameraGains": [0.875929594039917, 1.0, 3.366426467895508],
+        "temperatureKelvin": 2826.855224609375
+      },
+      {
+        "cameraGains": [0.8791918754577637, 1.0, 3.291285514831543],
+        "temperatureKelvin": 2857.142822265625
+      },
+      {
+        "cameraGains": [0.8822559118270874, 1.0, 3.2093026638031006],
+        "temperatureKelvin": 2888.086669921875
+      },
+      {
+        "cameraGains": [0.8853492140769958, 1.0, 3.1311075687408447],
+        "temperatureKelvin": 2919.7080078125
+      },
+      {
+        "cameraGains": [0.8884721994400024, 1.0, 3.0564520359039307],
+        "temperatureKelvin": 2952.029541015625
+      },
+      {
+        "cameraGains": [0.8916254639625549, 1.0, 2.9850969314575195],
+        "temperatureKelvin": 2985.07470703125
+      },
+      {
+        "cameraGains": [0.8948090076446533, 1.0, 2.916821241378784],
+        "temperatureKelvin": 3018.867919921875
+      },
+      {
+        "cameraGains": [0.8980238437652588, 1.0, 2.8514466285705566],
+        "temperatureKelvin": 3053.43505859375
+      },
+      {
+        "cameraGains": [0.9011727571487427, 1.0, 2.786048173904419],
+        "temperatureKelvin": 3088.802978515625
+      },
+      {
+        "cameraGains": [0.9041566848754883, 1.0, 2.718202590942383],
+        "temperatureKelvin": 3125.0
+      },
+      {
+        "cameraGains": [0.9071695804595947, 1.0, 2.653390645980835],
+        "temperatureKelvin": 3162.055419921875
+      },
+      {
+        "cameraGains": [0.9102118015289307, 1.0, 2.5914223194122314],
+        "temperatureKelvin": 3200.0
+      },
+      {
+        "cameraGains": [0.9132837057113647, 1.0, 2.532102584838867],
+        "temperatureKelvin": 3238.866455078125
+      },
+      {
+        "cameraGains": [0.9163857102394104, 1.0, 2.475273609161377],
+        "temperatureKelvin": 3278.6884765625
+      },
+      {
+        "cameraGains": [0.9195183515548706, 1.0, 2.4207799434661865],
+        "temperatureKelvin": 3319.501953125
+      },
+      {
+        "cameraGains": [0.9224553108215332, 1.0, 2.3639752864837646],
+        "temperatureKelvin": 3361.344482421875
+      },
+      {
+        "cameraGains": [0.9253071546554565, 1.0, 2.307447671890259],
+        "temperatureKelvin": 3404.25537109375
+      },
+      {
+        "cameraGains": [0.9281867742538452, 1.0, 2.253371000289917],
+        "temperatureKelvin": 3448.27587890625
+      },
+      {
+        "cameraGains": [0.9310946464538574, 1.0, 2.2015960216522217],
+        "temperatureKelvin": 3493.44970703125
+      },
+      {
+        "cameraGains": [0.9340312480926514, 1.0, 2.1519761085510254],
+        "temperatureKelvin": 3539.822998046875
+      },
+      {
+        "cameraGains": [0.9369969367980957, 1.0, 2.104376792907715],
+        "temperatureKelvin": 3587.44384765625
+      },
+      {
+        "cameraGains": [0.9399921894073486, 1.0, 2.0586812496185303],
+        "temperatureKelvin": 3636.363525390625
+      },
+      {
+        "cameraGains": [0.9425968527793884, 1.0, 2.0094571113586426],
+        "temperatureKelvin": 3686.635986328125
+      },
+      {
+        "cameraGains": [0.9452269077301025, 1.0, 1.962341547012329],
+        "temperatureKelvin": 3738.31787109375
+      },
+      {
+        "cameraGains": [0.9478825330734253, 1.0, 1.9172054529190063],
+        "temperatureKelvin": 3791.46923828125
+      },
+      {
+        "cameraGains": [0.9505642056465149, 1.0, 1.8739255666732788],
+        "temperatureKelvin": 3846.15380859375
+      },
+      {
+        "cameraGains": [0.95327228307724, 1.0, 1.8323893547058105],
+        "temperatureKelvin": 3902.43896484375
+      },
+      {
+        "cameraGains": [0.9560071229934692, 1.0, 1.7924919128417969],
+        "temperatureKelvin": 3960.39599609375
+      },
+      {
+        "cameraGains": [0.9586073756217957, 1.0, 1.7526721954345703],
+        "temperatureKelvin": 4020.1005859375
+      },
+      {
+        "cameraGains": [0.9609076976776123, 1.0, 1.7116062641143799],
+        "temperatureKelvin": 4081.632568359375
+      },
+      {
+        "cameraGains": [0.9632300734519958, 1.0, 1.6722387075424194],
+        "temperatureKelvin": 4145.07763671875
+      },
+      {
+        "cameraGains": [0.9655751585960388, 1.0, 1.634466290473938],
+        "temperatureKelvin": 4210.5263671875
+      },
+      {
+        "cameraGains": [0.9679426550865173, 1.0, 1.598192811012268],
+        "temperatureKelvin": 4278.07470703125
+      },
+      {
+        "cameraGains": [0.9703332781791687, 1.0, 1.5633329153060913],
+        "temperatureKelvin": 4347.826171875
+      },
+      {
+        "cameraGains": [0.9727474451065063, 1.0, 1.5298036336898804],
+        "temperatureKelvin": 4419.8896484375
+      },
+      {
+        "cameraGains": [0.9748103022575378, 1.0, 1.4952648878097534],
+        "temperatureKelvin": 4494.3818359375
+      },
+      {
+        "cameraGains": [0.9767046570777893, 1.0, 1.4609942436218262],
+        "temperatureKelvin": 4571.4287109375
+      },
+      {
+        "cameraGains": [0.9786166548728943, 1.0, 1.4280849695205688],
+        "temperatureKelvin": 4651.16259765625
+      },
+      {
+        "cameraGains": [0.9805468320846558, 1.0, 1.3964574337005615],
+        "temperatureKelvin": 4733.72802734375
+      },
+      {
+        "cameraGains": [0.9824951887130737, 1.0, 1.3660383224487305],
+        "temperatureKelvin": 4819.27734375
+      },
+      {
+        "cameraGains": [0.9844619631767273, 1.0, 1.3367595672607422],
+        "temperatureKelvin": 4907.9755859375
+      },
+      {
+        "cameraGains": [0.9864476323127747, 1.0, 1.3085590600967407],
+        "temperatureKelvin": 5000.0
+      },
+      {
+        "cameraGains": [0.9877988696098328, 1.0, 1.2787721157073975],
+        "temperatureKelvin": 5095.54150390625
+      },
+      {
+        "cameraGains": [0.9891625046730042, 1.0, 1.2501401901245117],
+        "temperatureKelvin": 5194.80517578125
+      },
+      {
+        "cameraGains": [0.9905381202697754, 1.0, 1.2225955724716187],
+        "temperatureKelvin": 5298.01318359375
+      },
+      {
+        "cameraGains": [0.9919262528419495, 1.0, 1.1960797309875488],
+        "temperatureKelvin": 5405.4052734375
+      },
+      {
+        "cameraGains": [0.9933269023895264, 1.0, 1.1705340147018433],
+        "temperatureKelvin": 5517.2412109375
+      },
+      {
+        "cameraGains": [0.9947404861450195, 1.0, 1.145906925201416],
+        "temperatureKelvin": 5633.802734375
+      },
+      {
+        "cameraGains": [0.9959384799003601, 1.0, 1.121537446975708],
+        "temperatureKelvin": 5755.3955078125
+      },
+      {
+        "cameraGains": [0.9966880083084106, 1.0, 1.096852421760559],
+        "temperatureKelvin": 5882.35302734375
+      },
+      {
+        "cameraGains": [0.9974438548088074, 1.0, 1.0730717182159424],
+        "temperatureKelvin": 6015.03759765625
+      },
+      {
+        "cameraGains": [0.9982061386108398, 1.0, 1.0501452684402466],
+        "temperatureKelvin": 6153.84619140625
+      },
+      {
+        "cameraGains": [0.9989749193191528, 1.0, 1.0280300378799438],
+        "temperatureKelvin": 6299.21240234375
+      },
+      {
+        "cameraGains": [0.9997501373291016, 1.0, 1.0066815614700317],
+        "temperatureKelvin": 6451.61279296875
+      },
+      {
+        "cameraGains": [1.0, 1.0, 1.0],
+        "temperatureKelvin": 6502.0
+      },
+      {
+        "cameraGains": [1.0005320310592651, 1.0, 0.9860617518424988],
+        "temperatureKelvin": 6611.5703125
+      },
+      {
+        "cameraGains": [1.0008255243301392, 1.0, 0.9653074145317078],
+        "temperatureKelvin": 6779.6611328125
+      },
+      {
+        "cameraGains": [1.0008728504180908, 1.0, 0.9448652863502502],
+        "temperatureKelvin": 6956.52197265625
+      },
+      {
+        "cameraGains": [1.0009205341339111, 1.0, 0.9251255989074707],
+        "temperatureKelvin": 7142.85693359375
+      },
+      {
+        "cameraGains": [1.0009684562683105, 1.0, 0.9060519933700562],
+        "temperatureKelvin": 7339.44970703125
+      },
+      {
+        "cameraGains": [1.0010168552398682, 1.0, 0.8876118063926697],
+        "temperatureKelvin": 7547.169921875
+      },
+      {
+        "cameraGains": [1.0010654926300049, 1.0, 0.8697746992111206],
+        "temperatureKelvin": 7766.990234375
+      },
+      {
+        "cameraGains": [1.0011146068572998, 1.0, 0.8525100350379944],
+        "temperatureKelvin": 8000.0
+      },
+      {
+        "cameraGains": [1.0004409551620483, 1.0, 0.8352011442184448],
+        "temperatureKelvin": 8247.4228515625
+      },
+      {
+        "cameraGains": [0.9997626543045044, 1.0, 0.8184484243392944],
+        "temperatureKelvin": 8510.638671875
+      },
+      {
+        "cameraGains": [0.9990797638893127, 1.0, 0.802225649356842],
+        "temperatureKelvin": 8791.208984375
+      },
+      {
+        "cameraGains": [0.9983922243118286, 1.0, 0.7865087389945984],
+        "temperatureKelvin": 9090.9091796875
+      },
+      {
+        "cameraGains": [0.9976999163627625, 1.0, 0.7712739706039429],
+        "temperatureKelvin": 9411.7646484375
+      },
+      {
+        "cameraGains": [0.9970028400421143, 1.0, 0.7564991116523743],
+        "temperatureKelvin": 9756.09765625
+      },
+      {
+        "cameraGains": [0.9961556792259216, 1.0, 0.742143988609314],
+        "temperatureKelvin": 10126.58203125
+      },
+      {
+        "cameraGains": [0.9950110912322998, 1.0, 0.7281707525253296],
+        "temperatureKelvin": 10526.3154296875
+      },
+      {
+        "cameraGains": [0.9938593506813049, 1.0, 0.7146025896072388],
+        "temperatureKelvin": 10958.904296875
+      },
+      {
+        "cameraGains": [0.9925403594970703, 1.0, 0.7014449834823608],
+        "temperatureKelvin": 11428.5712890625
+      },
+      {
+        "cameraGains": [0.9911336898803711, 1.0, 0.688668966293335],
+        "temperatureKelvin": 11940.298828125
+      },
+      {
+        "cameraGains": [0.9897188544273376, 1.0, 0.6762462258338928],
+        "temperatureKelvin": 12500.0
+      },
+      {
+        "cameraGains": [0.988113284111023, 1.0, 0.6642969250679016],
+        "temperatureKelvin": 13114.75390625
+      },
+      {
+        "cameraGains": [0.9864992499351501, 1.0, 0.6526660919189453],
+        "temperatureKelvin": 13793.103515625
+      },
+      {
+        "cameraGains": [0.9848178029060364, 1.0, 0.6414059996604919],
+        "temperatureKelvin": 14545.4541015625
+      },
+      {
+        "cameraGains": [0.983009934425354, 1.0, 0.6305640339851379],
+        "temperatureKelvin": 15384.615234375
+      },
+      {
+        "cameraGains": [0.9811931252479553, 1.0, 0.6199945211410522],
+        "temperatureKelvin": 16326.5302734375
+      },
+      {
+        "cameraGains": [0.9792981743812561, 1.0, 0.6098894476890564],
+        "temperatureKelvin": 17391.3046875
+      },
+      {
+        "cameraGains": [0.9773596525192261, 1.0, 0.6001260876655579],
+        "temperatureKelvin": 18604.650390625
+      },
+      {
+        "cameraGains": [0.9754128456115723, 1.0, 0.5905921459197998],
+        "temperatureKelvin": 20000.0
+      },
+      {
+        "cameraGains": [0.9733667969703674, 1.0, 0.5815910696983337],
+        "temperatureKelvin": 21621.62109375
+      },
+      {
+        "cameraGains": [0.9713127017021179, 1.0, 0.5727899074554443],
+        "temperatureKelvin": 23529.412109375
+      },
+      {
+        "cameraGains": [0.9692445397377014, 1.0, 0.564316987991333],
+        "temperatureKelvin": 25806.451171875
+      },
+      {
+        "cameraGains": [0.9671574831008911, 1.0, 0.5562902688980103],
+        "temperatureKelvin": 28571.427734375
+      },
+      {
+        "cameraGains": [0.9650631546974182, 1.0, 0.5484281778335571],
+        "temperatureKelvin": 32000.0
+      },
+      {
+        "cameraGains": [0.9629594087600708, 1.0, 0.5409968495368958],
+        "temperatureKelvin": 36363.63671875
+      },
+      {
+        "cameraGains": [0.960848331451416, 1.0, 0.5338429808616638],
+        "temperatureKelvin": 42105.26171875
+      },
+      {
+        "cameraGains": [0.9587303996086121, 1.0, 0.526823878288269],
+        "temperatureKelvin": 50000.0
+      }
+    ],
+    "workingToCamera": [
+      [0.912878692150116, 0.0833333283662796, 0.003787878667935729],
+      [0.0416666641831398, 0.916666567325592, 0.0416666641831398],
+      [0.003787878667935729, 0.0833333283662796, 0.912878692150116]
+    ]
+  },
   "width": 4
 }

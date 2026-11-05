@@ -3,6 +3,7 @@ precision highp float;
 precision highp sampler2D;
 uniform sampler2D pixels;
 uniform vec3 gains;
+uniform mat3 whiteBalance;
 uniform float contrast;
 uniform vec4 tones; // highlights, shadows, whites, blacks, in v1 units
 uniform vec2 saturation; // saturation, vibrance, in v1 units
@@ -10,7 +11,7 @@ out vec4 outputColor;
 
 // Same scene-linear Rec.2020/D65 -> sRGB view as pipeline.rs / color.rs.
 vec3 process(vec3 c) {
-    c *= gains;
+    c = (whiteBalance * c) * gains;
     float y = dot(c, vec3(0.2627002, 0.67799807, 0.059301715));
     if (y <= 1e-10) return vec3(0.0);
     float z = log2(y / 0.18);

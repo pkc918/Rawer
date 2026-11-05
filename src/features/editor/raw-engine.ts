@@ -1,6 +1,7 @@
 import { convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
 import type { PhotoAdjustments, ProjectPhoto } from "@/features/projects/types";
 import { engineAdjustments } from "./adjustments";
+import type { RawWhiteBalanceCalibration } from "./white-balance";
 
 export type RawPreviewInfo = {
   engineVersion: number;
@@ -12,6 +13,7 @@ export type RawPreviewInfo = {
   camera: string;
   warnings: string[];
   fragmentShader: string;
+  whiteBalance?: RawWhiteBalanceCalibration | null;
 };
 
 export function nativeRawPhoto(photo?: ProjectPhoto): boolean {

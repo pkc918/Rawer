@@ -8,6 +8,7 @@ pub struct LinearImage {
     pub width: u32,
     pub height: u32,
     pub pixels: Vec<[f32; 3]>,
+    pub white_balance: Option<crate::WhiteBalanceCalibration>,
 }
 
 impl LinearImage {
@@ -25,6 +26,7 @@ impl LinearImage {
             width,
             height,
             pixels,
+            white_balance: None,
         })
     }
 
@@ -56,7 +58,9 @@ impl LinearImage {
                 out.push(sum.map(|v| (v / n) as f32));
             }
         }
-        Self::new(w, h, out)
+        let mut preview = Self::new(w, h, out)?;
+        preview.white_balance = self.white_balance.clone();
+        Ok(preview)
     }
 
     pub(crate) fn orient(self, orientation: u16) -> Result<Self> {
@@ -82,7 +86,9 @@ impl LinearImage {
                 out[(dy * ow + dx) as usize] = self.pixels[(y * w + x) as usize];
             }
         }
-        Self::new(ow, oh, out)
+        let mut oriented = Self::new(ow, oh, out)?;
+        oriented.white_balance = self.white_balance;
+        Ok(oriented)
     }
 }
 

@@ -28,6 +28,13 @@ export function resolveAdjustments(values?: Partial<PhotoAdjustments>) {
 export function engineAdjustments(values?: PhotoAdjustments) {
   const result = resolveAdjustments(values);
   if (result.engineVersion !== 1) throw new Error("照片使用了暂不支持的调色引擎版本");
+  if (
+    result.temperatureKelvin !== undefined &&
+    (!Number.isFinite(result.temperatureKelvin) ||
+      result.temperatureKelvin < 2000 ||
+      result.temperatureKelvin > 50000)
+  )
+    throw new Error("色温必须在 2000 到 50000 K 之间");
   for (const key of Object.keys(adjustmentDefaults) as AdjustmentKey[]) {
     const value = result[key];
     const max = key === "exposure" ? 5 : 100;
@@ -40,6 +47,7 @@ export function engineAdjustments(values?: PhotoAdjustments) {
 export function sameAdjustments(a: PhotoAdjustments, b: PhotoAdjustments): boolean {
   return (
     (a.engineVersion ?? 1) === (b.engineVersion ?? 1) &&
+    a.temperatureKelvin === b.temperatureKelvin &&
     (Object.keys(adjustmentDefaults) as AdjustmentKey[]).every(
       (key) => (a[key] ?? 0) === (b[key] ?? 0),
     )
@@ -47,7 +55,8 @@ export function sameAdjustments(a: PhotoAdjustments, b: PhotoAdjustments): boole
 }
 
 export function hasAdjustments(values?: PhotoAdjustments): boolean {
-  return (Object.keys(adjustmentDefaults) as AdjustmentKey[]).some(
-    (key) => (values?.[key] ?? 0) !== 0,
+  return (
+    values?.temperatureKelvin !== undefined ||
+    (Object.keys(adjustmentDefaults) as AdjustmentKey[]).some((key) => (values?.[key] ?? 0) !== 0)
   );
 }

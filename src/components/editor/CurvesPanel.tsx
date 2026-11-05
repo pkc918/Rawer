@@ -1,214 +1,469 @@
-import { useRef, useState, type PointerEvent } from "react";
-import { RotateCcw } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ChevronDown, CircleHelp, Crosshair, RotateCcw, Trash2 } from "lucide-react";
 import { AdjustmentSection } from "@/components/editor/AdjustmentSection";
 import { AdjustmentChoices } from "@/components/editor/AdjustmentChoices";
-import { AdjustmentSlider } from "@/components/editor/AdjustmentSlider";
+import { CurveGraph } from "@/components/editor/CurveGraph";
 import { Button } from "@/components/ui/button";
+import { IconTooltip } from "@/components/ui/icon-tooltip";
+import { Input } from "@/components/ui/input";
+import { Slider } from "@/components/ui/slider";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  curveRegions,
+  curveRegionLabels as regionLabels,
+  linearCurve,
+  resolveCurves,
+  type CurveChanges,
+  type CurveChannel,
+  type CurveSettings,
+  type CurveTool,
+} from "@/features/editor/curves";
+import type { PhotoAdjustments } from "@/features/projects/types";
+import type { PhotoAnalysis } from "@/features/editor/use-photo-analysis";
 
 const channels = [
   { value: "rgb", label: "RGB", color: "#a1a1aa" },
   { value: "red", label: "红", color: "#f87171" },
   { value: "green", label: "绿", color: "#4ade80" },
   { value: "blue", label: "蓝", color: "#60a5fa" },
+] as const;
+const modes = [
+  { value: "point", label: "点曲线" },
+  { value: "parametric", label: "参数曲线" },
 ];
-const positions = [0, 64, 128, 192, 255];
 const presets = [
-  { value: "linear", label: "线性", points: positions },
-  { value: "medium", label: "中等对比度", points: [0, 48, 128, 208, 255] },
-  { value: "strong", label: "强对比度", points: [0, 32, 128, 224, 255] },
+  { value: "linear", label: "线性", points: linearCurve() },
+  {
+    value: "medium",
+    label: "中等对比度",
+    points: [
+      { x: 0, y: 0 },
+      { x: 64, y: 48 },
+      { x: 128, y: 128 },
+      { x: 192, y: 208 },
+      { x: 255, y: 255 },
+    ],
+  },
+  {
+    value: "strong",
+    label: "强对比度",
+    points: [
+      { x: 0, y: 0 },
+      { x: 64, y: 32 },
+      { x: 128, y: 128 },
+      { x: 192, y: 224 },
+      { x: 255, y: 255 },
+    ],
+  },
 ];
 
-// Monotone tangents keep each segment within its two control points.
-function curvePath(values: number[]) {
-  const slopes = values
-    .slice(1)
-    .map((value, index) => (value - values[index]) / (positions[index + 1] - positions[index]));
-  const tangents = values.map((_, index) => {
-    if (index === 0) return slopes[0];
-    if (index === values.length - 1) return slopes[slopes.length - 1];
-    const before = slopes[index - 1];
-    const after = slopes[index];
-    return before * after <= 0 ? 0 : 2 / (1 / before + 1 / after);
-  });
-  return values.slice(1).reduce(
-    (path, value, index) => {
-      const width = positions[index + 1] - positions[index];
-      return `${path} C${positions[index] + width / 3},${255 - values[index] - (tangents[index] * width) / 3} ${positions[index + 1] - width / 3},${255 - value + (tangents[index + 1] * width) / 3} ${positions[index + 1]},${255 - value}`;
-    },
-    `M0,${255 - values[0]}`,
+function CurveValueInput({
+  label,
+  value,
+  onChange,
+  min = 0,
+  max = 255,
+  disabled,
+}: {
+  label: string;
+  value: number;
+  onChange: (value: number) => void;
+  min?: number;
+  max?: number;
+  disabled?: boolean;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <Input
+      aria-label={label}
+      inputMode="numeric"
+      disabled={disabled}
+      value={draft ?? value}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => {
+        const n = draft?.trim() ? Number(draft) : NaN;
+        if (Number.isFinite(n)) onChange(Math.max(min, Math.min(max, Math.round(n))));
+        setDraft(null);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") e.currentTarget.blur();
+        if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          setDraft(null);
+        }
+      }}
+      className="h-6 w-14 rounded-md border-0 bg-foreground/[0.04] px-1.5 text-right text-[11px] tabular-nums shadow-none md:text-[11px]"
+    />
   );
 }
 
-export function CurvesPanel() {
-  const [channel, setChannel] = useState("rgb");
-  const [curves, setCurves] = useState<Record<string, number[]>>(() =>
-    Object.fromEntries(channels.map(({ value }) => [value, [...positions]])),
-  );
-  const [selected, setSelected] = useState(2);
-  const dragging = useRef<number | null>(null);
-  const points = curves[channel];
-  const activeChannel = channels.find((item) => item.value === channel)!;
+export function CurvesPanel({
+  values,
+  onChange,
+  onPreview,
+  disabled = false,
+  analysis,
+  target,
+  onTargetChange,
+  sampleInput,
+  targetPoint,
+}: {
+  values: PhotoAdjustments;
+  onChange: (changes: CurveChanges) => void;
+  onPreview: (curves?: CurveSettings) => void;
+  disabled?: boolean;
+  analysis?: PhotoAnalysis;
+  target?: CurveTool;
+  onTargetChange?: (target?: CurveTool) => void;
+  sampleInput?: number;
+  targetPoint?: { index: number };
+}) {
+  const [mode, setMode] = useState<"point" | "parametric">("point");
+  const [channel, setChannel] = useState<CurveChannel>("rgb");
+  const [selected, setSelected] = useState(0);
+  useEffect(() => {
+    if (targetPoint !== undefined) setSelected(targetPoint.index);
+  }, [targetPoint]);
+  const curves = resolveCurves(values.curves),
+    points = curves[channel];
+  const index = Math.min(selected, points.length - 1),
+    point = points[index];
+  const targetEnabled =
+    target?.mode === mode && target.channel === (mode === "parametric" ? "rgb" : channel);
   const preset =
-    presets.find((item) => item.points.every((value, index) => value === points[index]))?.value ??
-    "custom";
-  const changePoint = (index: number, value: number) => {
-    setCurves((current) => ({
-      ...current,
-      [channel]: current[channel].map((point, i) =>
-        i === index ? Math.max(0, Math.min(255, Math.round(value))) : point,
-      ),
-    }));
+    presets.find((p) => JSON.stringify(p.points) === JSON.stringify(points))?.value ?? "custom";
+  const presetLabel = presets.find((p) => p.value === preset)?.label ?? "自定义";
+  const canDelete = index > 0 && index < points.length - 1;
+  function editPoint(axis: "x" | "y", value: number) {
+    const next = resolveCurves(curves);
+    const min = axis === "x" && index > 0 ? points[index - 1].x + 1 : 0;
+    const max = axis === "x" && index < points.length - 1 ? points[index + 1].x - 1 : 255;
+    next[channel][index][axis] = Math.max(min, Math.min(max, value));
+    onChange(next);
+  }
+  function resetCurrent() {
+    if (mode === "point") onChange({ [channel]: linearCurve() });
+    else onChange({ parametric: resolveCurves().parametric });
+    setSelected(0);
+  }
+  const parametricChange = (key: (typeof curveRegions)[number], value: number, commit: boolean) => {
+    const next = resolveCurves(curves);
+    next.parametric[key] = value;
+    if (commit) {
+      onChange(next);
+      onPreview();
+    } else onPreview(next);
   };
-  const movePoint = (event: PointerEvent<SVGSVGElement>, index: number) => {
-    const bounds = event.currentTarget.getBoundingClientRect();
-    changePoint(index, 255 * (1 - (event.clientY - bounds.top) / bounds.height));
-  };
-
   return (
-    <AdjustmentSection title="曲线" defaultOpen={false}>
+    <AdjustmentSection
+      title="曲线"
+      onOpenChange={(open) => {
+        if (!open) {
+          onTargetChange?.();
+          onPreview();
+        }
+      }}
+    >
       <AdjustmentChoices
-        label="曲线通道"
-        options={channels}
-        value={channel}
-        onChange={setChannel}
+        compact
+        label="曲线模式"
+        options={modes}
+        value={mode}
+        onChange={(value) => {
+          onPreview();
+          onTargetChange?.();
+          setMode(value as typeof mode);
+        }}
       />
-      <div className="rounded-lg bg-zinc-900 p-2">
-        <svg
-          viewBox="0 0 255 255"
-          role="group"
-          aria-label={`${activeChannel.label}曲线编辑器`}
-          className="block aspect-square w-full touch-none overflow-visible select-none"
-          onPointerDown={(event) => {
-            if (event.button !== 0) return;
-            event.preventDefault();
-            const bounds = event.currentTarget.getBoundingClientRect();
-            const x = (255 * (event.clientX - bounds.left)) / bounds.width;
-            const nearest = positions.reduce(
-              (best, position, index) =>
-                Math.abs(position - x) < Math.abs(positions[best] - x) ? index : best,
-              0,
-            );
-            dragging.current = nearest;
-            setSelected(nearest);
-            event.currentTarget.setPointerCapture(event.pointerId);
-            movePoint(event, nearest);
+      {mode === "point" && (
+        <AdjustmentChoices
+          compact
+          label="曲线通道"
+          options={channels}
+          value={channel}
+          onChange={(value) => {
+            onPreview();
+            onTargetChange?.();
+            setChannel(value as CurveChannel);
+            setSelected(0);
           }}
-          onPointerMove={(event) => {
-            if (dragging.current !== null) movePoint(event, dragging.current);
-          }}
-          onPointerUp={(event) => {
-            dragging.current = null;
-            event.currentTarget.releasePointerCapture(event.pointerId);
-          }}
-          onPointerCancel={() => {
-            dragging.current = null;
-          }}
-          onLostPointerCapture={() => {
-            dragging.current = null;
-          }}
-        >
-          <path d="M0,255 L255,0" stroke="white" strokeOpacity="0.12" strokeWidth="1" />
-          <path
-            d={curvePath(points)}
-            fill="none"
-            stroke={channel === "rgb" ? "#e4e4e7" : activeChannel.color}
-            strokeWidth="2"
-          />
-          {points.map((value, index) => (
-            <circle
-              key={positions[index]}
-              cx={positions[index]}
-              cy={255 - value}
-              r={index === selected ? 5 : 3.5}
-              fill={index === selected ? "#fafafa" : "#27272a"}
-              stroke={channel === "rgb" ? "#e4e4e7" : activeChannel.color}
-              strokeWidth="1.5"
-              role="slider"
-              tabIndex={0}
-              aria-label={`${activeChannel.label}输入${positions[index]}的输出`}
-              aria-orientation="vertical"
-              aria-valuemin={0}
-              aria-valuemax={255}
-              aria-valuenow={value}
-              onFocus={() => setSelected(index)}
-              onKeyDown={(event) => {
-                const delta =
-                  event.key === "ArrowUp" || event.key === "ArrowRight"
-                    ? 1
-                    : event.key === "ArrowDown" || event.key === "ArrowLeft"
-                      ? -1
-                      : 0;
-                if (delta || event.key === "Home" || event.key === "End") {
-                  event.preventDefault();
-                  changePoint(
-                    index,
-                    event.key === "Home"
-                      ? 0
-                      : event.key === "End"
-                        ? 255
-                        : value + delta * (event.shiftKey ? 10 : 1),
-                  );
-                }
-              }}
-              className="cursor-ns-resize focus:outline-none focus:stroke-white focus:stroke-3"
-            />
-          ))}
-        </svg>
-      </div>
-      <div className="flex items-center justify-between text-[10px] text-muted-foreground">
-        <span className="tabular-nums">输入 {positions[selected]}</span>
+        />
+      )}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1">
+          <IconTooltip
+            label={
+              targetEnabled ? "退出照片目标调整（Esc）" : "照片目标调整：在照片上拖动，调整对应影调"
+            }
+          >
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-7 rounded-md aria-pressed:bg-foreground/10"
+              disabled={disabled || !onTargetChange}
+              aria-label="曲线照片目标调整"
+              aria-pressed={targetEnabled}
+              onClick={() =>
+                onTargetChange?.(
+                  targetEnabled
+                    ? undefined
+                    : { mode, channel: mode === "parametric" ? "rgb" : channel },
+                )
+              }
+            >
+              <Crosshair className="size-3.5" />
+            </Button>
+          </IconTooltip>
+          <IconTooltip label={mode === "point" ? "重置当前通道" : "重置参数曲线"}>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-7 rounded-md"
+              disabled={disabled}
+              aria-label="重置当前曲线"
+              onClick={resetCurrent}
+            >
+              <RotateCcw className="size-3.5" />
+            </Button>
+          </IconTooltip>
+        </div>
         <Button
-          type="button"
           variant="ghost"
           size="xs"
-          aria-label="重置当前曲线"
-          onClick={() => setCurves((current) => ({ ...current, [channel]: [...positions] }))}
-          className="h-6 gap-1 px-1.5 text-[10px]"
+          className="h-6 px-1.5 text-[10px] text-muted-foreground"
+          disabled={disabled}
+          onClick={() => {
+            onChange(resolveCurves());
+            setSelected(0);
+          }}
         >
-          <RotateCcw className="size-3" aria-hidden="true" />
-          重置
+          重置全部曲线
         </Button>
       </div>
-      <AdjustmentSlider
-        label="输出"
-        ariaLabel={`${activeChannel.label}曲线输出`}
-        value={points[selected]}
-        min={0}
-        max={255}
-        onChange={(value) => changePoint(selected, value)}
+      {targetEnabled && (
+        <p role="status" className="text-[10px] leading-4 text-muted-foreground">
+          在照片上上下拖动调节对应影调，Esc 退出。
+        </p>
+      )}
+      <CurveGraph
+        key={`${mode}:${channel}`}
+        curves={curves}
+        mode={mode}
+        channel={mode === "parametric" ? "rgb" : channel}
+        selected={index}
+        onSelected={setSelected}
+        onChange={onChange}
+        onPreview={onPreview}
+        disabled={disabled}
+        analysis={analysis}
+        sampleInput={targetEnabled ? sampleInput : undefined}
       />
-      <Select
-        value={preset}
-        onValueChange={(value) => {
-          const next = presets.find((item) => item.value === value);
-          if (next) setCurves((current) => ({ ...current, [channel]: [...next.points] }));
-        }}
-      >
-        <SelectTrigger
-          aria-label="曲线预设"
-          size="sm"
-          className="w-full rounded-md border-0 bg-foreground/[0.04] text-[11px] shadow-none"
-        >
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {presets.map(({ value, label }) => (
-            <SelectItem key={value} value={value}>
-              {label}
-            </SelectItem>
+      {mode === "point" ? (
+        <>
+          <div className="flex items-center justify-between gap-2 text-[11px]">
+            <label className="flex items-center gap-1.5">
+              <span>输入</span>
+              <CurveValueInput
+                key={`${channel}:${index}:x`}
+                label={`${channel.toUpperCase()}曲线输入数值`}
+                value={point.x}
+                disabled={disabled}
+                onChange={(v) => editPoint("x", v)}
+              />
+            </label>
+            <label className="flex items-center gap-1.5">
+              <span>输出</span>
+              <CurveValueInput
+                key={`${channel}:${index}:y`}
+                label={`${channel.toUpperCase()}曲线输出数值`}
+                value={point.y}
+                disabled={disabled}
+                onChange={(v) => editPoint("y", v)}
+              />
+            </label>
+            <div className="flex size-6 shrink-0 items-center justify-center">
+              {canDelete && (
+                <IconTooltip label="删除控制点">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-6 shrink-0"
+                    aria-label="删除曲线控制点"
+                    disabled={disabled}
+                    onClick={() => {
+                      const next = resolveCurves(curves);
+                      next[channel].splice(index, 1);
+                      setSelected(index - 1);
+                      onChange(next);
+                    }}
+                  >
+                    <Trash2 className="size-3" />
+                  </Button>
+                </IconTooltip>
+              )}
+            </div>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <span className="text-[10px] text-muted-foreground">预设</span>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    disabled={disabled}
+                    aria-label={`曲线预设：${presetLabel}`}
+                    className="h-6 gap-1 rounded-md px-1.5 text-[11px] font-normal text-foreground/80 hover:bg-foreground/[0.04] data-[state=open]:bg-foreground/[0.04]"
+                  >
+                    {presetLabel}
+                    <ChevronDown aria-hidden="true" className="size-3 text-muted-foreground" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="min-w-36 rounded-lg">
+                  <DropdownMenuRadioGroup
+                    value={preset}
+                    onValueChange={(value) => {
+                      const p = presets.find((item) => item.value === value);
+                      if (p) {
+                        onChange({ [channel]: p.points });
+                        setSelected(0);
+                      }
+                    }}
+                  >
+                    {presets.map((p) => (
+                      <DropdownMenuRadioItem key={p.value} value={p.value} className="text-[11px]">
+                        {p.label}
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+            <IconTooltip label="单击加点，拖动调节；双击或 Delete 删除。Shift 锁定输入，Alt 精细调整，方向键微调。">
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="曲线操作说明"
+                className="size-6 rounded-md text-muted-foreground"
+              >
+                <CircleHelp aria-hidden="true" className="size-3.5" />
+              </Button>
+            </IconTooltip>
+          </div>
+        </>
+      ) : (
+        <>
+          <Slider
+            aria-label="参数曲线区域分界"
+            thumbLabels={["阴影与暗调分界", "暗调与亮调分界", "亮调与高光分界"]}
+            thumbTooltips={curves.parametric.splits.map(
+              (value, index) =>
+                `${["阴影／暗调", "暗调／亮调", "亮调／高光"][index]}分界 · ${value}（${Math.round((value / 255) * 100)}%）· 左右拖动`,
+            )}
+            min={1}
+            max={254}
+            step={1}
+            minStepsBetweenThumbs={1}
+            disabled={disabled}
+            value={curves.parametric.splits}
+            onValueChange={(splits) => {
+              const next = resolveCurves(curves);
+              next.parametric.splits = splits as [number, number, number];
+              onPreview(next);
+            }}
+            onValueCommit={(splits) => {
+              onChange({ parametric: { splits: splits as [number, number, number] } });
+              onPreview();
+            }}
+            onPointerCancel={() => onPreview()}
+            className="h-4 cursor-ew-resize [&_[data-slot=slider-range]]:bg-transparent [&_[data-slot=slider-thumb]]:size-2.5 [&_[data-slot=slider-thumb]]:rounded-[2px] [&_[data-slot=slider-track]]:h-0.5"
+          />
+          <div className="grid grid-cols-4 text-center text-[9px] text-muted-foreground">
+            <span>阴影</span>
+            <span>暗调</span>
+            <span>亮调</span>
+            <span>高光</span>
+          </div>
+          {[...curveRegions].reverse().map((key) => (
+            <div key={key} className="space-y-1">
+              <label className="flex items-center justify-between gap-2 text-[11px]">
+                <span>{regionLabels[key]}</span>
+                <CurveValueInput
+                  label={`曲线${regionLabels[key]}数值`}
+                  value={curves.parametric[key]}
+                  min={-100}
+                  max={100}
+                  disabled={disabled}
+                  onChange={(value) => parametricChange(key, value, true)}
+                />
+              </label>
+              <Slider
+                aria-label={`曲线${regionLabels[key]}`}
+                thumbTooltips={[
+                  `${regionLabels[key]} · ${curves.parametric[key] > 0 ? "+" : ""}${curves.parametric[key]}`,
+                ]}
+                disabled={disabled}
+                min={-100}
+                max={100}
+                step={1}
+                value={[curves.parametric[key]]}
+                onValueChange={([value]) => parametricChange(key, value, false)}
+                onValueCommit={([value]) => parametricChange(key, value, true)}
+                onPointerCancel={() => onPreview()}
+                className="h-4 cursor-ew-resize [&_[data-slot=slider-thumb]]:size-3 [&_[data-slot=slider-thumb]]:rounded-[3px] [&_[data-slot=slider-track]]:h-1"
+              />
+            </div>
           ))}
-          <SelectItem value="custom" disabled>
-            自定义
-          </SelectItem>
-        </SelectContent>
-      </Select>
+          <div className="flex justify-end">
+            <IconTooltip label="图内上下拖动调节对应影调；下方三个分界点可左右拖动，调整区域范围。方向键可精细调整分界。">
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="参数曲线操作说明"
+                className="size-6 rounded-md text-muted-foreground"
+              >
+                <CircleHelp aria-hidden="true" className="size-3.5" />
+              </Button>
+            </IconTooltip>
+          </div>
+        </>
+      )}
+      {(channel === "rgb" || mode === "parametric") && (
+        <div className="space-y-1 border-t border-foreground/[0.06] pt-2">
+          <label className="flex items-center justify-between text-[11px]">
+            <span title="0 保持综合色彩强度，100 使用标准逐通道曲线">精细饱和度</span>
+            <CurveValueInput
+              label="曲线精细饱和度数值"
+              value={curves.refineSaturation}
+              max={100}
+              disabled={disabled}
+              onChange={(value) => onChange({ refineSaturation: value })}
+            />
+          </label>
+          <Slider
+            aria-label="曲线精细饱和度"
+            thumbTooltips={[`精细饱和度 · ${curves.refineSaturation}`]}
+            disabled={disabled}
+            min={0}
+            max={100}
+            value={[curves.refineSaturation]}
+            onValueChange={([value]) => onPreview({ ...curves, refineSaturation: value })}
+            onValueCommit={([value]) => {
+              onChange({ refineSaturation: value });
+              onPreview();
+            }}
+            onPointerCancel={() => onPreview()}
+            className="h-4 [&_[data-slot=slider-thumb]]:size-3 [&_[data-slot=slider-thumb]]:rounded-[3px] [&_[data-slot=slider-track]]:h-1"
+          />
+        </div>
+      )}
     </AdjustmentSection>
   );
 }

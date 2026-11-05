@@ -1,5 +1,6 @@
 import type { PhotoAdjustments } from "@/features/projects/types";
 import { engineAdjustments } from "./adjustments";
+import { resolveCurves, validateCurves, type CurveChanges } from "./curves";
 
 export const lightKeys = [
   "exposure",
@@ -31,7 +32,8 @@ export type EffectsChanges = Partial<Pick<PhotoAdjustments, (typeof effectsKeys)
 export type AdjustmentCommand =
   | { module: "light"; changes: LightChanges }
   | { module: "color"; changes: ColorChanges }
-  | { module: "effects"; changes: EffectsChanges };
+  | { module: "effects"; changes: EffectsChanges }
+  | { module: "curves"; changes: CurveChanges };
 
 function changeModule(
   current: PhotoAdjustments | undefined,
@@ -74,6 +76,30 @@ export function changeEffectsAdjustments(
   return changeModule(current, changes, effectsKeys);
 }
 
+/** Curves have their own structured command; numeric modules cannot modify them. */
+export function changeCurveAdjustments(
+  current: PhotoAdjustments | undefined,
+  changes: CurveChanges,
+) {
+  for (const key of Object.keys(changes))
+    if (!["rgb", "red", "green", "blue", "parametric", "refineSaturation"].includes(key))
+      throw new Error(`不支持的曲线参数 ${key}`);
+  const previous = resolveCurves(current?.curves);
+  const curves = {
+    ...previous,
+    ...changes,
+    parametric: { ...previous.parametric, ...changes.parametric },
+  };
+  validateCurves(curves);
+  return engineAdjustments({
+    exposure: 0,
+    contrast: 0,
+    saturation: 0,
+    ...current,
+    curves: resolveCurves(curves),
+  });
+}
+
 /** Transport-neutral dispatcher. Persistence/history stay in the application layer. */
 export function applyAdjustmentCommand(
   current: PhotoAdjustments | undefined,
@@ -86,6 +112,8 @@ export function applyAdjustmentCommand(
       return changeColorAdjustments(current, command.changes);
     case "effects":
       return changeEffectsAdjustments(current, command.changes);
+    case "curves":
+      return changeCurveAdjustments(current, command.changes);
     default:
       throw new Error("不支持的调参组件");
   }

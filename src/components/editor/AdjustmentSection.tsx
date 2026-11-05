@@ -7,15 +7,17 @@ export function AdjustmentSection({
   title,
   children,
   defaultOpen = false,
+  onOpenChange,
 }: {
   title: string;
   children: ReactNode;
   defaultOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const titleId = useId();
 
   return (
-    <Collapsible defaultOpen={defaultOpen} asChild>
+    <Collapsible defaultOpen={defaultOpen} onOpenChange={onOpenChange} asChild>
       <section
         aria-labelledby={titleId}
         className="overflow-hidden rounded-xl bg-background/50 dark:bg-white/[0.04]"

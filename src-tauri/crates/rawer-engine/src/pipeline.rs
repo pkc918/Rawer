@@ -108,11 +108,17 @@ pub fn write_png(
     let gain = gains(p);
     let contrast = (p.contrast / 100.0).exp2();
     let output_matrix = color::multiply(color::XYZ_TO_SRGB, color::REC2020_TO_XYZ);
+    let curves = p
+        .curves
+        .as_ref()
+        .filter(|p| p.active())
+        .map(crate::curves::CurveLut::new);
     let display_pixel = |pixel| {
-        display_with(
+        let c = display_with(
             process_with(pixel, p, gain, contrast, white_balance),
             output_matrix,
-        )
+        );
+        curves.as_ref().map_or(c, |lut| lut.apply(c))
     };
     let effects = crate::effects::Effects {
         width: image.width as usize,

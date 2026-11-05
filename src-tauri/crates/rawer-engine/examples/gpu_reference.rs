@@ -158,6 +158,42 @@ fn main() -> Result<(), String> {
         vibrance: 35.0,
         ..Default::default()
     });
+    for channel in ["rgb", "red", "green", "blue"] {
+        for points in [
+            json!([{"x":0,"y":20},{"x":110,"y":170},{"x":255,"y":235}]),
+            json!([{"x":20,"y":0},{"x":220,"y":255}]),
+            json!([{"x":0,"y":255},{"x":90,"y":160},{"x":255,"y":0}]),
+        ] {
+            let mut curves = json!({});
+            curves[channel] = points;
+            settings.push(Adjustments {
+                curves: Some(serde_json::from_value(curves).unwrap()),
+                ..Default::default()
+            });
+        }
+    }
+    for region in ["shadows", "darks", "lights", "highlights"] {
+        for amount in [-100, 100] {
+            let mut curves = json!({"parametric":{"splits":[36,142,226]}});
+            curves["parametric"][region] = json!(amount);
+            settings.push(Adjustments {
+                curves: Some(serde_json::from_value(curves).unwrap()),
+                ..Default::default()
+            });
+        }
+    }
+    for refine in [0, 50, 100] {
+        let curves = json!({"rgb":[{"x":0,"y":10},{"x":83,"y":65},{"x":163,"y":200},{"x":255,"y":245}], "blue":[{"x":0,"y":25},{"x":255,"y":240}], "parametric":{"lights":70,"shadows":-35}, "refineSaturation":refine});
+        settings.push(Adjustments {
+            curves: Some(serde_json::from_value(curves).unwrap()),
+            texture: 35.0,
+            clarity: -25.0,
+            grain: 45.0,
+            exposure: 0.35,
+            vignette: -30.0,
+            ..Default::default()
+        });
+    }
     let cases: Vec<_> = settings
         .into_iter()
         .map(|settings| {

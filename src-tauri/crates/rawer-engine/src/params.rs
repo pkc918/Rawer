@@ -27,6 +27,8 @@ pub struct Adjustments {
     pub grain: f32,
     pub grain_size: f32,
     pub grain_roughness: f32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub curves: Option<crate::CurveSettings>,
 }
 
 impl Default for Adjustments {
@@ -51,12 +53,16 @@ impl Default for Adjustments {
             grain: 0.0,
             grain_size: 25.0,
             grain_roughness: 50.0,
+            curves: None,
         }
     }
 }
 
 impl Adjustments {
     pub fn validate(&self) -> crate::Result<()> {
+        if let Some(curves) = &self.curves {
+            curves.validate()?;
+        }
         if self.engine_version != ENGINE_VERSION {
             return Err(format!("不支持的调色引擎版本：{}", self.engine_version));
         }

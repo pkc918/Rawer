@@ -9,6 +9,7 @@ import { RawPreviewRenderer, decodePreviewPixels } from "@/features/editor/raw-p
 import { rawEngine } from "@/features/editor/raw-engine";
 import { drawBitmapAdjustments } from "@/features/editor/bitmap-adjustments";
 import { applyBitmapEffects } from "@/features/editor/bitmap-effects";
+import { applyBitmapCurves, resolveCurves } from "@/features/editor/curves";
 import { drawBitmapEffects, disposeBitmapEffects } from "@/features/editor/bitmap-effects-renderer";
 import { useProjects } from "@/features/projects/use-projects";
 import type referenceFixture from "../src-tauri/crates/rawer-engine/tests/fixtures/gpu-reference.json";
@@ -118,12 +119,35 @@ try {
       grainRoughness: 90,
     },
   ];
-  for (const patch of effectSettings) {
+  const curveSettings = resolveCurves();
+  curveSettings.rgb = [
+    { x: 0, y: 12 },
+    { x: 96, y: 70 },
+    { x: 166, y: 195 },
+    { x: 255, y: 245 },
+  ];
+  curveSettings.red = [
+    { x: 0, y: 18 },
+    { x: 255, y: 240 },
+  ];
+  curveSettings.parametric.lights = 75;
+  const previewSettings = [
+    ...effectSettings,
+    ...[0, 50, 100].map((refineSaturation) => ({
+      curves: { ...curveSettings, refineSaturation },
+      texture: 35,
+      clarity: -25,
+      grain: 45,
+      vignette: -30,
+    })),
+  ];
+  for (const patch of previewSettings) {
     const settings = { exposure: 0, contrast: 0, saturation: 0, ...patch };
     effectsContext.putImageData(basePixels, 0, 0);
     if (drawBitmapEffects(effectsContext, basePixels.data, settings)) metrics.bitmapGpuRenders++;
     else throw new Error("Bitmap GPU effects unexpectedly unavailable");
     const expected = basePixels.data.slice();
+    applyBitmapCurves(expected, settings.curves);
     applyBitmapEffects(expected, raster.width, raster.height, settings);
     const actual = effectsContext.getImageData(0, 0, raster.width, raster.height).data;
     for (let i = 0; i < actual.length; i++)

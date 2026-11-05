@@ -113,7 +113,10 @@ mod tests {
             luma: None,
         };
         assert_eq!(effects.apply([0.2, 0.5, 0.8], 10, 20), [0.2, 0.5, 0.8]);
-        let p = Adjustments { grain: 100.0, ..p };
+        let p = Adjustments {
+            grain: 100.0,
+            ..p.clone()
+        };
         let effects = Effects { p: &p, ..effects };
         let first = effects.apply([0.5; 3], 10, 20);
         assert_eq!(first, effects.apply([0.5; 3], 10, 20));

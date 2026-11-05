@@ -10,6 +10,10 @@ uniform vec2 saturation; // saturation, vibrance, in v1 units
 uniform vec4 effects; // texture, clarity, dehaze, vignette
 uniform vec3 grain; // amount, size, roughness
 uniform bool displayInput; // second pass reads the floating-point SDR view
+uniform sampler2D curveTable;
+uniform bool curveEnabled;
+uniform bool curvesInInput;
+uniform float refineSaturation;
 out vec4 outputColor;
 
 // Same scene-linear Rec.2020/D65 -> sRGB view as pipeline.rs / color.rs.
@@ -58,11 +62,31 @@ vec3 display(vec3 c) {
         12.92 * linear, lessThanEqual(linear, vec3(0.0031308)));
 }
 
+float curveValue(float value, int channel) {
+    float x = clamp(value, 0.0, 1.0) * 4095.0;
+    int i = int(floor(x));
+    return mix(texelFetch(curveTable, ivec2(i, 0), 0)[channel], texelFetch(curveTable, ivec2(min(4095, i + 1), 0), 0)[channel], fract(x));
+}
+vec3 applyCurves(vec3 c) {
+    if (!curveEnabled || curvesInInput) return c;
+    float y = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    float target = curveValue(y, 0);
+    vec3 scaled = y > 1e-10 ? c * target / y : vec3(target);
+    float gamut = 1.0;
+    for (int i = 0; i < 3; i++) {
+        float d = scaled[i] - target;
+        if (d > 0.0) gamut = min(gamut, (1.0 - target) / d);
+        if (d < 0.0) gamut = min(gamut, -target / d);
+    }
+    vec3 preserved = vec3(target) + (scaled - target) * gamut;
+    for (int i = 0; i < 3; i++) c[i] = curveValue(mix(preserved[i], curveValue(c[i], 0), refineSaturation), i + 1);
+    return c;
+}
 vec3 base(ivec2 position) {
     ivec2 size = textureSize(pixels, 0);
     position = clamp(position, ivec2(0), size - 1);
-    if (displayInput) return texelFetch(pixels, ivec2(position.x, size.y - 1 - position.y), 0).rgb;
-    return display(process(texelFetch(pixels, position, 0).rgb));
+    if (displayInput) return applyCurves(texelFetch(pixels, ivec2(position.x, size.y - 1 - position.y), 0).rgb);
+    return applyCurves(display(process(texelFetch(pixels, position, 0).rgb)));
 }
 float luminance(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 float average(ivec2 position, int radius) {

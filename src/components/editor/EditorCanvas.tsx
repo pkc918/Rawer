@@ -32,6 +32,7 @@ export function EditorCanvas({
   analysis,
   warnings = { shadows: false, highlights: false },
   onSample,
+  targetAdjustment,
 }: {
   photo: ProjectPhoto;
   frame?: RawPreviewFrame;
@@ -42,6 +43,11 @@ export function EditorCanvas({
   analysis?: PhotoAnalysis;
   warnings?: ClippingWarnings;
   onSample?: (point?: PhotoSample) => void;
+  targetAdjustment?: {
+    onStart: (point: PhotoSample) => boolean;
+    onDrag: (deltaY: number) => void;
+    onEnd: (cancel: boolean) => void;
+  };
 }) {
   const [failedSource, setFailedSource] = useState<string>();
   const failed = Boolean(photo.previewUrl && failedSource === photo.previewUrl);
@@ -57,6 +63,15 @@ export function EditorCanvas({
   const fitted = useRef(true);
   const pointers = useRef(new Map<number, Point>());
   const gesture = useRef<{ view: CanvasView; anchor: Point } | null>(null);
+  const targetDrag = useRef<{ pointerId: number; startY: number } | undefined>(undefined);
+
+  function photoPoint(clientX: number, clientY: number): PhotoSample | undefined {
+    const bounds = imageSurface.current?.getBoundingClientRect();
+    if (!bounds?.width || !bounds.height) return;
+    const x = (clientX - bounds.left) / bounds.width,
+      y = (clientY - bounds.top) / bounds.height;
+    return x >= 0 && x < 1 && y >= 0 && y < 1 ? { x, y } : undefined;
+  }
   const extension = photo.name.split(".").pop()?.toUpperCase() || "IMAGE";
   const hasPreview = Boolean(frame || (photo.previewUrl && !failed));
 
@@ -184,6 +199,13 @@ export function EditorCanvas({
       return;
     event.preventDefault();
     event.currentTarget.focus({ preventScroll: true });
+    if (targetAdjustment && event.button !== 1) {
+      const point = photoPoint(event.clientX, event.clientY);
+      if (!point || targetDrag.current || !targetAdjustment.onStart(point)) return;
+      targetDrag.current = { pointerId: event.pointerId, startY: event.clientY };
+      event.currentTarget.setPointerCapture(event.pointerId);
+      return;
+    }
     event.currentTarget.setPointerCapture(event.pointerId);
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
     setDragging(true);
@@ -191,6 +213,10 @@ export function EditorCanvas({
   }
 
   function pointerMove(event: PointerEvent<HTMLDivElement>) {
+    if (targetDrag.current?.pointerId === event.pointerId) {
+      targetAdjustment?.onDrag(event.clientY - targetDrag.current.startY);
+      return;
+    }
     const previous = pointers.current.get(event.pointerId);
     if (!previous) {
       const bounds = imageSurface.current?.getBoundingClientRect();
@@ -230,6 +256,10 @@ export function EditorCanvas({
   }
 
   function pointerEnd(event: PointerEvent<HTMLDivElement>) {
+    if (targetDrag.current?.pointerId === event.pointerId) {
+      targetDrag.current = undefined;
+      targetAdjustment?.onEnd(event.type !== "pointerup");
+    }
     pointers.current.delete(event.pointerId);
     if (event.currentTarget.hasPointerCapture(event.pointerId))
       event.currentTarget.releasePointerCapture(event.pointerId);
@@ -246,7 +276,9 @@ export function EditorCanvas({
       onPointerUp={pointerEnd}
       onPointerCancel={pointerEnd}
       onLostPointerCapture={pointerEnd}
-      onDoubleClick={fit}
+      onDoubleClick={() => {
+        if (!targetAdjustment) fit();
+      }}
       onKeyDown={(event) => {
         if (!hasPreview) return;
         if (event.key === "0" || event.key === "Home") {
@@ -272,7 +304,13 @@ export function EditorCanvas({
         className,
       )}
       style={{
-        cursor: hasPreview ? (dragging ? "grabbing" : "grab") : "default",
+        cursor: hasPreview
+          ? targetAdjustment
+            ? "crosshair"
+            : dragging
+              ? "grabbing"
+              : "grab"
+          : "default",
         backgroundImage:
           "linear-gradient(to right, var(--canvas-grid) 1px, transparent 1px), linear-gradient(to bottom, var(--canvas-grid) 1px, transparent 1px)",
         backgroundSize: `${40 * 2 ** (((Math.log2(view.scale) % 1) + 1) % 1)}px ${40 * 2 ** (((Math.log2(view.scale) % 1) + 1) % 1)}px`,

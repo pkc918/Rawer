@@ -1,5 +1,6 @@
 //! Tauri-independent RAW development. See docs/color-engine.md for the v1 contract.
 mod color;
+mod curves;
 mod decode;
 mod effects;
 mod image;
@@ -7,6 +8,7 @@ mod params;
 mod pipeline;
 mod white_balance;
 
+pub use curves::{CurvePoint, CurveSettings, ParametricCurve};
 pub use decode::{DecodedRaw, decode_raw};
 pub use image::LinearImage;
 pub use params::{Adjustments, ENGINE_VERSION};

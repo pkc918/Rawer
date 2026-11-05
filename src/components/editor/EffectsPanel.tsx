@@ -27,7 +27,9 @@ export function EffectsPanel({
 }) {
   const resolved = resolveAdjustments(values);
   const state = {
-    values: resolved,
+    values: Object.fromEntries(
+      [...effects, ...grain].map(({ key }) => [key, resolved[key as keyof EffectsChanges]]),
+    ),
     onChange: (key: string, value: number) => onChange({ [key]: value }),
   };
   return (

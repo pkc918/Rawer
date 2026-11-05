@@ -2,6 +2,7 @@ import type { PhotoAdjustments } from "@/features/projects/types";
 import { defaultAdjustments, previewFilter } from "./editor-state";
 import { applyBitmapEffects, hasEffects } from "./bitmap-effects";
 import { drawBitmapEffects } from "./bitmap-effects-renderer";
+import { applyBitmapCurves, hasCurves } from "./curves";
 
 const tableSize = 1024;
 const decodeSrgb = Float32Array.from({ length: 256 }, (_, i) => {
@@ -106,15 +107,17 @@ export function drawBitmapAdjustments(
     !values.tint &&
     !values.vibrance &&
     !values.saturation &&
-    !hasEffects(values)
+    !hasEffects(values) &&
+    !hasCurves(values.curves)
   )
     return;
   const pixels = context.getImageData(0, 0, width, height);
   applyBitmapTones(pixels.data, values);
   applyBitmapColors(pixels.data, values);
   context.putImageData(pixels, 0, 0);
-  if (!hasEffects(values)) return;
+  if (!hasEffects(values) && !hasCurves(values.curves)) return;
   if (options.gpuEffects && drawBitmapEffects(context, pixels.data, values)) return;
+  applyBitmapCurves(pixels.data, values.curves);
   applyBitmapEffects(pixels.data, width, height, values);
   context.putImageData(pixels, 0, 0);
 }

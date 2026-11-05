@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { FolderOpen, PanelRightClose, PanelRightOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageLayout } from "@/components/layout/PageLayout";
@@ -14,6 +14,15 @@ import { defaultAdjustments, type EditorMode } from "@/features/editor/editor-st
 import { resolveAdjustments } from "@/features/editor/adjustments";
 import { usePhotoAnalysis } from "@/features/editor/use-photo-analysis";
 import { samplePixel, type ClippingWarnings, type PhotoSample } from "@/features/editor/histogram";
+import {
+  curveRegions,
+  curveSampleInput,
+  evaluateCurve,
+  resolveCurves,
+  type CurveSettings,
+  type CurveTool,
+} from "@/features/editor/curves";
+import { changeCurveAdjustments } from "@/features/editor/adjustment-commands";
 
 export function EditorPage({
   mode = "manual",
@@ -37,6 +46,19 @@ export function EditorPage({
   const [filmstrip, setFilmstrip] = useState({ mode, open: mode === "manual" });
   const [zoom, setZoom] = useState(1);
   const [original, setOriginal] = useState(false);
+  const [curveTool, setCurveTool] = useState<{ photoId: string; tool: CurveTool }>();
+  const [curveTargetPoint, setCurveTargetPoint] = useState<{ index: number }>();
+  const curveGesture = useRef<
+    | {
+        photoId: string;
+        base: PhotoAdjustments;
+        curves: CurveSettings;
+        tool: CurveTool;
+        index: number;
+        last: PhotoAdjustments;
+      }
+    | undefined
+  >(undefined);
   const [previewEdit, setPreviewEdit] = useState<{
     photoId: string;
     adjustments: PhotoAdjustments;
@@ -58,6 +80,19 @@ export function EditorPage({
   // Reset each mode's default without remounting the animated filmstrip.
   if (filmstrip.mode !== mode) setFilmstrip({ mode, open: mode === "manual" });
   const selected = photos.find((photo) => photo.id === activePhotoId) ?? photos[0];
+  useEffect(() => {
+    curveGesture.current = undefined;
+    setCurveTool(undefined);
+    setCurveTargetPoint(undefined);
+    setPreviewEdit(undefined);
+  }, [selected?.id]);
+  useEffect(() => {
+    if (!showPanel || original) {
+      curveGesture.current = undefined;
+      setCurveTool(undefined);
+      setPreviewEdit(undefined);
+    }
+  }, [showPanel, original]);
   const active = useMemo(
     () =>
       selected && {
@@ -85,6 +120,90 @@ export function EditorPage({
       ? samplePixel(analysis.pixels, sample?.point)
       : undefined;
   const editingEnabled = active?.isRaw ? rawPreview.ready : Boolean(active?.previewUrl);
+  const curveTarget =
+    active && curveTool?.photoId === active.id && showPanel && editingEnabled && !original
+      ? curveTool.tool
+      : undefined;
+  const targetInput = useMemo(
+    () =>
+      curveTarget && rgb
+        ? curveSampleInput(resolveCurves(active?.adjustments.curves), curveTarget.channel, rgb)
+        : undefined,
+    [curveTarget, rgb, active?.adjustments.curves],
+  );
+  function previewCurves(curves?: CurveSettings) {
+    if (!active || !curves) {
+      setPreviewEdit(undefined);
+      return;
+    }
+    setOriginal(false);
+    setPreviewEdit({
+      photoId: active.id,
+      adjustments: changeCurveAdjustments(selected?.adjustments, curves),
+    });
+  }
+  const targetAdjustment =
+    curveTarget && analysis && active
+      ? {
+          onStart: (point: PhotoSample) => {
+            const rgb = samplePixel(analysis.pixels, point);
+            if (!rgb) return false;
+            const curves = resolveCurves(selected?.adjustments?.curves),
+              base = resolveAdjustments(selected?.adjustments);
+            const input = curveSampleInput(curves, curveTarget.channel, rgb);
+            let index: number;
+            if (curveTarget.mode === "point") {
+              const list = curves[curveTarget.channel];
+              index = list.findIndex((p) => Math.abs(p.x - input) <= 8);
+              if (index < 0) {
+                if (list.length >= 32) return false;
+                const x = Math.max(list[0].x, Math.min(list[list.length - 1].x, input));
+                index = list.findIndex((p) => p.x >= x);
+                if (list[index]?.x !== x)
+                  list.splice(index, 0, { x, y: Math.round(evaluateCurve(list, x)) });
+              }
+              setCurveTargetPoint({ index });
+            } else index = [...curves.parametric.splits, 255].findIndex((x) => input <= x);
+            const last = changeCurveAdjustments(base, curves);
+            curveGesture.current = {
+              photoId: active.id,
+              base,
+              curves: resolveCurves(curves),
+              tool: curveTarget,
+              index,
+              last,
+            };
+            setOriginal(false);
+            setPreviewEdit({ photoId: active.id, adjustments: last });
+            return true;
+          },
+          onDrag: (deltaY: number) => {
+            const drag = curveGesture.current;
+            if (!drag || drag.photoId !== active.id) return;
+            const curves = resolveCurves(drag.curves),
+              delta = Math.round(-deltaY * 0.5);
+            if (drag.tool.mode === "point") {
+              const p = curves[drag.tool.channel][drag.index];
+              p.y = Math.max(0, Math.min(255, p.y + delta));
+            } else {
+              const key = curveRegions[drag.index];
+              curves.parametric[key] = Math.max(
+                -100,
+                Math.min(100, curves.parametric[key] + delta),
+              );
+            }
+            drag.last = changeCurveAdjustments(drag.base, curves);
+            setPreviewEdit({ photoId: drag.photoId, adjustments: drag.last });
+          },
+          onEnd: (cancel: boolean) => {
+            const drag = curveGesture.current;
+            curveGesture.current = undefined;
+            if (drag && !cancel && drag.photoId === active.id)
+              onAdjustmentsChange(drag.photoId, drag.last);
+            setPreviewEdit(undefined);
+          },
+        }
+      : undefined;
   const actions = editorActions && {
     ...editorActions,
     canExport: active?.isRaw ? rawPreview.ready && !rawPreview.busy : editorActions.canExport,
@@ -93,11 +212,35 @@ export function EditorPage({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
+      if (event.key === "Escape" && curveTool) {
+        curveGesture.current = undefined;
+        setCurveTool(undefined);
+        setPreviewEdit(undefined);
+        return;
+      }
       if (
         event.target instanceof HTMLElement &&
         event.target.closest('input, textarea, [contenteditable="true"]')
       )
         return;
+      if (
+        editorActions &&
+        (event.metaKey || event.ctrlKey) &&
+        !event.altKey &&
+        event.key.toLowerCase() === "z"
+      ) {
+        event.preventDefault();
+        if (curveGesture.current) {
+          curveGesture.current = undefined;
+          setPreviewEdit(undefined);
+          return;
+        }
+        setPreviewEdit(undefined);
+        if (event.shiftKey) {
+          if (editorActions.canRedo) editorActions.onRedo();
+        } else if (editorActions.canUndo) editorActions.onUndo();
+        return;
+      }
       if (
         event.key.toLowerCase() === "j" &&
         !event.metaKey &&
@@ -117,7 +260,9 @@ export function EditorPage({
       }
       if (
         event.target instanceof HTMLElement &&
-        event.target.closest('[role="slider"], [role="tablist"]')
+        event.target.closest(
+          '[role="slider"], [role="tablist"], [role="menu"], [role="listbox"], [role="combobox"]',
+        )
       )
         return;
       if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
@@ -129,7 +274,7 @@ export function EditorPage({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [photos, index, onSelect, active, analysis]);
+  }, [photos, index, onSelect, active, analysis, curveTool, editorActions]);
 
   if (!active)
     return (
@@ -158,6 +303,7 @@ export function EditorPage({
           original={original}
           onZoomChange={setZoom}
           analysis={analysis}
+          targetAdjustment={targetAdjustment}
           warnings={{
             shadows: warnings.shadows || hoveredWarning === "shadows",
             highlights: warnings.highlights || hoveredWarning === "highlights",
@@ -184,6 +330,17 @@ export function EditorPage({
           editorActions={actions}
           editingEnabled={editingEnabled}
           whiteBalance={rawPreview.whiteBalance}
+          onCurvePreview={previewCurves}
+          curveTarget={curveTarget}
+          curveSampleInput={targetInput}
+          curveTargetPoint={curveTargetPoint}
+          onCurveTargetChange={(tool) => {
+            curveGesture.current = undefined;
+            setPreviewEdit(undefined);
+            setCurveTargetPoint(undefined);
+            setCurveTool(tool ? { photoId: active.id, tool } : undefined);
+            setOriginal(false);
+          }}
           onAdjustmentsChange={(patch) => {
             setOriginal(false);
             onAdjustmentsChange(active.id, {

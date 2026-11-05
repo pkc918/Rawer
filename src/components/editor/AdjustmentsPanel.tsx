@@ -35,7 +35,9 @@ import {
   changeLightAdjustments,
   changeColorAdjustments,
   changeEffectsAdjustments,
+  changeCurveAdjustments,
 } from "@/features/editor/adjustment-commands";
+import type { CurveSettings, CurveTool } from "@/features/editor/curves";
 
 const tools = [
   { value: "adjust", label: "调整", Icon: SlidersHorizontal },
@@ -58,6 +60,11 @@ export function AdjustmentsPanel({
   editingEnabled = true,
   histogram,
   whiteBalance,
+  onCurvePreview,
+  curveTarget,
+  onCurveTargetChange,
+  curveSampleInput,
+  curveTargetPoint,
 }: {
   id: string;
   open: boolean;
@@ -69,6 +76,11 @@ export function AdjustmentsPanel({
   editingEnabled?: boolean;
   histogram?: HistogramGraphProps;
   whiteBalance?: RawWhiteBalanceCalibration | null;
+  onCurvePreview?: (curves?: CurveSettings) => void;
+  curveTarget?: CurveTool;
+  onCurveTargetChange?: (tool?: CurveTool) => void;
+  curveSampleInput?: number;
+  curveTargetPoint?: { index: number };
 }) {
   const exporting = editorActions?.exporting ?? false;
   const exportLabel = exporting ? "正在导出图片" : "导出图片";
@@ -190,7 +202,20 @@ export function AdjustmentsPanel({
                   }
                   disabled={!editingEnabled}
                 />
-                <CurvesPanel key={`curves:${photoKey}`} />
+                <CurvesPanel
+                  key={`curves:${photoKey}`}
+                  values={photo.adjustments ?? defaultAdjustments}
+                  onChange={(changes) =>
+                    onAdjustmentsChange(changeCurveAdjustments(photo.adjustments, changes))
+                  }
+                  onPreview={(curves) => onCurvePreview?.(curves)}
+                  disabled={!editingEnabled}
+                  analysis={histogram?.analysis}
+                  target={curveTarget}
+                  onTargetChange={onCurveTargetChange}
+                  sampleInput={curveSampleInput}
+                  targetPoint={curveTargetPoint}
+                />
                 <ColorMixerPanel key={`mixer:${photoKey}`} />
                 <ColorGradingPanel key={`grading:${photoKey}`} />
                 <DetailPanel key={`detail:${photoKey}`} />

@@ -35,6 +35,7 @@ export function drawBitmapEffects(
       grain: p.grain,
       grainSize: p.grainSize,
       grainRoughness: p.grainRoughness,
+      curves: p.curves,
     });
     context.filter = "none";
     context.clearRect(0, 0, canvas.width, canvas.height);

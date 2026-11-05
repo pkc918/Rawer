@@ -1,6 +1,7 @@
 import type { PhotoAdjustments } from "@/features/projects/types";
 import { engineAdjustments } from "./adjustments";
 import { rawWhiteBalanceMatrix, type RawWhiteBalanceCalibration } from "./white-balance";
+import { buildCurveLut, hasCurves, curveLutSize } from "./curves";
 
 export type RawPreviewPixels = { width: number; height: number; pixels: Float32Array };
 export type RawPreviewFrame = { canvas: HTMLCanvasElement; revision: number };
@@ -41,6 +42,8 @@ export class RawPreviewRenderer {
   private revision = 0;
   private uniforms = new Map<string, WebGLUniformLocation>();
   private displaySource: boolean;
+  private curveTexture?: WebGLTexture;
+  private curveKey?: string;
 
   constructor(
     source: RawPreviewPixels | HTMLCanvasElement,
@@ -94,6 +97,10 @@ export class RawPreviewRenderer {
         "effects",
         "grain",
         "displayInput",
+        "curveTable",
+        "curveEnabled",
+        "curvesInInput",
+        "refineSaturation",
       ]) {
         const location = gl.getUniformLocation(program, name);
         if (location === null) throw new Error(`调色着色器缺少参数：${name}`);
@@ -158,6 +165,25 @@ export class RawPreviewRenderer {
         gl.bindTexture(gl.TEXTURE_2D, texture);
       }
       gl.uniform1i(this.uniforms.get("pixels")!, 0);
+      this.curveTexture = gl.createTexture() ?? undefined;
+      if (!this.curveTexture) throw new Error("无法创建曲线纹理");
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, this.curveTexture);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texImage2D(
+        gl.TEXTURE_2D,
+        0,
+        gl.RGBA32F,
+        curveLutSize,
+        1,
+        0,
+        gl.RGBA,
+        gl.FLOAT,
+        buildCurveLut(),
+      );
+      gl.uniform1i(this.uniforms.get("curveTable")!, 1);
+      gl.activeTexture(gl.TEXTURE0);
       gl.disable(gl.DITHER);
       gl.viewport(0, 0, source.width, source.height);
       if (gl.getError() !== gl.NO_ERROR) throw new Error("GPU 无法载入 RAW 预览纹理");
@@ -187,6 +213,27 @@ export class RawPreviewRenderer {
     gl.uniform1f(this.uniforms.get("contrast")!, 2 ** (p.contrast / 100));
     gl.uniform4f(this.uniforms.get("tones")!, p.highlights, p.shadows, p.whites, p.blacks);
     gl.uniform2f(this.uniforms.get("saturation")!, p.saturation, p.vibrance);
+    const curveKey = JSON.stringify(p.curves) ?? "";
+    if (curveKey !== this.curveKey) {
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, this.curveTexture!);
+      gl.texSubImage2D(
+        gl.TEXTURE_2D,
+        0,
+        0,
+        0,
+        curveLutSize,
+        1,
+        gl.RGBA,
+        gl.FLOAT,
+        buildCurveLut(p.curves),
+      );
+      gl.activeTexture(gl.TEXTURE0);
+      this.curveKey = curveKey;
+    }
+    gl.uniform1i(this.uniforms.get("curveEnabled")!, hasCurves(p.curves) ? 1 : 0);
+    gl.uniform1i(this.uniforms.get("curvesInInput")!, 0);
+    gl.uniform1f(this.uniforms.get("refineSaturation")!, (p.curves?.refineSaturation ?? 100) / 100);
     gl.bindTexture(gl.TEXTURE_2D, this.texture!);
     gl.uniform1i(this.uniforms.get("displayInput")!, this.displaySource ? 1 : 0);
     if ((p.texture || p.clarity) && this.framebuffer && this.stageTexture) {
@@ -197,6 +244,7 @@ export class RawPreviewRenderer {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.bindTexture(gl.TEXTURE_2D, this.stageTexture);
       gl.uniform1i(this.uniforms.get("displayInput")!, 1);
+      gl.uniform1i(this.uniforms.get("curvesInInput")!, 1);
     }
     gl.uniform4f(this.uniforms.get("effects")!, p.texture, p.clarity, p.dehaze, p.vignette);
     gl.uniform3f(this.uniforms.get("grain")!, p.grain, p.grainSize, p.grainRoughness);
@@ -223,6 +271,7 @@ export class RawPreviewRenderer {
   dispose() {
     this.gl.deleteTexture(this.texture ?? null);
     this.gl.deleteTexture(this.stageTexture ?? null);
+    this.gl.deleteTexture(this.curveTexture ?? null);
     this.gl.deleteFramebuffer(this.framebuffer ?? null);
     this.gl.deleteProgram(this.program ?? null);
     this.gl.getExtension("WEBGL_lose_context")?.loseContext();

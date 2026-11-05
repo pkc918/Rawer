@@ -1,3 +1,5 @@
+import type { CurveSettings } from "@/features/editor/curves";
+
 export type PhotoAdjustments = {
   engineVersion?: number;
   exposure: number;
@@ -18,6 +20,7 @@ export type PhotoAdjustments = {
   grain?: number;
   grainSize?: number;
   grainRoughness?: number;
+  curves?: CurveSettings;
 };
 
 export type ProjectPhoto = {

@@ -1,4 +1,5 @@
 import type { PhotoAdjustments } from "@/features/projects/types";
+import { hasCurves, sameCurves, validateCurves } from "./curves";
 
 export const adjustmentDefaults = Object.freeze({
   exposure: 0,
@@ -35,6 +36,7 @@ export function resolveAdjustments(values?: Partial<PhotoAdjustments>) {
 export function engineAdjustments(values?: PhotoAdjustments) {
   const result = resolveAdjustments(values);
   if (result.engineVersion !== 1) throw new Error("照片使用了暂不支持的调色引擎版本");
+  if (result.curves !== undefined) validateCurves(result.curves);
   if (
     result.temperatureKelvin !== undefined &&
     (!Number.isFinite(result.temperatureKelvin) ||
@@ -56,6 +58,7 @@ export function sameAdjustments(a: PhotoAdjustments, b: PhotoAdjustments): boole
   return (
     (a.engineVersion ?? 1) === (b.engineVersion ?? 1) &&
     a.temperatureKelvin === b.temperatureKelvin &&
+    sameCurves(a.curves, b.curves) &&
     (Object.keys(adjustmentDefaults) as AdjustmentKey[]).every(
       (key) => (a[key] ?? adjustmentDefaults[key]) === (b[key] ?? adjustmentDefaults[key]),
     )
@@ -65,6 +68,7 @@ export function sameAdjustments(a: PhotoAdjustments, b: PhotoAdjustments): boole
 export function hasAdjustments(values?: PhotoAdjustments): boolean {
   return (
     values?.temperatureKelvin !== undefined ||
+    hasCurves(values?.curves) ||
     (Object.keys(adjustmentDefaults) as AdjustmentKey[]).some(
       (key) => key !== "grainSize" && key !== "grainRoughness" && (values?.[key] ?? 0) !== 0,
     )

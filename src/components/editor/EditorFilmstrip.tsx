@@ -10,6 +10,7 @@ import type { RawPreviewFrame } from "@/features/editor/raw-preview-renderer";
 import { PreviewImage } from "@/components/editor/PreviewImage";
 import { useBitmapPreview } from "@/features/editor/use-bitmap-preview";
 import { hasEffects } from "@/features/editor/bitmap-effects";
+import { hasCurves } from "@/features/editor/curves";
 
 const zoomFormatter = new Intl.NumberFormat("zh-CN", {
   style: "percent",
@@ -169,7 +170,8 @@ function FilmstripImage({ photo, frame }: { photo: ProjectPhoto; frame?: RawPrev
     values?.tint ||
     values?.vibrance ||
     values?.saturation ||
-    hasEffects(values),
+    hasEffects(values) ||
+    hasCurves(values?.curves),
   );
   const bitmapFrame = useBitmapPreview(!frame && needsProcessing ? photo : undefined, false, 320);
   return (

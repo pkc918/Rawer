@@ -4,6 +4,8 @@ import tailwindcss from "@tailwindcss/vite";
 import process from "node:process";
 import { fileURLToPath, URL } from "node:url";
 const host = process.env.TAURI_DEV_HOST;
+const nativeRoot = fileURLToPath(new URL("./src-tauri", import.meta.url)).replaceAll("\\", "/");
+const previewShader = `${nativeRoot}/crates/rawer-engine/src/preview.frag`;
 
 // https://vite.dev/config/
 export default defineConfig(() => ({
@@ -31,8 +33,16 @@ export default defineConfig(() => ({
         }
       : undefined,
     watch: {
-      // 3. tell Vite to ignore watching `src-tauri`
-      ignored: ["**/src-tauri/**"],
+      // Ignore native build churn, but watch the shared preview shader and its
+      // parent directories so imported GLSL cannot remain stale during HMR.
+      ignored: (path: string) => {
+        const normalized = path.replaceAll("\\", "/");
+        return (
+          normalized.startsWith(`${nativeRoot}/`) &&
+          normalized !== previewShader &&
+          !previewShader.startsWith(`${normalized}/`)
+        );
+      },
     },
   },
 }));

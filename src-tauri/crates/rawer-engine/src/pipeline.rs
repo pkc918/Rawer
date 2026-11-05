@@ -108,6 +108,28 @@ pub fn write_png(
     let gain = gains(p);
     let contrast = (p.contrast / 100.0).exp2();
     let output_matrix = color::multiply(color::XYZ_TO_SRGB, color::REC2020_TO_XYZ);
+    let display_pixel = |pixel| {
+        display_with(
+            process_with(pixel, p, gain, contrast, white_balance),
+            output_matrix,
+        )
+    };
+    let effects = crate::effects::Effects {
+        width: image.width as usize,
+        height: image.height as usize,
+        p,
+        luma: if p.texture != 0.0 || p.clarity != 0.0 {
+            Some(
+                image
+                    .pixels
+                    .iter()
+                    .map(|&pixel| crate::effects::luminance(display_pixel(pixel)))
+                    .collect(),
+            )
+        } else {
+            None
+        },
+    };
     let mut encoder = png::Encoder::new(out, image.width, image.height);
     encoder.set_color(png::ColorType::Rgb);
     encoder.set_depth(match depth {
@@ -120,13 +142,10 @@ pub fn write_png(
     {
         let mut stream = writer.stream_writer().map_err(|e| e.to_string())?;
         let mut row = Vec::with_capacity(image.width as usize * 6);
-        for source in image.pixels.chunks_exact(image.width as usize) {
+        for (y, source) in image.pixels.chunks_exact(image.width as usize).enumerate() {
             row.clear();
-            for &pixel in source {
-                let result = display_with(
-                    process_with(pixel, p, gain, contrast, white_balance),
-                    output_matrix,
-                );
+            for (x, &pixel) in source.iter().enumerate() {
+                let result = effects.apply(display_pixel(pixel), x, y);
                 if result.iter().any(|v| !v.is_finite()) {
                     return Err("调色结果超出可计算范围".into());
                 }

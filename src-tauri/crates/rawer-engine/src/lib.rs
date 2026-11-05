@@ -1,6 +1,7 @@
 //! Tauri-independent RAW development. See docs/color-engine.md for the v1 contract.
 mod color;
 mod decode;
+mod effects;
 mod image;
 mod params;
 mod pipeline;

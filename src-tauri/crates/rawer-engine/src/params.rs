@@ -20,6 +20,13 @@ pub struct Adjustments {
     pub tint: f32,
     pub saturation: f32,
     pub vibrance: f32,
+    pub texture: f32,
+    pub clarity: f32,
+    pub dehaze: f32,
+    pub vignette: f32,
+    pub grain: f32,
+    pub grain_size: f32,
+    pub grain_roughness: f32,
 }
 
 impl Default for Adjustments {
@@ -37,6 +44,13 @@ impl Default for Adjustments {
             tint: 0.0,
             saturation: 0.0,
             vibrance: 0.0,
+            texture: 0.0,
+            clarity: 0.0,
+            dehaze: 0.0,
+            vignette: 0.0,
+            grain: 0.0,
+            grain_size: 25.0,
+            grain_roughness: 50.0,
         }
     }
 }
@@ -62,9 +76,22 @@ impl Adjustments {
             ("tint", self.tint, 100.0),
             ("saturation", self.saturation, 100.0),
             ("vibrance", self.vibrance, 100.0),
+            ("texture", self.texture, 100.0),
+            ("clarity", self.clarity, 100.0),
+            ("dehaze", self.dehaze, 100.0),
+            ("vignette", self.vignette, 100.0),
         ] {
             if !value.is_finite() || value.abs() > max {
                 return Err(format!("无效的调色参数 {name}，允许范围 -{max} 到 {max}"));
+            }
+        }
+        for (name, value) in [
+            ("grain", self.grain),
+            ("grainSize", self.grain_size),
+            ("grainRoughness", self.grain_roughness),
+        ] {
+            if !value.is_finite() || !(0.0..=100.0).contains(&value) {
+                return Err(format!("无效的调色参数 {name}，允许范围 0 到 100"));
             }
         }
         Ok(())
@@ -81,6 +108,32 @@ mod tests {
         assert_eq!(old.engine_version, 1);
         assert_eq!(old.temperature, 0.0);
         assert_eq!(old.temperature_kelvin, None);
+        assert_eq!(old.grain_size, 25.0);
+        assert_eq!(old.grain_roughness, 50.0);
+        for invalid in [
+            Adjustments {
+                grain: -1.0,
+                ..old.clone()
+            },
+            Adjustments {
+                grain_size: 101.0,
+                ..old.clone()
+            },
+            Adjustments {
+                grain_roughness: f32::NAN,
+                ..old.clone()
+            },
+            Adjustments {
+                texture: f32::INFINITY,
+                ..old.clone()
+            },
+            Adjustments {
+                clarity: -101.0,
+                ..old.clone()
+            },
+        ] {
+            assert!(invalid.validate().is_err());
+        }
         for kelvin in [2000.0, 5000.0, 50000.0] {
             assert!(
                 Adjustments {

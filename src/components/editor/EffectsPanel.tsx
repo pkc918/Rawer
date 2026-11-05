@@ -1,9 +1,8 @@
 import { AdjustmentSection } from "@/components/editor/AdjustmentSection";
-import {
-  AdjustmentFields,
-  useAdjustmentValues,
-  type AdjustmentField,
-} from "@/components/editor/AdjustmentFields";
+import { AdjustmentFields, type AdjustmentField } from "@/components/editor/AdjustmentFields";
+import type { PhotoAdjustments } from "@/features/projects/types";
+import type { EffectsChanges } from "@/features/editor/adjustment-commands";
+import { resolveAdjustments } from "@/features/editor/adjustments";
 
 const effects = [
   { key: "texture", label: "纹理" },
@@ -16,14 +15,25 @@ const grain = [
   { key: "grainSize", label: "大小", ariaLabel: "颗粒大小", min: 0, defaultValue: 25 },
   { key: "grainRoughness", label: "粗糙度", ariaLabel: "颗粒粗糙度", min: 0, defaultValue: 50 },
 ] satisfies AdjustmentField[];
-const controls = [...effects, ...grain];
 
-export function EffectsPanel() {
-  const state = useAdjustmentValues(controls);
+export function EffectsPanel({
+  values,
+  onChange,
+  disabled = false,
+}: {
+  values: PhotoAdjustments;
+  onChange: (changes: EffectsChanges) => void;
+  disabled?: boolean;
+}) {
+  const resolved = resolveAdjustments(values);
+  const state = {
+    values: resolved,
+    onChange: (key: string, value: number) => onChange({ [key]: value }),
+  };
   return (
     <AdjustmentSection title="效果" defaultOpen={false}>
-      <AdjustmentFields controls={effects} {...state} />
-      <AdjustmentFields controls={grain} {...state} disabled={state.values.grain === 0} />
+      <AdjustmentFields controls={effects} {...state} disabled={disabled} />
+      <AdjustmentFields controls={grain} {...state} disabled={disabled || resolved.grain === 0} />
     </AdjustmentSection>
   );
 }

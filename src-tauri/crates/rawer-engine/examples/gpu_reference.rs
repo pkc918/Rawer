@@ -84,6 +84,10 @@ fn main() -> Result<(), String> {
         "tint",
         "saturation",
         "vibrance",
+        "texture",
+        "clarity",
+        "dehaze",
+        "vignette",
     ] {
         let max = if key == "exposure" { 5.0 } else { 100.0 };
         for value in [-max, max] {
@@ -92,6 +96,29 @@ fn main() -> Result<(), String> {
             settings.push(serde_json::from_value(parameters).unwrap());
         }
     }
+    for (grain, size, roughness) in [
+        (1.0, 0.0, 0.0),
+        (100.0, 25.0, 50.0),
+        (100.0, 100.0, 100.0),
+        (100.0, 0.0, 100.0),
+    ] {
+        settings.push(Adjustments {
+            grain,
+            grain_size: size,
+            grain_roughness: roughness,
+            ..Default::default()
+        });
+    }
+    settings.push(Adjustments {
+        texture: 55.0,
+        clarity: -35.0,
+        dehaze: 45.0,
+        vignette: -70.0,
+        grain: 65.0,
+        exposure: 0.4,
+        tint: 15.0,
+        ..Default::default()
+    });
     settings.push(Adjustments {
         exposure: -0.76,
         contrast: 100.0,

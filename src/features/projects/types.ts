@@ -11,6 +11,13 @@ export type PhotoAdjustments = {
   temperatureKelvin?: number;
   tint?: number;
   vibrance?: number;
+  texture?: number;
+  clarity?: number;
+  dehaze?: number;
+  vignette?: number;
+  grain?: number;
+  grainSize?: number;
+  grainRoughness?: number;
 };
 
 export type ProjectPhoto = {

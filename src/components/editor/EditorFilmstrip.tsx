@@ -9,6 +9,7 @@ import { EditorToolbar, type EditorToolbarProps } from "@/components/editor/Edit
 import type { RawPreviewFrame } from "@/features/editor/raw-preview-renderer";
 import { PreviewImage } from "@/components/editor/PreviewImage";
 import { useBitmapPreview } from "@/features/editor/use-bitmap-preview";
+import { hasEffects } from "@/features/editor/bitmap-effects";
 
 const zoomFormatter = new Intl.NumberFormat("zh-CN", {
   style: "percent",
@@ -167,7 +168,8 @@ function FilmstripImage({ photo, frame }: { photo: ProjectPhoto; frame?: RawPrev
     values?.temperature ||
     values?.tint ||
     values?.vibrance ||
-    values?.saturation,
+    values?.saturation ||
+    hasEffects(values),
   );
   const bitmapFrame = useBitmapPreview(!frame && needsProcessing ? photo : undefined, false, 320);
   return (

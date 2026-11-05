@@ -6,14 +6,15 @@
 
 ## 架构边界
 
-| 模块                                     | 责任                                                                                            |
-| ---------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `src-tauri/crates/rawer-engine`          | 独立 Rust library：RAW 适配、颜色矩阵、调色、SDR 输出、PNG 编码；不依赖 Tauri、React、账户或 AI |
-| `src-tauri/src/raw_render.rs`            | 应用服务：校验资产 ID、缓存预览、阻塞线程调度、Tauri 命令、导出文件                             |
-| `src/features/editor/adjustments.ts`     | 前端参数边界，默认值、版本与范围校验；未来 Agent 工具也应经过此入口                             |
-| `src/features/editor/raw-engine.ts`      | 原生命令客户端、合并请求、串行渲染、旧结果丢弃和对象 URL 生命周期                               |
-| `src/features/editor/use-raw-preview.ts` | React 生命周期与预览连接；没有像素调色公式                                                      |
-| 编辑面板／编辑历史                       | 修改照片参数、撤销重做、持久化；不单独维护另一套面板参数                                        |
+| 模块                                         | 责任                                                                                            |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `src-tauri/crates/rawer-engine`              | 独立 Rust library：RAW 适配、颜色矩阵、调色、SDR 输出、PNG 编码；不依赖 Tauri、React、账户或 AI |
+| `src-tauri/src/raw_render.rs`                | 应用服务：校验资产 ID、缓存预览、阻塞线程调度、Tauri 命令、导出文件                             |
+| `src/features/editor/adjustments.ts`         | 前端参数边界，默认值、版本与范围校验；未来 Agent 工具也应经过此入口                             |
+| `src/features/editor/adjustment-commands.ts` | 分组件的纯函数修改入口：亮、颜色、效果；UI 与未来 Agent 共用，返回完整参数，不依赖 React 或 IPC |
+| `src/features/editor/raw-engine.ts`          | 原生命令客户端、合并请求、串行渲染、旧结果丢弃和对象 URL 生命周期                               |
+| `src/features/editor/use-raw-preview.ts`     | React 生命周期与预览连接；没有像素调色公式                                                      |
+| 编辑面板／编辑历史                           | 修改照片参数、撤销重做、持久化；不单独维护另一套面板参数                                        |
 
 手动滑块和未来 Agent 应修改同一份照片参数，再调用同一渲染接口。
 未来可以替换 CPU 实现为 GPU 实现，但需要通过同一参数版本的参考图像测试。
@@ -158,6 +159,48 @@ RGB = newY + (RGB-newY)*factor
 ```
 
 这是工作空间里相对灰轴的色度缩放，保持该空间的线性亮度；`saturation=-100` 输出灰度。
+
+### 效果与分组件调参入口
+
+`changeLightAdjustments(current, changes)`、`changeColorAdjustments(current, changes)`、
+`changeEffectsAdjustments(current, changes)` 分别限制各组件可修改的字段，再经过 `engineAdjustments` 校验。
+这些方法不改变传入对象、不进行渲染或持久化。直方图拖动也经过亮组件的方法。
+UI 收到完整结果后走原有照片更新入口，统一产生撤销记录与项目保存。
+后续 Agent 可使用同一组方法，或使用带组件名的命令分发：
+
+```ts
+const next = applyAdjustmentCommand(photo.adjustments, {
+  module: "effects",
+  changes: { texture: 30, clarity: 15, vignette: -20, grain: 25 },
+});
+// 交给应用现有的 updatePhotoAdjustments(projectId, photo.id, next) 保存及记录历史。
+```
+
+当前已经接入真实渲染的组件是亮、颜色、效果；其他组件尚未提供可执行命令。
+Agent 的消息接收和工具注册仍由后续集成实现。
+
+效果位于颜色与 SDR 显示变换之后，处理显示空间 sRGB。它们是 Rawer 自有算法，
+控件用途与常见 RAW 编辑器相同，不承诺与 Camera Raw 私有算法逐像素一致。
+
+| 参数             | 范围／默认  | 处理                                                      |
+| ---------------- | ----------- | --------------------------------------------------------- |
+| `texture`        | −100…100／0 | 短边 0.2% 半径的九点亮度细节增强或柔化                    |
+| `clarity`        | −100…100／0 | 短边 2% 半径的九点局部对比度，按中间调权重处理            |
+| `dehaze`         | −100…100／0 | 固定中性空气光 0.8、透射率 `2^(−0.006×dehaze)` 的散射近似 |
+| `vignette`       | −100…100／0 | 平滑椭圆边缘权重；负值压暗，正值向白色提亮                |
+| `grain`          | 0…100／0    | 稳定的单色颗粒，按亮度限制强度                            |
+| `grainSize`      | 0…100／25   | 相对短边的噪声网格尺寸                                    |
+| `grainRoughness` | 0…100／50   | 基础与较细噪声的混合比例                                  |
+
+空间半径以短边为基准，四舍五入且至少一像素；颗粒使用固定整数哈希和图像坐标，调参时不会随机闪烁。
+颗粒量为 0 时保留大小及粗糙度设置，但不影响像素；旧项目缺省值为 25、50。
+全部效果量为 0 时保持原有 v1 输出。
+
+RAW 预览在 WebGL2 中处理，支持浮点帧缓冲时先缓存基础显示结果，再采样邻域，
+避免每个邻域像素重复整套调色计算；不支持时使用单次着色器路径。
+普通不透明照片的有限尺寸预览复用相同着色器，透明图片及 PNG 导出使用 CPU 实现。
+RAW 原生回退及 16 位导出使用 Rust 对应实现；空间效果仅额外分配一份亮度缓冲。
+预览、缩略图、直方图共用处理后的画面，调参不插入 loading 或改变布局。
 自然饱和度对已鲜艳颜色的影响更小，但没有肤色保护，不能宣称等同于 Adobe Vibrance。
 
 ### SDR 视图与输出

@@ -1,5 +1,7 @@
 import type { PhotoAdjustments } from "@/features/projects/types";
 import { defaultAdjustments, previewFilter } from "./editor-state";
+import { applyBitmapEffects, hasEffects } from "./bitmap-effects";
+import { drawBitmapEffects } from "./bitmap-effects-renderer";
 
 const tableSize = 1024;
 const decodeSrgb = Float32Array.from({ length: 256 }, (_, i) => {
@@ -88,6 +90,7 @@ export function drawBitmapAdjustments(
   context: CanvasRenderingContext2D,
   image: CanvasImageSource,
   values: PhotoAdjustments = defaultAdjustments,
+  options: { gpuEffects?: boolean } = {},
 ) {
   const { width, height } = context.canvas;
   context.clearRect(0, 0, width, height);
@@ -102,11 +105,16 @@ export function drawBitmapAdjustments(
     !values.temperature &&
     !values.tint &&
     !values.vibrance &&
-    !values.saturation
+    !values.saturation &&
+    !hasEffects(values)
   )
     return;
   const pixels = context.getImageData(0, 0, width, height);
   applyBitmapTones(pixels.data, values);
   applyBitmapColors(pixels.data, values);
+  context.putImageData(pixels, 0, 0);
+  if (!hasEffects(values)) return;
+  if (options.gpuEffects && drawBitmapEffects(context, pixels.data, values)) return;
+  applyBitmapEffects(pixels.data, width, height, values);
   context.putImageData(pixels, 0, 0);
 }

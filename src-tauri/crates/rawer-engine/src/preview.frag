@@ -7,6 +7,9 @@ uniform mat3 whiteBalance;
 uniform float contrast;
 uniform vec4 tones; // highlights, shadows, whites, blacks, in v1 units
 uniform vec2 saturation; // saturation, vibrance, in v1 units
+uniform vec4 effects; // texture, clarity, dehaze, vignette
+uniform vec3 grain; // amount, size, roughness
+uniform bool displayInput; // second pass reads the floating-point SDR view
 out vec4 outputColor;
 
 // Same scene-linear Rec.2020/D65 -> sRGB view as pipeline.rs / color.rs.
@@ -55,8 +58,58 @@ vec3 display(vec3 c) {
         12.92 * linear, lessThanEqual(linear, vec3(0.0031308)));
 }
 
+vec3 base(ivec2 position) {
+    ivec2 size = textureSize(pixels, 0);
+    position = clamp(position, ivec2(0), size - 1);
+    if (displayInput) return texelFetch(pixels, ivec2(position.x, size.y - 1 - position.y), 0).rgb;
+    return display(process(texelFetch(pixels, position, 0).rgb));
+}
+float luminance(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+float average(ivec2 position, int radius) {
+    float sum = 0.0;
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+        sum += luminance(base(position + ivec2(x, y) * radius));
+    }
+    return sum / 9.0;
+}
+float hash(uvec2 p) {
+    uint h = p.x * 374761393u ^ p.y * 668265263u;
+    h = (h ^ (h >> 13u)) * 1274126177u;
+    return float((h ^ (h >> 16u)) & 65535u) / 65535.0 - 0.5;
+}
+float noise(vec2 p) {
+    uvec2 i = uvec2(floor(p));
+    vec2 f = smoothstep(0.0, 1.0, fract(p));
+    return mix(mix(hash(i), hash(i + uvec2(1, 0)), f.x),
+        mix(hash(i + uvec2(0, 1)), hash(i + uvec2(1, 1)), f.x), f.y);
+}
 void main() {
+    ivec2 size = textureSize(pixels, 0);
     ivec2 position = ivec2(gl_FragCoord.xy);
-    position.y = textureSize(pixels, 0).y - 1 - position.y;
-    outputColor = vec4(display(process(texelFetch(pixels, position, 0).rgb)), 1.0);
+    position.y = size.y - 1 - position.y;
+    vec3 c = base(position);
+    float shortEdge = float(min(size.x, size.y));
+    float y = luminance(c);
+    float detail = 0.0;
+    if (effects.x != 0.0) detail += effects.x / 100.0 * (y - average(position, max(1, int(floor(shortEdge * 0.002 + 0.5)))));
+    if (effects.y != 0.0) detail += effects.y / 100.0 * (y - average(position, max(1, int(floor(shortEdge * 0.02 + 0.5))))) * (4.0 * y * (1.0 - y));
+    c = clamp(c + clamp(detail, -0.25, 0.25), 0.0, 1.0);
+    if (effects.z != 0.0) {
+        float transmission = exp2(-effects.z * 0.006);
+        c = clamp((c - 0.8 * (1.0 - transmission)) / transmission, 0.0, 1.0);
+    }
+    if (effects.w != 0.0) {
+        vec2 n = 2.0 * (vec2(position) + 0.5) / vec2(size) - 1.0;
+        float amount = effects.w / 100.0 * smoothstep(0.0, 1.0, (dot(n, n) - 0.15) / 1.25);
+        if (amount < 0.0) c *= exp2(amount * 1.5);
+        else c += (1.0 - c) * amount * 0.65;
+    }
+    if (grain.x != 0.0) {
+        vec2 g = (vec2(position) + 0.5) * 1000.0 / shortEdge / (0.65 + grain.y * 0.0335);
+        float rough = grain.z / 100.0;
+        float n = noise(g) * (1.0 - rough * 0.5) + noise(g * 2.0 + vec2(19.0, 7.0)) * rough * 0.5;
+        float lum = luminance(c);
+        c = clamp(c + n * grain.x / 100.0 * 0.12 * (0.25 + 0.75 * sqrt(max(0.0, 4.0 * lum * (1.0 - lum)))), 0.0, 1.0);
+    }
+    outputColor = vec4(c, 1.0);
 }

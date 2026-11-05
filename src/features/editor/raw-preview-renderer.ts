@@ -36,16 +36,20 @@ export class RawPreviewRenderer {
   private gl: WebGL2RenderingContext;
   private program?: WebGLProgram;
   private texture?: WebGLTexture;
+  private stageTexture?: WebGLTexture;
+  private framebuffer?: WebGLFramebuffer;
   private revision = 0;
   private uniforms = new Map<string, WebGLUniformLocation>();
+  private displaySource: boolean;
 
   constructor(
-    source: RawPreviewPixels,
+    source: RawPreviewPixels | HTMLCanvasElement,
     fragmentShader: string,
     private whiteBalance?: RawWhiteBalanceCalibration | null,
   ) {
     this.canvas.width = source.width;
     this.canvas.height = source.height;
+    this.displaySource = !("pixels" in source);
     const gl = this.canvas.getContext("webgl2", {
       alpha: false,
       antialias: false,
@@ -80,7 +84,17 @@ export class RawPreviewRenderer {
       if (!gl.getProgramParameter(program, gl.LINK_STATUS))
         throw new Error(`调色着色器链接失败：${gl.getProgramInfoLog(program)}`);
       gl.useProgram(program);
-      for (const name of ["pixels", "gains", "whiteBalance", "contrast", "tones", "saturation"]) {
+      for (const name of [
+        "pixels",
+        "gains",
+        "whiteBalance",
+        "contrast",
+        "tones",
+        "saturation",
+        "effects",
+        "grain",
+        "displayInput",
+      ]) {
         const location = gl.getUniformLocation(program, name);
         if (location === null) throw new Error(`调色着色器缺少参数：${name}`);
         this.uniforms.set(name, location);
@@ -94,17 +108,55 @@ export class RawPreviewRenderer {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      gl.texImage2D(
-        gl.TEXTURE_2D,
-        0,
-        gl.RGB32F,
-        source.width,
-        source.height,
-        0,
-        gl.RGB,
-        gl.FLOAT,
-        source.pixels,
-      );
+      if ("pixels" in source)
+        gl.texImage2D(
+          gl.TEXTURE_2D,
+          0,
+          gl.RGB32F,
+          source.width,
+          source.height,
+          0,
+          gl.RGB,
+          gl.FLOAT,
+          source.pixels,
+        );
+      else this.uploadBitmap(source);
+      // Cache the base view in float32 before neighborhood sampling. This avoids
+      // running the color pipeline 19 times per pixel during spatial edits.
+      if (!this.displaySource && gl.getExtension("EXT_color_buffer_float")) {
+        const stage = gl.createTexture();
+        const framebuffer = gl.createFramebuffer();
+        if (stage && framebuffer) {
+          gl.bindTexture(gl.TEXTURE_2D, stage);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+          gl.texImage2D(
+            gl.TEXTURE_2D,
+            0,
+            gl.RGBA32F,
+            source.width,
+            source.height,
+            0,
+            gl.RGBA,
+            gl.FLOAT,
+            null,
+          );
+          gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, stage, 0);
+          if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) {
+            this.stageTexture = stage;
+            this.framebuffer = framebuffer;
+          } else {
+            gl.deleteTexture(stage);
+            gl.deleteFramebuffer(framebuffer);
+          }
+        } else {
+          gl.deleteTexture(stage);
+          gl.deleteFramebuffer(framebuffer);
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+      }
       gl.uniform1i(this.uniforms.get("pixels")!, 0);
       gl.disable(gl.DITHER);
       gl.viewport(0, 0, source.width, source.height);
@@ -135,6 +187,19 @@ export class RawPreviewRenderer {
     gl.uniform1f(this.uniforms.get("contrast")!, 2 ** (p.contrast / 100));
     gl.uniform4f(this.uniforms.get("tones")!, p.highlights, p.shadows, p.whites, p.blacks);
     gl.uniform2f(this.uniforms.get("saturation")!, p.saturation, p.vibrance);
+    gl.bindTexture(gl.TEXTURE_2D, this.texture!);
+    gl.uniform1i(this.uniforms.get("displayInput")!, this.displaySource ? 1 : 0);
+    if ((p.texture || p.clarity) && this.framebuffer && this.stageTexture) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.framebuffer);
+      gl.uniform4f(this.uniforms.get("effects")!, 0, 0, 0, 0);
+      gl.uniform3f(this.uniforms.get("grain")!, 0, 25, 50);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.bindTexture(gl.TEXTURE_2D, this.stageTexture);
+      gl.uniform1i(this.uniforms.get("displayInput")!, 1);
+    }
+    gl.uniform4f(this.uniforms.get("effects")!, p.texture, p.clarity, p.dehaze, p.vignette);
+    gl.uniform3f(this.uniforms.get("grain")!, p.grain, p.grainSize, p.grainRoughness);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     return { canvas: this.canvas, revision: ++this.revision };
   }
@@ -143,8 +208,22 @@ export class RawPreviewRenderer {
     return Boolean(this.program) && !this.gl.isContextLost();
   }
 
+  /** Already developed opaque bitmap input uses only the shared effects stage. */
+  uploadBitmap(source: HTMLCanvasElement) {
+    const gl = this.gl;
+    if (this.canvas.width !== source.width) this.canvas.width = source.width;
+    if (this.canvas.height !== source.height) this.canvas.height = source.height;
+    gl.viewport(0, 0, source.width, source.height);
+    gl.bindTexture(gl.TEXTURE_2D, this.texture!);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  }
+
   dispose() {
     this.gl.deleteTexture(this.texture ?? null);
+    this.gl.deleteTexture(this.stageTexture ?? null);
+    this.gl.deleteFramebuffer(this.framebuffer ?? null);
     this.gl.deleteProgram(this.program ?? null);
     this.gl.getExtension("WEBGL_lose_context")?.loseContext();
     this.program = undefined;

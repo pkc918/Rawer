@@ -11,6 +11,13 @@ export const adjustmentDefaults = Object.freeze({
   temperature: 0,
   tint: 0,
   vibrance: 0,
+  texture: 0,
+  clarity: 0,
+  dehaze: 0,
+  vignette: 0,
+  grain: 0,
+  grainSize: 25,
+  grainRoughness: 50,
 } as const);
 export type AdjustmentKey = keyof typeof adjustmentDefaults;
 
@@ -38,8 +45,9 @@ export function engineAdjustments(values?: PhotoAdjustments) {
   for (const key of Object.keys(adjustmentDefaults) as AdjustmentKey[]) {
     const value = result[key];
     const max = key === "exposure" ? 5 : 100;
-    if (!Number.isFinite(value) || Math.abs(value) > max)
-      throw new Error(`调色参数 ${key} 必须在 -${max} 到 ${max} 之间`);
+    const min = key === "grain" || key === "grainSize" || key === "grainRoughness" ? 0 : -max;
+    if (!Number.isFinite(value) || value < min || value > max)
+      throw new Error(`调色参数 ${key} 必须在 ${min} 到 ${max} 之间`);
   }
   return result;
 }
@@ -49,7 +57,7 @@ export function sameAdjustments(a: PhotoAdjustments, b: PhotoAdjustments): boole
     (a.engineVersion ?? 1) === (b.engineVersion ?? 1) &&
     a.temperatureKelvin === b.temperatureKelvin &&
     (Object.keys(adjustmentDefaults) as AdjustmentKey[]).every(
-      (key) => (a[key] ?? 0) === (b[key] ?? 0),
+      (key) => (a[key] ?? adjustmentDefaults[key]) === (b[key] ?? adjustmentDefaults[key]),
     )
   );
 }
@@ -57,6 +65,8 @@ export function sameAdjustments(a: PhotoAdjustments, b: PhotoAdjustments): boole
 export function hasAdjustments(values?: PhotoAdjustments): boolean {
   return (
     values?.temperatureKelvin !== undefined ||
-    (Object.keys(adjustmentDefaults) as AdjustmentKey[]).some((key) => (values?.[key] ?? 0) !== 0)
+    (Object.keys(adjustmentDefaults) as AdjustmentKey[]).some(
+      (key) => key !== "grainSize" && key !== "grainRoughness" && (values?.[key] ?? 0) !== 0,
+    )
   );
 }

@@ -31,6 +31,11 @@ import type { PhotoAdjustments, ProjectPhoto } from "@/features/projects/types";
 import { defaultAdjustments } from "@/features/editor/editor-state";
 import type { HistogramGraphProps } from "@/components/editor/HistogramGraph";
 import type { RawWhiteBalanceCalibration } from "@/features/editor/white-balance";
+import {
+  changeLightAdjustments,
+  changeColorAdjustments,
+  changeEffectsAdjustments,
+} from "@/features/editor/adjustment-commands";
 
 const tools = [
   { value: "adjust", label: "调整", Icon: SlidersHorizontal },
@@ -155,23 +160,36 @@ export function AdjustmentsPanel({
                   {...histogram}
                   values={photo.adjustments ?? defaultAdjustments}
                   disabled={!editingEnabled}
-                  onChange={onAdjustmentsChange}
+                  onChange={(changes) =>
+                    onAdjustmentsChange(changeLightAdjustments(photo.adjustments, changes))
+                  }
                 />
                 <LightPanel
                   key={`light:${photoKey}`}
                   values={photo.adjustments ?? defaultAdjustments}
-                  onChange={onAdjustmentsChange}
+                  onChange={(changes) =>
+                    onAdjustmentsChange(changeLightAdjustments(photo.adjustments, changes))
+                  }
                   disabled={!editingEnabled}
                 />
                 <ColorPanel
                   key={`color:${photoKey}`}
                   values={photo.adjustments ?? defaultAdjustments}
-                  onChange={onAdjustmentsChange}
+                  onChange={(changes) =>
+                    onAdjustmentsChange(changeColorAdjustments(photo.adjustments, changes))
+                  }
                   raw={photo.isRaw}
                   whiteBalanceCalibration={whiteBalance}
                   disabled={!editingEnabled}
                 />
-                <EffectsPanel key={`effects:${photoKey}`} />
+                <EffectsPanel
+                  key={`effects:${photoKey}`}
+                  values={photo.adjustments ?? defaultAdjustments}
+                  onChange={(changes) =>
+                    onAdjustmentsChange(changeEffectsAdjustments(photo.adjustments, changes))
+                  }
+                  disabled={!editingEnabled}
+                />
                 <CurvesPanel key={`curves:${photoKey}`} />
                 <ColorMixerPanel key={`mixer:${photoKey}`} />
                 <ColorGradingPanel key={`grading:${photoKey}`} />

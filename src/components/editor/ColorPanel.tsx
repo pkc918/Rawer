@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { PhotoAdjustments } from "@/features/projects/types";
+import type { ColorChanges } from "@/features/editor/adjustment-commands";
 import { AdjustmentSection } from "@/components/editor/AdjustmentSection";
 import { AdjustmentSlider } from "@/components/editor/AdjustmentSlider";
 import { AdjustmentChoices } from "@/components/editor/AdjustmentChoices";
@@ -40,7 +41,7 @@ export function ColorPanel({
   whiteBalanceCalibration,
 }: {
   values: PhotoAdjustments;
-  onChange: (patch: Partial<PhotoAdjustments>) => void;
+  onChange: (patch: ColorChanges) => void;
   disabled?: boolean;
   raw?: boolean;
   whiteBalanceCalibration?: RawWhiteBalanceCalibration | null;

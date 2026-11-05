@@ -8,6 +8,8 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { RawPreviewRenderer, decodePreviewPixels } from "@/features/editor/raw-preview-renderer";
 import { rawEngine } from "@/features/editor/raw-engine";
 import { drawBitmapAdjustments } from "@/features/editor/bitmap-adjustments";
+import { applyBitmapEffects } from "@/features/editor/bitmap-effects";
+import { drawBitmapEffects, disposeBitmapEffects } from "@/features/editor/bitmap-effects-renderer";
 import { useProjects } from "@/features/projects/use-projects";
 import type referenceFixture from "../src-tauri/crates/rawer-engine/tests/fixtures/gpu-reference.json";
 import "@/App.css";
@@ -26,6 +28,9 @@ const metrics = {
   redoDepth: 0,
   bitmapExportError: 0,
   bitmapSamples: [] as number[],
+  bitmapParityCases: 0,
+  bitmapGpuRenders: 0,
+  maxBitmapChannelError: 0,
 };
 let editAt = 0;
 const report = () => {
@@ -90,6 +95,47 @@ try {
     },
   );
   const rasterUrl = raster.toDataURL();
+  // Independently compare the GPU effects stage against CPU/export equations,
+  // including distinct fine/broad radii and nonuniform color/edge samples.
+  const effectsCanvas = document.createElement("canvas");
+  effectsCanvas.width = raster.width;
+  effectsCanvas.height = raster.height;
+  const effectsContext = effectsCanvas.getContext("2d", { willReadFrequently: true })!;
+  const basePixels = rasterContext.getImageData(0, 0, raster.width, raster.height);
+  const effectSettings = [
+    ...["texture", "clarity", "dehaze", "vignette"].flatMap((key) =>
+      [-100, 100].map((value) => ({ [key]: value })),
+    ),
+    { grain: 100, grainSize: 0, grainRoughness: 0 },
+    { grain: 100, grainSize: 100, grainRoughness: 100 },
+    {
+      texture: 60,
+      clarity: -40,
+      dehaze: 15,
+      vignette: -40,
+      grain: 65,
+      grainSize: 75,
+      grainRoughness: 90,
+    },
+  ];
+  for (const patch of effectSettings) {
+    const settings = { exposure: 0, contrast: 0, saturation: 0, ...patch };
+    effectsContext.putImageData(basePixels, 0, 0);
+    if (drawBitmapEffects(effectsContext, basePixels.data, settings)) metrics.bitmapGpuRenders++;
+    else throw new Error("Bitmap GPU effects unexpectedly unavailable");
+    const expected = basePixels.data.slice();
+    applyBitmapEffects(expected, raster.width, raster.height, settings);
+    const actual = effectsContext.getImageData(0, 0, raster.width, raster.height).data;
+    for (let i = 0; i < actual.length; i++)
+      metrics.maxBitmapChannelError = Math.max(
+        metrics.maxBitmapChannelError,
+        Math.abs(actual[i] - expected[i]),
+      );
+    metrics.bitmapParityCases++;
+  }
+  disposeBitmapEffects(effectsCanvas);
+  if (metrics.maxBitmapChannelError > 2)
+    throw new Error(`Bitmap GPU/CPU effects differ: ${metrics.maxBitmapChannelError}`);
   (window as Window & { isTauri: boolean }).isTauri = true;
   mockConvertFileSrc("macos");
   const baselineUrl = usingRaw ? "/tests/fixtures/__raw-preview.bin.png" : readback.toDataURL();

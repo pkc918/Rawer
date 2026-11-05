@@ -3,6 +3,7 @@ import type { ProjectPhoto } from "@/features/projects/types";
 import type { RawPreviewFrame } from "./raw-preview-renderer";
 import { drawBitmapAdjustments } from "./bitmap-adjustments";
 import { defaultAdjustments } from "./editor-state";
+import { disposeBitmapEffects } from "./bitmap-effects-renderer";
 
 /** Decode once, then redraw a bounded canvas synchronously with each edit. */
 export function useBitmapPreview(photo?: ProjectPhoto, original = false, maxDimension = 1600) {
@@ -21,6 +22,13 @@ export function useBitmapPreview(photo?: ProjectPhoto, original = false, maxDime
   }>();
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const revision = useRef(0);
+
+  useEffect(
+    () => () => {
+      if (canvas.current) disposeBitmapEffects(canvas.current);
+    },
+    [source],
+  );
 
   useEffect(() => {
     if (!source) return;
@@ -49,7 +57,9 @@ export function useBitmapPreview(photo?: ProjectPhoto, original = false, maxDime
     const context = target.getContext("2d", { willReadFrequently: true });
     if (!context) return;
     try {
-      drawBitmapAdjustments(context, image, original ? defaultAdjustments : adjustments);
+      drawBitmapAdjustments(context, image, original ? defaultAdjustments : adjustments, {
+        gpuEffects: true,
+      });
       setResult({ source, photoId, frame: { canvas: target, revision: ++revision.current } });
     } catch {
       // Keep the last valid preview if a source temporarily becomes unreadable.

@@ -14,12 +14,10 @@ const lightControls = [
 export function LightPanel({
   values,
   onChange,
-  raw = false,
   disabled = false,
 }: {
   values: PhotoAdjustments;
   onChange: (patch: Partial<PhotoAdjustments>) => void;
-  raw?: boolean;
   disabled?: boolean;
 }) {
   return (
@@ -29,7 +27,7 @@ export function LightPanel({
           key={key}
           {...control}
           value={values[key] ?? 0}
-          disabled={disabled || (!raw && key !== "exposure" && key !== "contrast")}
+          disabled={disabled}
           onChange={(value) => onChange({ [key]: value })}
         />
       ))}

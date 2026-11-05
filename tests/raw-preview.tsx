@@ -7,6 +7,7 @@ import { EditorPage } from "@/components/editor/EditorPage";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { RawPreviewRenderer, decodePreviewPixels } from "@/features/editor/raw-preview-renderer";
 import { rawEngine } from "@/features/editor/raw-engine";
+import { drawBitmapAdjustments } from "@/features/editor/bitmap-adjustments";
 import { useProjects } from "@/features/projects/use-projects";
 import reference from "../src-tauri/crates/rawer-engine/tests/fixtures/gpu-reference.json";
 import fragmentShader from "../src-tauri/crates/rawer-engine/src/preview.frag?raw";
@@ -24,6 +25,8 @@ const metrics = {
   lastFrameMs: 0,
   undoDepth: 0,
   redoDepth: 0,
+  bitmapExportError: 0,
+  bitmapSamples: [] as number[],
 };
 let editAt = 0;
 const report = () => {
@@ -179,6 +182,32 @@ try {
           for (const value of data) hash = Math.imul(hash ^ value, 16777619);
           return hash >>> 0;
         });
+        const preview = document.querySelector<HTMLCanvasElement>(
+          'canvas[aria-label="当前编辑照片"]',
+        );
+        if (activePhotoId === "raster" && preview?.width === raster.width) {
+          const expectedCanvas = document.createElement("canvas");
+          expectedCanvas.width = raster.width;
+          expectedCanvas.height = raster.height;
+          const expectedContext = expectedCanvas.getContext("2d")!;
+          drawBitmapAdjustments(expectedContext, raster, adjustments);
+          const expected = expectedContext.getImageData(0, 0, raster.width, raster.height).data;
+          const actual = preview
+            .getContext("2d")!
+            .getImageData(0, 0, raster.width, raster.height).data;
+          metrics.bitmapExportError = 0;
+          for (let i = 0; i < actual.length; i++)
+            metrics.bitmapExportError = Math.max(
+              metrics.bitmapExportError,
+              Math.abs(actual[i] - expected[i]),
+            );
+          metrics.bitmapSamples = [0.05, 0.25, 0.5, 0.75, 0.95].map(
+            (x) =>
+              actual[
+                (Math.floor(raster.height / 2) * raster.width + Math.floor(raster.width * x)) * 4
+              ],
+          );
+        }
         report();
       });
       return () => cancelAnimationFrame(frame);

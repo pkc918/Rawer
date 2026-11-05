@@ -32,6 +32,8 @@ describe("editor adjustment panels", () => {
       ]) {
         expect(markup).toContain(`>${title}</span>`);
       }
+      expect(markup).not.toContain('aria-expanded="true"');
+      expect(markup.match(/aria-expanded="false"/g)).toHaveLength(10);
     }
   });
 });

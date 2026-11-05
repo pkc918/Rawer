@@ -15,7 +15,9 @@ export function usePhotoAnalysis(photo?: ProjectPhoto, frame?: RawPreviewFrame, 
   const source = photo?.previewUrl;
   const photoId = photo?.id;
   const filter =
-    original || photo?.isRaw ? "none" : previewFilter(photo?.adjustments ?? defaultAdjustments);
+    frame || original || photo?.isRaw
+      ? "none"
+      : previewFilter(photo?.adjustments ?? defaultAdjustments);
   const [result, setResult] = useState<{
     photoId?: string;
     analysis: PhotoAnalysis;

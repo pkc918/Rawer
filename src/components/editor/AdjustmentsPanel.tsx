@@ -151,7 +151,6 @@ export function AdjustmentsPanel({
                   photo={photo}
                   {...histogram}
                   values={photo.adjustments ?? defaultAdjustments}
-                  raw={photo.isRaw}
                   disabled={!editingEnabled}
                   onChange={onAdjustmentsChange}
                 />
@@ -159,7 +158,6 @@ export function AdjustmentsPanel({
                   key={`light:${photoKey}`}
                   values={photo.adjustments ?? defaultAdjustments}
                   onChange={onAdjustmentsChange}
-                  raw={photo.isRaw}
                   disabled={!editingEnabled}
                 />
                 <ColorPanel

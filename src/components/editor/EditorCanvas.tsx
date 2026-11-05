@@ -301,7 +301,7 @@ export function EditorCanvas({
             }}
             className="pointer-events-none block size-full max-w-none"
             style={{
-              filter: original || photo.isRaw ? undefined : previewFilter(adjustments),
+              filter: frame || original || photo.isRaw ? undefined : previewFilter(adjustments),
             }}
           />
           <ClippingOverlay analysis={analysis} warnings={warnings} />

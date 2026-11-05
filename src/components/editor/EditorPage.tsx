@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { PageLayout } from "@/components/layout/PageLayout";
 import type { PhotoAdjustments, ProjectPhoto } from "@/features/projects/types";
 import { useRawPreview } from "@/features/editor/use-raw-preview";
+import { useBitmapPreview } from "@/features/editor/use-bitmap-preview";
 import { AdjustmentsPanel } from "@/components/editor/AdjustmentsPanel";
 import { AiColorWorkspace } from "@/components/editor/AiColorWorkspace";
 import { EditorCanvas } from "@/components/editor/EditorCanvas";
@@ -69,8 +70,10 @@ export function EditorPage({
     [selected, previewEdit],
   );
   const rawPreview = useRawPreview(active, original);
+  const bitmapFrame = useBitmapPreview(active, original);
+  const frame = rawPreview.frame ?? bitmapFrame;
   const displayed = rawPreview.photo ?? active;
-  const { analysis } = usePhotoAnalysis(displayed, rawPreview.frame, original);
+  const { analysis } = usePhotoAnalysis(displayed, frame, original);
   const warnings =
     warningState && warningState.photoId === active?.id
       ? warningState.warnings
@@ -150,7 +153,7 @@ export function EditorPage({
         <EditorCanvas
           key={active.id}
           photo={displayed}
-          frame={rawPreview.frame}
+          frame={frame}
           adjustments={active.adjustments ?? defaultAdjustments}
           original={original}
           onZoomChange={setZoom}
@@ -165,7 +168,7 @@ export function EditorPage({
           open={filmstrip.open}
           onOpenChange={(open) => setFilmstrip({ mode, open })}
           photos={photos.map((photo) => (photo.id === active.id ? displayed : photo))}
-          activeFrame={rawPreview.frame}
+          activeFrame={frame}
           activePhotoId={active.id}
           onSelect={onSelect}
           panelOpen={sidebarOpen}

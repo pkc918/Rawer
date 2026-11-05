@@ -9,7 +9,9 @@ export function PreviewImage({
   const canvas = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
     if (!frame || !canvas.current) return;
-    canvas.current.getContext("2d")?.drawImage(frame.canvas, 0, 0);
+    const context = canvas.current.getContext("2d");
+    context?.clearRect(0, 0, frame.canvas.width, frame.canvas.height);
+    context?.drawImage(frame.canvas, 0, 0);
   }, [frame]);
   return frame ? (
     <canvas

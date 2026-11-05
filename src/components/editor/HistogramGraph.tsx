@@ -14,7 +14,6 @@ import type { PhotoAdjustments } from "@/features/projects/types";
 export type HistogramGraphProps = {
   analysis?: PhotoAnalysis;
   values?: PhotoAdjustments;
-  raw?: boolean;
   disabled?: boolean;
   warnings?: ClippingWarnings;
   rgb?: readonly [number, number, number];
@@ -27,7 +26,6 @@ export type HistogramGraphProps = {
 export function HistogramGraph({
   analysis,
   values,
-  raw = false,
   disabled = false,
   warnings = { shadows: false, highlights: false },
   rgb,
@@ -52,10 +50,7 @@ export function HistogramGraph({
     },
     [],
   );
-  const editable = (index: number) =>
-    !disabled &&
-    Boolean(onChange && onPreview && analysis) &&
-    (raw || histogramRegions[index].key === "exposure");
+  const editable = !disabled && Boolean(onChange && onPreview && analysis);
   const region = activeRegion === undefined ? undefined : histogramRegions[activeRegion];
   const cancel = useCallback(() => {
     if (!drag.current) return;
@@ -164,21 +159,21 @@ export function HistogramGraph({
               <div
                 key={control.key}
                 role="slider"
-                tabIndex={editable(index) ? 0 : -1}
+                tabIndex={editable ? 0 : -1}
                 aria-label={`直方图${control.label}`}
-                aria-disabled={!editable(index)}
+                aria-disabled={!editable}
                 aria-valuemin={control.min}
                 aria-valuemax={control.max}
                 aria-valuenow={values?.[control.key] ?? 0}
                 aria-valuetext={`${values?.[control.key] ?? 0}${control.key === "exposure" ? " EV" : ""}`}
                 aria-description={
-                  editable(index)
+                  editable
                     ? `${control.label}：左右拖动，双击重置；方向键微调`
                     : `${control.label}：当前照片暂不支持调整`
                 }
                 className={cn(
                   "h-full min-w-0 flex-1 touch-none outline-none select-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-white/60",
-                  editable(index) ? "cursor-ew-resize" : "cursor-default",
+                  editable ? "cursor-ew-resize" : "cursor-default",
                   activeRegion === index && "bg-white/10",
                 )}
                 onPointerEnter={() => {
@@ -193,7 +188,7 @@ export function HistogramGraph({
                   setActiveRegion(undefined);
                 }}
                 onPointerDown={(event) => {
-                  if (!editable(index) || event.button !== 0 || drag.current) return;
+                  if (!editable || event.button !== 0 || drag.current) return;
                   event.preventDefault();
                   event.currentTarget.focus({ preventScroll: true });
                   event.currentTarget.setPointerCapture(event.pointerId);
@@ -246,7 +241,7 @@ export function HistogramGraph({
                 onPointerCancel={cancel}
                 onLostPointerCapture={cancel}
                 onDoubleClick={() => {
-                  if (editable(index)) onChange?.({ [control.key]: 0 });
+                  if (editable) onChange?.({ [control.key]: 0 });
                 }}
                 onKeyDown={(event) => {
                   if (event.key === "Escape") {
@@ -254,7 +249,7 @@ export function HistogramGraph({
                     cancel();
                     return;
                   }
-                  if (!editable(index) || drag.current) return;
+                  if (!editable || drag.current) return;
                   const direction = ["ArrowRight", "ArrowUp"].includes(event.key)
                     ? 1
                     : ["ArrowLeft", "ArrowDown"].includes(event.key)
@@ -286,7 +281,7 @@ export function HistogramGraph({
           >
             <span className="text-white/75">{region.label}</span>
             <span className="font-medium">
-              {activeRegion !== undefined && editable(activeRegion)
+              {activeRegion !== undefined && editable
                 ? `${(values?.[region.key] ?? 0).toFixed(region.key === "exposure" ? 2 : 0)}${region.key === "exposure" ? " EV" : ""}`
                 : "暂不可调"}
             </span>
@@ -299,13 +294,7 @@ export function HistogramGraph({
             R {rgb[0]}　G {rgb[1]}　B {rgb[2]}
           </span>
         ) : (
-          <span>
-            {disabled
-              ? "当前照片暂不可调"
-              : raw
-                ? "左右拖动调节 · 双击重置"
-                : "拖动中间区域调整曝光"}
-          </span>
+          <span>{disabled ? "当前照片暂不可调" : "左右拖动调节 · 双击重置"}</span>
         )}
       </div>
     </>

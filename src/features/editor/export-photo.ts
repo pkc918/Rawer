@@ -1,5 +1,5 @@
 import type { ProjectPhoto } from "@/features/projects/types";
-import { defaultAdjustments, previewFilter } from "./editor-state";
+import { drawBitmapAdjustments } from "./bitmap-adjustments";
 import { nativeRawPhoto, rawEngine } from "./raw-engine";
 
 export async function exportPhoto(photo: ProjectPhoto): Promise<string | undefined> {
@@ -17,8 +17,7 @@ export async function exportPhoto(photo: ProjectPhoto): Promise<string | undefin
   canvas.height = image.naturalHeight;
   const context = canvas.getContext("2d");
   if (!context) throw new Error("无法生成导出图片");
-  context.filter = previewFilter(photo.adjustments ?? defaultAdjustments);
-  context.drawImage(image, 0, 0);
+  drawBitmapAdjustments(context, image, photo.adjustments);
   const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
       (result) => (result ? resolve(result) : reject(new Error("无法生成导出图片"))),

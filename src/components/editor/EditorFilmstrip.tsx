@@ -8,6 +8,7 @@ import { defaultAdjustments, previewFilter } from "@/features/editor/editor-stat
 import { EditorToolbar, type EditorToolbarProps } from "@/components/editor/EditorToolbar";
 import type { RawPreviewFrame } from "@/features/editor/raw-preview-renderer";
 import { PreviewImage } from "@/components/editor/PreviewImage";
+import { useBitmapPreview } from "@/features/editor/use-bitmap-preview";
 
 const zoomFormatter = new Intl.NumberFormat("zh-CN", {
   style: "percent",
@@ -88,17 +89,9 @@ export function EditorFilmstrip({
                 )}
               >
                 {photo.previewUrl || (photo.id === activePhotoId && activeFrame) ? (
-                  <PreviewImage
+                  <FilmstripImage
+                    photo={photo}
                     frame={photo.id === activePhotoId ? activeFrame : undefined}
-                    src={photo.previewUrl}
-                    loading="lazy"
-                    alt=""
-                    className="block h-full w-auto max-w-none rounded-lg object-contain"
-                    style={{
-                      filter: photo.isRaw
-                        ? undefined
-                        : previewFilter(photo.adjustments ?? defaultAdjustments),
-                    }}
                   />
                 ) : (
                   <FileImage aria-hidden="true" className="size-6 text-muted-foreground" />
@@ -161,5 +154,28 @@ export function EditorFilmstrip({
         </div>
       </section>
     </div>
+  );
+}
+
+function FilmstripImage({ photo, frame }: { photo: ProjectPhoto; frame?: RawPreviewFrame }) {
+  const values = photo.adjustments;
+  const needsTones = Boolean(
+    values?.highlights || values?.shadows || values?.whites || values?.blacks,
+  );
+  const bitmapFrame = useBitmapPreview(!frame && needsTones ? photo : undefined, false, 320);
+  return (
+    <PreviewImage
+      frame={frame ?? bitmapFrame}
+      src={photo.previewUrl}
+      loading="lazy"
+      alt=""
+      className="block h-full w-auto max-w-none rounded-lg object-contain"
+      style={{
+        filter:
+          frame || bitmapFrame || photo.isRaw
+            ? undefined
+            : previewFilter(photo.adjustments ?? defaultAdjustments),
+      }}
+    />
   );
 }

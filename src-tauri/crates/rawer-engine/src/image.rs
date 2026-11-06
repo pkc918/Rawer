@@ -30,7 +30,7 @@ impl LinearImage {
         })
     }
 
-    /// Box average in linear light. Native service only caches this bounded preview.
+    /// Box average in linear light. Used for the bounded overview preview.
     pub fn preview(&self, max_edge: u32) -> Result<Self> {
         if max_edge == 0 {
             return Err("预览尺寸不能为零".into());
@@ -61,6 +61,43 @@ impl LinearImage {
         let mut preview = Self::new(w, h, out)?;
         preview.white_balance = self.white_balance.clone();
         Ok(preview)
+    }
+
+    /// Native-resolution crop, after orientation. No resampling or extra full-image clone.
+    pub fn region(
+        &self,
+        center_x: f64,
+        center_y: f64,
+        width: u32,
+        height: u32,
+    ) -> Result<(Self, u32, u32)> {
+        if !center_x.is_finite()
+            || !center_y.is_finite()
+            || !(0.0..=1.0).contains(&center_x)
+            || !(0.0..=1.0).contains(&center_y)
+            || width == 0
+            || height == 0
+            || width > 1024
+            || height > 1024
+        {
+            return Err("无效的原尺寸预览区域".into());
+        }
+        let w = width.min(self.width);
+        let h = height.min(self.height);
+        let x = (center_x * self.width as f64 - w as f64 / 2.0)
+            .round()
+            .clamp(0.0, (self.width - w) as f64) as u32;
+        let y = (center_y * self.height as f64 - h as f64 / 2.0)
+            .round()
+            .clamp(0.0, (self.height - h) as f64) as u32;
+        let mut pixels = Vec::with_capacity((w * h) as usize);
+        for row in y..y + h {
+            let start = (row * self.width + x) as usize;
+            pixels.extend_from_slice(&self.pixels[start..start + w as usize]);
+        }
+        let mut image = Self::new(w, h, pixels)?;
+        image.white_balance = self.white_balance.clone();
+        Ok((image, x, y))
     }
 
     pub(crate) fn orient(self, orientation: u16) -> Result<Self> {
@@ -95,6 +132,18 @@ impl LinearImage {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn detail_regions_keep_original_pixels_and_validate_bounds() {
+        let image = LinearImage::new(5, 4, (0..20).map(|i| [i as f32; 3]).collect()).unwrap();
+        let (crop, x, y) = image.region(1.0, 1.0, 2, 2).unwrap();
+        assert_eq!((x, y), (3, 2));
+        assert_eq!(
+            crop.pixels,
+            vec![[13.0; 3], [14.0; 3], [18.0; 3], [19.0; 3]]
+        );
+        assert!(image.region(f64::NAN, 0.5, 2, 2).is_err());
+        assert!(image.region(0.5, 0.5, 1025, 2).is_err());
+    }
     #[test]
     fn previews_average_linear_data_and_orientation_is_lossless() {
         let p = vec![[0.0; 3], [2.0; 3], [4.0; 3], [6.0; 3]];

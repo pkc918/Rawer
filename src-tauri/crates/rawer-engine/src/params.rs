@@ -33,6 +33,8 @@ pub struct Adjustments {
     pub mixer: Option<crate::MixerSettings>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub grading: Option<crate::GradingSettings>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub details: Option<crate::DetailSettings>,
 }
 
 impl Default for Adjustments {
@@ -60,12 +62,16 @@ impl Default for Adjustments {
             curves: None,
             mixer: None,
             grading: None,
+            details: None,
         }
     }
 }
 
 impl Adjustments {
     pub fn validate(&self) -> crate::Result<()> {
+        if let Some(details) = &self.details {
+            details.validate()?;
+        }
         if let Some(grading) = &self.grading {
             grading.validate()?;
         }

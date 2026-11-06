@@ -1,4 +1,9 @@
 import {
+  clampDetailPoint,
+  detailSelectionRect,
+  type DetailViewport,
+} from "@/features/editor/detail-inspector";
+import {
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -33,6 +38,7 @@ export function EditorCanvas({
   warnings = { shadows: false, highlights: false },
   onSample,
   targetAdjustment,
+  detailSelection,
 }: {
   photo: ProjectPhoto;
   frame?: RawPreviewFrame;
@@ -43,6 +49,12 @@ export function EditorCanvas({
   analysis?: PhotoAnalysis;
   warnings?: ClippingWarnings;
   onSample?: (point?: PhotoSample) => void;
+  detailSelection?: {
+    point: Point;
+    viewport: DetailViewport;
+    onChange: (point: Point) => void;
+    onAnchorChange?: (point: Point) => void;
+  };
   targetAdjustment?: {
     onStart: (point: PhotoSample) => boolean;
     onDrag: (deltaY: number) => void;
@@ -54,6 +66,18 @@ export function EditorCanvas({
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [view, setView] = useState<CanvasView>({ x: 0, y: 0, scale: 1 });
   const [dragging, setDragging] = useState(false);
+  const [spaceHeld, setSpaceHeld] = useState(false);
+  const detailDrag = useRef<
+    | {
+        pointerId: number;
+        start: Point;
+        base: Point;
+        original: Point;
+        clientX: number;
+        clientY: number;
+      }
+    | undefined
+  >(undefined);
   const viewport = useRef<HTMLDivElement>(null);
   const imageSurface = useRef<HTMLDivElement>(null);
   const lastSample = useRef<PhotoSample | undefined>(undefined);
@@ -68,16 +92,51 @@ export function EditorCanvas({
     undefined,
   );
 
-  function photoPoint(clientX: number, clientY: number): PhotoSample | undefined {
+  function photoPoint(clientX: number, clientY: number, clamp = false): PhotoSample | undefined {
     const bounds = imageSurface.current?.getBoundingClientRect();
     if (!bounds?.width || !bounds.height) return;
     const x = (clientX - bounds.left) / bounds.width,
       y = (clientY - bounds.top) / bounds.height;
-    return x >= 0 && x < 1 && y >= 0 && y < 1 ? { x, y } : undefined;
+    return clamp
+      ? { x: Math.max(0, Math.min(1, x)), y: Math.max(0, Math.min(1, y)) }
+      : x >= 0 && x < 1 && y >= 0 && y < 1
+        ? { x, y }
+        : undefined;
   }
   const extension = photo.name.split(".").pop()?.toUpperCase() || "IMAGE";
   const hasPreview = Boolean(frame || (photo.previewUrl && !failed));
 
+  useLayoutEffect(() => {
+    if (!detailSelection?.onAnchorChange) return;
+    const bounds = imageSurface.current?.getBoundingClientRect();
+    if (!bounds?.width || !bounds.height) return;
+    const point = clampDetailPoint(detailSelection.point, detailSelection.viewport);
+    detailSelection.onAnchorChange({
+      x: bounds.left + point.x * bounds.width,
+      y: bounds.top + point.y * bounds.height,
+    });
+  }, [
+    view,
+    size,
+    detailSelection?.point.x,
+    detailSelection?.point.y,
+    detailSelection?.viewport.width,
+    detailSelection?.viewport.height,
+    detailSelection?.onAnchorChange,
+  ]);
+  useEffect(() => {
+    const blur = () => setSpaceHeld(false);
+    window.addEventListener("blur", blur);
+    return () => window.removeEventListener("blur", blur);
+  }, []);
+  useEffect(() => {
+    if (detailSelection) return;
+    const active = detailDrag.current;
+    detailDrag.current = undefined;
+    setSpaceHeld(false);
+    if (active && viewport.current?.hasPointerCapture(active.pointerId))
+      viewport.current.releasePointerCapture(active.pointerId);
+  }, [Boolean(detailSelection)]);
   useEffect(() => {
     onZoomChange(view.scale);
   }, [view.scale, onZoomChange]);
@@ -203,6 +262,30 @@ export function EditorCanvas({
       return;
     event.preventDefault();
     event.currentTarget.focus({ preventScroll: true });
+    if (detailSelection && event.button !== 1 && !spaceHeld) {
+      const point = photoPoint(event.clientX, event.clientY);
+      if (!point || detailDrag.current) return;
+      const rect = detailSelectionRect(detailSelection.point, detailSelection.viewport);
+      const hit =
+        point.x >= rect.x &&
+        point.x <= rect.x + rect.width &&
+        point.y >= rect.y &&
+        point.y <= rect.y + rect.height;
+      const base = hit
+        ? clampDetailPoint(detailSelection.point, detailSelection.viewport)
+        : clampDetailPoint(point, detailSelection.viewport);
+      detailDrag.current = {
+        pointerId: event.pointerId,
+        start: point,
+        base,
+        original: detailSelection.point,
+        clientX: event.clientX,
+        clientY: event.clientY,
+      };
+      if (!hit) detailSelection.onChange(base);
+      event.currentTarget.setPointerCapture(event.pointerId);
+      return;
+    }
     if (targetAdjustment && event.button !== 1) {
       const point = photoPoint(event.clientX, event.clientY);
       lastSample.current = point;
@@ -218,6 +301,18 @@ export function EditorCanvas({
   }
 
   function pointerMove(event: PointerEvent<HTMLDivElement>) {
+    if (detailDrag.current?.pointerId === event.pointerId && detailSelection) {
+      const point = photoPoint(event.clientX, event.clientY, true),
+        drag = detailDrag.current;
+      if (point)
+        detailSelection.onChange(
+          clampDetailPoint(
+            { x: drag.base.x + point.x - drag.start.x, y: drag.base.y + point.y - drag.start.y },
+            detailSelection.viewport,
+          ),
+        );
+      return;
+    }
     if (targetDrag.current?.pointerId === event.pointerId) {
       const drag = targetDrag.current;
       drag.delta += (event.clientY - drag.lastY) * (event.shiftKey ? 0.1 : 1);
@@ -265,6 +360,20 @@ export function EditorCanvas({
   }
 
   function pointerEnd(event: PointerEvent<HTMLDivElement>) {
+    if (detailDrag.current?.pointerId === event.pointerId) {
+      if (event.type !== "pointerup") detailSelection?.onChange(detailDrag.current.original);
+      else if (
+        detailSelection &&
+        Math.hypot(
+          event.clientX - detailDrag.current.clientX,
+          event.clientY - detailDrag.current.clientY,
+        ) < 3
+      ) {
+        const point = photoPoint(event.clientX, event.clientY, true);
+        if (point) detailSelection.onChange(clampDetailPoint(point, detailSelection.viewport));
+      }
+      detailDrag.current = undefined;
+    }
     if (targetDrag.current?.pointerId === event.pointerId) {
       targetDrag.current = undefined;
       targetAdjustment?.onEnd(event.type !== "pointerup");
@@ -289,10 +398,52 @@ export function EditorCanvas({
       onPointerCancel={pointerEnd}
       onLostPointerCapture={pointerEnd}
       onDoubleClick={() => {
-        if (!targetAdjustment) fit();
+        if (!targetAdjustment && !detailSelection) fit();
       }}
       onKeyDown={(event) => {
         if (!hasPreview) return;
+        if (detailSelection) {
+          if (event.key === "Escape" && detailDrag.current) {
+            event.preventDefault();
+            event.stopPropagation();
+            detailSelection.onChange(detailDrag.current.original);
+            detailDrag.current = undefined;
+            return;
+          }
+          if (event.key === " ") {
+            event.preventDefault();
+            setSpaceHeld(true);
+            return;
+          }
+          if (event.key === "Home") {
+            event.preventDefault();
+            event.stopPropagation();
+            detailSelection.onChange({ x: 0.5, y: 0.5 });
+            return;
+          }
+          if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
+            event.preventDefault();
+            event.stopPropagation();
+            const step = event.shiftKey ? 64 : 16;
+            const point = clampDetailPoint(detailSelection.point, detailSelection.viewport);
+            detailSelection.onChange(
+              clampDetailPoint(
+                {
+                  x:
+                    point.x +
+                    (event.key === "ArrowRight" ? step : event.key === "ArrowLeft" ? -step : 0) /
+                      detailSelection.viewport.fullWidth,
+                  y:
+                    point.y +
+                    (event.key === "ArrowDown" ? step : event.key === "ArrowUp" ? -step : 0) /
+                      detailSelection.viewport.fullHeight,
+                },
+                detailSelection.viewport,
+              ),
+            );
+            return;
+          }
+        }
         if (targetAdjustment && ["ArrowUp", "ArrowDown"].includes(event.key)) {
           event.preventDefault();
           if (
@@ -323,13 +474,20 @@ export function EditorCanvas({
           );
         }
       }}
+      onKeyUp={(event) => {
+        if (event.key === " ") {
+          event.preventDefault();
+          setSpaceHeld(false);
+        }
+      }}
+      onBlur={() => setSpaceHeld(false)}
       className={cn(
-        "relative z-10 min-h-0 min-w-0 flex-1 touch-none overflow-hidden bg-editor-canvas shadow-[0_2px_16px_rgb(0_0_0/0.04)] outline-none select-none [--canvas-grid:rgb(0_0_0/0.04)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring dark:shadow-[0_2px_16px_rgb(0_0_0/0.16)] dark:[--canvas-grid:rgb(255_255_255/0.04)]",
+        "relative z-10 min-h-0 min-w-0 flex-1 touch-none overflow-hidden bg-editor-canvas shadow-[0_2px_16px_rgb(0_0_0/0.04)] outline-none select-none [--canvas-grid:rgb(0_0_0/0.04)] dark:shadow-[0_2px_16px_rgb(0_0_0/0.16)] dark:[--canvas-grid:rgb(255_255_255/0.04)]",
         className,
       )}
       style={{
         cursor: hasPreview
-          ? targetAdjustment
+          ? targetAdjustment || (detailSelection && !spaceHeld)
             ? "crosshair"
             : dragging
               ? "grabbing"
@@ -341,6 +499,11 @@ export function EditorCanvas({
         backgroundPosition: `${view.x}px ${view.y}px`,
       }}
     >
+      {detailSelection && (
+        <div className="pointer-events-none absolute top-4 left-4 z-10 rounded-lg bg-background/90 px-3 py-2 text-[11px] text-muted-foreground shadow-sm backdrop-blur">
+          细节检查 · 点击主图定位，拖动取样框移动 · Space 拖动画布 · Esc 退出
+        </div>
+      )}
       {hasPreview ? (
         <div
           ref={imageSurface}
@@ -367,6 +530,30 @@ export function EditorCanvas({
             }}
           />
           <ClippingOverlay analysis={analysis} warnings={warnings} />
+          {detailSelection &&
+            (() => {
+              const rect = detailSelectionRect(detailSelection.point, detailSelection.viewport);
+              return (
+                <div
+                  aria-label="细节取样区域"
+                  className="pointer-events-none absolute border-solid border-white shadow-[0_0_0_1px_rgb(0_0_0/0.7),0_0_0_99999px_rgb(0_0_0/0.08)]"
+                  style={{
+                    left: `${rect.x * 100}%`,
+                    top: `${rect.y * 100}%`,
+                    width: `${rect.width * 100}%`,
+                    height: `${rect.height * 100}%`,
+                    borderWidth: 2 / view.scale,
+                  }}
+                >
+                  <span
+                    className="absolute top-0 left-0 origin-bottom-left whitespace-nowrap rounded-t bg-black/70 px-1.5 py-0.5 text-[10px] text-white"
+                    style={{ transform: `translateY(-100%) scale(${1 / view.scale})` }}
+                  >
+                    细节
+                  </span>
+                </div>
+              );
+            })()}
         </div>
       ) : (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-muted-foreground">

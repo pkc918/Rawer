@@ -59,6 +59,7 @@ export function useBitmapPreview(photo?: ProjectPhoto, original = false, maxDime
     try {
       drawBitmapAdjustments(context, image, original ? defaultAdjustments : adjustments, {
         gpuEffects: true,
+        detail: { scale },
       });
       setResult({ source, photoId, frame: { canvas: target, revision: ++revision.current } });
     } catch {

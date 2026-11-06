@@ -1,3 +1,4 @@
+import { resolveDetails, validateDetails, type DetailChanges } from "./details";
 import { resolveGrading, validateGrading, type GradingChanges } from "./color-grading";
 import type { PhotoAdjustments } from "@/features/projects/types";
 import { engineAdjustments } from "./adjustments";
@@ -43,7 +44,8 @@ export type AdjustmentCommand =
   | { module: "effects"; changes: EffectsChanges }
   | { module: "curves"; changes: CurveChanges }
   | { module: "mixer"; changes: MixerChanges }
-  | { module: "grading"; changes: GradingChanges };
+  | { module: "grading"; changes: GradingChanges }
+  | { module: "details"; changes: DetailChanges };
 
 function changeModule(
   current: PhotoAdjustments | undefined,
@@ -159,6 +161,17 @@ export function changeGradingAdjustments(
   return engineAdjustments({ exposure: 0, contrast: 0, saturation: 0, ...current, grading });
 }
 
+export function changeDetailAdjustments(
+  current: PhotoAdjustments | undefined,
+  changes: DetailChanges,
+) {
+  if (!changes || typeof changes !== "object" || Array.isArray(changes))
+    throw new Error("无效的细节修改");
+  const details = { ...resolveDetails(current?.details), ...changes };
+  validateDetails(details);
+  return engineAdjustments({ exposure: 0, contrast: 0, saturation: 0, ...current, details });
+}
+
 /** Transport-neutral dispatcher. Persistence/history stay in the application layer. */
 export function applyAdjustmentCommand(
   current: PhotoAdjustments | undefined,
@@ -173,6 +186,8 @@ export function applyAdjustmentCommand(
       return changeEffectsAdjustments(current, command.changes);
     case "curves":
       return changeCurveAdjustments(current, command.changes);
+    case "details":
+      return changeDetailAdjustments(current, command.changes);
     case "grading":
       return changeGradingAdjustments(current, command.changes);
     case "mixer":

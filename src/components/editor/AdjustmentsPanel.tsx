@@ -1,3 +1,5 @@
+import type { DetailView } from "@/features/editor/detail-inspector";
+import type { DetailSettings } from "@/features/editor/details";
 import type { GradingSettings } from "@/features/editor/color-grading";
 import {
   Bandage,
@@ -39,6 +41,7 @@ import {
   changeCurveAdjustments,
   changeMixerAdjustments,
   changeGradingAdjustments,
+  changeDetailAdjustments,
 } from "@/features/editor/adjustment-commands";
 import type { CurveSettings, CurveTool } from "@/features/editor/curves";
 import type { MixerSettings, MixerAxis, MixerColorSample } from "@/features/editor/color-mixer";
@@ -80,6 +83,15 @@ export function AdjustmentsPanel({
   onGradingCopy,
   onGradingPaste,
   canPasteGrading,
+  detailInspecting,
+  detailView,
+  onDetailInspectChange,
+  onDetailViewChange,
+  onDetailMaskPreviewChange,
+  onDetailPreview,
+  onDetailCopy,
+  onDetailPaste,
+  canPasteDetails,
 }: {
   id: string;
   open: boolean;
@@ -107,6 +119,15 @@ export function AdjustmentsPanel({
   onGradingCopy?: (settings: GradingSettings) => void;
   onGradingPaste?: () => void;
   canPasteGrading?: boolean;
+  detailInspecting?: boolean;
+  detailView?: DetailView;
+  onDetailInspectChange?: (open: boolean) => void;
+  onDetailViewChange?: (view: DetailView) => void;
+  onDetailMaskPreviewChange?: (mask: boolean) => void;
+  onDetailPreview?: (settings?: DetailSettings) => void;
+  onDetailCopy?: (settings: DetailSettings) => void;
+  onDetailPaste?: () => void;
+  canPasteDetails?: boolean;
 }) {
   const exporting = editorActions?.exporting ?? false;
   const exportLabel = exporting ? "正在导出图片" : "导出图片";
@@ -270,7 +291,24 @@ export function AdjustmentsPanel({
                   onPaste={() => onGradingPaste?.()}
                   canPaste={canPasteGrading}
                 />
-                <DetailPanel key={`detail:${photoKey}`} />
+                <DetailPanel
+                  key={`detail:${photoKey}`}
+                  photo={photo}
+                  inspecting={detailInspecting}
+                  view={detailView}
+                  onInspectChange={onDetailInspectChange}
+                  onViewChange={onDetailViewChange}
+                  onMaskPreviewChange={onDetailMaskPreviewChange}
+                  disabled={!editingEnabled}
+                  original={original}
+                  onChange={(changes) =>
+                    onAdjustmentsChange(changeDetailAdjustments(photo.adjustments, changes))
+                  }
+                  onPreview={(settings) => onDetailPreview?.(settings)}
+                  onCopy={(settings) => onDetailCopy?.(settings)}
+                  onPaste={() => onDetailPaste?.()}
+                  canPaste={canPasteDetails}
+                />
                 <OpticsPanel key={`optics:${photoKey}`} />
                 <LensBlurPanel key={`blur:${photoKey}`} />
                 <CalibrationPanel key={`calibration:${photoKey}`} />

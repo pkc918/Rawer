@@ -1,3 +1,4 @@
+import { resolveDetails, hasActiveDetails, hasNoise, hasSharpening } from "./details";
 import { hasActiveGrading, resolveGrading, gradingRanges } from "./color-grading";
 import type { PhotoAdjustments } from "@/features/projects/types";
 import { engineAdjustments } from "./adjustments";
@@ -6,6 +7,12 @@ import { buildCurveLut, hasCurves, curveLutSize } from "./curves";
 import { hasActiveMixer, mixerColors, mixerAxes, resolveMixer } from "./color-mixer";
 
 export type RawPreviewPixels = { width: number; height: number; pixels: Float32Array };
+export type DetailRenderOptions = {
+  scale?: number;
+  mask?: boolean;
+  origin?: [number, number];
+  fullSize?: [number, number];
+};
 export type RawPreviewFrame = { canvas: HTMLCanvasElement; revision: number };
 
 /** RWR1 transports unbounded scene-linear Rec.2020, never an already toned JPEG. */
@@ -41,6 +48,8 @@ export class RawPreviewRenderer {
   private texture?: WebGLTexture;
   private stageTexture?: WebGLTexture;
   private framebuffer?: WebGLFramebuffer;
+  private detailTexture?: WebGLTexture;
+  private detailFramebuffer?: WebGLFramebuffer;
   private revision = 0;
   private uniforms = new Map<string, WebGLUniformLocation>();
   private displaySource: boolean;
@@ -90,6 +99,13 @@ export class RawPreviewRenderer {
         throw new Error(`调色着色器链接失败：${gl.getProgramInfoLog(program)}`);
       gl.useProgram(program);
       for (const name of [
+        "detailPass",
+        "detailSharp",
+        "detailNoise",
+        "detailColor",
+        "detailMask",
+        "detailScale",
+        "imageGeometry",
         "pixels",
         "gains",
         "whiteBalance",
@@ -135,42 +151,15 @@ export class RawPreviewRenderer {
           source.pixels,
         );
       else this.uploadBitmap(source);
-      // Cache the base view in float32 before neighborhood sampling. This avoids
-      // running the color pipeline 19 times per pixel during spatial edits.
-      if (!this.displaySource && gl.getExtension("EXT_color_buffer_float")) {
-        const stage = gl.createTexture();
-        const framebuffer = gl.createFramebuffer();
-        if (stage && framebuffer) {
-          gl.bindTexture(gl.TEXTURE_2D, stage);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-          gl.texImage2D(
-            gl.TEXTURE_2D,
-            0,
-            gl.RGBA32F,
-            source.width,
-            source.height,
-            0,
-            gl.RGBA,
-            gl.FLOAT,
-            null,
-          );
-          gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
-          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, stage, 0);
-          if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) {
-            this.stageTexture = stage;
-            this.framebuffer = framebuffer;
-          } else {
-            gl.deleteTexture(stage);
-            gl.deleteFramebuffer(framebuffer);
-          }
-        } else {
-          gl.deleteTexture(stage);
-          gl.deleteFramebuffer(framebuffer);
-        }
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-        gl.bindTexture(gl.TEXTURE_2D, texture);
+      if (gl.getExtension("EXT_color_buffer_float")) {
+        [this.stageTexture, this.framebuffer] = this.createStage(source.width, source.height);
+        [this.detailTexture, this.detailFramebuffer] = this.createStage(
+          source.width,
+          source.height,
+        );
       }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.bindTexture(gl.TEXTURE_2D, texture);
       gl.uniform1i(this.uniforms.get("pixels")!, 0);
       this.curveTexture = gl.createTexture() ?? undefined;
       if (!this.curveTexture) throw new Error("无法创建曲线纹理");
@@ -200,14 +189,66 @@ export class RawPreviewRenderer {
     }
   }
 
-  render(values?: PhotoAdjustments): RawPreviewFrame {
+  private createStage(
+    width: number,
+    height: number,
+  ): [WebGLTexture | undefined, WebGLFramebuffer | undefined] {
+    const gl = this.gl,
+      texture = gl.createTexture(),
+      buffer = gl.createFramebuffer();
+    if (texture && buffer) {
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, width, height, 0, gl.RGBA, gl.FLOAT, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, buffer);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE)
+        return [texture, buffer];
+    }
+    gl.deleteTexture(texture);
+    gl.deleteFramebuffer(buffer);
+    return [undefined, undefined];
+  }
+
+  render(values?: PhotoAdjustments, options: DetailRenderOptions = {}): RawPreviewFrame {
     const gl = this.gl;
     if (gl.isContextLost() || !this.program) throw new Error("GPU 预览已中断");
     const p = engineAdjustments(values);
+    const details = resolveDetails(p.details);
+    const activeDetails = hasActiveDetails(p.details) || options.mask;
+    if (
+      activeDetails &&
+      (!this.framebuffer || !this.stageTexture || !this.detailFramebuffer || !this.detailTexture)
+    )
+      throw new Error("此设备不支持细节 GPU 预览");
     const temperature = p.temperatureKelvin === undefined ? p.temperature : 0;
     const gains = [2 ** (temperature / 200), 2 ** (-p.tint / 200), 2 ** (-temperature / 200)];
     const norm = gains[0] * 0.2627002 + gains[1] * 0.67799807 + gains[2] * 0.059301715;
     gl.useProgram(this.program);
+    gl.uniform1i(this.uniforms.get("detailPass")!, 0);
+    gl.uniform1i(this.uniforms.get("detailMask")!, options.mask ? 1 : 0);
+    gl.uniform1f(this.uniforms.get("detailScale")!, options.scale ?? 1);
+    gl.uniform4f(
+      this.uniforms.get("imageGeometry")!,
+      ...((options.origin ?? [0, 0]) as [number, number]),
+      ...((options.fullSize ?? [this.canvas.width, this.canvas.height]) as [number, number]),
+    );
+    gl.uniform4f(
+      this.uniforms.get("detailSharp")!,
+      hasSharpening(details) ? details.sharpening : 0,
+      details.radius,
+      details.detail,
+      details.masking,
+    );
+    gl.uniform4f(
+      this.uniforms.get("detailNoise")!,
+      hasNoise(details) ? details.luminanceNoise : 0,
+      details.luminanceDetail,
+      details.luminanceContrast,
+      hasNoise(details) ? details.colorNoise : 0,
+    );
+    gl.uniform2f(this.uniforms.get("detailColor")!, details.colorDetail, details.smoothness);
     gl.uniformMatrix3fv(
       this.uniforms.get("whiteBalance")!,
       false,
@@ -265,15 +306,32 @@ export class RawPreviewRenderer {
     gl.uniform1f(this.uniforms.get("refineSaturation")!, (p.curves?.refineSaturation ?? 100) / 100);
     gl.bindTexture(gl.TEXTURE_2D, this.texture!);
     gl.uniform1i(this.uniforms.get("displayInput")!, this.displaySource ? 1 : 0);
-    if ((p.texture || p.clarity) && this.framebuffer && this.stageTexture) {
+    if ((activeDetails || p.texture || p.clarity) && this.framebuffer && this.stageTexture) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.framebuffer);
       gl.uniform4f(this.uniforms.get("effects")!, 0, 0, 0, 0);
       gl.uniform3f(this.uniforms.get("grain")!, 0, 25, 50);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.bindTexture(gl.TEXTURE_2D, this.stageTexture);
       gl.uniform1i(this.uniforms.get("displayInput")!, 1);
       gl.uniform1i(this.uniforms.get("curvesInInput")!, 1);
+      if (activeDetails) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.detailFramebuffer!);
+        gl.uniform1i(this.uniforms.get("detailPass")!, 1);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.bindTexture(gl.TEXTURE_2D, this.detailTexture!);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.framebuffer);
+        gl.uniform1i(this.uniforms.get("detailPass")!, 2);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.bindTexture(gl.TEXTURE_2D, this.stageTexture);
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.uniform1i(this.uniforms.get("detailPass")!, 0);
+    }
+    if (options.mask) {
+      gl.uniform4f(this.uniforms.get("effects")!, 0, 0, 0, 0);
+      gl.uniform3f(this.uniforms.get("grain")!, 0, 25, 50);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      return { canvas: this.canvas, revision: ++this.revision };
     }
     gl.uniform4f(this.uniforms.get("effects")!, p.texture, p.clarity, p.dehaze, p.vignette);
     gl.uniform3f(this.uniforms.get("grain")!, p.grain, p.grainSize, p.grainRoughness);
@@ -287,19 +345,50 @@ export class RawPreviewRenderer {
 
   /** Already developed opaque bitmap input uses only the shared effects stage. */
   uploadBitmap(source: HTMLCanvasElement) {
+    this.resizeInput(source.width, source.height);
     const gl = this.gl;
-    if (this.canvas.width !== source.width) this.canvas.width = source.width;
-    if (this.canvas.height !== source.height) this.canvas.height = source.height;
-    gl.viewport(0, 0, source.width, source.height);
-    gl.bindTexture(gl.TEXTURE_2D, this.texture!);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
   }
 
+  /** Replace a native tile without recompiling shaders or creating a GL context. */
+  uploadPixels(source: RawPreviewPixels) {
+    this.resizeInput(source.width, source.height);
+    const gl = this.gl;
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      gl.RGB32F,
+      source.width,
+      source.height,
+      0,
+      gl.RGB,
+      gl.FLOAT,
+      source.pixels,
+    );
+  }
+
+  private resizeInput(width: number, height: number) {
+    const gl = this.gl;
+    const resized = this.canvas.width !== width || this.canvas.height !== height;
+    if (this.canvas.width !== width) this.canvas.width = width;
+    if (this.canvas.height !== height) this.canvas.height = height;
+    gl.viewport(0, 0, width, height);
+    gl.activeTexture(gl.TEXTURE0);
+    for (const texture of resized ? [this.stageTexture, this.detailTexture] : []) {
+      if (!texture) continue;
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, width, height, 0, gl.RGBA, gl.FLOAT, null);
+    }
+    gl.bindTexture(gl.TEXTURE_2D, this.texture!);
+  }
+
   dispose() {
     this.gl.deleteTexture(this.texture ?? null);
     this.gl.deleteTexture(this.stageTexture ?? null);
+    this.gl.deleteTexture(this.detailTexture ?? null);
+    this.gl.deleteFramebuffer(this.detailFramebuffer ?? null);
     this.gl.deleteTexture(this.curveTexture ?? null);
     this.gl.deleteFramebuffer(this.framebuffer ?? null);
     this.gl.deleteProgram(this.program ?? null);

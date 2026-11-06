@@ -22,6 +22,13 @@ export function nativeRawPhoto(photo?: ProjectPhoto): boolean {
 
 export const rawEngine = {
   prepare: (assetId: string) => invoke<RawPreviewInfo>("prepare_raw_photo", { assetId }),
+  detailPixels: (
+    assetId: string,
+    centerX: number,
+    centerY: number,
+    width: number,
+    height: number,
+  ) => invoke<ArrayBuffer>("load_raw_detail_pixels", { assetId, centerX, centerY, width, height }),
   pixels: (assetId: string) => invoke<ArrayBuffer>("load_raw_preview_pixels", { assetId }),
   render: (assetId: string, adjustments: PhotoAdjustments) =>
     invoke<ArrayBuffer>("render_raw_preview", {

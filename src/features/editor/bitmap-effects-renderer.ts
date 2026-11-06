@@ -1,6 +1,6 @@
 import fragmentShader from "../../../src-tauri/crates/rawer-engine/src/preview.frag?raw";
 import type { PhotoAdjustments } from "@/features/projects/types";
-import { RawPreviewRenderer } from "./raw-preview-renderer";
+import { RawPreviewRenderer, type DetailRenderOptions } from "./raw-preview-renderer";
 
 const renderers = new WeakMap<HTMLCanvasElement, RawPreviewRenderer>();
 
@@ -14,6 +14,7 @@ export function drawBitmapEffects(
   context: CanvasRenderingContext2D,
   pixels: Uint8ClampedArray,
   p: PhotoAdjustments,
+  options?: DetailRenderOptions,
 ) {
   for (let i = 3; i < pixels.length; i += 4) if (pixels[i] !== 255) return false;
   const canvas = context.canvas;
@@ -24,21 +25,25 @@ export function drawBitmapEffects(
       renderer = new RawPreviewRenderer(canvas, fragmentShader);
       renderers.set(canvas, renderer);
     } else renderer.uploadBitmap(canvas);
-    const frame = renderer.render({
-      exposure: 0,
-      contrast: 0,
-      saturation: 0,
-      texture: p.texture,
-      clarity: p.clarity,
-      dehaze: p.dehaze,
-      vignette: p.vignette,
-      grain: p.grain,
-      grainSize: p.grainSize,
-      grainRoughness: p.grainRoughness,
-      curves: p.curves,
-      mixer: p.mixer,
-      grading: p.grading,
-    });
+    const frame = renderer.render(
+      {
+        exposure: 0,
+        contrast: 0,
+        saturation: 0,
+        texture: p.texture,
+        clarity: p.clarity,
+        dehaze: p.dehaze,
+        vignette: p.vignette,
+        grain: p.grain,
+        grainSize: p.grainSize,
+        grainRoughness: p.grainRoughness,
+        curves: p.curves,
+        mixer: p.mixer,
+        grading: p.grading,
+        details: p.details,
+      },
+      options,
+    );
     context.filter = "none";
     context.clearRect(0, 0, canvas.width, canvas.height);
     context.drawImage(frame.canvas, 0, 0);

@@ -55,6 +55,7 @@ export function useRawPreview(photo: ProjectPhoto | undefined, original: boolean
       cancelled = true;
       renderer?.dispose();
       fallback?.dispose();
+      if (session.current?.assetId === assetId) session.current.preview.dispose();
       session.current = undefined;
     };
   }, [assetId]);
@@ -64,18 +65,26 @@ export function useRawPreview(photo: ProjectPhoto | undefined, original: boolean
     try {
       setRendered({
         assetId,
-        frame: gpu.renderer.render(original ? undefined : photo?.adjustments),
+        frame: gpu.renderer.render(original ? undefined : photo?.adjustments, {
+          scale: state?.info ? state.info.previewWidth / state.info.width : 1,
+        }),
       });
-    } catch (error) {
-      setState((current) =>
-        current?.assetId === assetId ? { ...current, error: String(error) } : current,
-      );
+    } catch {
+      if (!session.current && assetId) {
+        const fallback = new RawPreviewSession(assetId, setState);
+        session.current = { assetId, preview: fallback };
+        fallback.request(original ? undefined : photo?.adjustments);
+        void fallback.start();
+      }
+      gpu.renderer.dispose();
+      setGpu(undefined);
     }
-  }, [assetId, gpu, original, photo?.adjustments]);
+  }, [assetId, gpu, original, photo?.adjustments, state?.info]);
 
   useEffect(() => {
-    if (session.current?.assetId === assetId) session.current?.preview.request(photo?.adjustments);
-  }, [assetId, photo?.adjustments]);
+    if (session.current?.assetId === assetId)
+      session.current?.preview.request(original ? undefined : photo?.adjustments);
+  }, [assetId, original, photo?.adjustments]);
 
   const current = state?.assetId === assetId ? state : undefined;
   const frame =
@@ -96,6 +105,7 @@ export function useRawPreview(photo: ProjectPhoto | undefined, original: boolean
     error: current?.error,
     frame,
     whiteBalance: current?.info?.whiteBalance,
+    info: current?.info,
     photo: photo && enabled ? { ...photo, previewUrl, previewKind: "developed" as const } : photo,
   };
 }

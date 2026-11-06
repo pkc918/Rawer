@@ -8,6 +8,31 @@ use std::{fs, path::Path};
 
 fn main() -> Result<(), String> {
     let args: Vec<_> = std::env::args().skip(1).collect();
+    if args.len() == 3 && args[0] == "--detail" {
+        let decoded = decode_raw(Path::new(&args[1]))?;
+        let (image, x, y) = decoded.image.region(0.5, 0.5, 512, 512)?;
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(b"RWD1");
+        for v in [
+            image.width,
+            image.height,
+            3,
+            x,
+            y,
+            decoded.image.width,
+            decoded.image.height,
+        ] {
+            bytes.extend_from_slice(&v.to_le_bytes());
+        }
+        for pixel in &image.pixels {
+            for v in pixel {
+                bytes.extend_from_slice(&v.to_le_bytes());
+            }
+        }
+        fs::write(&args[2], bytes).map_err(|e| e.to_string())?;
+        fs::write(format!("{}.json",args[2]),json!({"width":decoded.image.width,"height":decoded.image.height,"whiteBalance":image.white_balance}).to_string()).map_err(|e|e.to_string())?;
+        return Ok(());
+    }
     if args.len() == 2 {
         let decoded = decode_raw(Path::new(&args[0]))?;
         let image = decoded.image.preview(1600)?;
@@ -241,6 +266,34 @@ fn main() -> Result<(), String> {
                 });
             }
         }
+    }
+    for key in [
+        "sharpening",
+        "radius",
+        "detail",
+        "masking",
+        "luminanceNoise",
+        "luminanceDetail",
+        "luminanceContrast",
+        "colorNoise",
+        "colorDetail",
+        "smoothness",
+    ] {
+        for amount in [0.0, 50.0, 100.0] {
+            let mut detail = json!({"sharpening":100,"luminanceNoise":65,"colorNoise":70});
+            detail[key] = json!(if key == "radius" {
+                0.5 + amount / 40.0
+            } else {
+                amount
+            });
+            settings.push(Adjustments {
+                details: Some(serde_json::from_value(detail).unwrap()),
+                ..Default::default()
+            });
+        }
+    }
+    for enabled in [true, false] {
+        settings.push(Adjustments { details:Some(serde_json::from_value(json!({"enabled":enabled,"sharpening":150,"radius":2.4,"masking":45,"luminanceNoise":80,"colorNoise":100})).unwrap()), texture:35.0, clarity:-25.0, vignette:-30.0, grain:20.0, ..Default::default() });
     }
     let cases: Vec<_> = settings
         .into_iter()

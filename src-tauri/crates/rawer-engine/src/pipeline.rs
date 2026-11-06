@@ -131,18 +131,35 @@ pub fn write_png(
         let c = curves.as_ref().map_or(c, |lut| lut.apply(c));
         grading.as_ref().map_or(c, |g| g.apply(c))
     };
+    let details = p.details.as_ref().filter(|d| d.active());
+    let detail_rows = |start, end| {
+        crate::details::rows(
+            image.width as usize,
+            image.height as usize,
+            start,
+            end,
+            details.unwrap(),
+            &|i| display_pixel(image.pixels[i]),
+        )
+    };
     let effects = crate::effects::Effects {
         width: image.width as usize,
         height: image.height as usize,
         p,
         luma: if p.texture != 0.0 || p.clarity != 0.0 {
-            Some(
+            Some(if details.is_some() {
+                (0..image.height as usize)
+                    .step_by(64)
+                    .flat_map(|y| detail_rows(y, (y + 64).min(image.height as usize)))
+                    .map(crate::effects::luminance)
+                    .collect()
+            } else {
                 image
                     .pixels
                     .iter()
                     .map(|&pixel| crate::effects::luminance(display_pixel(pixel)))
-                    .collect(),
-            )
+                    .collect()
+            })
         } else {
             None
         },
@@ -159,10 +176,19 @@ pub fn write_png(
     {
         let mut stream = writer.stream_writer().map_err(|e| e.to_string())?;
         let mut row = Vec::with_capacity(image.width as usize * 6);
+        let mut stripe = Vec::new();
         for (y, source) in image.pixels.chunks_exact(image.width as usize).enumerate() {
+            if details.is_some() && y % 64 == 0 {
+                stripe = detail_rows(y, (y + 64).min(image.height as usize));
+            }
             row.clear();
             for (x, &pixel) in source.iter().enumerate() {
-                let result = effects.apply(display_pixel(pixel), x, y);
+                let c = if details.is_some() {
+                    stripe[(y % 64) * image.width as usize + x]
+                } else {
+                    display_pixel(pixel)
+                };
+                let result = effects.apply(c, x, y);
                 if result.iter().any(|v| !v.is_finite()) {
                     return Err("调色结果超出可计算范围".into());
                 }
@@ -303,6 +329,13 @@ mod tests {
         let p = Adjustments {
             exposure: 0.4,
             temperature: 20.0,
+            details: Some(crate::DetailSettings {
+                sharpening: 65.0,
+                radius: 1.4,
+                luminance_noise: 35.0,
+                color_noise: 25.0,
+                ..Default::default()
+            }),
             grading: Some(crate::GradingSettings {
                 shadows: crate::ColorGrade {
                     hue: 230.0,

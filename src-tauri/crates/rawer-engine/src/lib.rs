@@ -2,6 +2,7 @@
 mod color;
 mod curves;
 mod decode;
+mod details;
 mod effects;
 mod grading;
 mod image;
@@ -12,6 +13,7 @@ mod white_balance;
 
 pub use curves::{CurvePoint, CurveSettings, ParametricCurve};
 pub use decode::{DecodedRaw, decode_raw};
+pub use details::DetailSettings;
 pub use grading::{ColorGrade, GradingSettings};
 pub use image::LinearImage;
 pub use mixer::{ColorMix, MixerSettings};

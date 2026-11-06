@@ -19,6 +19,13 @@ uniform vec3 mixerBands[8]; // hue, saturation, luminance, -100..100
 uniform bool gradingEnabled;
 uniform vec3 gradingBands[4]; // hue degrees, saturation 0..100, luminance -100..100
 uniform vec3 gradingControls; // blending, balance, amount
+uniform int detailPass;
+uniform vec4 detailSharp;
+uniform vec4 detailNoise;
+uniform vec2 detailColor;
+uniform bool detailMask;
+uniform float detailScale;
+uniform vec4 imageGeometry; // crop origin xy, full image width/height
 out vec4 outputColor;
 
 // Same scene-linear Rec.2020/D65 -> sRGB view as pipeline.rs / color.rs.
@@ -145,6 +152,50 @@ vec3 base(ivec2 position) {
     return applyGrading(applyCurves(applyMixer(display(process(texelFetch(pixels, position, 0).rgb)))));
 }
 float luminance(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+vec3 detailSample(vec2 p) {
+    ivec2 i = ivec2(floor(p)); vec2 f = fract(p);
+    if (f.x < 1e-6 && f.y < 1e-6) return base(i);
+    return mix(mix(base(i), base(i + ivec2(1,0)), f.x), mix(base(i + ivec2(0,1)), base(i + ivec2(1,1)), f.x), f.y);
+}
+vec3 denoise(ivec2 p) {
+    vec3 c = base(p);
+    if (detailNoise.x == 0.0 && detailNoise.w == 0.0) return c;
+    float cy = luminance(c);
+    float sy = 0.008 + detailNoise.x * 0.0012 * (1.0 - detailNoise.y * 0.0085);
+    float sc = 0.01 + detailNoise.w * 0.0015 * (1.0 - detailColor.x * 0.008);
+    float spatial = 0.65 + detailColor.y * 0.02;
+    float sumY = 0.0, wySum = 0.0, wcSum = 0.0;
+    vec3 sumC = vec3(0.0);
+    for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) {
+        vec3 n = base(p + ivec2(x,y)); float ny = luminance(n), delta = ny - cy;
+        vec3 chroma = n - ny - (c - cy);
+        float space = float(x*x+y*y);
+        float wy = exp(-space/2.0-delta*delta/(2.0*sy*sy));
+        float wc = exp(-space/(2.0*spatial*spatial)-delta*delta/0.0288-dot(chroma,chroma)/(2.0*sc*sc));
+        sumY += ny*wy; wySum += wy; sumC += (n-ny)*wc; wcSum += wc;
+    }
+    float average = sumY/wySum;
+    float target = cy + (average-cy)*detailNoise.x/100.0*(1.0-detailNoise.z/100.0*clamp(abs(average-cy)*20.0,0.0,1.0));
+    return clamp(vec3(target) + c-cy + (sumC/wcSum-(c-cy))*detailNoise.w/100.0,0.0,1.0);
+}
+vec3 sharpen(ivec2 p) {
+    vec3 c = base(p); float cy = luminance(c);
+    if (detailSharp.x == 0.0 && !detailMask) return c;
+    float left = luminance(base(p+ivec2(-1,0))), right = luminance(base(p+ivec2(1,0)));
+    float up = luminance(base(p+ivec2(0,-1))), down = luminance(base(p+ivec2(0,1)));
+    float edge = length(vec2(right-left,down-up))*0.5;
+    float mask = detailSharp.w == 0.0 ? 1.0 : smoothstep(detailSharp.w*0.0015,detailSharp.w*0.0015+0.04,edge);
+    if (detailMask) return vec3(mask);
+    float sum = 0.0, weights = 0.0;
+    float radius = max(0.5,detailSharp.y*detailScale);
+    for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) {
+        float w = exp(-float(x*x+y*y)/2.0);
+        sum += luminance(detailSample(vec2(p)+vec2(x,y)*radius))*w; weights += w;
+    }
+    float high = cy-sum/weights, fine = (cy-(left+right+up+down)/4.0)*1.5;
+    float delta = clamp(mix(high,fine,detailSharp.z/100.0)*detailSharp.x/100.0*1.5*mask,-0.15,0.15);
+    return clamp(c+delta,0.0,1.0);
+}
 float average(ivec2 position, int radius) {
     float sum = 0.0;
     for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
@@ -167,8 +218,10 @@ void main() {
     ivec2 size = textureSize(pixels, 0);
     ivec2 position = ivec2(gl_FragCoord.xy);
     position.y = size.y - 1 - position.y;
+    if (detailPass == 1) { outputColor = vec4(denoise(position),1.0); return; }
+    if (detailPass == 2) { outputColor = vec4(sharpen(position),1.0); return; }
     vec3 c = base(position);
-    float shortEdge = float(min(size.x, size.y));
+    float shortEdge = min(imageGeometry.z, imageGeometry.w);
     float y = luminance(c);
     float detail = 0.0;
     if (effects.x != 0.0) detail += effects.x / 100.0 * (y - average(position, max(1, int(floor(shortEdge * 0.002 + 0.5)))));
@@ -179,13 +232,13 @@ void main() {
         c = clamp((c - 0.8 * (1.0 - transmission)) / transmission, 0.0, 1.0);
     }
     if (effects.w != 0.0) {
-        vec2 n = 2.0 * (vec2(position) + 0.5) / vec2(size) - 1.0;
+        vec2 n = 2.0 * (vec2(position) + imageGeometry.xy + 0.5) / imageGeometry.zw - 1.0;
         float amount = effects.w / 100.0 * smoothstep(0.0, 1.0, (dot(n, n) - 0.15) / 1.25);
         if (amount < 0.0) c *= exp2(amount * 1.5);
         else c += (1.0 - c) * amount * 0.65;
     }
     if (grain.x != 0.0) {
-        vec2 g = (vec2(position) + 0.5) * 1000.0 / shortEdge / (0.65 + grain.y * 0.0335);
+        vec2 g = (vec2(position) + imageGeometry.xy + 0.5) * 1000.0 / shortEdge / (0.65 + grain.y * 0.0335);
         float rough = grain.z / 100.0;
         float n = noise(g) * (1.0 - rough * 0.5) + noise(g * 2.0 + vec2(19.0, 7.0)) * rough * 0.5;
         float lum = luminance(c);

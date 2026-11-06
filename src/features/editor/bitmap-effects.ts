@@ -1,3 +1,4 @@
+import type { DetailRenderOptions } from "./raw-preview-renderer";
 import type { PhotoAdjustments } from "@/features/projects/types";
 
 export const hasEffects = (p?: PhotoAdjustments) =>
@@ -32,6 +33,7 @@ export function applyBitmapEffects(
   width: number,
   height: number,
   p: PhotoAdjustments,
+  geometry: DetailRenderOptions = {},
 ) {
   if (!hasEffects(p)) return;
   const {
@@ -43,7 +45,9 @@ export function applyBitmapEffects(
     grainSize = 25,
     grainRoughness = 50,
   } = p;
-  const short = Math.min(width, height);
+  const [fullWidth, fullHeight] = geometry.fullSize ?? [width, height];
+  const [originX, originY] = geometry.origin ?? [0, 0];
+  const short = Math.min(fullWidth, fullHeight);
   const radii = [Math.max(1, Math.round(short * 0.002)), Math.max(1, Math.round(short * 0.02))];
   const luma = texture || clarity ? new Float32Array(width * height) : undefined;
   if (luma)
@@ -79,8 +83,8 @@ export function applyBitmapEffects(
         -0.25,
         0.25,
       );
-      const nx = (2 * (x + 0.5)) / width - 1,
-        ny = (2 * (y + 0.5)) / height - 1;
+      const nx = (2 * (x + originX + 0.5)) / fullWidth - 1,
+        ny = (2 * (y + originY + 0.5)) / fullHeight - 1;
       const edge = smooth((nx * nx + ny * ny - 0.15) / 1.25);
       const amount = (vignette / 100) * edge;
       const rgb = [0, 1, 2].map((c) => {
@@ -92,8 +96,8 @@ export function applyBitmapEffects(
       });
       let speckle = 0;
       if (grain) {
-        const gx = ((x + 0.5) * 1000) / short / cell,
-          gy = ((y + 0.5) * 1000) / short / cell;
+        const gx = ((x + originX + 0.5) * 1000) / short / cell,
+          gy = ((y + originY + 0.5) * 1000) / short / cell;
         const rough = grainRoughness / 100;
         const n = noise(gx, gy) * (1 - rough * 0.5) + noise(gx * 2 + 19, gy * 2 + 7) * rough * 0.5;
         const luminance = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];

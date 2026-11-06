@@ -1,5 +1,15 @@
+import { DetailInspector } from "@/components/editor/DetailInspector";
+import {
+  clampDetailPoint,
+  defaultDetailViewport,
+  readInspectorLayout,
+  type DetailViewport,
+  type DetailView,
+} from "@/features/editor/detail-inspector";
+import type { Point } from "@/features/editor/canvas-viewport";
+import type { DetailSettings } from "@/features/editor/details";
 import type { GradingSettings } from "@/features/editor/color-grading";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { FolderOpen, PanelRightClose, PanelRightOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageLayout } from "@/components/layout/PageLayout";
@@ -27,6 +37,7 @@ import {
   changeCurveAdjustments,
   changeMixerAdjustments,
   changeGradingAdjustments,
+  changeDetailAdjustments,
 } from "@/features/editor/adjustment-commands";
 import {
   mixerColors,
@@ -67,6 +78,45 @@ export function EditorPage({
   const [mixerSampledColor, setMixerSampledColor] = useState<MixerColorSample>();
   const [copiedMixer, setCopiedMixer] = useState<MixerSettings>();
   const [copiedGrading, setCopiedGrading] = useState<GradingSettings>();
+  const [copiedDetails, setCopiedDetails] = useState<DetailSettings>();
+  const [detailInspection, setDetailInspection] = useState<{
+    photoId: string;
+    point: Point;
+    open: boolean;
+  }>();
+  const [detailView, setDetailView] = useState<DetailView>("sharpen");
+  const [detailZoom, setDetailZoom] = useState("1");
+  const [detailMask, setDetailMask] = useState(false),
+    [detailMaskPreview, setDetailMaskPreview] = useState(false);
+  const [detailViewport, setDetailViewport] = useState(defaultDetailViewport);
+  const [detailLayout, setDetailLayout] = useState(readInspectorLayout);
+  const [detailAnchor, setDetailAnchor] = useState<Point>();
+  const updateDetailPoint = useCallback(
+    (point: Point) =>
+      setDetailInspection((current) => {
+        if (!current) return current;
+        const next = clampDetailPoint(point, detailViewport);
+        return next.x === current.point.x && next.y === current.point.y
+          ? current
+          : { ...current, point: next };
+      }),
+    [detailViewport],
+  );
+  const updateDetailViewport = useCallback((viewport: DetailViewport) => {
+    setDetailViewport(viewport);
+    setDetailInspection((current) => {
+      if (!current) return current;
+      const point = clampDetailPoint(current.point, viewport);
+      return point.x === current.point.x && point.y === current.point.y
+        ? current
+        : { ...current, point };
+    });
+  }, []);
+  const closeDetailInspection = () => {
+    setDetailInspection((current) => (current ? { ...current, open: false } : current));
+    setDetailMask(false);
+    setDetailMaskPreview(false);
+  };
   const mixerGesture = useRef<
     | {
         photoId: string;
@@ -118,9 +168,18 @@ export function EditorPage({
     mixerGesture.current = undefined;
     setMixerTool(undefined);
     setMixerSampledColor(undefined);
+    setDetailInspection(undefined);
+    setDetailMask(false);
+    setDetailMaskPreview(false);
+    setDetailView("sharpen");
+    setDetailZoom("1");
+    setDetailViewport(defaultDetailViewport);
   }, [selected?.id]);
   useEffect(() => {
     if (!showPanel || original) {
+      setDetailInspection((current) => (current ? { ...current, open: false } : current));
+      setDetailMask(false);
+      setDetailMaskPreview(false);
       curveGesture.current = undefined;
       setCurveTool(undefined);
       setPreviewEdit(undefined);
@@ -155,6 +214,34 @@ export function EditorPage({
       ? samplePixel(analysis.pixels, sample?.point)
       : undefined;
   const editingEnabled = active?.isRaw ? rawPreview.ready : Boolean(active?.previewUrl);
+  const detailInspecting = Boolean(
+    detailInspection?.open &&
+    detailInspection.photoId === active?.id &&
+    showPanel &&
+    editingEnabled &&
+    !original,
+  );
+  function toggleDetailInspection(open: boolean) {
+    if (!active) return;
+    if (!open) {
+      closeDetailInspection();
+      return;
+    }
+    setDetailInspection((current) => ({
+      photoId: active.id,
+      open: true,
+      point:
+        current?.photoId === active.id
+          ? current.point
+          : sample?.photoId === active.id
+            ? sample.point
+            : { x: 0.5, y: 0.5 },
+    }));
+    setOriginal(false);
+    setCurveTool(undefined);
+    setMixerTool(undefined);
+    setPreviewEdit(undefined);
+  }
   const curveTarget =
     active && curveTool?.photoId === active.id && showPanel && editingEnabled && !original
       ? curveTool.tool
@@ -179,6 +266,7 @@ export function EditorPage({
               ...resolveAdjustments(selected.adjustments),
               mixer: undefined,
               grading: undefined,
+              details: undefined,
               curves: undefined,
               texture: 0,
               clarity: 0,
@@ -322,6 +410,13 @@ export function EditorPage({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
+      if (event.key === "Escape" && detailInspecting) {
+        event.preventDefault();
+        setDetailInspection((current) => (current ? { ...current, open: false } : current));
+        setDetailMask(false);
+        setDetailMaskPreview(false);
+        return;
+      }
       if (event.key === "Escape" && (curveTool || mixerTool)) {
         curveGesture.current = undefined;
         setCurveTool(undefined);
@@ -387,7 +482,17 @@ export function EditorPage({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [photos, index, onSelect, active, analysis, curveTool, mixerTool, editorActions]);
+  }, [
+    photos,
+    index,
+    onSelect,
+    active,
+    analysis,
+    curveTool,
+    mixerTool,
+    editorActions,
+    detailInspecting,
+  ]);
 
   if (!active)
     return (
@@ -417,12 +522,51 @@ export function EditorPage({
           onZoomChange={setZoom}
           analysis={analysis}
           targetAdjustment={targetAdjustment}
+          detailSelection={
+            detailInspecting && detailInspection
+              ? {
+                  point: detailInspection.point,
+                  viewport: detailViewport,
+                  onChange: updateDetailPoint,
+                  onAnchorChange: setDetailAnchor,
+                }
+              : undefined
+          }
           warnings={{
             shadows: warnings.shadows || hoveredWarning === "shadows",
             highlights: warnings.highlights || hoveredWarning === "highlights",
           }}
           onSample={(point) => setSample(point ? { photoId: active.id, point } : undefined)}
         />
+        {detailInspecting && detailInspection && (
+          <DetailInspector
+            key={`inspector:${active.id}`}
+            photo={active}
+            previewFrame={frame}
+            info={rawPreview.info}
+            point={detailInspection.point}
+            view={detailView}
+            zoom={detailZoom}
+            onZoomChange={setDetailZoom}
+            mask={detailMask || detailMaskPreview}
+            layout={detailLayout}
+            anchor={detailAnchor}
+            panelOpen={sidebarOpen}
+            filmstripOpen={filmstrip.open}
+            onPointChange={updateDetailPoint}
+            onViewportChange={updateDetailViewport}
+            onMaskChange={setDetailMask}
+            onLayoutChange={setDetailLayout}
+            onChange={(changes) => {
+              onAdjustmentsChange(
+                active.id,
+                changeDetailAdjustments(selected?.adjustments, changes),
+              );
+              setPreviewEdit(undefined);
+            }}
+            onClose={closeDetailInspection}
+          />
+        )}
         <EditorFilmstrip
           open={filmstrip.open}
           onOpenChange={(open) => setFilmstrip({ mode, open })}
@@ -448,6 +592,7 @@ export function EditorPage({
           curveSampleInput={targetInput}
           curveTargetPoint={curveTargetPoint}
           onCurveTargetChange={(tool) => {
+            closeDetailInspection();
             mixerGesture.current = undefined;
             setMixerTool(undefined);
             curveGesture.current = undefined;
@@ -459,6 +604,7 @@ export function EditorPage({
           mixerTarget={mixerTarget}
           mixerSampledColor={mixerTarget ? mixerSampledColor : undefined}
           onMixerTargetChange={(axis) => {
+            closeDetailInspection();
             curveGesture.current = undefined;
             setCurveTool(undefined);
             mixerGesture.current = undefined;
@@ -476,6 +622,47 @@ export function EditorPage({
                   }
                 : undefined,
             );
+          }}
+          detailInspecting={detailInspecting}
+          detailView={detailView}
+          onDetailInspectChange={toggleDetailInspection}
+          onDetailViewChange={(view) => {
+            setDetailView(view);
+            setDetailMask(false);
+            setDetailMaskPreview(false);
+          }}
+          onDetailMaskPreviewChange={(mask) => {
+            setDetailMaskPreview(mask);
+            if (mask && !detailInspecting) {
+              toggleDetailInspection(true);
+              setDetailView("sharpen");
+            }
+          }}
+          onDetailPreview={(details) => {
+            if (details) {
+              setOriginal(false);
+              setCurveTool(undefined);
+              setMixerTool(undefined);
+            }
+            setPreviewEdit(
+              details
+                ? {
+                    photoId: active.id,
+                    adjustments: changeDetailAdjustments(selected?.adjustments, details),
+                  }
+                : undefined,
+            );
+          }}
+          onDetailCopy={setCopiedDetails}
+          canPasteDetails={Boolean(copiedDetails)}
+          onDetailPaste={() => {
+            if (!copiedDetails) return;
+            setOriginal(false);
+            onAdjustmentsChange(
+              active.id,
+              changeDetailAdjustments(selected?.adjustments, copiedDetails),
+            );
+            setPreviewEdit(undefined);
           }}
           onGradingPreview={(grading) => {
             if (grading) {

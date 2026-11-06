@@ -4,6 +4,7 @@ import { demoDefinitions, demoProjects } from "./demo-projects";
 import type { Project } from "./types";
 import {
   changeGradingAdjustments,
+  changeDetailAdjustments,
   changeMixerAdjustments,
 } from "@/features/editor/adjustment-commands";
 
@@ -58,6 +59,14 @@ describe("persisted photo library", () => {
         amount: 65,
       },
     );
+    const withDetails = changeDetailAdjustments(adjustments, {
+      enabled: false,
+      sharpening: 65,
+      radius: 1.4,
+      masking: 50,
+      luminanceNoise: 35,
+      colorNoise: 25,
+    });
     await saveProjects([
       {
         id: "mixer-library",
@@ -65,13 +74,13 @@ describe("persisted photo library", () => {
         createdAt: "now",
         updatedAt: "now",
         photos: [
-          { id: "edited", assetId: "edited", name: "edited.CR3", adjustments },
+          { id: "edited", assetId: "edited", name: "edited.CR3", adjustments: withDetails },
           { id: "untouched", assetId: "untouched", name: "untouched.CR3" },
         ],
       },
     ]);
     const reopened = await loadProjects();
-    expect(reopened?.[0].photos[0].adjustments).toEqual(adjustments);
+    expect(reopened?.[0].photos[0].adjustments).toEqual(withDetails);
     expect(reopened?.[0].photos[1].adjustments).toBeUndefined();
   });
   it("imports all four bundled RAW originals on first use and reuses saved assets on reopen", async () => {

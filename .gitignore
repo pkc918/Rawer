@@ -11,6 +11,7 @@ node_modules
 dist
 dist-ssr
 tests/fixtures/__raw-preview.bin*
+tests/fixtures/__raw-detail.bin*
 *.local
 
 # Editor directories and files

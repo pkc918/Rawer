@@ -1,3 +1,5 @@
+import { applyBitmapDetails, hasActiveDetails } from "./details";
+import type { DetailRenderOptions } from "./raw-preview-renderer";
 import { applyBitmapGrading, hasActiveGrading } from "./color-grading";
 import type { PhotoAdjustments } from "@/features/projects/types";
 import { defaultAdjustments, previewFilter } from "./editor-state";
@@ -93,7 +95,7 @@ export function drawBitmapAdjustments(
   context: CanvasRenderingContext2D,
   image: CanvasImageSource,
   values: PhotoAdjustments = defaultAdjustments,
-  options: { gpuEffects?: boolean } = {},
+  options: { gpuEffects?: boolean; detail?: DetailRenderOptions } = {},
 ) {
   const { width, height } = context.canvas;
   context.clearRect(0, 0, width, height);
@@ -112,7 +114,9 @@ export function drawBitmapAdjustments(
     !hasEffects(values) &&
     !hasCurves(values.curves) &&
     !hasActiveMixer(values.mixer) &&
-    !hasActiveGrading(values.grading)
+    !hasActiveGrading(values.grading) &&
+    !hasActiveDetails(values.details) &&
+    !options.detail?.mask
   )
     return;
   const pixels = context.getImageData(0, 0, width, height);
@@ -123,13 +127,23 @@ export function drawBitmapAdjustments(
     !hasEffects(values) &&
     !hasCurves(values.curves) &&
     !hasActiveMixer(values.mixer) &&
-    !hasActiveGrading(values.grading)
+    !hasActiveGrading(values.grading) &&
+    !hasActiveDetails(values.details) &&
+    !options.detail?.mask
   )
     return;
-  if (options.gpuEffects && drawBitmapEffects(context, pixels.data, values)) return;
+  if (options.gpuEffects && drawBitmapEffects(context, pixels.data, values, options.detail)) return;
   applyBitmapMixer(pixels.data, values.mixer);
   applyBitmapCurves(pixels.data, values.curves);
   applyBitmapGrading(pixels.data, values.grading);
-  applyBitmapEffects(pixels.data, width, height, values);
+  applyBitmapDetails(
+    pixels.data,
+    width,
+    height,
+    values.details,
+    options.detail?.scale,
+    options.detail?.mask,
+  );
+  if (!options.detail?.mask) applyBitmapEffects(pixels.data, width, height, values, options.detail);
   context.putImageData(pixels, 0, 0);
 }

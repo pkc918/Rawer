@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
@@ -44,6 +44,18 @@ export function AdjustmentSlider({
   const inputId = useId();
   const [draft, setDraft] = useState<string | null>(null);
   const cancelled = useRef(false);
+  const dragging = useRef(false);
+  useEffect(() => {
+    const cancel = () => {
+      if (dragging.current && onCancel) {
+        dragging.current = false;
+        cancelled.current = true;
+        onCancel();
+      }
+    };
+    window.addEventListener("blur", cancel);
+    return () => window.removeEventListener("blur", cancel);
+  }, [onCancel]);
   const unavailable = disabled || value === undefined;
   const commitInput = () => {
     const parsed = draft?.trim() ? Number(draft) : NaN;
@@ -123,16 +135,20 @@ export function AdjustmentSlider({
           onValueCommit={
             onCommit
               ? ([next]) => {
+                  dragging.current = false;
                   if (!cancelled.current) onCommit(kelvinScale ? sliderToKelvin(next) : next);
                 }
               : undefined
           }
           onPointerDownCapture={() => {
             cancelled.current = false;
+            dragging.current = true;
           }}
           onPointerCancel={() => {
+            dragging.current = false;
             if (onCancel) {
               cancelled.current = true;
+              dragging.current = false;
               onCancel();
             }
           }}
@@ -141,6 +157,7 @@ export function AdjustmentSlider({
               event.preventDefault();
               event.stopPropagation();
               cancelled.current = true;
+              dragging.current = false;
               onCancel();
               return;
             }

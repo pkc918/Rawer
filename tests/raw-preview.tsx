@@ -1,3 +1,4 @@
+import { applyBitmapDetails, resolveDetails } from "@/features/editor/details";
 import { applyBitmapGrading, gradingRanges, resolveGrading } from "@/features/editor/color-grading";
 // Browser-only integration harness. It mounts the actual editor with native
 // reference pixels, exercises the real hook, and counts all mocked IPC calls.
@@ -24,6 +25,9 @@ const metrics = {
   prepare: 0,
   pixelTransfers: 0,
   pngRenders: 0,
+  detailRequests: 0,
+  detailPoint: [] as number[],
+  tileUploads: 0,
   edits: 0,
   frameHashes: [] as number[],
   lastFrameMs: 0,
@@ -63,10 +67,46 @@ try {
     }
     metrics.parityCases++;
   }
+  // Tile replacement must retain the GL program and correctly resize all stages.
+  for (const factor of [2, 1]) {
+    const width = source.width * factor,
+      height = source.height * factor;
+    const resized = new Float32Array(width * height * 3);
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++) {
+        const at = (Math.floor(y / factor) * source.width + Math.floor(x / factor)) * 3;
+        resized.set(pixels.subarray(at, at + 3), (y * width + x) * 3);
+      }
+    renderer.uploadPixels({ width, height, pixels: resized });
+    const test = reference.cases[0];
+    renderer.render(test.settings);
+    readback.width = width;
+    readback.height = height;
+    context.drawImage(renderer.canvas, 0, 0);
+    const rgba = context.getImageData(0, 0, width, height).data;
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++)
+        for (let c = 0; c < 3; c++) {
+          const at = (Math.floor(y / factor) * source.width + Math.floor(x / factor)) * 3 + c;
+          metrics.maxChannelError = Math.max(
+            metrics.maxChannelError,
+            Math.abs(rgba[(y * width + x) * 4 + c] - test.expected[at]),
+          );
+        }
+    metrics.tileUploads++;
+  }
   renderer.dispose();
   if (metrics.maxChannelError > 2)
     throw new Error(`GPU/CPU pixels differ: ${metrics.maxChannelError}`);
   const usingRaw = new URLSearchParams(location.search).has("raw");
+  const nativeDetail = usingRaw
+    ? await fetch("/tests/fixtures/__raw-detail.bin").then((r) =>
+        r.ok ? r.arrayBuffer() : undefined,
+      )
+    : undefined;
+  const nativeDetailInfo = nativeDetail
+    ? await fetch("/tests/fixtures/__raw-detail.bin.json").then((r) => r.json())
+    : undefined;
   const whiteBalance = usingRaw
     ? (await fetch("/tests/fixtures/__raw-preview.bin.json").then((r) => r.json())).whiteBalance
     : reference.whiteBalance;
@@ -137,7 +177,30 @@ try {
     { x: 255, y: 240 },
   ];
   curveSettings.parametric.lights = 75;
+  const detailSettings = [
+    ...[0, 40, 150].map((sharpening) => ({ details: { ...resolveDetails(), sharpening } })),
+    ...[0.5, 1, 3].map((radius) => ({ details: { ...resolveDetails(), sharpening: 100, radius } })),
+    ...[0, 50, 100].map((masking) => ({
+      details: { ...resolveDetails(), sharpening: 100, masking },
+    })),
+    ...[0, 50, 100].map((luminanceNoise) => ({ details: { ...resolveDetails(), luminanceNoise } })),
+    ...[0, 50, 100].map((colorNoise) => ({ details: { ...resolveDetails(), colorNoise } })),
+    ...[true, false].map((enabled) => ({
+      details: {
+        ...resolveDetails(),
+        enabled,
+        sharpening: 100,
+        luminanceNoise: 60,
+        colorNoise: 70,
+      },
+      texture: 35,
+      clarity: -25,
+      vignette: -30,
+      grain: 20,
+    })),
+  ];
   const previewSettings = [
+    ...detailSettings,
     ...effectSettings,
     ...[0, 50, 100].map((refineSaturation) => ({
       curves: { ...curveSettings, refineSaturation },
@@ -181,6 +244,7 @@ try {
     applyBitmapMixer(expected, settings.mixer);
     applyBitmapCurves(expected, settings.curves);
     applyBitmapGrading(expected, settings.grading);
+    applyBitmapDetails(expected, raster.width, raster.height, settings.details);
     applyBitmapEffects(expected, raster.width, raster.height, settings);
     const actual = effectsContext.getImageData(0, 0, raster.width, raster.height).data;
     for (let i = 0; i < actual.length; i++)
@@ -242,8 +306,8 @@ try {
       report();
       return {
         engineVersion: 1,
-        width: image.width,
-        height: image.height,
+        width: nativeDetailInfo?.width ?? image.width,
+        height: nativeDetailInfo?.height ?? image.height,
         previewWidth: image.width,
         previewHeight: image.height,
         baselinePath: "test",
@@ -252,6 +316,24 @@ try {
         fragmentShader,
         whiteBalance,
       };
+    }
+    if (command === "load_raw_detail_pixels") {
+      metrics.detailRequests++;
+      metrics.detailPoint = [Number(payload?.centerX), Number(payload?.centerY)];
+      report();
+      const delay = Math.min(
+        5000,
+        Math.max(0, Number(new URLSearchParams(location.search).get("detailDelay")) || 0),
+      );
+      if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+      if (nativeDetail) return nativeDetail;
+      const buffer = new ArrayBuffer(32 + image.pixels.byteLength),
+        h = new DataView(buffer);
+      [0x31445752, image.width, image.height, 3, 0, 0, image.width, image.height].forEach((v, i) =>
+        h.setUint32(i * 4, v, true),
+      );
+      new Float32Array(buffer, 32).set(image.pixels);
+      return buffer;
     }
     if (command === "load_raw_preview_pixels") {
       metrics.pixelTransfers++;

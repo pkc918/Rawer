@@ -176,7 +176,7 @@ const next = applyAdjustmentCommand(photo.adjustments, {
 // 交给应用现有的 updatePhotoAdjustments(projectId, photo.id, next) 保存及记录历史。
 ```
 
-当前已经接入真实渲染的组件是亮、颜色、效果和曲线；其他组件尚未提供可执行命令。
+当前已经接入真实渲染的组件是亮、颜色、效果、曲线、混色器和颜色分级；其他组件尚未提供可执行命令。
 Agent 的消息接收和工具注册仍由后续集成实现。
 
 效果位于颜色与 SDR 显示变换之后，处理显示空间 sRGB。它们是 Rawer 自有算法，
@@ -287,7 +287,7 @@ Y >  0.75: targetY = 0.75 + 0.25*(1-exp(-(Y-0.75)/0.25))
 - 已有 ColorMatrix 倒色温插值；尚无完整 ForwardMatrix／CameraCalibration／AnalogBalance、DCP 创作配置、
   基线曝光补偿和镜头／Opcode 校正流程，不承诺完整 DNG 颜色规范兼容。
 - 没有 Camera Raw 的同参数像素兼容性，不保证与 Canon Picture Style 或相机内嵌 JPEG 一致。
-- 色彩分级、降噪、锐化和镜头校正等尚未接入显影计算；RAW 侧栏保留全部面板组件，未接通的控件仍作为界面交互。
+- 降噪、锐化和镜头校正等尚未接入显影计算；RAW 侧栏保留全部面板组件，未接通的控件仍作为界面交互。
 - 不支持 100% 原尺寸分块预览；当前画布的 100% 是预览像素比例。
 - 全尺寸 RAW 导出的 EXIF 不会随 PNG 一起保留。
 - 解码错误、颜色矩阵问题或未知引擎版本会返回明确错误，保留原始照片。
@@ -384,3 +384,49 @@ GPU GLSL、Rust 浮点导出和 TypeScript 普通图片处理采用对应公式�
 本轮范围是基础 Mixer；Lightroom Point Color 的自定义色样、可编辑 HSL 选区、选区可视化，
 以及局部蒙版内的颜色调整尚未实现。
 参考：[Adobe Color Mixer 官方说明](https://helpx.adobe.com/lightroom-classic/desktop/process-and-develop-photos/color-mixer.html)。
+
+## 颜色分级
+
+`PhotoAdjustments.grading` 保存阴影、中间调、高光和全局的 `hue`（0～359°）、
+`saturation`（0～100）和 `luminance`（−100～100）。模块包含 `enabled`（默认 true）、
+`amount`（0～100，默认 100）、`blending`（0～100，默认 50）及 `balance`（−100～100，默认 0）。
+缺省分级保持原有画面；停用或总强度为 0 保留参数但跳过计算。纯色相修改也会保存，但饱和度为 0 时不染色。
+`changeGradingAdjustments` 校验并不可变地合并参数；手动界面和 Agent 共用 `module: "grading"` 命令：
+
+```ts
+applyAdjustmentCommand(current, {
+  module: "grading",
+  changes: {
+    shadows: { hue: 230, saturation: 40 },
+    highlights: { hue: 35, saturation: 25 },
+    blending: 65,
+    balance: -15,
+  },
+});
+```
+
+处理顺序：基础明暗和白平衡 → sRGB 显示变换（RAW）→ 混色器 → 曲线 → **颜色分级** → 效果。
+使用 Rawer 自有的显示空间分级算法，不承诺 Adobe/Capture One 私有算法或同参数像素兼容。
+TS 普通图片导出、Rust RAW 8/16 位导出和 WebGL2 预览使用相同方程：
+
+- 从输入 sRGB 计算 `Y = 0.2126R + 0.7152G + 0.0722B`。
+- 影调位置 `p = clamp(Y + balance × 0.0025, 0, 1)`；宽度 `w = 0.18 + blending × 0.0027`。
+  以 0、0.5、1 为中心计算 `exp(-0.5 × ((p-center)/w)²)`，将三个权重归一化。
+  增大混合扩大区域重叠，正平衡扩大高光作用范围；全局权重恒为 1，不受混合和平衡影响。
+- 每个色相生成纯色向量，减去它的 sRGB 加权亮度，再乘饱和度。三轮按权重相加，并加入全局色向量。
+- 明亮度也按上述权重求和并限制到 −1～1。正值向白色移动最多一半距离，负值向黑色移动最多一半距离。
+  基础颜色按目标亮度缩放，纯黑使用中性目标值，因此没有染色时也可以提亮黑色／压暗白色。
+- 染色向量乘 `2 × targetY × (1-targetY)`，沿目标灰轴压缩至 sRGB 色域内；仅染色时保持 sRGB 加权亮度，黑白端点不变。
+- 总强度在输入和最终分级结果之间插值；所有颜色计算使用浮点，量化发生在相应输出路径。
+
+默认三轮总览，每轮可独立拖动及调整明亮度；点击影调名称进入单轮精调，全局单独显示。
+外圈只调色相，Shift 拖动锁定色相，Cmd/Ctrl 锁定饱和度，Option/Alt 将移动灵敏度降至 1/10。
+抓取已有手柄保留抓取偏移；精细模式从当前设置开始，避免按下时跳变。
+方向键微调（Shift 大步进），Home/End 设置饱和度端点；双击色轮只清除染色，保留明亮度。
+支持参数双击恢复默认、当前轮／全部重置、轮间复制粘贴和编辑器会话内跨照片复制粘贴。
+独立模块启停可撤销；单轮按住对比临时关闭该轮，松开、失焦或 Esc 恢复，不写入历史。
+拖动先更新临时预览，释放后只提交一次历史；Esc、指针取消、窗口失焦或丢失捕获丢弃拖动。
+切图、收起面板或查看原图清除临时预览；分级设置随照片保存，不继承其他照片。
+
+GPU/CPU 参考向量覆盖四轮多色相与明亮度极值、混合／平衡／总强度组合，以及曲线和空间效果叠加。
+普通图片浏览器对照同时覆盖独立分级与混色器／曲线／效果组合；透明度保留且全透明像素跳过计算。

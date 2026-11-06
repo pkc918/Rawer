@@ -1,3 +1,4 @@
+import { applyBitmapGrading, hasActiveGrading } from "./color-grading";
 import type { PhotoAdjustments } from "@/features/projects/types";
 import { defaultAdjustments, previewFilter } from "./editor-state";
 import { applyBitmapEffects, hasEffects } from "./bitmap-effects";
@@ -110,17 +111,25 @@ export function drawBitmapAdjustments(
     !values.saturation &&
     !hasEffects(values) &&
     !hasCurves(values.curves) &&
-    !hasActiveMixer(values.mixer)
+    !hasActiveMixer(values.mixer) &&
+    !hasActiveGrading(values.grading)
   )
     return;
   const pixels = context.getImageData(0, 0, width, height);
   applyBitmapTones(pixels.data, values);
   applyBitmapColors(pixels.data, values);
   context.putImageData(pixels, 0, 0);
-  if (!hasEffects(values) && !hasCurves(values.curves) && !hasActiveMixer(values.mixer)) return;
+  if (
+    !hasEffects(values) &&
+    !hasCurves(values.curves) &&
+    !hasActiveMixer(values.mixer) &&
+    !hasActiveGrading(values.grading)
+  )
+    return;
   if (options.gpuEffects && drawBitmapEffects(context, pixels.data, values)) return;
   applyBitmapMixer(pixels.data, values.mixer);
   applyBitmapCurves(pixels.data, values.curves);
+  applyBitmapGrading(pixels.data, values.grading);
   applyBitmapEffects(pixels.data, width, height, values);
   context.putImageData(pixels, 0, 0);
 }

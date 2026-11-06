@@ -21,6 +21,7 @@ export function AdjustmentSlider({
   onCancel,
   onReset,
   centered = false,
+  compact = false,
 }: {
   label: string;
   ariaLabel?: string;
@@ -38,6 +39,7 @@ export function AdjustmentSlider({
   onCancel?: () => void;
   onReset?: () => void;
   centered?: boolean;
+  compact?: boolean;
 }) {
   const inputId = useId();
   const [draft, setDraft] = useState<string | null>(null);
@@ -54,12 +56,12 @@ export function AdjustmentSlider({
 
   return (
     <div className={unavailable ? "space-y-1 opacity-40" : "space-y-1"}>
-      <div className="flex items-center justify-between gap-3">
+      <div className={cn("flex items-center justify-between", compact ? "gap-1" : "gap-3")}>
         <label
           htmlFor={inputId}
           onDoubleClick={() => !unavailable && onReset?.()}
           title={onReset ? "双击归零" : undefined}
-          className="text-[11px] text-foreground/85"
+          className={cn("text-foreground/85", compact ? "shrink-0 text-[10px]" : "text-[11px]")}
         >
           {label}
         </label>
@@ -83,6 +85,7 @@ export function AdjustmentSlider({
             className={cn(
               "h-6 w-13 rounded-md border-0 bg-foreground/[0.04] px-1.5 py-0 text-right text-[11px] shadow-none tabular-nums hover:bg-foreground/[0.07] focus-visible:bg-background/80 md:text-[11px] dark:bg-white/[0.06]",
               unit && "w-20 pr-5",
+              compact && "h-5 w-8 px-0.5 text-[10px] md:text-[10px]",
             )}
           />
           {unit && (

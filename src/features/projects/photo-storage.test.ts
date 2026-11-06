@@ -2,7 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { loadProjects, saveProjects, workspaceSnapshot } from "./photo-storage";
 import { demoDefinitions, demoProjects } from "./demo-projects";
 import type { Project } from "./types";
-import { changeMixerAdjustments } from "@/features/editor/adjustment-commands";
+import {
+  changeGradingAdjustments,
+  changeMixerAdjustments,
+} from "@/features/editor/adjustment-commands";
 
 const native = vi.hoisted(() => ({ invoke: vi.fn(), isTauri: vi.fn(() => true) }));
 vi.mock("@tauri-apps/api/core", () => ({
@@ -32,7 +35,7 @@ function rawAsset(id: string, name: string) {
 }
 
 describe("persisted photo library", () => {
-  it("saves and reopens mixer edits per photo including disabled values", async () => {
+  it("saves and reopens mixer and grading edits per photo including disabled values", async () => {
     let catalog: ReturnType<typeof workspaceSnapshot> = [];
     native.invoke.mockImplementation(async (command, args) => {
       if (command === "save_workspace") {
@@ -43,10 +46,18 @@ describe("persisted photo library", () => {
       if (command === "load_photo") return rawAsset(args.id, `${args.id}.CR3`);
       throw new Error(`Unexpected command: ${command}`);
     });
-    const adjustments = changeMixerAdjustments(undefined, {
-      enabled: false,
-      orange: { hue: 25, saturation: -45, luminance: 12 },
-    });
+    const adjustments = changeGradingAdjustments(
+      changeMixerAdjustments(undefined, {
+        enabled: false,
+        orange: { hue: 25, saturation: -45, luminance: 12 },
+      }),
+      {
+        enabled: false,
+        shadows: { hue: 230, saturation: 60, luminance: -15 },
+        blending: 70,
+        amount: 65,
+      },
+    );
     await saveProjects([
       {
         id: "mixer-library",

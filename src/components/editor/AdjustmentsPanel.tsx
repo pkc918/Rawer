@@ -1,3 +1,4 @@
+import type { GradingSettings } from "@/features/editor/color-grading";
 import {
   Bandage,
   Brush,
@@ -37,6 +38,7 @@ import {
   changeEffectsAdjustments,
   changeCurveAdjustments,
   changeMixerAdjustments,
+  changeGradingAdjustments,
 } from "@/features/editor/adjustment-commands";
 import type { CurveSettings, CurveTool } from "@/features/editor/curves";
 import type { MixerSettings, MixerAxis, MixerColorSample } from "@/features/editor/color-mixer";
@@ -74,6 +76,10 @@ export function AdjustmentsPanel({
   onMixerCopy,
   onMixerPaste,
   canPasteMixer,
+  onGradingPreview,
+  onGradingCopy,
+  onGradingPaste,
+  canPasteGrading,
 }: {
   id: string;
   open: boolean;
@@ -97,6 +103,10 @@ export function AdjustmentsPanel({
   onMixerCopy?: (settings: MixerSettings) => void;
   onMixerPaste?: () => void;
   canPasteMixer?: boolean;
+  onGradingPreview?: (settings?: GradingSettings) => void;
+  onGradingCopy?: (settings: GradingSettings) => void;
+  onGradingPaste?: () => void;
+  canPasteGrading?: boolean;
 }) {
   const exporting = editorActions?.exporting ?? false;
   const exportLabel = exporting ? "正在导出图片" : "导出图片";
@@ -248,7 +258,18 @@ export function AdjustmentsPanel({
                   onPaste={onMixerPaste}
                   canPaste={canPasteMixer}
                 />
-                <ColorGradingPanel key={`grading:${photoKey}`} />
+                <ColorGradingPanel
+                  key={`grading:${photoKey}`}
+                  values={photo.adjustments ?? defaultAdjustments}
+                  disabled={!editingEnabled}
+                  onChange={(changes) =>
+                    onAdjustmentsChange(changeGradingAdjustments(photo.adjustments, changes))
+                  }
+                  onPreview={(settings) => onGradingPreview?.(settings)}
+                  onCopy={(settings) => onGradingCopy?.(settings)}
+                  onPaste={() => onGradingPaste?.()}
+                  canPaste={canPasteGrading}
+                />
                 <DetailPanel key={`detail:${photoKey}`} />
                 <OpticsPanel key={`optics:${photoKey}`} />
                 <LensBlurPanel key={`blur:${photoKey}`} />

@@ -16,6 +16,9 @@ uniform bool curvesInInput;
 uniform float refineSaturation;
 uniform bool mixerEnabled;
 uniform vec3 mixerBands[8]; // hue, saturation, luminance, -100..100
+uniform bool gradingEnabled;
+uniform vec3 gradingBands[4]; // hue degrees, saturation 0..100, luminance -100..100
+uniform vec3 gradingControls; // blending, balance, amount
 out vec4 outputColor;
 
 // Same scene-linear Rec.2020/D65 -> sRGB view as pipeline.rs / color.rs.
@@ -106,11 +109,40 @@ vec3 applyMixer(vec3 c) {
     vec3 k = mod(vec3(0.0, 8.0, 4.0) + h / 30.0, 12.0);
     return clamp(vec3(light) - chroma / 2.0 * clamp(min(k - 3.0, 9.0 - k), -1.0, 1.0), 0.0, 1.0);
 }
+vec3 applyGrading(vec3 c) {
+    if (!gradingEnabled || curvesInInput) return c;
+    float y = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    float position = clamp(y + gradingControls.y * 0.0025, 0.0, 1.0);
+    float width = 0.18 + gradingControls.x * 0.0027;
+    vec3 d = (vec3(position) - vec3(0.0, 0.5, 1.0)) / width;
+    vec3 weights = exp(-0.5 * d * d);
+    weights /= dot(weights, vec3(1.0));
+    vec4 w = vec4(weights, 1.0);
+    float lum = 0.0;
+    vec3 tint = vec3(0.0);
+    for (int i = 0; i < 4; i++) {
+        vec3 grade = gradingBands[i];
+        vec3 k = mod(vec3(0.0, 8.0, 4.0) + grade.x / 30.0, 12.0);
+        vec3 rgb = vec3(0.5) - 0.5 * clamp(min(k - 3.0, 9.0 - k), -1.0, 1.0);
+        tint += (rgb - dot(rgb, vec3(0.2126, 0.7152, 0.0722))) * grade.y / 100.0 * w[i];
+        lum += grade.z / 100.0 * w[i];
+    }
+    lum = clamp(lum, -1.0, 1.0);
+    float target = y + lum * 0.5 * (lum >= 0.0 ? 1.0 - y : y);
+    vec3 colored = (y > 1e-7 ? c * target / y : vec3(target)) + 2.0 * target * (1.0 - target) * tint;
+    float gamut = 1.0;
+    for (int i = 0; i < 3; i++) {
+        float delta = colored[i] - target;
+        if (delta > 0.0) gamut = min(gamut, (1.0 - target) / delta);
+        if (delta < 0.0) gamut = min(gamut, -target / delta);
+    }
+    return clamp(mix(c, vec3(target) + (colored - target) * gamut, gradingControls.z / 100.0), 0.0, 1.0);
+}
 vec3 base(ivec2 position) {
     ivec2 size = textureSize(pixels, 0);
     position = clamp(position, ivec2(0), size - 1);
-    if (displayInput) return applyCurves(applyMixer(texelFetch(pixels, ivec2(position.x, size.y - 1 - position.y), 0).rgb));
-    return applyCurves(applyMixer(display(process(texelFetch(pixels, position, 0).rgb))));
+    if (displayInput) return applyGrading(applyCurves(applyMixer(texelFetch(pixels, ivec2(position.x, size.y - 1 - position.y), 0).rgb)));
+    return applyGrading(applyCurves(applyMixer(display(process(texelFetch(pixels, position, 0).rgb)))));
 }
 float luminance(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 float average(ivec2 position, int radius) {

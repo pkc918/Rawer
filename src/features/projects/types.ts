@@ -1,3 +1,4 @@
+import type { GradingSettings } from "@/features/editor/color-grading";
 import type { CurveSettings } from "@/features/editor/curves";
 import type { MixerSettings } from "@/features/editor/color-mixer";
 
@@ -23,6 +24,7 @@ export type PhotoAdjustments = {
   grainRoughness?: number;
   curves?: CurveSettings;
   mixer?: MixerSettings;
+  grading?: GradingSettings;
 };
 
 export type ProjectPhoto = {

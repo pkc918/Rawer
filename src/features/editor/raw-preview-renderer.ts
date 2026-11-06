@@ -1,3 +1,4 @@
+import { hasActiveGrading, resolveGrading, gradingRanges } from "./color-grading";
 import type { PhotoAdjustments } from "@/features/projects/types";
 import { engineAdjustments } from "./adjustments";
 import { rawWhiteBalanceMatrix, type RawWhiteBalanceCalibration } from "./white-balance";
@@ -102,6 +103,9 @@ export class RawPreviewRenderer {
         "curveEnabled",
         "curvesInInput",
         "refineSaturation",
+        "gradingEnabled",
+        "gradingBands[0]",
+        "gradingControls",
         "mixerEnabled",
         "mixerBands[0]",
       ]) {
@@ -216,6 +220,22 @@ export class RawPreviewRenderer {
     gl.uniform1f(this.uniforms.get("contrast")!, 2 ** (p.contrast / 100));
     gl.uniform4f(this.uniforms.get("tones")!, p.highlights, p.shadows, p.whites, p.blacks);
     gl.uniform2f(this.uniforms.get("saturation")!, p.saturation, p.vibrance);
+    const grading = resolveGrading(p.grading);
+    gl.uniform1i(this.uniforms.get("gradingEnabled")!, hasActiveGrading(p.grading) ? 1 : 0);
+    gl.uniform3fv(
+      this.uniforms.get("gradingBands[0]")!,
+      gradingRanges.flatMap(({ key }) => [
+        grading[key].hue,
+        grading[key].saturation,
+        grading[key].luminance,
+      ]),
+    );
+    gl.uniform3f(
+      this.uniforms.get("gradingControls")!,
+      grading.blending,
+      grading.balance,
+      grading.amount,
+    );
     const mixer = resolveMixer(p.mixer);
     gl.uniform1i(this.uniforms.get("mixerEnabled")!, hasActiveMixer(p.mixer) ? 1 : 0);
     gl.uniform3fv(

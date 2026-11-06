@@ -1,3 +1,4 @@
+import { resolveGrading, validateGrading, type GradingChanges } from "./color-grading";
 import type { PhotoAdjustments } from "@/features/projects/types";
 import { engineAdjustments } from "./adjustments";
 import { resolveCurves, validateCurves, type CurveChanges } from "./curves";
@@ -41,7 +42,8 @@ export type AdjustmentCommand =
   | { module: "color"; changes: ColorChanges }
   | { module: "effects"; changes: EffectsChanges }
   | { module: "curves"; changes: CurveChanges }
-  | { module: "mixer"; changes: MixerChanges };
+  | { module: "mixer"; changes: MixerChanges }
+  | { module: "grading"; changes: GradingChanges };
 
 function changeModule(
   current: PhotoAdjustments | undefined,
@@ -137,6 +139,26 @@ export function changeMixerAdjustments(
   return engineAdjustments({ exposure: 0, contrast: 0, saturation: 0, ...current, mixer });
 }
 
+export function changeGradingAdjustments(
+  current: PhotoAdjustments | undefined,
+  changes: GradingChanges,
+) {
+  if (!changes || typeof changes !== "object" || Array.isArray(changes))
+    throw new Error("无效的颜色分级修改");
+  const grading = resolveGrading(current?.grading);
+  for (const [key, patch] of Object.entries(changes)) {
+    if (["enabled", "amount", "blending", "balance"].includes(key)) {
+      Reflect.set(grading, key, patch);
+    } else if (["shadows", "midtones", "highlights", "global"].includes(key)) {
+      if (!patch || typeof patch !== "object" || Array.isArray(patch))
+        throw new Error("无效的颜色分级范围修改");
+      Reflect.set(grading, key, { ...Reflect.get(grading, key), ...patch });
+    } else throw new Error(`不支持的颜色分级参数 ${key}`);
+  }
+  validateGrading(grading);
+  return engineAdjustments({ exposure: 0, contrast: 0, saturation: 0, ...current, grading });
+}
+
 /** Transport-neutral dispatcher. Persistence/history stay in the application layer. */
 export function applyAdjustmentCommand(
   current: PhotoAdjustments | undefined,
@@ -151,6 +173,8 @@ export function applyAdjustmentCommand(
       return changeEffectsAdjustments(current, command.changes);
     case "curves":
       return changeCurveAdjustments(current, command.changes);
+    case "grading":
+      return changeGradingAdjustments(current, command.changes);
     case "mixer":
       return changeMixerAdjustments(current, command.changes);
     default:

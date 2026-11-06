@@ -1,153 +1,436 @@
-import { useRef, useState, type PointerEvent } from "react";
+import { useEffect, useRef, useState } from "react";
+import { CircleHelp, Copy, ClipboardPaste, Eye, EyeOff, RotateCcw } from "lucide-react";
 import { AdjustmentSection } from "@/components/editor/AdjustmentSection";
 import { AdjustmentChoices } from "@/components/editor/AdjustmentChoices";
 import { AdjustmentSlider } from "@/components/editor/AdjustmentSlider";
+import { ColorGradingWheel } from "@/components/editor/ColorGradingWheel";
+import { Button } from "@/components/ui/button";
+import { IconTooltip } from "@/components/ui/icon-tooltip";
+import { cn } from "@/lib/utils";
+import type { PhotoAdjustments } from "@/features/projects/types";
+import {
+  gradingRanges,
+  hasGrade,
+  hasGradingEdits,
+  neutralGrade,
+  resolveGrading,
+  type ColorGrade,
+  type GradingRange,
+  type GradingSettings,
+  type GradingChanges,
+} from "@/features/editor/color-grading";
 
-const ranges = [
-  { value: "shadows", label: "阴影" },
-  { value: "midtones", label: "中间调" },
-  { value: "highlights", label: "高光" },
-  { value: "global", label: "全局" },
+const views = [
+  { value: "three", label: "三轮" },
+  ...gradingRanges.map(({ key, label }) => ({ value: key, label })),
 ];
-type Grade = { hue: number; saturation: number; luminance: number };
-const hueGradient =
-  "linear-gradient(to right, #e76a68, #daca60, #6cba79, #5dbdbb, #6a86dc, #ca78bc, #e76a68)";
-
-export function ColorGradingPanel() {
-  const [range, setRange] = useState("shadows");
-  const [grades, setGrades] = useState<Record<string, Grade>>(() =>
-    Object.fromEntries(ranges.map(({ value }) => [value, { hue: 0, saturation: 0, luminance: 0 }])),
-  );
-  const [blending, setBlending] = useState(50);
-  const [balance, setBalance] = useState(0);
-  const dragging = useRef(false);
-  const grade = grades[range];
-  const label = ranges.find((item) => item.value === range)!.label;
-  const change = (patch: Partial<Grade>) =>
-    setGrades((current) => ({ ...current, [range]: { ...current[range], ...patch } }));
-  const moveWheel = (event: PointerEvent<HTMLDivElement>) => {
-    const bounds = event.currentTarget.getBoundingClientRect();
-    const dx = event.clientX - bounds.left - bounds.width / 2;
-    const dy = event.clientY - bounds.top - bounds.height / 2;
-    const saturation = Math.min(
-      100,
-      Math.round((Math.hypot(dx, dy) / (bounds.width * 0.45)) * 100),
-    );
-    const hue = (Math.round((Math.atan2(dy, dx) * 180) / Math.PI) + 360) % 360;
-    change({ hue: saturation ? hue : grade.hue, saturation });
+export function ColorGradingPanel({
+  values,
+  disabled = false,
+  onChange,
+  onPreview,
+  onCopy,
+  onPaste,
+  canPaste = false,
+}: {
+  values: PhotoAdjustments;
+  disabled?: boolean;
+  onChange: (changes: GradingChanges) => void;
+  onPreview: (grading?: GradingSettings) => void;
+  onCopy: (grading: GradingSettings) => void;
+  onPaste: () => void;
+  canPaste?: boolean;
+}) {
+  const [view, setView] = useState("three");
+  const [range, setRange] = useState<GradingRange>("midtones");
+  const [copied, setCopied] = useState(false);
+  const [wheelCopy, setWheelCopy] = useState<ColorGrade>();
+  const grading = resolveGrading(values.grading);
+  const controlsDisabled = disabled || !grading.enabled;
+  const label = gradingRanges.find(({ key }) => key === range)!.label;
+  const grade = grading[range];
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 1500);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  const previewGrade = (key: GradingRange, patch: Partial<ColorGrade>) => {
+    setRange(key);
+    onPreview({ ...grading, [key]: { ...grading[key], ...patch } });
   };
-  const angle = (grade.hue * Math.PI) / 180;
-
+  const commit = (changes: GradingChanges) => onChange(changes);
+  const slider = (
+    axis: keyof ColorGrade,
+    title: string,
+    min: number,
+    max: number,
+    gradient: string,
+  ) => (
+    <AdjustmentSlider
+      label={title}
+      ariaLabel={`${label}分级${title}`}
+      value={grade[axis]}
+      min={min}
+      max={max}
+      disabled={controlsDisabled}
+      gradient={gradient}
+      unit={axis === "hue" ? "°" : undefined}
+      centered={axis === "luminance"}
+      onChange={(value) => previewGrade(range, { [axis]: value })}
+      onCommit={(value) => commit({ [range]: { [axis]: value } })}
+      onCancel={() => onPreview()}
+      onReset={() => commit({ [range]: { [axis]: 0 } })}
+    />
+  );
   return (
-    <AdjustmentSection title="颜色分级" defaultOpen={false}>
-      <AdjustmentChoices label="颜色分级范围" options={ranges} value={range} onChange={setRange} />
-      <div className="py-2">
-        <div
-          role="slider"
-          tabIndex={0}
-          aria-label={`${label}颜色轮`}
-          aria-description="左右方向键调整色相，上下方向键调整饱和度"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={grade.saturation}
-          aria-valuetext={`色相 ${grade.hue} 度，饱和度 ${grade.saturation}%`}
-          className="relative mx-auto size-36 touch-none rounded-full outline-none select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background"
-          style={{
-            background:
-              "radial-gradient(circle, #fafafa 0%, rgb(250 250 250 / 0) 72%), conic-gradient(from 90deg, #e95b5b, #e8de58, #62cd72, #58cdd1, #627be4, #cf6bd1, #e95b5b)",
-          }}
-          onPointerDown={(event) => {
-            if (event.button !== 0) return;
-            event.preventDefault();
-            event.currentTarget.focus();
-            dragging.current = true;
-            event.currentTarget.setPointerCapture(event.pointerId);
-            moveWheel(event);
-          }}
-          onPointerMove={(event) => {
-            if (dragging.current) moveWheel(event);
-          }}
-          onPointerUp={(event) => {
-            dragging.current = false;
-            event.currentTarget.releasePointerCapture(event.pointerId);
-          }}
-          onPointerCancel={() => {
-            dragging.current = false;
-          }}
-          onLostPointerCapture={() => {
-            dragging.current = false;
-          }}
-          onDoubleClick={() => change({ saturation: 0 })}
-          onKeyDown={(event) => {
-            const step = event.shiftKey ? 10 : 1;
-            if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-              event.preventDefault();
-              change({
-                hue: (grade.hue + (event.key === "ArrowRight" ? step : -step) + 360) % 360,
-              });
-            } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
-              event.preventDefault();
-              change({
-                saturation: Math.max(
-                  0,
-                  Math.min(100, grade.saturation + (event.key === "ArrowUp" ? step : -step)),
-                ),
-              });
-            } else if (event.key === "Home" || event.key === "End") {
-              event.preventDefault();
-              change({ saturation: event.key === "Home" ? 0 : 100 });
-            }
-          }}
-        >
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute size-3 -translate-1/2 rounded-full border-2 border-white shadow-[0_0_0_1px_rgb(0_0_0/0.4)]"
-            style={{
-              left: `${50 + Math.cos(angle) * grade.saturation * 0.45}%`,
-              top: `${50 + Math.sin(angle) * grade.saturation * 0.45}%`,
-              background: `hsl(${grade.hue} ${grade.saturation}% 60%)`,
-            }}
-          />
+    <AdjustmentSection
+      title="颜色分级"
+      modified={hasGradingEdits(grading)}
+      onOpenChange={(open) => {
+        if (!open) onPreview();
+      }}
+    >
+      <div className="flex items-center justify-between gap-1">
+        <div className="flex items-center gap-0.5">
+          <IconTooltip
+            label={grading.enabled ? "停用颜色分级，对比效果（保留设置）" : "启用颜色分级"}
+          >
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label="启用颜色分级"
+              aria-pressed={grading.enabled}
+              disabled={disabled}
+              onClick={() => commit({ enabled: !grading.enabled })}
+            >
+              {grading.enabled ? <Eye className="size-3.5" /> : <EyeOff className="size-3.5" />}
+            </Button>
+          </IconTooltip>
+          <IconTooltip label={copied ? "已复制颜色分级" : "复制颜色分级，可切换照片后粘贴"}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label="复制颜色分级"
+              disabled={disabled}
+              onClick={() => {
+                onCopy(resolveGrading(grading));
+                setCopied(true);
+              }}
+            >
+              <Copy className="size-3.5" />
+            </Button>
+          </IconTooltip>
+          <IconTooltip label="粘贴颜色分级到当前照片">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label="粘贴颜色分级"
+              disabled={disabled || !canPaste}
+              onClick={() => {
+                onPreview();
+                onPaste();
+              }}
+            >
+              <ClipboardPaste className="size-3.5" />
+            </Button>
+          </IconTooltip>
+          <IconTooltip label="重置全部颜色分级">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label="重置全部颜色分级"
+              disabled={disabled || !hasGradingEdits(grading)}
+              onClick={() => commit(resolveGrading())}
+            >
+              <RotateCcw className="size-3.5" />
+            </Button>
+          </IconTooltip>
         </div>
+        <IconTooltip
+          label="在色轮内拖动染色，外圈只调色相。Shift 锁定色相，⌘/Ctrl 锁定饱和度，⌥/Alt 精细调整，Esc 取消。混合控制影调重叠，平衡向右扩大高光作用范围。"
+          contentClassName="max-w-64 leading-5"
+        >
+          <Button type="button" variant="ghost" size="icon-xs" aria-label="颜色分级操作帮助">
+            <CircleHelp className="size-3.5 text-muted-foreground" />
+          </Button>
+        </IconTooltip>
       </div>
-      <AdjustmentSlider
-        label="色相"
-        ariaLabel={`${label}分级色相`}
-        value={grade.hue}
-        min={0}
-        max={359}
-        onChange={(hue) => change({ hue })}
-        gradient={hueGradient}
+      <AdjustmentChoices
+        compact
+        label="颜色分级视图"
+        options={views}
+        value={view}
+        onChange={(next) => {
+          onPreview();
+          setView(next);
+          if (next !== "three") setRange(next as GradingRange);
+        }}
       />
-      <AdjustmentSlider
-        label="饱和度"
-        ariaLabel={`${label}分级饱和度`}
-        value={grade.saturation}
-        min={0}
-        onChange={(saturation) => change({ saturation })}
-        gradient={`linear-gradient(to right, #a1a1aa, hsl(${grade.hue} 65% 65%))`}
-      />
-      <AdjustmentSlider
-        label="明亮度"
-        ariaLabel={`${label}分级明亮度`}
-        value={grade.luminance}
-        onChange={(luminance) => change({ luminance })}
-      />
-      <div className="space-y-3 pt-2">
+      {view === "three" ? (
+        <div className="grid grid-cols-3 gap-3 pt-2 pb-1">
+          {gradingRanges.slice(0, 3).map(({ key, label: title }) => (
+            <div key={key} className="min-w-0 space-y-3">
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                aria-label={`精调${title}分级`}
+                aria-pressed={key === range}
+                className={cn(
+                  "h-6 w-full gap-1 px-0 text-[10px] text-muted-foreground",
+                  key === range && "bg-foreground/5 text-foreground",
+                )}
+                onClick={() => {
+                  onPreview();
+                  setRange(key);
+                  setView(key);
+                }}
+              >
+                <span
+                  className={cn(
+                    "size-1.5 rounded-full",
+                    hasGrade(grading[key]) ? "bg-primary" : "bg-foreground/15",
+                  )}
+                />
+                {title}
+              </Button>
+              <ColorGradingWheel
+                compact
+                label={title}
+                value={grading[key]}
+                disabled={controlsDisabled}
+                onPreview={(next) => previewGrade(key, next)}
+                onCommit={(next) => commit({ [key]: next })}
+                onCancel={() => onPreview()}
+              />
+              <div className="text-center text-[9px] text-muted-foreground tabular-nums">
+                {grading[key].hue}° · {grading[key].saturation}%
+              </div>
+              <AdjustmentSlider
+                label="明亮度"
+                ariaLabel={`${title}分级明亮度`}
+                compact
+                value={grading[key].luminance}
+                disabled={controlsDisabled}
+                centered
+                onChange={(luminance) => previewGrade(key, { luminance })}
+                onCommit={(luminance) => commit({ [key]: { luminance } })}
+                onCancel={() => onPreview()}
+                onReset={() => commit({ [key]: { luminance: 0 } })}
+              />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="space-y-3 rounded-lg bg-foreground/[0.025] p-3">
+          <div className="flex items-center justify-between">
+            <span className="flex items-center gap-1.5 text-[11px] font-medium">
+              <span
+                className="size-2 rounded-full border border-foreground/10"
+                style={{ background: `hsl(${grade.hue} ${grade.saturation}% 60%)` }}
+              />
+              {label}
+            </span>
+            <div className="flex gap-0.5">
+              <WheelCompare
+                disabled={controlsDisabled || !hasGrade(grade)}
+                label={label}
+                onStart={() => onPreview({ ...grading, [range]: neutralGrade() })}
+                onEnd={() => onPreview()}
+              />
+              <IconTooltip label={`复制${label}颜色轮`}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label="复制当前颜色轮"
+                  disabled={controlsDisabled}
+                  onClick={() => setWheelCopy({ ...grade })}
+                >
+                  <Copy className="size-3" />
+                </Button>
+              </IconTooltip>
+              <IconTooltip label="粘贴到当前颜色轮">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label="粘贴当前颜色轮"
+                  disabled={controlsDisabled || !wheelCopy}
+                  onClick={() => wheelCopy && commit({ [range]: { ...wheelCopy } })}
+                >
+                  <ClipboardPaste className="size-3" />
+                </Button>
+              </IconTooltip>
+              <IconTooltip label={`重置${label}颜色轮`}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label="重置当前颜色轮"
+                  disabled={controlsDisabled || !Object.values(grade).some((v) => v !== 0)}
+                  onClick={() => commit({ [range]: neutralGrade() })}
+                >
+                  <RotateCcw className="size-3" />
+                </Button>
+              </IconTooltip>
+            </div>
+          </div>
+          <div className="py-2">
+            <ColorGradingWheel
+              label={label}
+              value={grade}
+              disabled={controlsDisabled}
+              onPreview={(next) => previewGrade(range, next)}
+              onCommit={(next) => commit({ [range]: next })}
+              onCancel={() => onPreview()}
+            />
+          </div>
+          {slider(
+            "hue",
+            "色相",
+            0,
+            359,
+            "linear-gradient(to right, #e76a68, #daca60, #6cba79, #5dbdbb, #6a86dc, #ca78bc, #e76a68)",
+          )}
+          {slider(
+            "saturation",
+            "饱和度",
+            0,
+            100,
+            `linear-gradient(to right, #a1a1aa, hsl(${grade.hue} 100% 60%))`,
+          )}
+          {slider(
+            "luminance",
+            "明亮度",
+            -100,
+            100,
+            "linear-gradient(to right, #27272a, #a1a1aa, #fafafa)",
+          )}
+        </div>
+      )}
+      <div className="space-y-3 border-t border-foreground/8 pt-3">
         <AdjustmentSlider
           label="混合"
           ariaLabel="颜色分级混合"
-          value={blending}
+          value={grading.blending}
           min={0}
-          onChange={setBlending}
+          disabled={controlsDisabled || view === "global"}
+          onChange={(blending) => onPreview({ ...grading, blending })}
+          onCommit={(blending) => commit({ blending })}
+          onCancel={() => onPreview()}
+          onReset={() => commit({ blending: 50 })}
         />
         <AdjustmentSlider
           label="平衡"
           ariaLabel="颜色分级平衡"
-          value={balance}
-          onChange={setBalance}
+          value={grading.balance}
+          centered
+          disabled={controlsDisabled || view === "global"}
+          onChange={(balance) => onPreview({ ...grading, balance })}
+          onCommit={(balance) => commit({ balance })}
+          onCancel={() => onPreview()}
+          onReset={() => commit({ balance: 0 })}
+          gradient="linear-gradient(to right, #52525b, #a1a1aa, #fafafa)"
+        />
+        <AdjustmentSlider
+          label="总强度"
+          ariaLabel="颜色分级总强度"
+          value={grading.amount}
+          min={0}
+          disabled={controlsDisabled}
+          onChange={(amount) => onPreview({ ...grading, amount })}
+          onCommit={(amount) => commit({ amount })}
+          onCancel={() => onPreview()}
+          onReset={() => commit({ amount: 100 })}
         />
       </div>
+      <p role="status" className="min-h-4 text-[10px] leading-4 text-muted-foreground">
+        {copied
+          ? "已复制，可切换照片后粘贴"
+          : !grading.enabled
+            ? "颜色分级已停用，设置已保留"
+            : view === "three"
+              ? "点击影调名称进入精调 · 双击色轮清除染色"
+              : "拖动外圈只调色相 · ⌥/Alt 精细调整"}
+      </p>
     </AdjustmentSection>
+  );
+}
+
+function WheelCompare({
+  disabled,
+  label,
+  onStart,
+  onEnd,
+}: {
+  disabled: boolean;
+  label: string;
+  onStart: () => void;
+  onEnd: () => void;
+}) {
+  const held = useRef(false);
+  const callbacks = useRef({ onStart, onEnd });
+  callbacks.current = { onStart, onEnd };
+  const stop = () => {
+    if (!held.current) return;
+    held.current = false;
+    callbacks.current.onEnd();
+  };
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => {
+      if (event.key === "Escape") stop();
+    };
+    window.addEventListener("blur", stop);
+    window.addEventListener("keydown", key);
+    return () => {
+      window.removeEventListener("blur", stop);
+      window.removeEventListener("keydown", key);
+    };
+  }, []);
+  const start = () => {
+    if (disabled || held.current) return;
+    held.current = true;
+    callbacks.current.onStart();
+  };
+  return (
+    <IconTooltip label={`按住对比：临时关闭${label}颜色轮，松开恢复`}>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-xs"
+        aria-label="按住对比当前颜色轮"
+        disabled={disabled && !held.current}
+        onPointerDown={(event) => {
+          if (event.button !== 0) return;
+          event.preventDefault();
+          event.currentTarget.focus();
+          event.currentTarget.setPointerCapture(event.pointerId);
+          start();
+        }}
+        onPointerUp={stop}
+        onPointerCancel={stop}
+        onLostPointerCapture={stop}
+        onBlur={stop}
+        onKeyDown={(event) => {
+          if ([" ", "Enter"].includes(event.key)) {
+            event.preventDefault();
+            start();
+          }
+        }}
+        onKeyUp={(event) => {
+          if ([" ", "Enter"].includes(event.key)) {
+            event.preventDefault();
+            stop();
+          }
+        }}
+      >
+        <Eye className="size-3" />
+      </Button>
+    </IconTooltip>
   );
 }

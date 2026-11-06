@@ -113,6 +113,11 @@ pub fn write_png(
         .as_ref()
         .filter(|p| p.active())
         .map(crate::curves::CurveLut::new);
+    let grading = p
+        .grading
+        .as_ref()
+        .filter(|g| g.active())
+        .map(crate::grading::Grader::new);
     let display_pixel = |pixel| {
         let c = display_with(
             process_with(pixel, p, gain, contrast, white_balance),
@@ -123,7 +128,8 @@ pub fn write_png(
             .as_ref()
             .filter(|m| m.active())
             .map_or(c, |m| m.apply(c));
-        curves.as_ref().map_or(c, |lut| lut.apply(c))
+        let c = curves.as_ref().map_or(c, |lut| lut.apply(c));
+        grading.as_ref().map_or(c, |g| g.apply(c))
     };
     let effects = crate::effects::Effects {
         width: image.width as usize,
@@ -297,6 +303,19 @@ mod tests {
         let p = Adjustments {
             exposure: 0.4,
             temperature: 20.0,
+            grading: Some(crate::GradingSettings {
+                shadows: crate::ColorGrade {
+                    hue: 230.0,
+                    saturation: 60.0,
+                    luminance: -20.0,
+                },
+                highlights: crate::ColorGrade {
+                    hue: 35.0,
+                    saturation: 45.0,
+                    luminance: 15.0,
+                },
+                ..Default::default()
+            }),
             mixer: Some(crate::MixerSettings {
                 blue: crate::ColorMix {
                     hue: -40.0,

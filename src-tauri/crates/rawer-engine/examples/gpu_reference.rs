@@ -218,6 +218,30 @@ fn main() -> Result<(), String> {
             ..Default::default()
         });
     }
+    for range in ["shadows", "midtones", "highlights", "global"] {
+        for hue in [0.0, 120.0, 240.0, 359.0] {
+            for luminance in [-100.0, 0.0, 100.0] {
+                let mut grading = json!({});
+                grading[range] = json!({"hue":hue,"saturation":100,"luminance":luminance});
+                settings.push(Adjustments {
+                    grading: Some(serde_json::from_value(grading).unwrap()),
+                    ..Default::default()
+                });
+            }
+        }
+    }
+    for blending in [0, 50, 100] {
+        for balance in [-100, 0, 100] {
+            for amount in [0, 50, 100] {
+                settings.push(Adjustments {
+                    grading: Some(serde_json::from_value(json!({"blending":blending,"balance":balance,"amount":amount,"shadows":{"hue":230,"saturation":75,"luminance":-35},"midtones":{"hue":120,"saturation":25},"highlights":{"hue":35,"saturation":60,"luminance":20},"global":{"hue":300,"saturation":15}})).unwrap()),
+                    curves: Some(serde_json::from_value(json!({"rgb":[{"x":0,"y":12},{"x":128,"y":150},{"x":255,"y":245}]})).unwrap()),
+                    texture: 35.0, clarity: -25.0, grain: 30.0,
+                    ..Default::default()
+                });
+            }
+        }
+    }
     let cases: Vec<_> = settings
         .into_iter()
         .map(|settings| {

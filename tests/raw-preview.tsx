@@ -1,3 +1,4 @@
+import { applyBitmapGrading, gradingRanges, resolveGrading } from "@/features/editor/color-grading";
 // Browser-only integration harness. It mounts the actual editor with native
 // reference pixels, exercises the real hook, and counts all mocked IPC calls.
 import { StrictMode, useEffect, useMemo, useState } from "react";
@@ -152,12 +153,23 @@ try {
         return { mixer };
       }),
     ),
+    ...gradingRanges.flatMap(({ key }) =>
+      [-100, 0, 100].map((luminance) => {
+        const grading = resolveGrading();
+        grading[key] = { hue: 230, saturation: 100, luminance };
+        return { grading };
+      }),
+    ),
     ...[true, false].map((enabled) => {
       const mixer = resolveMixer();
       mixer.enabled = enabled;
       mixer.red = { hue: 80, saturation: -60, luminance: 30 };
       mixer.blue = { hue: -70, saturation: 50, luminance: -35 };
-      return { mixer, curves: curveSettings, texture: 35, clarity: -25 };
+      const grading = resolveGrading();
+      grading.enabled = enabled;
+      grading.shadows = { hue: 230, saturation: 60, luminance: -20 };
+      grading.highlights = { hue: 35, saturation: 45, luminance: 15 };
+      return { mixer, grading, curves: curveSettings, texture: 35, clarity: -25 };
     }),
   ];
   for (const patch of previewSettings) {
@@ -168,6 +180,7 @@ try {
     const expected = basePixels.data.slice();
     applyBitmapMixer(expected, settings.mixer);
     applyBitmapCurves(expected, settings.curves);
+    applyBitmapGrading(expected, settings.grading);
     applyBitmapEffects(expected, raster.width, raster.height, settings);
     const actual = effectsContext.getImageData(0, 0, raster.width, raster.height).data;
     for (let i = 0; i < actual.length; i++)

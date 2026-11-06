@@ -1,3 +1,4 @@
+import type { GradingSettings } from "@/features/editor/color-grading";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { FolderOpen, PanelRightClose, PanelRightOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -25,6 +26,7 @@ import {
 import {
   changeCurveAdjustments,
   changeMixerAdjustments,
+  changeGradingAdjustments,
 } from "@/features/editor/adjustment-commands";
 import {
   mixerColors,
@@ -64,6 +66,7 @@ export function EditorPage({
   const [mixerTool, setMixerTool] = useState<{ photoId: string; axis: MixerAxis }>();
   const [mixerSampledColor, setMixerSampledColor] = useState<MixerColorSample>();
   const [copiedMixer, setCopiedMixer] = useState<MixerSettings>();
+  const [copiedGrading, setCopiedGrading] = useState<GradingSettings>();
   const mixerGesture = useRef<
     | {
         photoId: string;
@@ -175,6 +178,7 @@ export function EditorPage({
             adjustments: {
               ...resolveAdjustments(selected.adjustments),
               mixer: undefined,
+              grading: undefined,
               curves: undefined,
               texture: 0,
               clarity: 0,
@@ -472,6 +476,32 @@ export function EditorPage({
                   }
                 : undefined,
             );
+          }}
+          onGradingPreview={(grading) => {
+            if (grading) {
+              setOriginal(false);
+              setCurveTool(undefined);
+              setMixerTool(undefined);
+            }
+            setPreviewEdit(
+              grading
+                ? {
+                    photoId: active.id,
+                    adjustments: changeGradingAdjustments(selected?.adjustments, grading),
+                  }
+                : undefined,
+            );
+          }}
+          onGradingCopy={setCopiedGrading}
+          canPasteGrading={Boolean(copiedGrading)}
+          onGradingPaste={() => {
+            if (!copiedGrading) return;
+            setOriginal(false);
+            onAdjustmentsChange(
+              active.id,
+              changeGradingAdjustments(selected?.adjustments, copiedGrading),
+            );
+            setPreviewEdit(undefined);
           }}
           onMixerCopy={setCopiedMixer}
           canPasteMixer={Boolean(copiedMixer)}

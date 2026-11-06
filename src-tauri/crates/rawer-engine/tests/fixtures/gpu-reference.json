@@ -4353,9 +4353,3512 @@
         "vignette": 0.0,
         "whites": 0.0
       }
+    },
+    {
+      "expected": [
+        0, 0, 0, 4, 1, 1, 50, 21, 21, 126, 99, 99, 224, 223, 223, 244, 243, 243, 254, 254, 254, 56,
+        136, 232, 39, 169, 239, 252, 120, 132, 160, 253, 193, 86, 73, 211, 194, 102, 70, 17, 153,
+        111, 142, 63, 143, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "highlights": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "midtones": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "shadows": { "hue": 0.0, "luminance": -100.0, "saturation": 100.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        0, 0, 0, 7, 2, 2, 70, 30, 30, 139, 112, 112, 225, 224, 224, 245, 244, 244, 255, 255, 255,
+        59, 148, 251, 40, 178, 252, 255, 129, 140, 161, 255, 194, 98, 86, 247, 211, 112, 77, 17,
+        167, 122, 164, 75, 168, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "highlights": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "midtones": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "shadows": { "hue": 0.0, "luminance": 0.0, "saturation": 100.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        173, 79, 79, 172, 80, 80, 164, 89, 89, 155, 127, 127, 225, 225, 225, 245, 244, 244, 255,
+        255, 255, 70, 156, 255, 48, 183, 255, 255, 135, 146, 161, 255, 194, 117, 112, 255, 227, 121,
+        84, 16, 181, 131, 196, 93, 208, 173, 79, 79
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "highlights": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "midtones": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "shadows": { "hue": 0.0, "luminance": 100.0, "saturation": 100.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        0, 0, 0, 0, 3, 0, 6, 35, 6, 86, 112, 86, 222, 223, 222, 243, 244, 243, 254, 254, 254, 27,
+        146, 222, 20, 175, 233, 234, 126, 126, 160, 254, 192, 36, 90, 194, 162, 113, 60, 0, 159,
+        103, 92, 80, 126, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "highlights": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "midtones": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "shadows": { "hue": 120.0, "luminance": -100.0, "saturation": 100.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        0, 0, 0, 0, 5, 0, 10, 50, 10, 98, 126, 98, 224, 225, 224, 244, 244, 244, 255, 255, 255, 30,
+        157, 241, 21, 184, 246, 247, 132, 133, 161, 255, 194, 44, 104, 229, 178, 123, 66, 0, 173,
+        113, 110, 92, 150, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "highlights": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "midtones": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "shadows": { "hue": 120.0, "luminance": 0.0, "saturation": 100.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        32, 126, 32, 33, 126, 33, 51, 126, 51, 113, 141, 113, 224, 225, 224, 244, 244, 244, 255,
+        255, 255, 36, 166, 255, 23, 190, 255, 255, 136, 137, 161, 255, 194, 71, 125, 255, 194, 132,
+        73, 0, 186, 123, 139, 112, 189, 32, 126, 32
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "highlights": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "midtones": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "shadows": { "hue": 120.0, "luminance": 100.0, "saturation": 100.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        0, 0, 0, 2, 2, 5, 25, 25, 54, 103, 103, 130, 223, 223, 224, 244, 244, 244, 254, 254, 254,
+        39, 139, 254, 28, 171, 254, 242, 122, 145, 160, 253, 193, 57, 78, 249, 176, 105, 95, 0, 156,
+        135, 113, 68, 181, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "highlights": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "midtones": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "shadows": { "hue": 240.0, "luminance": -100.0, "saturation": 100.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        0, 0, 0, 3, 3, 8, 36, 36, 76, 116, 116, 143, 225, 225, 225, 244, 244, 245, 255, 255, 255,
+        55, 148, 255, 42, 177, 255, 254, 128, 152, 161, 255, 194, 73, 93, 255, 192, 115, 102, 0,
+        170, 145, 133, 80, 209, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "highlights": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "midtones": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "shadows": { "hue": 240.0, "luminance": 0.0, "saturation": 100.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        92, 92, 186, 93, 93, 185, 99, 99, 175, 131, 131, 158, 225, 225, 226, 244, 244, 245, 255,
+        255, 255, 69, 157, 255, 52, 181, 255, 255, 134, 156, 161, 255, 195, 99, 117, 255, 208, 124,
+        109, 0, 183, 155, 163, 98, 250, 92, 92, 186
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "highlights": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "midtones": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "shadows": { "hue": 240.0, "luminance": 100.0, "saturation": 100.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        0, 0, 0, 4, 1, 1, 50, 21, 21, 126, 99, 99, 224, 223, 223, 244, 243, 243, 254, 254, 254, 56,
+        136, 232, 39, 169, 240, 252, 120, 132, 160, 253, 193, 86, 73, 211, 194, 102, 71, 17, 153,
+        111, 142, 63, 144, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "highlights": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "midtones": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "shadows": { "hue": 359.0, "luminance": -100.0, "saturation": 100.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        0, 0, 0, 7, 2, 2, 70, 30, 31, 139, 112, 112, 225, 224, 224, 245, 244, 244, 255, 255, 255,
+        59, 148, 251, 40, 178, 253, 255, 129, 140, 161, 255, 194, 98, 86, 248, 211, 112, 78, 17,
+        167, 122, 164, 75, 169, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "highlights": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "midtones": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "shadows": { "hue": 359.0, "luminance": 0.0, "saturation": 100.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        173, 79, 80, 172, 80, 81, 164, 89, 90, 155, 127, 127, 225, 225, 225, 245, 244, 244, 255,
+        255, 255, 70, 156, 255, 48, 183, 255, 255, 135, 146, 161, 255, 194, 117, 112, 255, 227, 121,
+        85, 16, 181, 132, 196, 93, 208, 173, 79, 80
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "highlights": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "midtones": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "shadows": { "hue": 359.0, "luminance": 100.0, "saturation": 100.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        0, 0, 0, 4, 3, 3, 48, 27, 27, 135, 66, 66, 213, 180, 180, 227, 209, 209, 236, 225, 225, 89,
+        88, 158, 80, 110, 162, 238, 74, 83, 158, 209, 157, 97, 52, 165, 190, 64, 40, 58, 101, 70,
+        143, 44, 110, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "highlights": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "midtones": { "hue": 0.0, "luminance": -100.0, "saturation": 100.0 },
+          "shadows": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        0, 0, 0, 4, 3, 3, 58, 33, 33, 181, 101, 101, 239, 221, 221, 249, 243, 243, 255, 255, 255,
+        107, 135, 238, 88, 165, 239, 255, 129, 137, 172, 252, 191, 128, 78, 239, 255, 100, 66, 64,
+        155, 109, 194, 67, 160, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "highlights": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "midtones": { "hue": 0.0, "luminance": 0.0, "saturation": 100.0 },
+          "shadows": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        37, 26, 26, 43, 30, 30, 111, 70, 70, 220, 145, 145, 242, 226, 226, 249, 245, 245, 255, 255,
+        255, 137, 177, 255, 120, 197, 255, 255, 167, 173, 177, 255, 197, 155, 134, 255, 255, 150,
+        123, 56, 208, 148, 255, 106, 239, 37, 26, 26
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "highlights": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "midtones": { "hue": 0.0, "luminance": 100.0, "saturation": 100.0 },
+          "shadows": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        0, 0, 0, 2, 3, 2, 17, 37, 17, 30, 100, 30, 163, 196, 163, 200, 218, 200, 219, 230, 219, 0,
+        118, 115, 0, 138, 120, 125, 112, 45, 115, 223, 143, 5, 83, 134, 79, 100, 3, 0, 120, 54, 50,
+        75, 79, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "highlights": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "midtones": { "hue": 120.0, "luminance": -100.0, "saturation": 100.0 },
+          "shadows": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        0, 0, 0, 2, 4, 2, 21, 46, 21, 60, 141, 60, 212, 230, 212, 241, 246, 241, 255, 255, 255, 0,
+        171, 192, 0, 196, 196, 203, 150, 89, 162, 255, 190, 17, 115, 202, 136, 140, 24, 0, 176, 88,
+        83, 103, 123, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "highlights": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "midtones": { "hue": 120.0, "luminance": 0.0, "saturation": 100.0 },
+          "shadows": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        20, 31, 20, 23, 36, 23, 50, 90, 50, 107, 183, 107, 219, 234, 219, 242, 247, 242, 255, 255,
+        255, 39, 206, 255, 8, 230, 255, 255, 172, 128, 176, 255, 201, 86, 155, 255, 201, 172, 55, 0,
+        227, 126, 145, 142, 204, 20, 31, 20
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "highlights": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "midtones": { "hue": 120.0, "luminance": 100.0, "saturation": 100.0 },
+          "shadows": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        0, 0, 0, 3, 3, 4, 30, 30, 51, 75, 75, 145, 184, 184, 218, 212, 212, 230, 226, 226, 237, 24,
+        98, 244, 16, 121, 248, 173, 85, 168, 134, 213, 190, 44, 61, 235, 127, 74, 124, 0, 110, 151,
+        90, 53, 180, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "highlights": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "midtones": { "hue": 240.0, "luminance": -100.0, "saturation": 100.0 },
+          "shadows": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        0, 0, 0, 3, 3, 5, 37, 37, 61, 112, 112, 192, 223, 223, 241, 244, 244, 249, 255, 255, 255,
+        76, 142, 255, 77, 167, 255, 250, 124, 208, 160, 254, 207, 76, 92, 255, 188, 111, 157, 0,
+        164, 198, 130, 77, 244, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "highlights": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "midtones": { "hue": 240.0, "luminance": 0.0, "saturation": 100.0 },
+          "shadows": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        27, 27, 38, 31, 31, 45, 76, 76, 116, 156, 156, 231, 229, 229, 244, 245, 245, 250, 255, 255,
+        255, 128, 179, 255, 124, 196, 255, 255, 163, 209, 173, 255, 212, 129, 142, 255, 248, 147,
+        174, 0, 216, 228, 175, 128, 255, 27, 27, 38
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "highlights": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "midtones": { "hue": 240.0, "luminance": 100.0, "saturation": 100.0 },
+          "shadows": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        0, 0, 0, 4, 3, 3, 48, 27, 27, 135, 65, 67, 213, 180, 180, 227, 209, 209, 236, 225, 225, 89,
+        87, 159, 80, 110, 163, 237, 74, 84, 158, 209, 158, 97, 52, 166, 190, 64, 41, 58, 101, 71,
+        143, 44, 111, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "highlights": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "midtones": { "hue": 359.0, "luminance": -100.0, "saturation": 100.0 },
+          "shadows": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        0, 0, 0, 4, 3, 3, 58, 33, 34, 181, 100, 102, 239, 221, 221, 249, 243, 243, 255, 255, 255,
+        107, 134, 239, 88, 165, 240, 255, 129, 138, 172, 252, 191, 128, 78, 240, 255, 100, 67, 64,
+        154, 110, 193, 67, 161, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "highlights": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "midtones": { "hue": 359.0, "luminance": 0.0, "saturation": 100.0 },
+          "shadows": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        37, 26, 26, 43, 30, 30, 111, 70, 71, 220, 145, 146, 242, 226, 227, 249, 245, 245, 255, 255,
+        255, 137, 177, 255, 120, 197, 255, 255, 167, 173, 177, 255, 198, 155, 134, 255, 255, 150,
+        123, 56, 207, 149, 255, 106, 241, 37, 26, 26
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "highlights": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "midtones": { "hue": 359.0, "luminance": 100.0, "saturation": 100.0 },
+          "shadows": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        0, 0, 0, 3, 3, 3, 39, 38, 38, 123, 105, 105, 215, 135, 135, 225, 135, 135, 230, 136, 136,
+        60, 130, 222, 55, 147, 210, 247, 101, 111, 172, 151, 111, 76, 87, 240, 195, 100, 69, 20,
+        150, 108, 138, 76, 165, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "highlights": { "hue": 0.0, "luminance": -100.0, "saturation": 100.0 },
+          "midtones": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "shadows": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        0, 0, 0, 3, 3, 3, 40, 38, 38, 132, 114, 114, 252, 217, 217, 255, 242, 242, 255, 255, 255,
+        65, 146, 249, 58, 173, 247, 255, 129, 138, 184, 249, 187, 80, 91, 252, 213, 111, 77, 20,
+        166, 121, 145, 80, 173, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "highlights": { "hue": 0.0, "luminance": 0.0, "saturation": 100.0 },
+          "midtones": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "shadows": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        1, 1, 1, 4, 4, 4, 42, 40, 40, 143, 124, 124, 254, 229, 229, 255, 246, 246, 255, 255, 255,
+        80, 158, 255, 78, 187, 255, 255, 148, 156, 196, 255, 206, 88, 100, 255, 231, 122, 84, 19,
+        182, 132, 156, 86, 187, 1, 1, 1
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "highlights": { "hue": 0.0, "luminance": 100.0, "saturation": 100.0 },
+          "midtones": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "shadows": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        0, 0, 0, 3, 3, 3, 37, 39, 37, 96, 114, 96, 94, 174, 94, 90, 180, 90, 89, 183, 89, 20, 143,
+        208, 0, 165, 191, 189, 120, 92, 47, 192, 69, 58, 93, 234, 158, 112, 57, 0, 156, 99, 120, 82,
+        159, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "highlights": { "hue": 120.0, "luminance": -100.0, "saturation": 100.0 },
+          "midtones": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "shadows": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        0, 0, 0, 3, 3, 3, 38, 39, 38, 104, 123, 104, 200, 235, 200, 234, 249, 234, 255, 255, 255,
+        24, 159, 236, 5, 191, 230, 229, 139, 115, 163, 255, 187, 61, 97, 246, 177, 123, 65, 0, 173,
+        111, 127, 86, 167, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "highlights": { "hue": 120.0, "luminance": 0.0, "saturation": 100.0 },
+          "midtones": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "shadows": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        1, 1, 1, 4, 4, 4, 40, 41, 40, 114, 133, 114, 217, 241, 217, 241, 251, 241, 255, 255, 255,
+        34, 172, 255, 10, 207, 255, 255, 151, 130, 194, 255, 211, 69, 105, 255, 195, 134, 72, 0,
+        189, 123, 137, 92, 181, 1, 1, 1
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "highlights": { "hue": 120.0, "luminance": 100.0, "saturation": 100.0 },
+          "midtones": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "shadows": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        0, 0, 0, 3, 3, 3, 38, 38, 39, 108, 108, 126, 146, 146, 226, 148, 148, 238, 149, 149, 243,
+        37, 133, 253, 23, 152, 252, 214, 107, 155, 100, 163, 205, 66, 88, 253, 174, 103, 97, 0, 153,
+        137, 128, 77, 178, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "highlights": { "hue": 240.0, "luminance": -100.0, "saturation": 100.0 },
+          "midtones": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "shadows": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        0, 0, 0, 3, 3, 3, 39, 39, 40, 116, 116, 135, 222, 222, 255, 244, 244, 255, 255, 255, 255,
+        58, 147, 255, 59, 172, 255, 252, 126, 175, 159, 253, 222, 71, 94, 255, 192, 115, 105, 0,
+        169, 149, 135, 81, 187, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "highlights": { "hue": 240.0, "luminance": 0.0, "saturation": 100.0 },
+          "midtones": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "shadows": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        1, 1, 1, 4, 4, 4, 41, 41, 42, 126, 126, 145, 233, 233, 255, 248, 248, 255, 255, 255, 255,
+        78, 159, 255, 85, 185, 255, 255, 146, 183, 189, 255, 226, 80, 102, 255, 210, 125, 112, 0,
+        185, 160, 145, 88, 201, 1, 1, 1
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "highlights": { "hue": 240.0, "luminance": 100.0, "saturation": 100.0 },
+          "midtones": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "shadows": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        0, 0, 0, 3, 3, 3, 39, 38, 38, 123, 105, 105, 214, 135, 136, 225, 135, 137, 230, 136, 138,
+        60, 130, 222, 55, 147, 210, 247, 101, 112, 172, 151, 112, 76, 87, 240, 194, 100, 69, 20,
+        149, 109, 138, 76, 165, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "highlights": { "hue": 359.0, "luminance": -100.0, "saturation": 100.0 },
+          "midtones": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "shadows": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        0, 0, 0, 3, 3, 3, 40, 38, 38, 132, 114, 114, 252, 217, 218, 255, 242, 242, 255, 255, 255,
+        65, 146, 250, 58, 173, 248, 255, 129, 139, 184, 249, 188, 80, 91, 253, 213, 111, 77, 20,
+        166, 121, 145, 80, 174, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "highlights": { "hue": 359.0, "luminance": 0.0, "saturation": 100.0 },
+          "midtones": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "shadows": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        1, 1, 1, 4, 4, 4, 42, 40, 40, 143, 124, 124, 254, 229, 230, 255, 246, 247, 255, 255, 255,
+        81, 158, 255, 78, 187, 255, 255, 148, 157, 195, 255, 206, 88, 100, 255, 231, 122, 85, 19,
+        182, 133, 156, 86, 187, 1, 1, 1
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "highlights": { "hue": 359.0, "luminance": 100.0, "saturation": 100.0 },
+          "midtones": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "shadows": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        0, 0, 0, 4, 1, 1, 47, 12, 12, 130, 40, 40, 211, 86, 86, 222, 95, 95, 228, 100, 100, 100, 55,
+        106, 100, 68, 105, 213, 41, 47, 180, 101, 70, 99, 30, 110, 173, 38, 20, 77, 65, 42, 131, 24,
+        71, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 0.0, "luminance": -100.0, "saturation": 100.0 },
+          "highlights": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "midtones": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "shadows": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        0, 0, 0, 8, 2, 2, 90, 25, 25, 217, 91, 91, 255, 216, 216, 255, 242, 242, 255, 255, 255, 144,
+        125, 228, 126, 155, 229, 255, 130, 136, 196, 246, 184, 166, 68, 229, 255, 99, 73, 100, 145,
+        99, 231, 56, 150, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 0.0, "luminance": 0.0, "saturation": 100.0 },
+          "highlights": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "midtones": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "shadows": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        228, 100, 100, 230, 102, 102, 245, 120, 120, 255, 168, 168, 255, 236, 236, 255, 248, 248,
+        255, 255, 255, 172, 197, 255, 161, 212, 255, 255, 192, 196, 210, 255, 217, 187, 167, 255,
+        255, 178, 159, 74, 232, 165, 255, 149, 236, 228, 100, 100
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 0.0, "luminance": 100.0, "saturation": 100.0 },
+          "highlights": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "midtones": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "shadows": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        0, 0, 0, 0, 2, 0, 0, 27, 0, 0, 82, 0, 22, 148, 22, 31, 158, 31, 36, 164, 36, 0, 89, 61, 0,
+        102, 62, 52, 94, 0, 0, 160, 15, 0, 64, 64, 39, 80, 0, 0, 89, 31, 10, 64, 30, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 120.0, "luminance": -100.0, "saturation": 100.0 },
+          "highlights": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "midtones": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "shadows": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        0, 0, 0, 0, 5, 0, 0, 54, 0, 27, 154, 27, 186, 240, 186, 230, 250, 230, 255, 255, 255, 0,
+        175, 157, 0, 199, 164, 169, 163, 55, 164, 255, 185, 0, 125, 158, 105, 151, 0, 0, 177, 75,
+        48, 117, 89, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 120.0, "luminance": 0.0, "saturation": 100.0 },
+          "highlights": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "midtones": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "shadows": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        36, 164, 36, 38, 165, 38, 58, 182, 58, 115, 215, 115, 219, 248, 219, 242, 253, 242, 255,
+        255, 255, 84, 223, 255, 57, 243, 255, 255, 197, 153, 209, 255, 222, 126, 185, 255, 219, 199,
+        54, 5, 255, 139, 163, 176, 234, 36, 164, 36
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 120.0, "luminance": 100.0, "saturation": 100.0 },
+          "highlights": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "midtones": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "shadows": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        0, 0, 0, 1, 1, 5, 17, 17, 53, 52, 52, 143, 103, 103, 229, 113, 113, 240, 118, 118, 246, 15,
+        69, 220, 7, 83, 227, 120, 57, 171, 71, 118, 214, 29, 41, 202, 90, 51, 131, 0, 78, 145, 62,
+        35, 163, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 240.0, "luminance": -100.0, "saturation": 100.0 },
+          "highlights": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "midtones": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "shadows": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        0, 0, 0, 3, 3, 9, 34, 34, 100, 108, 108, 235, 222, 222, 255, 244, 244, 255, 255, 255, 255,
+        85, 139, 255, 92, 163, 255, 246, 120, 253, 158, 252, 235, 78, 92, 255, 185, 107, 200, 0,
+        161, 237, 122, 78, 255, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 240.0, "luminance": 0.0, "saturation": 100.0 },
+          "highlights": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "midtones": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "shadows": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        118, 118, 246, 120, 120, 247, 138, 138, 255, 181, 181, 255, 239, 239, 255, 249, 249, 255,
+        255, 255, 255, 163, 199, 255, 163, 212, 255, 255, 189, 227, 205, 255, 234, 165, 174, 255,
+        255, 173, 204, 35, 234, 255, 196, 165, 255, 118, 118, 246
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 240.0, "luminance": 100.0, "saturation": 100.0 },
+          "highlights": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "midtones": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "shadows": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        0, 0, 0, 4, 1, 1, 47, 12, 12, 130, 39, 41, 211, 85, 88, 222, 95, 97, 228, 100, 102, 100, 54,
+        108, 100, 67, 106, 213, 41, 49, 180, 100, 72, 98, 30, 112, 173, 37, 22, 77, 65, 44, 131, 24,
+        72, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 359.0, "luminance": -100.0, "saturation": 100.0 },
+          "highlights": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "midtones": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "shadows": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        0, 0, 0, 8, 2, 2, 90, 25, 26, 217, 91, 93, 255, 216, 217, 255, 242, 242, 255, 255, 255, 143,
+        124, 230, 126, 155, 231, 255, 129, 137, 196, 246, 185, 166, 68, 231, 255, 99, 75, 100, 145,
+        101, 231, 56, 152, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 359.0, "luminance": 0.0, "saturation": 100.0 },
+          "highlights": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "midtones": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "shadows": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        228, 100, 102, 229, 102, 104, 245, 120, 122, 255, 168, 169, 255, 236, 236, 255, 248, 248,
+        255, 255, 255, 172, 197, 255, 161, 212, 255, 255, 192, 197, 210, 255, 217, 187, 167, 255,
+        255, 178, 159, 73, 232, 166, 255, 149, 237, 228, 100, 102
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": 0.0,
+        "contrast": 0.0,
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 359.0, "luminance": 100.0, "saturation": 100.0 },
+          "highlights": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "midtones": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 },
+          "shadows": { "hue": 0.0, "luminance": 0.0, "saturation": 0.0 }
+        },
+        "grain": 0.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 0.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        1, 1, 1, 0, 0, 0, 47, 47, 47, 142, 142, 142, 244, 244, 244, 254, 254, 254, 255, 255, 255,
+        62, 171, 246, 46, 192, 245, 243, 149, 159, 194, 255, 219, 89, 115, 243, 202, 140, 105, 9,
+        182, 145, 157, 105, 189, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": -25.0,
+        "contrast": 0.0,
+        "curves": {
+          "blue": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "green": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "parametric": {
+            "darks": 0.0,
+            "highlights": 0.0,
+            "lights": 0.0,
+            "shadows": 0.0,
+            "splits": [64.0, 128.0, 192.0]
+          },
+          "red": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "refineSaturation": 100.0,
+          "rgb": [
+            { "x": 0.0, "y": 12.0 },
+            { "x": 128.0, "y": 150.0 },
+            { "x": 255.0, "y": 245.0 }
+          ]
+        },
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 0.0,
+          "balance": -100.0,
+          "blending": 0.0,
+          "enabled": true,
+          "global": { "hue": 300.0, "luminance": 0.0, "saturation": 15.0 },
+          "highlights": { "hue": 35.0, "luminance": 20.0, "saturation": 60.0 },
+          "midtones": { "hue": 120.0, "luminance": 0.0, "saturation": 25.0 },
+          "shadows": { "hue": 230.0, "luminance": -35.0, "saturation": 75.0 }
+        },
+        "grain": 30.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 35.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        1, 1, 1, 0, 0, 0, 39, 38, 67, 135, 138, 150, 244, 245, 242, 254, 254, 254, 255, 255, 255,
+        57, 169, 246, 42, 192, 243, 238, 149, 157, 195, 255, 217, 82, 107, 248, 195, 138, 109, 5,
+        179, 150, 145, 98, 203, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": -25.0,
+        "contrast": 0.0,
+        "curves": {
+          "blue": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "green": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "parametric": {
+            "darks": 0.0,
+            "highlights": 0.0,
+            "lights": 0.0,
+            "shadows": 0.0,
+            "splits": [64.0, 128.0, 192.0]
+          },
+          "red": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "refineSaturation": 100.0,
+          "rgb": [
+            { "x": 0.0, "y": 12.0 },
+            { "x": 128.0, "y": 150.0 },
+            { "x": 255.0, "y": 245.0 }
+          ]
+        },
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 50.0,
+          "balance": -100.0,
+          "blending": 0.0,
+          "enabled": true,
+          "global": { "hue": 300.0, "luminance": 0.0, "saturation": 15.0 },
+          "highlights": { "hue": 35.0, "luminance": 20.0, "saturation": 60.0 },
+          "midtones": { "hue": 120.0, "luminance": 0.0, "saturation": 25.0 },
+          "shadows": { "hue": 230.0, "luminance": -35.0, "saturation": 75.0 }
+        },
+        "grain": 30.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 35.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        1, 1, 1, 0, 0, 6, 32, 30, 87, 127, 135, 157, 244, 246, 240, 254, 254, 254, 255, 255, 255,
+        52, 167, 247, 37, 192, 242, 233, 150, 155, 196, 255, 215, 75, 100, 253, 187, 137, 112, 1,
+        175, 154, 134, 90, 217, 0, 0, 2
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": -25.0,
+        "contrast": 0.0,
+        "curves": {
+          "blue": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "green": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "parametric": {
+            "darks": 0.0,
+            "highlights": 0.0,
+            "lights": 0.0,
+            "shadows": 0.0,
+            "splits": [64.0, 128.0, 192.0]
+          },
+          "red": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "refineSaturation": 100.0,
+          "rgb": [
+            { "x": 0.0, "y": 12.0 },
+            { "x": 128.0, "y": 150.0 },
+            { "x": 255.0, "y": 245.0 }
+          ]
+        },
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": -100.0,
+          "blending": 0.0,
+          "enabled": true,
+          "global": { "hue": 300.0, "luminance": 0.0, "saturation": 15.0 },
+          "highlights": { "hue": 35.0, "luminance": 20.0, "saturation": 60.0 },
+          "midtones": { "hue": 120.0, "luminance": 0.0, "saturation": 25.0 },
+          "shadows": { "hue": 230.0, "luminance": -35.0, "saturation": 75.0 }
+        },
+        "grain": 30.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 35.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        1, 1, 1, 0, 0, 0, 47, 47, 47, 142, 142, 142, 244, 244, 244, 254, 254, 254, 255, 255, 255,
+        62, 171, 246, 46, 192, 245, 243, 149, 159, 194, 255, 219, 89, 115, 243, 202, 140, 105, 9,
+        182, 145, 157, 105, 189, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": -25.0,
+        "contrast": 0.0,
+        "curves": {
+          "blue": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "green": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "parametric": {
+            "darks": 0.0,
+            "highlights": 0.0,
+            "lights": 0.0,
+            "shadows": 0.0,
+            "splits": [64.0, 128.0, 192.0]
+          },
+          "red": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "refineSaturation": 100.0,
+          "rgb": [
+            { "x": 0.0, "y": 12.0 },
+            { "x": 128.0, "y": 150.0 },
+            { "x": 255.0, "y": 245.0 }
+          ]
+        },
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 0.0,
+          "balance": 0.0,
+          "blending": 0.0,
+          "enabled": true,
+          "global": { "hue": 300.0, "luminance": 0.0, "saturation": 15.0 },
+          "highlights": { "hue": 35.0, "luminance": 20.0, "saturation": 60.0 },
+          "midtones": { "hue": 120.0, "luminance": 0.0, "saturation": 25.0 },
+          "shadows": { "hue": 230.0, "luminance": -35.0, "saturation": 75.0 }
+        },
+        "grain": 30.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 35.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        1, 1, 1, 0, 0, 0, 41, 42, 59, 139, 144, 138, 253, 245, 240, 254, 254, 254, 255, 255, 255,
+        60, 172, 241, 46, 194, 240, 245, 150, 153, 202, 255, 215, 85, 117, 240, 200, 142, 100, 6,
+        184, 141, 152, 106, 185, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": -25.0,
+        "contrast": 0.0,
+        "curves": {
+          "blue": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "green": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "parametric": {
+            "darks": 0.0,
+            "highlights": 0.0,
+            "lights": 0.0,
+            "shadows": 0.0,
+            "splits": [64.0, 128.0, 192.0]
+          },
+          "red": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "refineSaturation": 100.0,
+          "rgb": [
+            { "x": 0.0, "y": 12.0 },
+            { "x": 128.0, "y": 150.0 },
+            { "x": 255.0, "y": 245.0 }
+          ]
+        },
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 50.0,
+          "balance": 0.0,
+          "blending": 0.0,
+          "enabled": true,
+          "global": { "hue": 300.0, "luminance": 0.0, "saturation": 15.0 },
+          "highlights": { "hue": 35.0, "luminance": 20.0, "saturation": 60.0 },
+          "midtones": { "hue": 120.0, "luminance": 0.0, "saturation": 25.0 },
+          "shadows": { "hue": 230.0, "luminance": -35.0, "saturation": 75.0 }
+        },
+        "grain": 30.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 35.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        1, 1, 1, 0, 0, 5, 35, 37, 72, 136, 146, 134, 255, 245, 236, 254, 254, 254, 255, 255, 255,
+        58, 174, 237, 46, 195, 236, 248, 151, 148, 210, 255, 211, 80, 118, 236, 198, 143, 95, 3,
+        186, 136, 148, 107, 181, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": -25.0,
+        "contrast": 0.0,
+        "curves": {
+          "blue": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "green": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "parametric": {
+            "darks": 0.0,
+            "highlights": 0.0,
+            "lights": 0.0,
+            "shadows": 0.0,
+            "splits": [64.0, 128.0, 192.0]
+          },
+          "red": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "refineSaturation": 100.0,
+          "rgb": [
+            { "x": 0.0, "y": 12.0 },
+            { "x": 128.0, "y": 150.0 },
+            { "x": 255.0, "y": 245.0 }
+          ]
+        },
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 0.0,
+          "enabled": true,
+          "global": { "hue": 300.0, "luminance": 0.0, "saturation": 15.0 },
+          "highlights": { "hue": 35.0, "luminance": 20.0, "saturation": 60.0 },
+          "midtones": { "hue": 120.0, "luminance": 0.0, "saturation": 25.0 },
+          "shadows": { "hue": 230.0, "luminance": -35.0, "saturation": 75.0 }
+        },
+        "grain": 30.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 35.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        1, 1, 1, 0, 0, 0, 47, 47, 47, 142, 142, 142, 244, 244, 244, 254, 254, 254, 255, 255, 255,
+        62, 171, 246, 46, 192, 245, 243, 149, 159, 194, 255, 219, 89, 115, 243, 202, 140, 105, 9,
+        182, 145, 157, 105, 189, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": -25.0,
+        "contrast": 0.0,
+        "curves": {
+          "blue": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "green": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "parametric": {
+            "darks": 0.0,
+            "highlights": 0.0,
+            "lights": 0.0,
+            "shadows": 0.0,
+            "splits": [64.0, 128.0, 192.0]
+          },
+          "red": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "refineSaturation": 100.0,
+          "rgb": [
+            { "x": 0.0, "y": 12.0 },
+            { "x": 128.0, "y": 150.0 },
+            { "x": 255.0, "y": 245.0 }
+          ]
+        },
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 0.0,
+          "balance": 100.0,
+          "blending": 0.0,
+          "enabled": true,
+          "global": { "hue": 300.0, "luminance": 0.0, "saturation": 15.0 },
+          "highlights": { "hue": 35.0, "luminance": 20.0, "saturation": 60.0 },
+          "midtones": { "hue": 120.0, "luminance": 0.0, "saturation": 25.0 },
+          "shadows": { "hue": 230.0, "luminance": -35.0, "saturation": 75.0 }
+        },
+        "grain": 30.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 35.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        1, 1, 1, 0, 0, 0, 43, 47, 44, 159, 144, 134, 254, 244, 239, 254, 254, 254, 255, 255, 255,
+        79, 172, 239, 63, 194, 237, 248, 153, 155, 203, 255, 214, 97, 117, 239, 223, 141, 94, 23,
+        185, 136, 166, 106, 183, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": -25.0,
+        "contrast": 0.0,
+        "curves": {
+          "blue": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "green": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "parametric": {
+            "darks": 0.0,
+            "highlights": 0.0,
+            "lights": 0.0,
+            "shadows": 0.0,
+            "splits": [64.0, 128.0, 192.0]
+          },
+          "red": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "refineSaturation": 100.0,
+          "rgb": [
+            { "x": 0.0, "y": 12.0 },
+            { "x": 128.0, "y": 150.0 },
+            { "x": 255.0, "y": 245.0 }
+          ]
+        },
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 50.0,
+          "balance": 100.0,
+          "blending": 0.0,
+          "enabled": true,
+          "global": { "hue": 300.0, "luminance": 0.0, "saturation": 15.0 },
+          "highlights": { "hue": 35.0, "luminance": 20.0, "saturation": 60.0 },
+          "midtones": { "hue": 120.0, "luminance": 0.0, "saturation": 25.0 },
+          "shadows": { "hue": 230.0, "luminance": -35.0, "saturation": 75.0 }
+        },
+        "grain": 30.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 35.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        1, 1, 1, 0, 0, 0, 40, 48, 42, 176, 146, 125, 255, 245, 234, 254, 254, 254, 255, 255, 255,
+        96, 174, 232, 81, 195, 229, 253, 157, 151, 211, 255, 209, 104, 119, 235, 243, 142, 83, 38,
+        187, 127, 176, 108, 178, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": -25.0,
+        "contrast": 0.0,
+        "curves": {
+          "blue": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "green": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "parametric": {
+            "darks": 0.0,
+            "highlights": 0.0,
+            "lights": 0.0,
+            "shadows": 0.0,
+            "splits": [64.0, 128.0, 192.0]
+          },
+          "red": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "refineSaturation": 100.0,
+          "rgb": [
+            { "x": 0.0, "y": 12.0 },
+            { "x": 128.0, "y": 150.0 },
+            { "x": 255.0, "y": 245.0 }
+          ]
+        },
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 100.0,
+          "blending": 0.0,
+          "enabled": true,
+          "global": { "hue": 300.0, "luminance": 0.0, "saturation": 15.0 },
+          "highlights": { "hue": 35.0, "luminance": 20.0, "saturation": 60.0 },
+          "midtones": { "hue": 120.0, "luminance": 0.0, "saturation": 25.0 },
+          "shadows": { "hue": 230.0, "luminance": -35.0, "saturation": 75.0 }
+        },
+        "grain": 30.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 35.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        1, 1, 1, 0, 0, 0, 47, 47, 47, 142, 142, 142, 244, 244, 244, 254, 254, 254, 255, 255, 255,
+        62, 171, 246, 46, 192, 245, 243, 149, 159, 194, 255, 219, 89, 115, 243, 202, 140, 105, 9,
+        182, 145, 157, 105, 189, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": -25.0,
+        "contrast": 0.0,
+        "curves": {
+          "blue": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "green": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "parametric": {
+            "darks": 0.0,
+            "highlights": 0.0,
+            "lights": 0.0,
+            "shadows": 0.0,
+            "splits": [64.0, 128.0, 192.0]
+          },
+          "red": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "refineSaturation": 100.0,
+          "rgb": [
+            { "x": 0.0, "y": 12.0 },
+            { "x": 128.0, "y": 150.0 },
+            { "x": 255.0, "y": 245.0 }
+          ]
+        },
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 0.0,
+          "balance": -100.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 300.0, "luminance": 0.0, "saturation": 15.0 },
+          "highlights": { "hue": 35.0, "luminance": 20.0, "saturation": 60.0 },
+          "midtones": { "hue": 120.0, "luminance": 0.0, "saturation": 25.0 },
+          "shadows": { "hue": 230.0, "luminance": -35.0, "saturation": 75.0 }
+        },
+        "grain": 30.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 35.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        1, 1, 1, 0, 0, 0, 40, 40, 63, 135, 137, 153, 246, 245, 243, 254, 254, 254, 255, 255, 255,
+        58, 165, 251, 44, 188, 249, 238, 146, 162, 197, 255, 218, 83, 109, 248, 195, 136, 115, 7,
+        176, 155, 147, 99, 201, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": -25.0,
+        "contrast": 0.0,
+        "curves": {
+          "blue": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "green": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "parametric": {
+            "darks": 0.0,
+            "highlights": 0.0,
+            "lights": 0.0,
+            "shadows": 0.0,
+            "splits": [64.0, 128.0, 192.0]
+          },
+          "red": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "refineSaturation": 100.0,
+          "rgb": [
+            { "x": 0.0, "y": 12.0 },
+            { "x": 128.0, "y": 150.0 },
+            { "x": 255.0, "y": 245.0 }
+          ]
+        },
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 50.0,
+          "balance": -100.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 300.0, "luminance": 0.0, "saturation": 15.0 },
+          "highlights": { "hue": 35.0, "luminance": 20.0, "saturation": 60.0 },
+          "midtones": { "hue": 120.0, "luminance": 0.0, "saturation": 25.0 },
+          "shadows": { "hue": 230.0, "luminance": -35.0, "saturation": 75.0 }
+        },
+        "grain": 30.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 35.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        1, 1, 1, 0, 0, 3, 34, 34, 79, 128, 131, 164, 249, 245, 242, 254, 254, 254, 255, 255, 255,
+        55, 160, 255, 42, 184, 252, 233, 143, 166, 200, 255, 217, 78, 102, 253, 187, 131, 124, 4,
+        169, 164, 138, 93, 213, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": -25.0,
+        "contrast": 0.0,
+        "curves": {
+          "blue": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "green": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "parametric": {
+            "darks": 0.0,
+            "highlights": 0.0,
+            "lights": 0.0,
+            "shadows": 0.0,
+            "splits": [64.0, 128.0, 192.0]
+          },
+          "red": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "refineSaturation": 100.0,
+          "rgb": [
+            { "x": 0.0, "y": 12.0 },
+            { "x": 128.0, "y": 150.0 },
+            { "x": 255.0, "y": 245.0 }
+          ]
+        },
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": -100.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 300.0, "luminance": 0.0, "saturation": 15.0 },
+          "highlights": { "hue": 35.0, "luminance": 20.0, "saturation": 60.0 },
+          "midtones": { "hue": 120.0, "luminance": 0.0, "saturation": 25.0 },
+          "shadows": { "hue": 230.0, "luminance": -35.0, "saturation": 75.0 }
+        },
+        "grain": 30.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 35.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        1, 1, 1, 0, 0, 0, 47, 47, 47, 142, 142, 142, 244, 244, 244, 254, 254, 254, 255, 255, 255,
+        62, 171, 246, 46, 192, 245, 243, 149, 159, 194, 255, 219, 89, 115, 243, 202, 140, 105, 9,
+        182, 145, 157, 105, 189, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": -25.0,
+        "contrast": 0.0,
+        "curves": {
+          "blue": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "green": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "parametric": {
+            "darks": 0.0,
+            "highlights": 0.0,
+            "lights": 0.0,
+            "shadows": 0.0,
+            "splits": [64.0, 128.0, 192.0]
+          },
+          "red": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "refineSaturation": 100.0,
+          "rgb": [
+            { "x": 0.0, "y": 12.0 },
+            { "x": 128.0, "y": 150.0 },
+            { "x": 255.0, "y": 245.0 }
+          ]
+        },
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 0.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 300.0, "luminance": 0.0, "saturation": 15.0 },
+          "highlights": { "hue": 35.0, "luminance": 20.0, "saturation": 60.0 },
+          "midtones": { "hue": 120.0, "luminance": 0.0, "saturation": 25.0 },
+          "shadows": { "hue": 230.0, "luminance": -35.0, "saturation": 75.0 }
+        },
+        "grain": 30.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 35.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        1, 1, 1, 0, 0, 0, 42, 43, 57, 144, 142, 142, 251, 245, 241, 254, 254, 254, 255, 255, 255,
+        65, 171, 244, 50, 193, 242, 248, 149, 155, 200, 255, 215, 88, 114, 245, 205, 140, 103, 11,
+        182, 144, 155, 103, 190, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": -25.0,
+        "contrast": 0.0,
+        "curves": {
+          "blue": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "green": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "parametric": {
+            "darks": 0.0,
+            "highlights": 0.0,
+            "lights": 0.0,
+            "shadows": 0.0,
+            "splits": [64.0, 128.0, 192.0]
+          },
+          "red": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "refineSaturation": 100.0,
+          "rgb": [
+            { "x": 0.0, "y": 12.0 },
+            { "x": 128.0, "y": 150.0 },
+            { "x": 255.0, "y": 245.0 }
+          ]
+        },
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 50.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 300.0, "luminance": 0.0, "saturation": 15.0 },
+          "highlights": { "hue": 35.0, "luminance": 20.0, "saturation": 60.0 },
+          "midtones": { "hue": 120.0, "luminance": 0.0, "saturation": 25.0 },
+          "shadows": { "hue": 230.0, "luminance": -35.0, "saturation": 75.0 }
+        },
+        "grain": 30.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 35.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        1, 1, 1, 0, 0, 2, 37, 38, 67, 146, 141, 141, 255, 245, 237, 254, 254, 254, 255, 255, 255,
+        68, 171, 242, 54, 193, 239, 253, 150, 151, 206, 255, 212, 87, 112, 246, 208, 140, 101, 13,
+        182, 143, 154, 102, 192, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": -25.0,
+        "contrast": 0.0,
+        "curves": {
+          "blue": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "green": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "parametric": {
+            "darks": 0.0,
+            "highlights": 0.0,
+            "lights": 0.0,
+            "shadows": 0.0,
+            "splits": [64.0, 128.0, 192.0]
+          },
+          "red": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "refineSaturation": 100.0,
+          "rgb": [
+            { "x": 0.0, "y": 12.0 },
+            { "x": 128.0, "y": 150.0 },
+            { "x": 255.0, "y": 245.0 }
+          ]
+        },
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 300.0, "luminance": 0.0, "saturation": 15.0 },
+          "highlights": { "hue": 35.0, "luminance": 20.0, "saturation": 60.0 },
+          "midtones": { "hue": 120.0, "luminance": 0.0, "saturation": 25.0 },
+          "shadows": { "hue": 230.0, "luminance": -35.0, "saturation": 75.0 }
+        },
+        "grain": 30.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 35.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        1, 1, 1, 0, 0, 0, 47, 47, 47, 142, 142, 142, 244, 244, 244, 254, 254, 254, 255, 255, 255,
+        62, 171, 246, 46, 192, 245, 243, 149, 159, 194, 255, 219, 89, 115, 243, 202, 140, 105, 9,
+        182, 145, 157, 105, 189, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": -25.0,
+        "contrast": 0.0,
+        "curves": {
+          "blue": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "green": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "parametric": {
+            "darks": 0.0,
+            "highlights": 0.0,
+            "lights": 0.0,
+            "shadows": 0.0,
+            "splits": [64.0, 128.0, 192.0]
+          },
+          "red": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "refineSaturation": 100.0,
+          "rgb": [
+            { "x": 0.0, "y": 12.0 },
+            { "x": 128.0, "y": 150.0 },
+            { "x": 255.0, "y": 245.0 }
+          ]
+        },
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 0.0,
+          "balance": 100.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 300.0, "luminance": 0.0, "saturation": 15.0 },
+          "highlights": { "hue": 35.0, "luminance": 20.0, "saturation": 60.0 },
+          "midtones": { "hue": 120.0, "luminance": 0.0, "saturation": 25.0 },
+          "shadows": { "hue": 230.0, "luminance": -35.0, "saturation": 75.0 }
+        },
+        "grain": 30.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 35.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        1, 1, 1, 0, 0, 0, 46, 45, 48, 155, 144, 135, 252, 244, 240, 254, 254, 254, 255, 255, 255,
+        73, 172, 240, 58, 194, 239, 248, 152, 154, 201, 255, 215, 98, 116, 241, 216, 141, 96, 19,
+        184, 138, 167, 106, 185, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": -25.0,
+        "contrast": 0.0,
+        "curves": {
+          "blue": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "green": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "parametric": {
+            "darks": 0.0,
+            "highlights": 0.0,
+            "lights": 0.0,
+            "shadows": 0.0,
+            "splits": [64.0, 128.0, 192.0]
+          },
+          "red": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "refineSaturation": 100.0,
+          "rgb": [
+            { "x": 0.0, "y": 12.0 },
+            { "x": 128.0, "y": 150.0 },
+            { "x": 255.0, "y": 245.0 }
+          ]
+        },
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 50.0,
+          "balance": 100.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 300.0, "luminance": 0.0, "saturation": 15.0 },
+          "highlights": { "hue": 35.0, "luminance": 20.0, "saturation": 60.0 },
+          "midtones": { "hue": 120.0, "luminance": 0.0, "saturation": 25.0 },
+          "shadows": { "hue": 230.0, "luminance": -35.0, "saturation": 75.0 }
+        },
+        "grain": 30.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 35.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        1, 1, 1, 0, 0, 0, 44, 44, 50, 167, 145, 128, 255, 245, 236, 254, 254, 254, 255, 255, 255,
+        85, 173, 234, 70, 195, 232, 253, 155, 149, 207, 255, 210, 107, 118, 238, 231, 142, 88, 29,
+        186, 131, 177, 107, 181, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": -25.0,
+        "contrast": 0.0,
+        "curves": {
+          "blue": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "green": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "parametric": {
+            "darks": 0.0,
+            "highlights": 0.0,
+            "lights": 0.0,
+            "shadows": 0.0,
+            "splits": [64.0, 128.0, 192.0]
+          },
+          "red": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "refineSaturation": 100.0,
+          "rgb": [
+            { "x": 0.0, "y": 12.0 },
+            { "x": 128.0, "y": 150.0 },
+            { "x": 255.0, "y": 245.0 }
+          ]
+        },
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 100.0,
+          "blending": 50.0,
+          "enabled": true,
+          "global": { "hue": 300.0, "luminance": 0.0, "saturation": 15.0 },
+          "highlights": { "hue": 35.0, "luminance": 20.0, "saturation": 60.0 },
+          "midtones": { "hue": 120.0, "luminance": 0.0, "saturation": 25.0 },
+          "shadows": { "hue": 230.0, "luminance": -35.0, "saturation": 75.0 }
+        },
+        "grain": 30.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 35.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        1, 1, 1, 0, 0, 0, 47, 47, 47, 142, 142, 142, 244, 244, 244, 254, 254, 254, 255, 255, 255,
+        62, 171, 246, 46, 192, 245, 243, 149, 159, 194, 255, 219, 89, 115, 243, 202, 140, 105, 9,
+        182, 145, 157, 105, 189, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": -25.0,
+        "contrast": 0.0,
+        "curves": {
+          "blue": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "green": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "parametric": {
+            "darks": 0.0,
+            "highlights": 0.0,
+            "lights": 0.0,
+            "shadows": 0.0,
+            "splits": [64.0, 128.0, 192.0]
+          },
+          "red": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "refineSaturation": 100.0,
+          "rgb": [
+            { "x": 0.0, "y": 12.0 },
+            { "x": 128.0, "y": 150.0 },
+            { "x": 255.0, "y": 245.0 }
+          ]
+        },
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 0.0,
+          "balance": -100.0,
+          "blending": 100.0,
+          "enabled": true,
+          "global": { "hue": 300.0, "luminance": 0.0, "saturation": 15.0 },
+          "highlights": { "hue": 35.0, "luminance": 20.0, "saturation": 60.0 },
+          "midtones": { "hue": 120.0, "luminance": 0.0, "saturation": 25.0 },
+          "shadows": { "hue": 230.0, "luminance": -35.0, "saturation": 75.0 }
+        },
+        "grain": 30.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 35.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        1, 1, 1, 0, 0, 0, 42, 42, 59, 139, 137, 152, 247, 244, 245, 254, 254, 254, 255, 255, 255,
+        61, 165, 251, 46, 187, 250, 240, 145, 164, 197, 255, 219, 86, 110, 248, 198, 136, 114, 9,
+        176, 154, 151, 100, 199, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": -25.0,
+        "contrast": 0.0,
+        "curves": {
+          "blue": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "green": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "parametric": {
+            "darks": 0.0,
+            "highlights": 0.0,
+            "lights": 0.0,
+            "shadows": 0.0,
+            "splits": [64.0, 128.0, 192.0]
+          },
+          "red": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "refineSaturation": 100.0,
+          "rgb": [
+            { "x": 0.0, "y": 12.0 },
+            { "x": 128.0, "y": 150.0 },
+            { "x": 255.0, "y": 245.0 }
+          ]
+        },
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 50.0,
+          "balance": -100.0,
+          "blending": 100.0,
+          "enabled": true,
+          "global": { "hue": 300.0, "luminance": 0.0, "saturation": 15.0 },
+          "highlights": { "hue": 35.0, "luminance": 20.0, "saturation": 60.0 },
+          "midtones": { "hue": 120.0, "luminance": 0.0, "saturation": 25.0 },
+          "shadows": { "hue": 230.0, "luminance": -35.0, "saturation": 75.0 }
+        },
+        "grain": 30.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 35.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        1, 1, 1, 0, 0, 0, 37, 37, 72, 135, 132, 161, 249, 244, 245, 254, 254, 254, 255, 255, 255,
+        61, 160, 255, 46, 182, 254, 237, 141, 168, 199, 255, 220, 83, 104, 253, 194, 131, 123, 9,
+        170, 163, 145, 94, 209, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": -25.0,
+        "contrast": 0.0,
+        "curves": {
+          "blue": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "green": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "parametric": {
+            "darks": 0.0,
+            "highlights": 0.0,
+            "lights": 0.0,
+            "shadows": 0.0,
+            "splits": [64.0, 128.0, 192.0]
+          },
+          "red": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "refineSaturation": 100.0,
+          "rgb": [
+            { "x": 0.0, "y": 12.0 },
+            { "x": 128.0, "y": 150.0 },
+            { "x": 255.0, "y": 245.0 }
+          ]
+        },
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": -100.0,
+          "blending": 100.0,
+          "enabled": true,
+          "global": { "hue": 300.0, "luminance": 0.0, "saturation": 15.0 },
+          "highlights": { "hue": 35.0, "luminance": 20.0, "saturation": 60.0 },
+          "midtones": { "hue": 120.0, "luminance": 0.0, "saturation": 25.0 },
+          "shadows": { "hue": 230.0, "luminance": -35.0, "saturation": 75.0 }
+        },
+        "grain": 30.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 35.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        1, 1, 1, 0, 0, 0, 47, 47, 47, 142, 142, 142, 244, 244, 244, 254, 254, 254, 255, 255, 255,
+        62, 171, 246, 46, 192, 245, 243, 149, 159, 194, 255, 219, 89, 115, 243, 202, 140, 105, 9,
+        182, 145, 157, 105, 189, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": -25.0,
+        "contrast": 0.0,
+        "curves": {
+          "blue": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "green": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "parametric": {
+            "darks": 0.0,
+            "highlights": 0.0,
+            "lights": 0.0,
+            "shadows": 0.0,
+            "splits": [64.0, 128.0, 192.0]
+          },
+          "red": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "refineSaturation": 100.0,
+          "rgb": [
+            { "x": 0.0, "y": 12.0 },
+            { "x": 128.0, "y": 150.0 },
+            { "x": 255.0, "y": 245.0 }
+          ]
+        },
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 0.0,
+          "balance": 0.0,
+          "blending": 100.0,
+          "enabled": true,
+          "global": { "hue": 300.0, "luminance": 0.0, "saturation": 15.0 },
+          "highlights": { "hue": 35.0, "luminance": 20.0, "saturation": 60.0 },
+          "midtones": { "hue": 120.0, "luminance": 0.0, "saturation": 25.0 },
+          "shadows": { "hue": 230.0, "luminance": -35.0, "saturation": 75.0 }
+        },
+        "grain": 30.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 35.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        1, 1, 1, 0, 0, 0, 44, 43, 55, 145, 140, 145, 249, 244, 242, 254, 254, 254, 255, 255, 255,
+        66, 169, 247, 51, 191, 245, 248, 148, 158, 199, 255, 217, 90, 112, 247, 206, 139, 106, 13,
+        180, 147, 157, 102, 192, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": -25.0,
+        "contrast": 0.0,
+        "curves": {
+          "blue": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "green": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "parametric": {
+            "darks": 0.0,
+            "highlights": 0.0,
+            "lights": 0.0,
+            "shadows": 0.0,
+            "splits": [64.0, 128.0, 192.0]
+          },
+          "red": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "refineSaturation": 100.0,
+          "rgb": [
+            { "x": 0.0, "y": 12.0 },
+            { "x": 128.0, "y": 150.0 },
+            { "x": 255.0, "y": 245.0 }
+          ]
+        },
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 50.0,
+          "balance": 0.0,
+          "blending": 100.0,
+          "enabled": true,
+          "global": { "hue": 300.0, "luminance": 0.0, "saturation": 15.0 },
+          "highlights": { "hue": 35.0, "luminance": 20.0, "saturation": 60.0 },
+          "midtones": { "hue": 120.0, "luminance": 0.0, "saturation": 25.0 },
+          "shadows": { "hue": 230.0, "luminance": -35.0, "saturation": 75.0 }
+        },
+        "grain": 30.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 35.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        1, 1, 1, 0, 0, 0, 41, 40, 64, 148, 138, 147, 254, 244, 240, 254, 254, 254, 255, 255, 255,
+        70, 167, 248, 55, 190, 245, 253, 147, 157, 203, 255, 215, 91, 110, 250, 209, 137, 108, 16,
+        178, 149, 158, 100, 196, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": -25.0,
+        "contrast": 0.0,
+        "curves": {
+          "blue": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "green": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "parametric": {
+            "darks": 0.0,
+            "highlights": 0.0,
+            "lights": 0.0,
+            "shadows": 0.0,
+            "splits": [64.0, 128.0, 192.0]
+          },
+          "red": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "refineSaturation": 100.0,
+          "rgb": [
+            { "x": 0.0, "y": 12.0 },
+            { "x": 128.0, "y": 150.0 },
+            { "x": 255.0, "y": 245.0 }
+          ]
+        },
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 0.0,
+          "blending": 100.0,
+          "enabled": true,
+          "global": { "hue": 300.0, "luminance": 0.0, "saturation": 15.0 },
+          "highlights": { "hue": 35.0, "luminance": 20.0, "saturation": 60.0 },
+          "midtones": { "hue": 120.0, "luminance": 0.0, "saturation": 25.0 },
+          "shadows": { "hue": 230.0, "luminance": -35.0, "saturation": 75.0 }
+        },
+        "grain": 30.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 35.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        1, 1, 1, 0, 0, 0, 47, 47, 47, 142, 142, 142, 244, 244, 244, 254, 254, 254, 255, 255, 255,
+        62, 171, 246, 46, 192, 245, 243, 149, 159, 194, 255, 219, 89, 115, 243, 202, 140, 105, 9,
+        182, 145, 157, 105, 189, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": -25.0,
+        "contrast": 0.0,
+        "curves": {
+          "blue": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "green": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "parametric": {
+            "darks": 0.0,
+            "highlights": 0.0,
+            "lights": 0.0,
+            "shadows": 0.0,
+            "splits": [64.0, 128.0, 192.0]
+          },
+          "red": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "refineSaturation": 100.0,
+          "rgb": [
+            { "x": 0.0, "y": 12.0 },
+            { "x": 128.0, "y": 150.0 },
+            { "x": 255.0, "y": 245.0 }
+          ]
+        },
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 0.0,
+          "balance": 100.0,
+          "blending": 100.0,
+          "enabled": true,
+          "global": { "hue": 300.0, "luminance": 0.0, "saturation": 15.0 },
+          "highlights": { "hue": 35.0, "luminance": 20.0, "saturation": 60.0 },
+          "midtones": { "hue": 120.0, "luminance": 0.0, "saturation": 25.0 },
+          "shadows": { "hue": 230.0, "luminance": -35.0, "saturation": 75.0 }
+        },
+        "grain": 30.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 35.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        1, 1, 1, 0, 0, 0, 47, 45, 50, 152, 142, 139, 250, 244, 241, 254, 254, 254, 255, 255, 255,
+        71, 171, 243, 55, 193, 241, 248, 150, 155, 199, 255, 216, 96, 115, 243, 213, 140, 100, 17,
+        183, 142, 165, 104, 188, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": -25.0,
+        "contrast": 0.0,
+        "curves": {
+          "blue": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "green": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "parametric": {
+            "darks": 0.0,
+            "highlights": 0.0,
+            "lights": 0.0,
+            "shadows": 0.0,
+            "splits": [64.0, 128.0, 192.0]
+          },
+          "red": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "refineSaturation": 100.0,
+          "rgb": [
+            { "x": 0.0, "y": 12.0 },
+            { "x": 128.0, "y": 150.0 },
+            { "x": 255.0, "y": 245.0 }
+          ]
+        },
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 50.0,
+          "balance": 100.0,
+          "blending": 100.0,
+          "enabled": true,
+          "global": { "hue": 300.0, "luminance": 0.0, "saturation": 15.0 },
+          "highlights": { "hue": 35.0, "luminance": 20.0, "saturation": 60.0 },
+          "midtones": { "hue": 120.0, "luminance": 0.0, "saturation": 25.0 },
+          "shadows": { "hue": 230.0, "luminance": -35.0, "saturation": 75.0 }
+        },
+        "grain": 30.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 35.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
+    },
+    {
+      "expected": [
+        1, 1, 1, 0, 0, 0, 48, 43, 53, 161, 142, 136, 255, 244, 238, 254, 254, 254, 255, 255, 255,
+        80, 171, 239, 64, 193, 237, 253, 152, 152, 204, 255, 213, 104, 114, 242, 223, 140, 96, 25,
+        183, 138, 173, 104, 186, 0, 0, 0
+      ],
+      "settings": {
+        "blacks": 0.0,
+        "clarity": -25.0,
+        "contrast": 0.0,
+        "curves": {
+          "blue": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "green": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "parametric": {
+            "darks": 0.0,
+            "highlights": 0.0,
+            "lights": 0.0,
+            "shadows": 0.0,
+            "splits": [64.0, 128.0, 192.0]
+          },
+          "red": [
+            { "x": 0.0, "y": 0.0 },
+            { "x": 255.0, "y": 255.0 }
+          ],
+          "refineSaturation": 100.0,
+          "rgb": [
+            { "x": 0.0, "y": 12.0 },
+            { "x": 128.0, "y": 150.0 },
+            { "x": 255.0, "y": 245.0 }
+          ]
+        },
+        "dehaze": 0.0,
+        "engineVersion": 1,
+        "exposure": 0.0,
+        "grading": {
+          "amount": 100.0,
+          "balance": 100.0,
+          "blending": 100.0,
+          "enabled": true,
+          "global": { "hue": 300.0, "luminance": 0.0, "saturation": 15.0 },
+          "highlights": { "hue": 35.0, "luminance": 20.0, "saturation": 60.0 },
+          "midtones": { "hue": 120.0, "luminance": 0.0, "saturation": 25.0 },
+          "shadows": { "hue": 230.0, "luminance": -35.0, "saturation": 75.0 }
+        },
+        "grain": 30.0,
+        "grainRoughness": 50.0,
+        "grainSize": 25.0,
+        "highlights": 0.0,
+        "saturation": 0.0,
+        "shadows": 0.0,
+        "temperature": 0.0,
+        "texture": 35.0,
+        "tint": 0.0,
+        "vibrance": 0.0,
+        "vignette": 0.0,
+        "whites": 0.0
+      }
     }
   ],
-  "fragmentShader": "#version 300 es\nprecision highp float;\nprecision highp sampler2D;\nuniform sampler2D pixels;\nuniform vec3 gains;\nuniform mat3 whiteBalance;\nuniform float contrast;\nuniform vec4 tones; // highlights, shadows, whites, blacks, in v1 units\nuniform vec2 saturation; // saturation, vibrance, in v1 units\nuniform vec4 effects; // texture, clarity, dehaze, vignette\nuniform vec3 grain; // amount, size, roughness\nuniform bool displayInput; // second pass reads the floating-point SDR view\nuniform sampler2D curveTable;\nuniform bool curveEnabled;\nuniform bool curvesInInput;\nuniform float refineSaturation;\nuniform bool mixerEnabled;\nuniform vec3 mixerBands[8]; // hue, saturation, luminance, -100..100\nout vec4 outputColor;\n\n// Same scene-linear Rec.2020/D65 -> sRGB view as pipeline.rs / color.rs.\nvec3 process(vec3 c) {\n    c = (whiteBalance * c) * gains;\n    float y = dot(c, vec3(0.2627002, 0.67799807, 0.059301715));\n    if (y <= 1e-10) return vec3(0.0);\n    float z = log2(y / 0.18);\n    float shadow = 1.0 / (1.0 + exp2(z + 1.0));\n    float highlight = 1.0 / (1.0 + exp2(1.0 - z));\n    float ev = 2.0 * (tones.y * shadow + tones.x * highlight) / 100.0\n        + (tones.w * shadow * shadow + tones.z * highlight * highlight) / 100.0;\n    float toneY = 0.18 * exp2((z + ev) * contrast);\n    c *= toneY / y;\n    float hi = max(max(max(c.r, c.g), c.b), 1e-8);\n    float lo = min(min(c.r, c.g), c.b);\n    float chroma = clamp((hi - lo) / hi, 0.0, 1.0);\n    float sat = (1.0 + saturation.x / 100.0)\n        * (1.0 + saturation.y / 100.0 * (1.0 - chroma));\n    return vec3(toneY) + (c - toneY) * sat;\n}\n\nvec3 display(vec3 c) {\n    vec3 xyz = vec3(\n        dot(vec3(0.636958, 0.1446169, 0.16888098), c),\n        dot(vec3(0.2627002, 0.67799807, 0.059301715), c),\n        dot(vec3(0.0, 0.028072692, 1.0609851), c)\n    );\n    vec3 rgb = vec3(\n        dot(vec3(3.24097, -1.5373832, -0.49861076), xyz),\n        dot(vec3(-0.96924365, 1.8759675, 0.04155506), xyz),\n        dot(vec3(0.05563008, -0.20397696, 1.0569715), xyz)\n    );\n    float y = max(dot(rgb, vec3(0.2126, 0.7152, 0.0722)), 0.0);\n    if (y <= 1e-10) return vec3(0.0);\n    float target = y <= 0.75 ? y : 0.75 + 0.25 * (1.0 - exp(-(y - 0.75) / 0.25));\n    vec3 scaled = rgb * (target / y);\n    vec3 delta = scaled - target;\n    float scale = 1.0;\n    for (int i = 0; i < 3; i++) {\n        if (delta[i] > 0.0) scale = min(scale, (1.0 - target) / delta[i]);\n        if (delta[i] < 0.0) scale = min(scale, -target / delta[i]);\n    }\n    vec3 linear = clamp(vec3(target) + delta * scale, 0.0, 1.0);\n    return mix(1.055 * pow(linear, vec3(1.0 / 2.4)) - 0.055,\n        12.92 * linear, lessThanEqual(linear, vec3(0.0031308)));\n}\n\nfloat curveValue(float value, int channel) {\n    float x = clamp(value, 0.0, 1.0) * 4095.0;\n    int i = int(floor(x));\n    return mix(texelFetch(curveTable, ivec2(i, 0), 0)[channel], texelFetch(curveTable, ivec2(min(4095, i + 1), 0), 0)[channel], fract(x));\n}\nvec3 applyCurves(vec3 c) {\n    if (!curveEnabled || curvesInInput) return c;\n    float y = dot(c, vec3(0.2126, 0.7152, 0.0722));\n    float target = curveValue(y, 0);\n    vec3 scaled = y > 1e-10 ? c * target / y : vec3(target);\n    float gamut = 1.0;\n    for (int i = 0; i < 3; i++) {\n        float d = scaled[i] - target;\n        if (d > 0.0) gamut = min(gamut, (1.0 - target) / d);\n        if (d < 0.0) gamut = min(gamut, -target / d);\n    }\n    vec3 preserved = vec3(target) + (scaled - target) * gamut;\n    for (int i = 0; i < 3; i++) c[i] = curveValue(mix(preserved[i], curveValue(c[i], 0), refineSaturation), i + 1);\n    return c;\n}\nvec3 applyMixer(vec3 c) {\n    if (!mixerEnabled || curvesInInput) return c;\n    float hi = max(c.r, max(c.g, c.b));\n    float lo = min(c.r, min(c.g, c.b));\n    float d = hi - lo;\n    float l = (hi + lo) / 2.0;\n    if (d < 1e-7) return c;\n    float h = hi == c.r ? (c.g - c.b) / d : hi == c.g ? (c.b - c.r) / d + 2.0 : (c.r - c.g) / d + 4.0;\n    h = mod(h * 60.0 + 360.0, 360.0);\n    float s = d / (1.0 - abs(2.0 * l - 1.0));\n    float centers[9] = float[9](0.0, 30.0, 60.0, 120.0, 180.0, 240.0, 270.0, 300.0, 360.0);\n    int index = 0;\n    for (int i = 1; i < 8; i++) if (h >= centers[i]) index = i;\n    float t = smoothstep(centers[index], centers[index + 1], h);\n    vec3 delta = mix(mixerBands[index], mixerBands[(index + 1) % 8], t);\n    h = mod(h + delta.x * 0.3 + 360.0, 360.0);\n    float sat = clamp(s * (1.0 + delta.y / 100.0), 0.0, 1.0);\n    float light = clamp(l + delta.z / 100.0 * 0.5 * (4.0 * l * (1.0 - l)) * min(1.0, s * 4.0), 0.0, 1.0);\n    float chroma = (1.0 - abs(2.0 * light - 1.0)) * sat;\n    vec3 k = mod(vec3(0.0, 8.0, 4.0) + h / 30.0, 12.0);\n    return clamp(vec3(light) - chroma / 2.0 * clamp(min(k - 3.0, 9.0 - k), -1.0, 1.0), 0.0, 1.0);\n}\nvec3 base(ivec2 position) {\n    ivec2 size = textureSize(pixels, 0);\n    position = clamp(position, ivec2(0), size - 1);\n    if (displayInput) return applyCurves(applyMixer(texelFetch(pixels, ivec2(position.x, size.y - 1 - position.y), 0).rgb));\n    return applyCurves(applyMixer(display(process(texelFetch(pixels, position, 0).rgb))));\n}\nfloat luminance(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }\nfloat average(ivec2 position, int radius) {\n    float sum = 0.0;\n    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {\n        sum += luminance(base(position + ivec2(x, y) * radius));\n    }\n    return sum / 9.0;\n}\nfloat hash(uvec2 p) {\n    uint h = p.x * 374761393u ^ p.y * 668265263u;\n    h = (h ^ (h >> 13u)) * 1274126177u;\n    return float((h ^ (h >> 16u)) & 65535u) / 65535.0 - 0.5;\n}\nfloat noise(vec2 p) {\n    uvec2 i = uvec2(floor(p));\n    vec2 f = smoothstep(0.0, 1.0, fract(p));\n    return mix(mix(hash(i), hash(i + uvec2(1, 0)), f.x),\n        mix(hash(i + uvec2(0, 1)), hash(i + uvec2(1, 1)), f.x), f.y);\n}\nvoid main() {\n    ivec2 size = textureSize(pixels, 0);\n    ivec2 position = ivec2(gl_FragCoord.xy);\n    position.y = size.y - 1 - position.y;\n    vec3 c = base(position);\n    float shortEdge = float(min(size.x, size.y));\n    float y = luminance(c);\n    float detail = 0.0;\n    if (effects.x != 0.0) detail += effects.x / 100.0 * (y - average(position, max(1, int(floor(shortEdge * 0.002 + 0.5)))));\n    if (effects.y != 0.0) detail += effects.y / 100.0 * (y - average(position, max(1, int(floor(shortEdge * 0.02 + 0.5))))) * (4.0 * y * (1.0 - y));\n    c = clamp(c + clamp(detail, -0.25, 0.25), 0.0, 1.0);\n    if (effects.z != 0.0) {\n        float transmission = exp2(-effects.z * 0.006);\n        c = clamp((c - 0.8 * (1.0 - transmission)) / transmission, 0.0, 1.0);\n    }\n    if (effects.w != 0.0) {\n        vec2 n = 2.0 * (vec2(position) + 0.5) / vec2(size) - 1.0;\n        float amount = effects.w / 100.0 * smoothstep(0.0, 1.0, (dot(n, n) - 0.15) / 1.25);\n        if (amount < 0.0) c *= exp2(amount * 1.5);\n        else c += (1.0 - c) * amount * 0.65;\n    }\n    if (grain.x != 0.0) {\n        vec2 g = (vec2(position) + 0.5) * 1000.0 / shortEdge / (0.65 + grain.y * 0.0335);\n        float rough = grain.z / 100.0;\n        float n = noise(g) * (1.0 - rough * 0.5) + noise(g * 2.0 + vec2(19.0, 7.0)) * rough * 0.5;\n        float lum = luminance(c);\n        c = clamp(c + n * grain.x / 100.0 * 0.12 * (0.25 + 0.75 * sqrt(max(0.0, 4.0 * lum * (1.0 - lum)))), 0.0, 1.0);\n    }\n    outputColor = vec4(c, 1.0);\n}\n",
+  "fragmentShader": "#version 300 es\nprecision highp float;\nprecision highp sampler2D;\nuniform sampler2D pixels;\nuniform vec3 gains;\nuniform mat3 whiteBalance;\nuniform float contrast;\nuniform vec4 tones; // highlights, shadows, whites, blacks, in v1 units\nuniform vec2 saturation; // saturation, vibrance, in v1 units\nuniform vec4 effects; // texture, clarity, dehaze, vignette\nuniform vec3 grain; // amount, size, roughness\nuniform bool displayInput; // second pass reads the floating-point SDR view\nuniform sampler2D curveTable;\nuniform bool curveEnabled;\nuniform bool curvesInInput;\nuniform float refineSaturation;\nuniform bool mixerEnabled;\nuniform vec3 mixerBands[8]; // hue, saturation, luminance, -100..100\nuniform bool gradingEnabled;\nuniform vec3 gradingBands[4]; // hue degrees, saturation 0..100, luminance -100..100\nuniform vec3 gradingControls; // blending, balance, amount\nout vec4 outputColor;\n\n// Same scene-linear Rec.2020/D65 -> sRGB view as pipeline.rs / color.rs.\nvec3 process(vec3 c) {\n    c = (whiteBalance * c) * gains;\n    float y = dot(c, vec3(0.2627002, 0.67799807, 0.059301715));\n    if (y <= 1e-10) return vec3(0.0);\n    float z = log2(y / 0.18);\n    float shadow = 1.0 / (1.0 + exp2(z + 1.0));\n    float highlight = 1.0 / (1.0 + exp2(1.0 - z));\n    float ev = 2.0 * (tones.y * shadow + tones.x * highlight) / 100.0\n        + (tones.w * shadow * shadow + tones.z * highlight * highlight) / 100.0;\n    float toneY = 0.18 * exp2((z + ev) * contrast);\n    c *= toneY / y;\n    float hi = max(max(max(c.r, c.g), c.b), 1e-8);\n    float lo = min(min(c.r, c.g), c.b);\n    float chroma = clamp((hi - lo) / hi, 0.0, 1.0);\n    float sat = (1.0 + saturation.x / 100.0)\n        * (1.0 + saturation.y / 100.0 * (1.0 - chroma));\n    return vec3(toneY) + (c - toneY) * sat;\n}\n\nvec3 display(vec3 c) {\n    vec3 xyz = vec3(\n        dot(vec3(0.636958, 0.1446169, 0.16888098), c),\n        dot(vec3(0.2627002, 0.67799807, 0.059301715), c),\n        dot(vec3(0.0, 0.028072692, 1.0609851), c)\n    );\n    vec3 rgb = vec3(\n        dot(vec3(3.24097, -1.5373832, -0.49861076), xyz),\n        dot(vec3(-0.96924365, 1.8759675, 0.04155506), xyz),\n        dot(vec3(0.05563008, -0.20397696, 1.0569715), xyz)\n    );\n    float y = max(dot(rgb, vec3(0.2126, 0.7152, 0.0722)), 0.0);\n    if (y <= 1e-10) return vec3(0.0);\n    float target = y <= 0.75 ? y : 0.75 + 0.25 * (1.0 - exp(-(y - 0.75) / 0.25));\n    vec3 scaled = rgb * (target / y);\n    vec3 delta = scaled - target;\n    float scale = 1.0;\n    for (int i = 0; i < 3; i++) {\n        if (delta[i] > 0.0) scale = min(scale, (1.0 - target) / delta[i]);\n        if (delta[i] < 0.0) scale = min(scale, -target / delta[i]);\n    }\n    vec3 linear = clamp(vec3(target) + delta * scale, 0.0, 1.0);\n    return mix(1.055 * pow(linear, vec3(1.0 / 2.4)) - 0.055,\n        12.92 * linear, lessThanEqual(linear, vec3(0.0031308)));\n}\n\nfloat curveValue(float value, int channel) {\n    float x = clamp(value, 0.0, 1.0) * 4095.0;\n    int i = int(floor(x));\n    return mix(texelFetch(curveTable, ivec2(i, 0), 0)[channel], texelFetch(curveTable, ivec2(min(4095, i + 1), 0), 0)[channel], fract(x));\n}\nvec3 applyCurves(vec3 c) {\n    if (!curveEnabled || curvesInInput) return c;\n    float y = dot(c, vec3(0.2126, 0.7152, 0.0722));\n    float target = curveValue(y, 0);\n    vec3 scaled = y > 1e-10 ? c * target / y : vec3(target);\n    float gamut = 1.0;\n    for (int i = 0; i < 3; i++) {\n        float d = scaled[i] - target;\n        if (d > 0.0) gamut = min(gamut, (1.0 - target) / d);\n        if (d < 0.0) gamut = min(gamut, -target / d);\n    }\n    vec3 preserved = vec3(target) + (scaled - target) * gamut;\n    for (int i = 0; i < 3; i++) c[i] = curveValue(mix(preserved[i], curveValue(c[i], 0), refineSaturation), i + 1);\n    return c;\n}\nvec3 applyMixer(vec3 c) {\n    if (!mixerEnabled || curvesInInput) return c;\n    float hi = max(c.r, max(c.g, c.b));\n    float lo = min(c.r, min(c.g, c.b));\n    float d = hi - lo;\n    float l = (hi + lo) / 2.0;\n    if (d < 1e-7) return c;\n    float h = hi == c.r ? (c.g - c.b) / d : hi == c.g ? (c.b - c.r) / d + 2.0 : (c.r - c.g) / d + 4.0;\n    h = mod(h * 60.0 + 360.0, 360.0);\n    float s = d / (1.0 - abs(2.0 * l - 1.0));\n    float centers[9] = float[9](0.0, 30.0, 60.0, 120.0, 180.0, 240.0, 270.0, 300.0, 360.0);\n    int index = 0;\n    for (int i = 1; i < 8; i++) if (h >= centers[i]) index = i;\n    float t = smoothstep(centers[index], centers[index + 1], h);\n    vec3 delta = mix(mixerBands[index], mixerBands[(index + 1) % 8], t);\n    h = mod(h + delta.x * 0.3 + 360.0, 360.0);\n    float sat = clamp(s * (1.0 + delta.y / 100.0), 0.0, 1.0);\n    float light = clamp(l + delta.z / 100.0 * 0.5 * (4.0 * l * (1.0 - l)) * min(1.0, s * 4.0), 0.0, 1.0);\n    float chroma = (1.0 - abs(2.0 * light - 1.0)) * sat;\n    vec3 k = mod(vec3(0.0, 8.0, 4.0) + h / 30.0, 12.0);\n    return clamp(vec3(light) - chroma / 2.0 * clamp(min(k - 3.0, 9.0 - k), -1.0, 1.0), 0.0, 1.0);\n}\nvec3 applyGrading(vec3 c) {\n    if (!gradingEnabled || curvesInInput) return c;\n    float y = dot(c, vec3(0.2126, 0.7152, 0.0722));\n    float position = clamp(y + gradingControls.y * 0.0025, 0.0, 1.0);\n    float width = 0.18 + gradingControls.x * 0.0027;\n    vec3 d = (vec3(position) - vec3(0.0, 0.5, 1.0)) / width;\n    vec3 weights = exp(-0.5 * d * d);\n    weights /= dot(weights, vec3(1.0));\n    vec4 w = vec4(weights, 1.0);\n    float lum = 0.0;\n    vec3 tint = vec3(0.0);\n    for (int i = 0; i < 4; i++) {\n        vec3 grade = gradingBands[i];\n        vec3 k = mod(vec3(0.0, 8.0, 4.0) + grade.x / 30.0, 12.0);\n        vec3 rgb = vec3(0.5) - 0.5 * clamp(min(k - 3.0, 9.0 - k), -1.0, 1.0);\n        tint += (rgb - dot(rgb, vec3(0.2126, 0.7152, 0.0722))) * grade.y / 100.0 * w[i];\n        lum += grade.z / 100.0 * w[i];\n    }\n    lum = clamp(lum, -1.0, 1.0);\n    float target = y + lum * 0.5 * (lum >= 0.0 ? 1.0 - y : y);\n    vec3 colored = (y > 1e-7 ? c * target / y : vec3(target)) + 2.0 * target * (1.0 - target) * tint;\n    float gamut = 1.0;\n    for (int i = 0; i < 3; i++) {\n        float delta = colored[i] - target;\n        if (delta > 0.0) gamut = min(gamut, (1.0 - target) / delta);\n        if (delta < 0.0) gamut = min(gamut, -target / delta);\n    }\n    return clamp(mix(c, vec3(target) + (colored - target) * gamut, gradingControls.z / 100.0), 0.0, 1.0);\n}\nvec3 base(ivec2 position) {\n    ivec2 size = textureSize(pixels, 0);\n    position = clamp(position, ivec2(0), size - 1);\n    if (displayInput) return applyGrading(applyCurves(applyMixer(texelFetch(pixels, ivec2(position.x, size.y - 1 - position.y), 0).rgb)));\n    return applyGrading(applyCurves(applyMixer(display(process(texelFetch(pixels, position, 0).rgb)))));\n}\nfloat luminance(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }\nfloat average(ivec2 position, int radius) {\n    float sum = 0.0;\n    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {\n        sum += luminance(base(position + ivec2(x, y) * radius));\n    }\n    return sum / 9.0;\n}\nfloat hash(uvec2 p) {\n    uint h = p.x * 374761393u ^ p.y * 668265263u;\n    h = (h ^ (h >> 13u)) * 1274126177u;\n    return float((h ^ (h >> 16u)) & 65535u) / 65535.0 - 0.5;\n}\nfloat noise(vec2 p) {\n    uvec2 i = uvec2(floor(p));\n    vec2 f = smoothstep(0.0, 1.0, fract(p));\n    return mix(mix(hash(i), hash(i + uvec2(1, 0)), f.x),\n        mix(hash(i + uvec2(0, 1)), hash(i + uvec2(1, 1)), f.x), f.y);\n}\nvoid main() {\n    ivec2 size = textureSize(pixels, 0);\n    ivec2 position = ivec2(gl_FragCoord.xy);\n    position.y = size.y - 1 - position.y;\n    vec3 c = base(position);\n    float shortEdge = float(min(size.x, size.y));\n    float y = luminance(c);\n    float detail = 0.0;\n    if (effects.x != 0.0) detail += effects.x / 100.0 * (y - average(position, max(1, int(floor(shortEdge * 0.002 + 0.5)))));\n    if (effects.y != 0.0) detail += effects.y / 100.0 * (y - average(position, max(1, int(floor(shortEdge * 0.02 + 0.5))))) * (4.0 * y * (1.0 - y));\n    c = clamp(c + clamp(detail, -0.25, 0.25), 0.0, 1.0);\n    if (effects.z != 0.0) {\n        float transmission = exp2(-effects.z * 0.006);\n        c = clamp((c - 0.8 * (1.0 - transmission)) / transmission, 0.0, 1.0);\n    }\n    if (effects.w != 0.0) {\n        vec2 n = 2.0 * (vec2(position) + 0.5) / vec2(size) - 1.0;\n        float amount = effects.w / 100.0 * smoothstep(0.0, 1.0, (dot(n, n) - 0.15) / 1.25);\n        if (amount < 0.0) c *= exp2(amount * 1.5);\n        else c += (1.0 - c) * amount * 0.65;\n    }\n    if (grain.x != 0.0) {\n        vec2 g = (vec2(position) + 0.5) * 1000.0 / shortEdge / (0.65 + grain.y * 0.0335);\n        float rough = grain.z / 100.0;\n        float n = noise(g) * (1.0 - rough * 0.5) + noise(g * 2.0 + vec2(19.0, 7.0)) * rough * 0.5;\n        float lum = luminance(c);\n        c = clamp(c + n * grain.x / 100.0 * 0.12 * (0.25 + 0.75 * sqrt(max(0.0, 4.0 * lum * (1.0 - lum)))), 0.0, 1.0);\n    }\n    outputColor = vec4(c, 1.0);\n}\n",
   "height": 4,
   "pixels": [
     [0.0, 0.0, 0.0],

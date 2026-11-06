@@ -3,7 +3,7 @@ import {
   type DetailView,
   type DetailViewport,
 } from "@/features/editor/detail-inspector";
-import type { Point } from "@/features/editor/canvas-viewport";
+import type { Point, Size } from "@/features/editor/canvas-viewport";
 import { resolveDetails } from "@/features/editor/details";
 import { decodeDetailRegion, type DetailRegionPixels } from "@/features/editor/detail-region";
 import {
@@ -24,29 +24,49 @@ type Region = Omit<DetailRegionPixels, "pixels"> & {
   bitmap?: HTMLCanvasElement;
 };
 export function DetailPreview({
+  active,
   photo,
   previewFrame,
   info,
   mask,
   point,
   zoom,
+  targetSize,
+  animating,
   before,
   view,
   onPointChange,
   onViewportChange,
 }: {
+  active: boolean;
   photo: ProjectPhoto;
   previewFrame?: RawPreviewFrame;
   info?: RawPreviewInfo;
   mask: boolean;
   point: Point;
   zoom: number;
+  targetSize: Size;
+  animating: boolean;
   before: boolean;
   view: DetailView;
   onPointChange: (point: Point) => void;
   onViewportChange: (viewport: DetailViewport) => void;
 }) {
-  const [size, setSize] = useState({ width: 240, height: 160 });
+  const [viewportSize, setViewportSize] = useState({ width: 240, height: 160 });
+  const motionSize = useRef(viewportSize);
+  const motion = useRef(animating);
+  const enabled = useRef(active);
+  enabled.current = active;
+  motion.current = animating;
+  // Draw the larger viewport once and reveal/crop it during the transition.
+  // Do not resize the pixel buffer or rerender React on every animation frame.
+  motionSize.current = animating
+    ? {
+        width: Math.max(motionSize.current.width, viewportSize.width, targetSize.width),
+        height: Math.max(motionSize.current.height, viewportSize.height, targetSize.height),
+      }
+    : viewportSize;
+  const size = motionSize.current;
   const [bitmap, setBitmap] = useState<HTMLImageElement>();
   const [region, setRegion] = useState<Region>();
   const [error, setError] = useState("");
@@ -82,18 +102,31 @@ export function DetailPreview({
         ? Math.round(Math.min(fullWidth, fullHeight) * 0.002)
         : 0);
   const request = { point, width: size.width / zoom, height: size.height / zoom, halo: margin };
+  const readWidth = Math.max(size.width, targetSize.width) / zoom,
+    readHeight = Math.max(size.height, targetSize.height) / zoom;
   const covered = Boolean(region && detailRegionCovers(region, request));
   useEffect(() => {
     if (!viewport.current) return;
-    const observer = new ResizeObserver(([entry]) =>
-      setSize({
-        width: Math.max(1, Math.floor(entry.contentRect.width)),
-        height: Math.max(1, Math.floor(entry.contentRect.height)),
-      }),
-    );
+    const observer = new ResizeObserver(([entry]) => {
+      if (enabled.current && !motion.current)
+        setViewportSize({
+          width: Math.max(1, Math.floor(entry.contentRect.width)),
+          height: Math.max(1, Math.floor(entry.contentRect.height)),
+        });
+    });
     observer.observe(viewport.current);
     return () => observer.disconnect();
   }, []);
+  useLayoutEffect(() => {
+    if (!active || animating || !viewport.current) return;
+    const next = {
+      width: Math.max(1, viewport.current.clientWidth),
+      height: Math.max(1, viewport.current.clientHeight),
+    };
+    setViewportSize((current) =>
+      current.width === next.width && current.height === next.height ? current : next,
+    );
+  }, [active, animating, targetSize.width, targetSize.height]);
   useEffect(() => {
     if (!photo.previewUrl) return;
     let cancelled = false;
@@ -139,12 +172,15 @@ export function DetailPreview({
     };
   }, [raw, photo.assetId]);
   useEffect(() => {
-    if (!raw || !fullWidth || !fullHeight) return;
-    const frame = requestAnimationFrame(() => session.current?.request(request));
+    if (!active || !raw || !fullWidth || !fullHeight) return;
+    // Prefetch the final viewport once, rather than requesting every transition frame.
+    const frame = requestAnimationFrame(() =>
+      session.current?.request({ point, width: readWidth, height: readHeight, halo: margin }),
+    );
     return () => cancelAnimationFrame(frame);
-  }, [raw, fullWidth, fullHeight, point.x, point.y, size.width, size.height, zoom, margin]);
+  }, [active, raw, fullWidth, fullHeight, point.x, point.y, readWidth, readHeight, margin]);
   useLayoutEffect(() => {
-    if (raw || !bitmap || covered) return;
+    if (!active || raw || !bitmap || covered) return;
     const width = Math.min(bitmap.naturalWidth, detailTileSize(request.width, margin)),
       height = Math.min(bitmap.naturalHeight, detailTileSize(request.height, margin));
     const origin: [number, number] = [
@@ -176,7 +212,7 @@ export function DetailPreview({
       full: [bitmap.naturalWidth, bitmap.naturalHeight],
       bitmap: tile,
     });
-  }, [raw, bitmap, covered, point.x, point.y, size.width, size.height, zoom, margin]);
+  }, [active, raw, bitmap, covered, point.x, point.y, size.width, size.height, zoom, margin]);
   useEffect(
     () => () => {
       renderer.current?.dispose();
@@ -194,20 +230,17 @@ export function DetailPreview({
     [region],
   );
   useEffect(() => {
-    if (covered || error) {
+    if (!active || covered || error) {
       setShowUpdating(false);
       return;
     }
     const timer = setTimeout(() => setShowUpdating(true), 300);
     return () => clearTimeout(timer);
-  }, [covered, error]);
+  }, [active, covered, error]);
   useLayoutEffect(() => {
-    if (!canvas.current || !fullWidth || !fullHeight) return;
+    if (!active || !canvas.current || !fullWidth || !fullHeight) return;
     try {
       const target = canvas.current;
-      if (target.width !== size.width) target.width = size.width;
-      if (target.height !== size.height) target.height = size.height;
-      const context = target.getContext("2d")!;
       const w = Math.min(fullWidth, size.width / zoom),
         h = Math.min(fullHeight, size.height / zoom);
       const left = Math.max(0, Math.min(fullWidth - w, point.x * fullWidth - w / 2));
@@ -260,7 +293,15 @@ export function DetailPreview({
               detail: options,
             });
           }
-          cached = { region, values: photo.adjustments, mask, before, view, source: output };
+          // Read back a developed tile once. Panning/resizing must not repeatedly
+          // transfer the same WebGL canvas into the visible 2D canvas each frame.
+          const snapshot = processed.current?.source ?? document.createElement("canvas");
+          if (snapshot.width !== output.width) snapshot.width = output.width;
+          if (snapshot.height !== output.height) snapshot.height = output.height;
+          const snapshotContext = snapshot.getContext("2d", { willReadFrequently: true })!;
+          snapshotContext.clearRect(0, 0, snapshot.width, snapshot.height);
+          snapshotContext.drawImage(output, 0, 0);
+          cached = { region, values: photo.adjustments, mask, before, view, source: snapshot };
           processed.current = cached;
         }
         source = cached.source;
@@ -280,6 +321,10 @@ export function DetailPreview({
         }
       }
       if (!source) return;
+      // Resizing clears a canvas. Keep its previous frame until a replacement is ready.
+      if (target.width !== size.width) target.width = size.width;
+      if (target.height !== size.height) target.height = size.height;
+      const context = target.getContext("2d")!;
       context.imageSmoothingEnabled = !covered;
       context.clearRect(0, 0, size.width, size.height);
       context.drawImage(
@@ -298,6 +343,7 @@ export function DetailPreview({
       setError(String(e));
     }
   }, [
+    active,
     region,
     covered,
     photo.adjustments,
@@ -320,14 +366,23 @@ export function DetailPreview({
     fullHeight: fullHeight ?? 1,
   };
   useEffect(() => {
-    if (fullWidth && fullHeight)
+    if (active && !animating && fullWidth && fullHeight)
       onViewportChange({
-        width: Math.min(1, size.width / zoom / fullWidth),
-        height: Math.min(1, size.height / zoom / fullHeight),
+        width: Math.min(1, targetSize.width / zoom / fullWidth),
+        height: Math.min(1, targetSize.height / zoom / fullHeight),
         fullWidth,
         fullHeight,
       });
-  }, [fullWidth, fullHeight, size.width, size.height, zoom, onViewportChange]);
+  }, [
+    active,
+    animating,
+    fullWidth,
+    fullHeight,
+    targetSize.width,
+    targetSize.height,
+    zoom,
+    onViewportChange,
+  ]);
   const cancelDrag = () => {
     const current = drag.current;
     drag.current = undefined;
@@ -416,7 +471,8 @@ export function DetailPreview({
       <canvas
         ref={canvas}
         aria-label="原尺寸细节预览"
-        className="pointer-events-none h-full w-full [image-rendering:pixelated]"
+        className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 [image-rendering:pixelated]"
+        style={{ width: size.width, height: size.height }}
       />
       {showUpdating && !covered && !error && (
         <div

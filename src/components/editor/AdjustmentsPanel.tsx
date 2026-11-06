@@ -65,6 +65,7 @@ export function AdjustmentsPanel({
   editorActions,
   onAdjustmentsChange,
   editingEnabled = true,
+  previewNotice,
   histogram,
   whiteBalance,
   onCurvePreview,
@@ -101,6 +102,7 @@ export function AdjustmentsPanel({
   editorActions?: Pick<EditorToolbarProps, "canExport" | "exporting" | "onExport">;
   onAdjustmentsChange: (patch: Partial<PhotoAdjustments>) => void;
   editingEnabled?: boolean;
+  previewNotice?: { text: string; error: boolean };
   histogram?: HistogramGraphProps;
   whiteBalance?: RawWhiteBalanceCalibration | null;
   onCurvePreview?: (curves?: CurveSettings) => void;
@@ -213,6 +215,14 @@ export function AdjustmentsPanel({
           <TabsContent key={value} value={value} className="min-h-0 min-w-0 overflow-y-auto">
             {value === "adjust" && (
               <div className="space-y-2.5 p-2.5">
+                {previewNotice && (
+                  <p
+                    role={previewNotice.error ? "alert" : "status"}
+                    className="rounded-lg border border-foreground/8 bg-foreground/3 px-2.5 py-2 text-[11px] leading-relaxed text-muted-foreground"
+                  >
+                    {previewNotice.text}
+                  </p>
+                )}
                 <PhotoHistogram
                   key={`histogram:${photoKey}`}
                   photo={photo}

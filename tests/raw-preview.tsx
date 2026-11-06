@@ -27,6 +27,10 @@ const metrics = {
   pngRenders: 0,
   detailRequests: 0,
   detailPoint: [] as number[],
+  detailWindowSizes: [] as number[][],
+  detailWindowMounts: 0,
+  detailCanvasMounts: 0,
+  detailOpacities: [] as number[],
   tileUploads: 0,
   edits: 0,
   frameHashes: [] as number[],
@@ -43,6 +47,55 @@ let editAt = 0;
 const report = () => {
   result.textContent = JSON.stringify(metrics);
 };
+// Observe visible geometry and canvas identity to catch snapping/remounts during resize.
+let observedDetailWindow: Element | null = null;
+const detailCanvases = new WeakSet<Element>();
+let presenceFrame = 0;
+const samplePresence = () => {
+  presenceFrame = 0;
+  const panel = document.querySelector('[aria-label="细节检查窗口"]');
+  if (!panel) return;
+  metrics.detailOpacities.push(Math.round(Number(getComputedStyle(panel).opacity) * 1000) / 1000);
+  metrics.detailOpacities = metrics.detailOpacities.slice(-48);
+  report();
+  if (["entering", "closing"].includes(panel.getAttribute("data-presence") ?? ""))
+    presenceFrame = requestAnimationFrame(samplePresence);
+};
+const detailSizeObserver = new ResizeObserver(([entry]) => {
+  const rect = entry.target.getBoundingClientRect();
+  metrics.detailWindowSizes.push([rect.width, rect.height].map((v) => Math.round(v * 100) / 100));
+  metrics.detailWindowSizes = metrics.detailWindowSizes.slice(-48);
+  report();
+});
+const detailMountObserver = new MutationObserver(() => {
+  const panel = document.querySelector('[aria-label="细节检查窗口"]');
+  if (
+    !presenceFrame &&
+    panel &&
+    ["entering", "closing"].includes(panel.getAttribute("data-presence") ?? "")
+  )
+    presenceFrame = requestAnimationFrame(samplePresence);
+  if (panel !== observedDetailWindow) {
+    detailSizeObserver.disconnect();
+    observedDetailWindow = panel;
+    if (panel) {
+      metrics.detailWindowMounts++;
+      detailSizeObserver.observe(panel);
+    }
+  }
+  const canvas = document.querySelector('canvas[aria-label="原尺寸细节预览"]');
+  if (canvas && !detailCanvases.has(canvas)) {
+    detailCanvases.add(canvas);
+    metrics.detailCanvasMounts++;
+    report();
+  }
+});
+detailMountObserver.observe(document.getElementById("root")!, {
+  childList: true,
+  subtree: true,
+  attributes: true,
+  attributeFilter: ["data-presence"],
+});
 try {
   // Vite intentionally ignores src-tauri watches. Fetch the current native
   // fixture so regenerated shaders/calibration never remain in its module cache.

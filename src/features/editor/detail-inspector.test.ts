@@ -4,6 +4,7 @@ import {
   defaultInspectorLayout,
   detailSelectionRect,
   fitInspector,
+  inspectorToolbarHeight,
   readInspectorLayout,
   saveInspectorLayout,
 } from "./detail-inspector";
@@ -29,32 +30,49 @@ describe("canvas detail inspection", () => {
       height: 1,
     });
   });
-  it("docks on the right and keeps a moved window reachable after a viewport shrinks", () => {
-    expect(fitInspector(defaultInspectorLayout, { width: 900, height: 600 })).toEqual({
-      width: 320,
-      height: 280,
-      x: 580,
-      y: 0,
-    });
-    expect(
-      fitInspector({ width: 620, height: 500, x: 700, y: 400 }, { width: 350, height: 300 }),
-    ).toEqual({ width: 240, height: 204, x: 110, y: 96 });
-    expect(
-      fitInspector({ width: 10, height: 10, x: -20, y: -20 }, { width: 900, height: 600 }),
-    ).toEqual({ width: 240, height: 200, x: 0, y: 0 });
-    expect(fitInspector(defaultInspectorLayout, { width: 200, height: 180 })).toEqual({
-      width: 200,
-      height: 180,
-      x: 0,
-      y: 0,
-    });
+  it("keeps the default preview square and the window near 12% of the usable canvas", () => {
+    for (const bounds of [
+      { width: 900, height: 600 },
+      { width: 660, height: 420 },
+      { width: 568, height: 390 },
+      { width: 1500, height: 900 },
+    ]) {
+      const rect = fitInspector(defaultInspectorLayout, bounds);
+      expect(rect.height - inspectorToolbarHeight).toBe(rect.width);
+      expect(rect.width).toBeLessThanOrEqual(240);
+      expect(rect.height).toBeLessThanOrEqual(272);
+      expect(rect.x + rect.width).toBe(bounds.width);
+      expect(rect.y).toBe(0);
+      expect((rect.width * rect.height) / (bounds.width * bounds.height)).toBeLessThan(0.16);
+      expect((rect.height - inspectorToolbarHeight - 2) / rect.height).toBeGreaterThan(0.8);
+    }
   });
-  it("caps previously enlarged windows on smaller screens while preserving room for the photo", () => {
-    const rect = fitInspector({ width: 640, height: 560, y: 0 }, { width: 660, height: 420 });
-    expect(rect.width).toBeLessThanOrEqual(320);
-    expect(rect.height).toBeLessThanOrEqual(286);
-    expect(rect.y).toBe(0);
-    expect(rect.x + rect.width).toBe(660);
+  it("clamps moved windows after shrinking the canvas and keeps an explicit enlarged size bounded", () => {
+    const bounds = { width: 660, height: 420 };
+    const compact = fitInspector(defaultInspectorLayout, bounds);
+    const enlarged = fitInspector(
+      { width: 620, height: 500, x: 700, y: 400, manualSize: true },
+      bounds,
+    );
+    expect(enlarged.width * enlarged.height).toBeGreaterThan(compact.width * compact.height);
+    expect(enlarged.width * enlarged.height).toBeLessThanOrEqual(
+      bounds.width * bounds.height * 0.25,
+    );
+    expect(enlarged.x + enlarged.width).toBe(bounds.width);
+    expect(enlarged.y + enlarged.height).toBe(bounds.height);
+    const tiny = fitInspector(defaultInspectorLayout, { width: 200, height: 180 });
+    expect(tiny.width).toBeLessThanOrEqual(200);
+    expect(tiny.height).toBeLessThanOrEqual(180);
+    expect(tiny.height - inspectorToolbarHeight).toBe(tiny.width);
+  });
+  it("returns to compact square sizing after explicit enlargement without losing its position", () => {
+    const bounds = { width: 1000, height: 700 };
+    const original = fitInspector({ ...defaultInspectorLayout, x: 120, y: 30 }, bounds);
+    const collapsed = fitInspector(
+      { width: 620, height: 500, x: 120, y: 30, manualSize: undefined },
+      bounds,
+    );
+    expect(collapsed).toEqual(original);
   });
   it("persists window preferences independently of photo adjustment settings", () => {
     const values = new Map<string, string>();
@@ -63,15 +81,29 @@ describe("canvas detail inspection", () => {
       setItem: (key: string, value: string) => values.set(key, value),
     });
     expect(readInspectorLayout()).toEqual(defaultInspectorLayout);
-    saveInspectorLayout({ x: 120, y: 30, width: 480, height: 400 });
-    expect(readInspectorLayout()).toEqual({ x: 120, y: 30, width: 480, height: 400 });
+    saveInspectorLayout({ x: 120, y: 30, width: 480, height: 400, manualSize: true });
+    expect(readInspectorLayout()).toEqual({
+      x: 120,
+      y: 30,
+      width: 480,
+      height: 400,
+      manualSize: true,
+    });
     values.set(
-      "rawer.detail-inspector.layout.v1",
+      "rawer.detail-inspector.layout.v2",
       JSON.stringify({ width: "480", height: 400, y: 20 }),
     );
     expect(readInspectorLayout()).toEqual(defaultInspectorLayout);
-    values.set("rawer.detail-inspector.layout.v1", "bad json");
+    values.set("rawer.detail-inspector.layout.v2", "bad json");
     expect(readInspectorLayout()).toEqual(defaultInspectorLayout);
+  });
+  it("migrates old oversized preferences to a compact square while preserving the position", () => {
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) =>
+        key.endsWith("v1") ? JSON.stringify({ width: 480, height: 400, x: 50, y: 10 }) : null,
+    });
+    expect(readInspectorLayout()).toMatchObject({ ...defaultInspectorLayout, x: 50, y: 10 });
+    expect(readInspectorLayout().manualSize).toBeUndefined();
   });
   it("works when browser preference storage is unavailable", () => {
     vi.stubGlobal("localStorage", {

@@ -538,9 +538,10 @@ export function EditorPage({
           }}
           onSample={(point) => setSample(point ? { photoId: active.id, point } : undefined)}
         />
-        {detailInspecting && detailInspection && (
+        {detailInspection && detailInspection.photoId === active.id && (
           <DetailInspector
             key={`inspector:${active.id}`}
+            open={detailInspecting}
             photo={active}
             previewFrame={frame}
             info={rawPreview.info}
@@ -586,6 +587,14 @@ export function EditorPage({
           onToggleOriginal={() => setOriginal((show) => !show)}
           editorActions={actions}
           editingEnabled={editingEnabled}
+          previewNotice={
+            rawPreview.error || (active.isRaw && !rawPreview.enabled)
+              ? {
+                  text: rawPreview.error ?? "请在桌面版中打开 RAW 照片进行调色",
+                  error: Boolean(rawPreview.error),
+                }
+              : undefined
+          }
           whiteBalance={rawPreview.whiteBalance}
           onCurvePreview={previewCurves}
           curveTarget={curveTarget}
@@ -741,13 +750,6 @@ export function EditorPage({
           filmstripOpen={filmstrip.open}
           photo={active}
         />
-        {(rawPreview.error || (active.isRaw && !rawPreview.enabled)) && (
-          <div className="pointer-events-none absolute top-4 left-4 z-20 max-w-sm rounded-xl bg-background/90 px-3 py-2 text-xs text-muted-foreground shadow-sm backdrop-blur-xl">
-            <p role={rawPreview.error ? "alert" : "status"}>
-              {rawPreview.error ?? "请在桌面版中打开 RAW 照片进行调色"}
-            </p>
-          </div>
-        )}
         <div className="absolute top-4 right-4 z-30">
           <Button
             variant="toolbar"

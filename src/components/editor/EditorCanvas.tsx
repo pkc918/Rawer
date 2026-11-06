@@ -499,11 +499,6 @@ export function EditorCanvas({
         backgroundPosition: `${view.x}px ${view.y}px`,
       }}
     >
-      {detailSelection && (
-        <div className="pointer-events-none absolute top-4 left-4 z-10 rounded-lg bg-background/90 px-3 py-2 text-[11px] text-muted-foreground shadow-sm backdrop-blur">
-          细节检查 · 点击主图定位，拖动取样框移动 · Space 拖动画布 · Esc 退出
-        </div>
-      )}
       {hasPreview ? (
         <div
           ref={imageSurface}
@@ -536,7 +531,7 @@ export function EditorCanvas({
               return (
                 <div
                   aria-label="细节取样区域"
-                  className="pointer-events-none absolute border-solid border-white shadow-[0_0_0_1px_rgb(0_0_0/0.7),0_0_0_99999px_rgb(0_0_0/0.08)]"
+                  className="pointer-events-none absolute border-solid border-white shadow-[0_0_0_1px_rgb(0_0_0/0.7)]"
                   style={{
                     left: `${rect.x * 100}%`,
                     top: `${rect.y * 100}%`,
@@ -544,14 +539,7 @@ export function EditorCanvas({
                     height: `${rect.height * 100}%`,
                     borderWidth: 2 / view.scale,
                   }}
-                >
-                  <span
-                    className="absolute top-0 left-0 origin-bottom-left whitespace-nowrap rounded-t bg-black/70 px-1.5 py-0.5 text-[10px] text-white"
-                    style={{ transform: `translateY(-100%) scale(${1 / view.scale})` }}
-                  >
-                    细节
-                  </span>
-                </div>
+                />
               );
             })()}
         </div>

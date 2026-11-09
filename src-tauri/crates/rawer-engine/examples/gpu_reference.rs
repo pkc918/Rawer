@@ -325,6 +325,33 @@ fn main() -> Result<(), String> {
             ..Default::default()
         });
     }
+    for key in [
+        "shadowTint",
+        "redHue",
+        "redSaturation",
+        "greenHue",
+        "greenSaturation",
+        "blueHue",
+        "blueSaturation",
+    ] {
+        for value in [-100.0, 100.0] {
+            let mut patch = json!({});
+            patch[key] = json!(value);
+            settings.push(Adjustments {
+                calibration: Some(serde_json::from_value(patch).unwrap()),
+                ..Default::default()
+            });
+        }
+    }
+    for enabled in [true, false] {
+        settings.push(Adjustments {
+            calibration: Some(serde_json::from_value(json!({"enabled":enabled,"redHue":50,"greenSaturation":-50,"blueHue":-80,"shadowTint":60})).unwrap()),
+            texture: 25.0, clarity: -15.0,
+            optics: Some(serde_json::from_value(json!({"distortion":-20})).unwrap()),
+            grading: Some(serde_json::from_value(json!({"global":{"hue":230,"saturation":30}})).unwrap()),
+            ..Default::default()
+        });
+    }
     let cases: Vec<_> = settings
         .into_iter()
         .map(|settings| {

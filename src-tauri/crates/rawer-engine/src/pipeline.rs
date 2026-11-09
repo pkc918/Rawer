@@ -113,6 +113,11 @@ pub fn write_png(
         .as_ref()
         .filter(|p| p.active())
         .map(crate::curves::CurveLut::new);
+    let calibration = p
+        .calibration
+        .as_ref()
+        .filter(|p| p.active())
+        .map(crate::calibration::Calibrator::new);
     let grading = p
         .grading
         .as_ref()
@@ -132,6 +137,7 @@ pub fn write_png(
             output_matrix,
         );
         let c = optics.as_ref().map_or(c, |o| o.p.defringe(c, edge));
+        let c = calibration.as_ref().map_or(c, |p| p.apply(c));
         let c = p
             .mixer
             .as_ref()
@@ -271,6 +277,43 @@ mod tests {
             let full = u16::from_be_bytes([export[i * 2], export[i * 2 + 1]]) as f32 / 257.0;
             assert!((full - *value as f32).abs() <= 0.51);
         }
+    }
+
+    #[test]
+    fn calibration_survives_native_eight_and_sixteen_bit_export() {
+        let image =
+            LinearImage::new(3, 1, vec![[0.02, 0.04, 0.08], [0.6, 0.2, 0.1], [1.0; 3]]).unwrap();
+        let mut settings = Adjustments {
+            calibration: Some(crate::CalibrationSettings {
+                shadow_tint: 70.0,
+                blue_hue: -65.0,
+                red_saturation: 40.0,
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let read = |data| {
+            let mut reader = png::Decoder::new(std::io::Cursor::new(data))
+                .read_info()
+                .unwrap();
+            let mut out = vec![0; reader.output_buffer_size().unwrap()];
+            reader.next_frame(&mut out).unwrap();
+            out
+        };
+        let baseline =
+            read(render_png(&image, &Adjustments::default(), OutputDepth::Eight).unwrap());
+        let preview = read(render_png(&image, &settings, OutputDepth::Eight).unwrap());
+        let export = read(render_png(&image, &settings, OutputDepth::Sixteen).unwrap());
+        assert_ne!(preview, baseline);
+        for (i, value) in preview.iter().enumerate() {
+            let full = u16::from_be_bytes([export[i * 2], export[i * 2 + 1]]) as f32 / 257.0;
+            assert!((full - *value as f32).abs() <= 0.51);
+        }
+        settings.calibration.as_mut().unwrap().enabled = false;
+        assert_eq!(
+            read(render_png(&image, &settings, OutputDepth::Eight).unwrap()),
+            baseline
+        );
     }
 
     #[test]

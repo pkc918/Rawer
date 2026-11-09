@@ -1,3 +1,4 @@
+import { hasCalibrationEdits, sameCalibration, validateCalibration } from "./calibration";
 import { validateLensBlur, sameLensBlur, hasLensBlurEdits } from "./lens-blur";
 import { validateOptics, sameOptics, hasOpticsEdits } from "./optics";
 import { sameDetails, hasDetailEdits, validateDetails } from "./details";
@@ -45,6 +46,7 @@ export function engineAdjustments(values?: PhotoAdjustments) {
   if (result.optics !== undefined) validateOptics(result.optics);
   if (result.details !== undefined) validateDetails(result.details);
   if (result.curves !== undefined) validateCurves(result.curves);
+  if (result.calibration !== undefined) validateCalibration(result.calibration);
   if (result.grading !== undefined) validateGrading(result.grading);
   if (result.mixer !== undefined) validateMixer(result.mixer);
   if (
@@ -71,6 +73,7 @@ export function sameAdjustments(a: PhotoAdjustments, b: PhotoAdjustments): boole
     sameCurves(a.curves, b.curves) &&
     sameMixer(a.mixer, b.mixer) &&
     sameGrading(a.grading, b.grading) &&
+    sameCalibration(a.calibration, b.calibration) &&
     sameDetails(a.details, b.details) &&
     sameOptics(a.optics, b.optics) &&
     sameLensBlur(a.lensBlur, b.lensBlur) &&
@@ -86,6 +89,7 @@ export function hasAdjustments(values?: PhotoAdjustments): boolean {
     hasCurves(values?.curves) ||
     hasMixerEdits(values?.mixer) ||
     hasGradingEdits(values?.grading) ||
+    hasCalibrationEdits(values?.calibration) ||
     hasDetailEdits(values?.details) ||
     hasOpticsEdits(values?.optics) ||
     hasLensBlurEdits(values?.lensBlur) ||

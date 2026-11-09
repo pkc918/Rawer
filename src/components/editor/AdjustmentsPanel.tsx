@@ -1,3 +1,4 @@
+import type { CalibrationSettings } from "@/features/editor/calibration";
 import type { LensBlurSettings } from "@/features/editor/lens-blur";
 import type { LensBlurWorkspace } from "./LensBlurPanel";
 import type { OpticsSettings } from "@/features/editor/optics";
@@ -44,6 +45,7 @@ import {
   changeCurveAdjustments,
   changeMixerAdjustments,
   changeGradingAdjustments,
+  changeCalibrationAdjustments,
   changeDetailAdjustments,
   changeOpticsAdjustments,
   changeLensBlurAdjustments,
@@ -85,6 +87,10 @@ export function AdjustmentsPanel({
   onMixerCopy,
   onMixerPaste,
   canPasteMixer,
+  onCalibrationPreview,
+  onCalibrationCopy,
+  onCalibrationPaste,
+  canPasteCalibration,
   onGradingPreview,
   onGradingCopy,
   onGradingPaste,
@@ -137,6 +143,10 @@ export function AdjustmentsPanel({
   onMixerCopy?: (settings: MixerSettings) => void;
   onMixerPaste?: () => void;
   canPasteMixer?: boolean;
+  onCalibrationPreview?: (settings?: CalibrationSettings) => void;
+  onCalibrationCopy?: (settings: CalibrationSettings) => void;
+  onCalibrationPaste?: () => void;
+  canPasteCalibration?: boolean;
   onGradingPreview?: (settings?: GradingSettings) => void;
   onGradingCopy?: (settings: GradingSettings) => void;
   onGradingPaste?: () => void;
@@ -386,7 +396,18 @@ export function AdjustmentsPanel({
                   workspace={lensBlurWorkspace ?? { depth: false, size: 12, feather: 70 }}
                   onWorkspaceChange={(patch) => onLensBlurWorkspaceChange?.(patch)}
                 />
-                <CalibrationPanel key={`calibration:${photoKey}`} />
+                <CalibrationPanel
+                  key={`calibration:${photoKey}`}
+                  values={photo.adjustments ?? defaultAdjustments}
+                  disabled={!editingEnabled}
+                  onChange={(changes) =>
+                    onAdjustmentsChange(changeCalibrationAdjustments(photo.adjustments, changes))
+                  }
+                  onPreview={(settings) => onCalibrationPreview?.(settings)}
+                  onCopy={(settings) => onCalibrationCopy?.(settings)}
+                  onPaste={() => onCalibrationPaste?.()}
+                  canPaste={canPasteCalibration}
+                />
               </div>
             )}
           </TabsContent>

@@ -16,6 +16,9 @@ uniform bool curvesInInput;
 uniform float refineSaturation;
 uniform bool mixerEnabled;
 uniform vec3 mixerBands[8]; // hue, saturation, luminance, -100..100
+uniform bool calibrationEnabled;
+uniform mat3 calibrationMatrix;
+uniform float shadowTint;
 uniform bool gradingEnabled;
 uniform vec3 gradingBands[4]; // hue degrees, saturation 0..100, luminance -100..100
 uniform vec3 gradingControls; // blending, balance, amount
@@ -143,6 +146,20 @@ vec3 applyCurves(vec3 c) {
     for (int i = 0; i < 3; i++) c[i] = curveValue(mix(preserved[i], curveValue(c[i], 0), refineSaturation), i + 1);
     return c;
 }
+vec3 applyCalibration(vec3 inputColor) {
+    if (!calibrationEnabled || curvesInInput) return inputColor;
+    vec3 c = decodeOptics(inputColor);
+    float y = dot(c, vec3(0.2126,0.7152,0.0722));
+    float tint = shadowTint / 100.0 * 0.12 * y * (1.0-smoothstep(0.0,0.25,y));
+    vec3 colored = calibrationMatrix * c + tint * vec3(1.0,-(0.2126+0.0722)/0.7152,1.0);
+    float gamut = 1.0;
+    for (int i=0; i<3; i++) {
+        float d = colored[i]-y;
+        if (d>0.0) gamut=min(gamut,(1.0-y)/d);
+        if (d<0.0) gamut=min(gamut,-y/d);
+    }
+    return encodeOptics(vec3(y)+(colored-y)*gamut);
+}
 vec3 applyMixer(vec3 c) {
     if (!mixerEnabled || curvesInInput) return c;
     float hi = max(c.r, max(c.g, c.b));
@@ -197,8 +214,8 @@ vec3 applyGrading(vec3 c) {
 vec3 base(ivec2 position) {
     ivec2 size = textureSize(pixels, 0);
     position = clamp(position, ivec2(0), size - 1);
-    if (displayInput) return applyGrading(applyCurves(applyMixer(texelFetch(pixels, ivec2(position.x, size.y - 1 - position.y), 0).rgb)));
-    return applyGrading(applyCurves(applyMixer(display(process(texelFetch(pixels, position, 0).rgb)))));
+    if (displayInput) return applyGrading(applyCurves(applyMixer(applyCalibration(texelFetch(pixels, ivec2(position.x, size.y - 1 - position.y), 0).rgb))));
+    return applyGrading(applyCurves(applyMixer(applyCalibration(display(process(texelFetch(pixels, position, 0).rgb))))));
 }
 float luminance(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 vec3 detailSample(vec2 p) {
@@ -270,7 +287,7 @@ void main() {
     if (opticsEnabled && !curvesInInput) {
         float edge; vec3 inputColor = opticalInput(position,edge);
         vec3 c = displayInput ? encodeOptics(inputColor) : display(process(inputColor));
-        outputColor = vec4(applyGrading(applyCurves(applyMixer(opticsDefringe(c,edge)))),1.0);
+        outputColor = vec4(applyGrading(applyCurves(applyMixer(applyCalibration(opticsDefringe(c,edge))))),1.0);
         return;
     }
     if (detailPass == 1) { outputColor = vec4(denoise(position),1.0); return; }

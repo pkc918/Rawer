@@ -42,6 +42,7 @@ export function drawBitmapEffects(
         curves: p.curves,
         mixer: p.mixer,
         grading: p.grading,
+        calibration: p.calibration,
         details: p.details,
         optics: p.optics,
       },

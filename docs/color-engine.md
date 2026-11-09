@@ -496,3 +496,48 @@ Rust 原尺寸导出按 64 行加 8 像素 halo 处理细节，避免额外保�
 - 移动、缩放浮窗或改变取样位置不改变照片参数，也不会新增撤销记录。调滑块时取样位置保持固定。
 - Esc 退出检查并移除取样框，画布不显示整块焦点边框；正在拖动取样框、平移局部或移动／缩放窗口时先取消该次拖动。输入框及滑块保留自身取消语义。
 - 切图、查看原图、收起侧栏／细节面板或启用曲线／混色器目标工具时退出并暂停局部预览，切图释放缓存。再次开启同一张照片的检查会恢复刚才的取样位置和倍率；切图后倍率恢复 100%。
+
+## 校准
+
+对照 [Adobe Lightroom Classic 官方文档](https://helpx.adobe.com/lightroom-classic/desktop/process-and-develop-photos/image-tone-color.html)，
+校准提供阴影绿／洋红色调和 RGB 三原色各自的色相、饱和度，共 7 项，范围均为 −100～100，默认 0。
+原色调整改变整体通道关系；混色器依据输入色相选择色域，两者职责不同。
+[darktable 的 color calibration](https://docs.darktable.org/usermanual/development/en/module-reference/processing-modules/color-calibration/)
+还包含色适应、通道混合和 ColorChecker 标定，这些属于更完整的色彩管理能力。
+
+| 对照能力                                          | Rawer 当前实现                                                            |
+| ------------------------------------------------- | ------------------------------------------------------------------------- |
+| 阴影色调、三原色色相／饱和度                      | 实时预览，数值输入，单项／原色组／全部重置                                |
+| 模块效果比较                                      | 独立启停，停用保留数值，可撤销                                            |
+| 多照片复用                                        | 当前编辑会话内复制粘贴；设置随每张照片保存                                |
+| 编辑流程                                          | 拖动预览、释放后一次提交；Esc、指针取消和失焦取消；切图／收起清除临时预览 |
+| RAW 和普通图片                                    | GPU 预览、TS 普通图片输出、Rust RAW 8／16 位 PNG 使用相同方程             |
+| 相机配置文件／DCP／ICC 导入、Process Version 切换 | 尚未实现；不提供无实际作用的选择器                                        |
+| 色卡检测、ΔE 报告、生成相机标定文件               | 尚未实现                                                                  |
+
+`PhotoAdjustments.calibration` 保存 `enabled` 和 `shadowTint`、`redHue`、`redSaturation`、
+`greenHue`、`greenSaturation`、`blueHue`、`blueSaturation`。
+缺失参数结构保持旧画面；默认中性参数不参与渲染。UI 和 Agent 共用不可变命令：
+
+```ts
+applyAdjustmentCommand(current, {
+  module: "calibration",
+  changes: { blueHue: -40, blueSaturation: 20, shadowTint: 10 },
+});
+```
+
+Rawer 使用自行定义的**线性 sRGB 创意校准**：基础明暗／白平衡 → RAW SDR 显示变换 →
+光学去边 → **校准** → 混色器 → 曲线 → 颜色分级 → 细节 → 效果。
+它不是传感器空间相机标定，也不承诺与 Adobe 同参数、同像素一致。
+
+- 将显示 sRGB 解码为线性 RGB；权重 `w = (0.2126, 0.7152, 0.0722)`。
+- 对第 j 原色生成 `h = j × 120° + hue × 0.3°` 的 HSL 纯色色向量 `u`。
+  定义列增量 `D_j = w_j + (u - dot(w,u)) × (1 + saturation/100) - e_j`。
+- 矩阵 `M = I + D - (D × [1,1,1]) ⊗ w`，因此原色调整保留中性灰轴和线性亮度。
+  变换作用于所有含该通道的颜色，不按 HSL 色域遮罩局限于某个色相。
+- 输入亮度 `Y` 的阴影染色量为 `shadowTint/100 × 0.12 × Y × (1-smoothstep(0,0.25,Y))`，
+  乘方向 `(1, -(w_r+w_b)/w_g, 1)` 加入变换结果。正值偏洋红，负值偏绿；黑色和中高亮灰阶受保护。
+- 沿输入亮度的中性轴压缩越界色度至 [0,1]，最后编码回 sRGB；透明像素跳过，alpha 保留。
+- TS 矩阵按 WebGL 列主序传递；Rust 每帧只构建一次矩阵。缺省／停用跳过算法，避免改变旧图。
+
+测试覆盖全部 7 项双向极值、停用、组合、GPU／CPU 对照、参数校验、保存重开和撤销重做。

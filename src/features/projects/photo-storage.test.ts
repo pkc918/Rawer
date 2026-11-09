@@ -4,6 +4,7 @@ import { demoDefinitions, demoProjects } from "./demo-projects";
 import type { Project } from "./types";
 import {
   changeGradingAdjustments,
+  changeCalibrationAdjustments,
   changeDetailAdjustments,
   changeOpticsAdjustments,
   changeMixerAdjustments,
@@ -37,7 +38,7 @@ function rawAsset(id: string, name: string) {
 }
 
 describe("persisted photo library", () => {
-  it("saves and reopens mixer and grading edits per photo including disabled values", async () => {
+  it("saves and reopens structured edits per photo including disabled calibration", async () => {
     let catalog: ReturnType<typeof workspaceSnapshot> = [];
     native.invoke.mockImplementation(async (command, args) => {
       if (command === "save_workspace") {
@@ -75,6 +76,12 @@ describe("persisted photo library", () => {
       purpleAmount: 45,
       removeAberration: true,
     });
+    const withCalibration = changeCalibrationAdjustments(withOptics, {
+      enabled: false,
+      shadowTint: 25,
+      blueHue: -70,
+      redSaturation: 40,
+    });
     await saveProjects([
       {
         id: "mixer-library",
@@ -82,13 +89,13 @@ describe("persisted photo library", () => {
         createdAt: "now",
         updatedAt: "now",
         photos: [
-          { id: "edited", assetId: "edited", name: "edited.CR3", adjustments: withOptics },
+          { id: "edited", assetId: "edited", name: "edited.CR3", adjustments: withCalibration },
           { id: "untouched", assetId: "untouched", name: "untouched.CR3" },
         ],
       },
     ]);
     const reopened = await loadProjects();
-    expect(reopened?.[0].photos[0].adjustments).toEqual(withOptics);
+    expect(reopened?.[0].photos[0].adjustments).toEqual(withCalibration);
     expect(reopened?.[0].photos[1].adjustments).toBeUndefined();
   });
   it("imports all four bundled RAW originals on first use and reuses saved assets on reopen", async () => {

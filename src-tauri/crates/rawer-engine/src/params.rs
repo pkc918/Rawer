@@ -34,6 +34,8 @@ pub struct Adjustments {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub grading: Option<crate::GradingSettings>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub calibration: Option<crate::CalibrationSettings>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub details: Option<crate::DetailSettings>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub optics: Option<crate::OpticsSettings>,
@@ -66,6 +68,7 @@ impl Default for Adjustments {
             curves: None,
             mixer: None,
             grading: None,
+            calibration: None,
             details: None,
             optics: None,
             lens_blur: None,
@@ -83,6 +86,9 @@ impl Adjustments {
         }
         if let Some(details) = &self.details {
             details.validate()?;
+        }
+        if let Some(calibration) = &self.calibration {
+            calibration.validate()?;
         }
         if let Some(grading) = &self.grading {
             grading.validate()?;

@@ -1,3 +1,4 @@
+import { resolveCalibration, validateCalibration, type CalibrationChanges } from "./calibration";
 import { resolveLensBlur, validateLensBlur, type LensBlurChanges } from "./lens-blur";
 import { resolveOptics, validateOptics, type OpticsChanges } from "./optics";
 import { resolveDetails, validateDetails, type DetailChanges } from "./details";
@@ -47,6 +48,7 @@ export type AdjustmentCommand =
   | { module: "curves"; changes: CurveChanges }
   | { module: "mixer"; changes: MixerChanges }
   | { module: "grading"; changes: GradingChanges }
+  | { module: "calibration"; changes: CalibrationChanges }
   | { module: "details"; changes: DetailChanges }
   | { module: "optics"; changes: OpticsChanges }
   | { module: "lensBlur"; changes: LensBlurChanges };
@@ -165,6 +167,17 @@ export function changeGradingAdjustments(
   return engineAdjustments({ exposure: 0, contrast: 0, saturation: 0, ...current, grading });
 }
 
+export function changeCalibrationAdjustments(
+  current: PhotoAdjustments | undefined,
+  changes: CalibrationChanges,
+) {
+  if (!changes || typeof changes !== "object" || Array.isArray(changes))
+    throw new Error("无效的校准修改");
+  const calibration = { ...resolveCalibration(current?.calibration), ...changes };
+  validateCalibration(calibration);
+  return engineAdjustments({ exposure: 0, contrast: 0, saturation: 0, ...current, calibration });
+}
+
 export function changeDetailAdjustments(
   current: PhotoAdjustments | undefined,
   changes: DetailChanges,
@@ -225,6 +238,8 @@ export function applyAdjustmentCommand(
       return changeOpticsAdjustments(current, command.changes);
     case "details":
       return changeDetailAdjustments(current, command.changes);
+    case "calibration":
+      return changeCalibrationAdjustments(current, command.changes);
     case "grading":
       return changeGradingAdjustments(current, command.changes);
     case "mixer":

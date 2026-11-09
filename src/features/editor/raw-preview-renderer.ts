@@ -1,3 +1,4 @@
+import { calibrationMatrix, hasActiveCalibration, resolveCalibration } from "./calibration";
 import { disposeLensBlur, renderLensBlur } from "./lens-blur-renderer";
 import { applyBitmapLensBlur, hasActiveLensBlur } from "./lens-blur";
 import { hasActiveOptics, resolveOptics, opticsCoefficients, estimateAberration } from "./optics";
@@ -139,6 +140,9 @@ export class RawPreviewRenderer {
         "curveEnabled",
         "curvesInInput",
         "refineSaturation",
+        "calibrationEnabled",
+        "calibrationMatrix",
+        "shadowTint",
         "gradingEnabled",
         "gradingBands[0]",
         "gradingControls",
@@ -330,6 +334,16 @@ export class RawPreviewRenderer {
     gl.uniform1f(this.uniforms.get("contrast")!, 2 ** (p.contrast / 100));
     gl.uniform4f(this.uniforms.get("tones")!, p.highlights, p.shadows, p.whites, p.blacks);
     gl.uniform2f(this.uniforms.get("saturation")!, p.saturation, p.vibrance);
+    gl.uniform1i(
+      this.uniforms.get("calibrationEnabled")!,
+      hasActiveCalibration(p.calibration) ? 1 : 0,
+    );
+    gl.uniformMatrix3fv(
+      this.uniforms.get("calibrationMatrix")!,
+      false,
+      calibrationMatrix(resolveCalibration(p.calibration)),
+    );
+    gl.uniform1f(this.uniforms.get("shadowTint")!, p.calibration?.shadowTint ?? 0);
     const grading = resolveGrading(p.grading);
     gl.uniform1i(this.uniforms.get("gradingEnabled")!, hasActiveGrading(p.grading) ? 1 : 0);
     gl.uniform3fv(

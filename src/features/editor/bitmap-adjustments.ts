@@ -1,3 +1,4 @@
+import { applyBitmapCalibration, hasActiveCalibration } from "./calibration";
 import { renderLensBlur } from "./lens-blur-renderer";
 import { applyBitmapLensBlur, hasActiveLensBlur } from "./lens-blur";
 import { applyBitmapOptics, hasActiveOptics } from "./optics";
@@ -143,6 +144,7 @@ export function drawBitmapAdjustments(
     !hasCurves(values.curves) &&
     !hasActiveMixer(values.mixer) &&
     !hasActiveGrading(values.grading) &&
+    !hasActiveCalibration(values.calibration) &&
     !hasActiveDetails(values.details) &&
     !hasActiveLensBlur(values.lensBlur) &&
     !options.detail?.mask
@@ -157,6 +159,7 @@ export function drawBitmapAdjustments(
     !hasCurves(values.curves) &&
     !hasActiveMixer(values.mixer) &&
     !hasActiveGrading(values.grading) &&
+    !hasActiveCalibration(values.calibration) &&
     !hasActiveDetails(values.details) &&
     !hasActiveLensBlur(values.lensBlur) &&
     !options.detail?.mask
@@ -179,6 +182,7 @@ export function drawBitmapAdjustments(
     }
     return aberration;
   }
+  applyBitmapCalibration(pixels.data, values.calibration);
   applyBitmapMixer(pixels.data, values.mixer);
   applyBitmapCurves(pixels.data, values.curves);
   applyBitmapGrading(pixels.data, values.grading);

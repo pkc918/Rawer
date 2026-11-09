@@ -1,3 +1,4 @@
+import type { CalibrationSettings } from "@/features/editor/calibration";
 import type { LensBlurSettings } from "@/features/editor/lens-blur";
 import type { OpticsSettings } from "@/features/editor/optics";
 import type { DetailSettings } from "@/features/editor/details";
@@ -28,6 +29,7 @@ export type PhotoAdjustments = {
   curves?: CurveSettings;
   mixer?: MixerSettings;
   grading?: GradingSettings;
+  calibration?: CalibrationSettings;
   details?: DetailSettings;
   optics?: OpticsSettings;
   lensBlur?: LensBlurSettings;

@@ -1,3 +1,8 @@
+import {
+  applyBitmapCalibration,
+  calibrationKeys,
+  resolveCalibration,
+} from "@/features/editor/calibration";
 import { applyBitmapOptics, resolveOptics } from "@/features/editor/optics";
 import { applyBitmapDetails, resolveDetails } from "@/features/editor/details";
 import { applyBitmapGrading, gradingRanges, resolveGrading } from "@/features/editor/color-grading";
@@ -257,7 +262,26 @@ try {
       grain: 20,
     })),
   ];
+  const calibrationSettings = calibrationKeys.flatMap((key) =>
+    [-100, 100].map((v) => ({
+      calibration: { ...resolveCalibration(), [key]: v },
+    })),
+  );
   const previewSettings = [
+    ...calibrationSettings,
+    { calibration: { ...resolveCalibration(), enabled: false, blueHue: -100 } },
+    {
+      calibration: {
+        ...resolveCalibration(),
+        redHue: 50,
+        greenSaturation: -50,
+        blueHue: -80,
+        shadowTint: 60,
+      },
+      curves: curveSettings,
+      texture: 35,
+      clarity: -25,
+    },
     ...[
       { distortion: 100 },
       { distortion: -100 },
@@ -312,6 +336,7 @@ try {
     else throw new Error("Bitmap GPU effects unexpectedly unavailable");
     const expected = basePixels.data.slice();
     applyBitmapOptics(expected, raster.width, raster.height, settings.optics);
+    applyBitmapCalibration(expected, settings.calibration);
     applyBitmapMixer(expected, settings.mixer);
     applyBitmapCurves(expected, settings.curves);
     applyBitmapGrading(expected, settings.grading);

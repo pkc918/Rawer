@@ -1,3 +1,4 @@
+import type { CalibrationSettings } from "@/features/editor/calibration";
 import {
   focusLensBlur,
   resolveLensBlur,
@@ -46,6 +47,7 @@ import {
   changeCurveAdjustments,
   changeMixerAdjustments,
   changeGradingAdjustments,
+  changeCalibrationAdjustments,
   changeDetailAdjustments,
   changeOpticsAdjustments,
   changeLensBlurAdjustments,
@@ -88,6 +90,7 @@ export function EditorPage({
   const [mixerTool, setMixerTool] = useState<{ photoId: string; axis: MixerAxis }>();
   const [mixerSampledColor, setMixerSampledColor] = useState<MixerColorSample>();
   const [copiedMixer, setCopiedMixer] = useState<MixerSettings>();
+  const [copiedCalibration, setCopiedCalibration] = useState<CalibrationSettings>();
   const [copiedGrading, setCopiedGrading] = useState<GradingSettings>();
   const [copiedLensBlur, setCopiedLensBlur] = useState<LensBlurSettings>();
   const [lensWorkspace, setLensWorkspace] = useState<LensBlurWorkspace>({
@@ -908,6 +911,32 @@ export function EditorPage({
             onAdjustmentsChange(
               active.id,
               changeDetailAdjustments(selected?.adjustments, copiedDetails),
+            );
+            setPreviewEdit(undefined);
+          }}
+          onCalibrationPreview={(calibration) => {
+            if (calibration) {
+              setOriginal(false);
+              setCurveTool(undefined);
+              setMixerTool(undefined);
+            }
+            setPreviewEdit(
+              calibration
+                ? {
+                    photoId: active.id,
+                    adjustments: changeCalibrationAdjustments(selected?.adjustments, calibration),
+                  }
+                : undefined,
+            );
+          }}
+          onCalibrationCopy={(settings) => setCopiedCalibration({ ...settings })}
+          canPasteCalibration={Boolean(copiedCalibration)}
+          onCalibrationPaste={() => {
+            if (!copiedCalibration) return;
+            setOriginal(false);
+            onAdjustmentsChange(
+              active.id,
+              changeCalibrationAdjustments(selected?.adjustments, copiedCalibration),
             );
             setPreviewEdit(undefined);
           }}

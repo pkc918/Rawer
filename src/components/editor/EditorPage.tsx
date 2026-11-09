@@ -247,7 +247,7 @@ export function EditorPage({
   );
   const lensPainting = Boolean(previewEdit?.photoId === selected?.id && previewEdit?.lensPainting);
   const rawPreview = useRawPreview(active, original, lensPainting);
-  const bitmapFrame = useBitmapPreview(active, original, 1600, lensPainting);
+  const bitmapFrame = useBitmapPreview(active, original, Infinity, lensPainting);
   const frame = rawPreview.frame ?? bitmapFrame;
   const displayed = rawPreview.photo ?? active;
   const { analysis } = usePhotoAnalysis(displayed, frame, original, lensPainting);
@@ -728,6 +728,8 @@ export function EditorPage({
           adjustments={active.adjustments ?? defaultAdjustments}
           original={original}
           onZoomChange={setZoom}
+          loadingMessage={rawPreview.loadingMessage}
+          errorMessage={rawPreview.error}
           analysis={analysis}
           targetAdjustment={targetAdjustment}
           lensBlurTool={lensCanvasTool}
@@ -809,7 +811,9 @@ export function EditorPage({
                   text: rawPreview.error ?? "请在桌面版中打开 RAW 照片进行调色",
                   error: Boolean(rawPreview.error),
                 }
-              : undefined
+              : rawPreview.loadingMessage
+                ? { text: rawPreview.loadingMessage, error: false }
+                : undefined
           }
           whiteBalance={rawPreview.whiteBalance}
           onCurvePreview={previewCurves}
@@ -1031,6 +1035,7 @@ export function EditorPage({
           histogram={{
             analysis,
             warnings,
+            loading: rawPreview.busy && !rawPreview.ready,
             rgb,
             onWarningsChange: (next) => setWarningState({ photoId: active.id, warnings: next }),
             onWarningPreview: (warning) =>

@@ -1,4 +1,6 @@
 //! Tauri-independent RAW development. See docs/color-engine.md for the v1 contract.
+#[cfg(all(target_os = "macos", feature = "apple-raw-reference"))]
+mod apple_raw;
 mod calibration;
 mod color;
 mod curves;
@@ -13,6 +15,8 @@ mod optics;
 mod params;
 mod pipeline;
 mod white_balance;
+#[cfg(all(target_os = "macos", feature = "apple-raw-reference"))]
+pub use apple_raw::{SystemRawControls, SystemRawInfo, SystemRawSession};
 
 pub use calibration::CalibrationSettings;
 pub use curves::{CurvePoint, CurveSettings, ParametricCurve};

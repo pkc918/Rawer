@@ -6,6 +6,7 @@ import {
   RawPreviewRenderer,
   type RawPreviewFrame,
 } from "./raw-preview-renderer";
+import { SystemRawPreviewSession } from "./system-raw-session";
 
 export function useRawPreview(
   photo: ProjectPhoto | undefined,
@@ -16,24 +17,38 @@ export function useRawPreview(
   const [gpu, setGpu] = useState<{ assetId: string; renderer: RawPreviewRenderer }>();
   const [rendered, setRendered] = useState<{ assetId: string; frame: RawPreviewFrame }>();
   const session = useRef<{ assetId: string; preview: RawPreviewSession } | undefined>(undefined);
+  const systemSession = useRef<{ assetId: string; preview: SystemRawPreviewSession } | undefined>(
+    undefined,
+  );
   const latestPhoto = useRef(photo);
   latestPhoto.current = photo;
+  const latestOriginal = useRef(original);
+  latestOriginal.current = original;
   const enabled = nativeRawPhoto(photo);
   const assetId = enabled ? photo?.assetId : undefined;
 
   useEffect(() => {
     if (!assetId) return;
-    setState({ assetId, busy: true });
+    setState({ assetId, busy: true, stage: "decode" });
     let cancelled = false;
     let renderer: RawPreviewRenderer | undefined;
     let fallback: RawPreviewSession | undefined;
+    let system: SystemRawPreviewSession | undefined;
     void (async () => {
       try {
         const info = await rawEngine.prepare(assetId);
         if (cancelled) return;
+        setState({ assetId, info, busy: true, stage: "transfer" });
+        if (info.systemRendered) {
+          system = new SystemRawPreviewSession(assetId, info, setState);
+          systemSession.current = { assetId, preview: system };
+          system.start(latestOriginal.current ? undefined : latestPhoto.current?.adjustments);
+          return;
+        }
         try {
           const bytes = await rawEngine.pixels(assetId);
           if (cancelled) return;
+          setState({ assetId, info, busy: true, stage: "render" });
           renderer = new RawPreviewRenderer(
             decodePreviewPixels(bytes),
             info.fragmentShader,
@@ -47,9 +62,11 @@ export function useRawPreview(
           fallback = new RawPreviewSession(assetId, setState);
           session.current = { assetId, preview: fallback };
           fallback.request(
-            latestPhoto.current?.assetId === assetId ? latestPhoto.current.adjustments : undefined,
+            !latestOriginal.current && latestPhoto.current?.assetId === assetId
+              ? latestPhoto.current.adjustments
+              : undefined,
           );
-          await fallback.start();
+          await fallback.start(info);
         }
       } catch (error) {
         if (!cancelled) setState({ assetId, busy: false, error: String(error) });
@@ -59,19 +76,26 @@ export function useRawPreview(
       cancelled = true;
       renderer?.dispose();
       fallback?.dispose();
+      system?.dispose();
+      if (systemSession.current?.assetId === assetId) systemSession.current = undefined;
       if (session.current?.assetId === assetId) session.current.preview.dispose();
       session.current = undefined;
     };
   }, [assetId]);
 
   useLayoutEffect(() => {
+    const system = systemSession.current;
+    if (system && system.assetId === assetId) {
+      system.preview.request(original ? undefined : photo?.adjustments, interactive);
+      return;
+    }
     if (!gpu || gpu.assetId !== assetId || !gpu.renderer.available) return;
     try {
       setRendered({
         assetId,
         frame: gpu.renderer.render(original ? undefined : photo?.adjustments, {
           lensBlurInteractive: interactive,
-          scale: state?.info ? state.info.previewWidth / state.info.width : 1,
+          scale: 1,
         }),
       });
     } catch {
@@ -79,7 +103,7 @@ export function useRawPreview(
         const fallback = new RawPreviewSession(assetId, setState);
         session.current = { assetId, preview: fallback };
         fallback.request(original ? undefined : photo?.adjustments);
-        void fallback.start();
+        void fallback.start(state?.info);
       }
       gpu.renderer.dispose();
       setGpu(undefined);
@@ -92,7 +116,7 @@ export function useRawPreview(
   }, [assetId, original, photo?.adjustments]);
 
   const current = state?.assetId === assetId ? state : undefined;
-  const frame =
+  const legacyFrame =
     rendered &&
     gpu &&
     rendered.assetId === assetId &&
@@ -101,12 +125,23 @@ export function useRawPreview(
     gpu.renderer.ownsFrame(rendered.frame)
       ? rendered.frame
       : undefined;
-  const baseline = current?.info ? rawEngine.baselineUrl(current.info) : undefined;
-  const previewUrl = original ? baseline : (current?.url ?? baseline ?? photo?.previewUrl);
+  const frame = current?.info?.systemRendered ? current.frame : legacyFrame;
+  // Embedded JPEGs belong to the library, never to the editable canvas.
+  const previewUrl = current?.url;
+  const ready = Boolean(current?.info && !current.error && (frame || previewUrl));
+  const busy = enabled && !current?.error && (Boolean(current?.busy) || !ready);
+  const loadingMessage = busy
+    ? {
+        decode: "正在读取 RAW 原片…",
+        transfer: "正在载入原尺寸图像…",
+        render: "正在显影原尺寸图像…",
+      }[current?.stage ?? "decode"]
+    : undefined;
   return {
     enabled,
-    ready: Boolean(current?.info && !current.error),
-    busy: enabled && (current?.busy ?? true),
+    ready,
+    busy,
+    loadingMessage,
     error: current?.error,
     frame,
     whiteBalance: current?.info?.whiteBalance,

@@ -1,7 +1,8 @@
-import { convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
+import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import type { PhotoAdjustments, ProjectPhoto } from "@/features/projects/types";
 import { engineAdjustments } from "./adjustments";
 import type { RawWhiteBalanceCalibration } from "./white-balance";
+import type { RawPreviewFrame } from "./raw-preview-renderer";
 
 export type RawPreviewInfo = {
   engineVersion: number;
@@ -9,15 +10,31 @@ export type RawPreviewInfo = {
   height: number;
   previewWidth: number;
   previewHeight: number;
-  baselinePath: string;
   camera: string;
   warnings: string[];
   fragmentShader: string;
   whiteBalance?: RawWhiteBalanceCalibration | null;
+  systemRendered?: boolean;
 };
 
 export function nativeRawPhoto(photo?: ProjectPhoto): boolean {
   return Boolean(photo?.isRaw && photo.assetId && isTauri());
+}
+
+/** Binary channels avoid expanding full-resolution pixels into JSON arrays on
+ * the WebView postMessage path. The command acknowledgement is not the image. */
+export function invokeRawBytes(
+  command: string,
+  args: Record<string, unknown>,
+): Promise<ArrayBuffer> {
+  return new Promise((resolve, reject) => {
+    const onPixels = new Channel<ArrayBuffer>();
+    onPixels.onmessage = (bytes) => {
+      if (bytes instanceof ArrayBuffer) resolve(bytes);
+      else reject(new Error("原尺寸图像传输格式无效"));
+    };
+    void invoke(command, { ...args, onPixels }).catch(reject);
+  });
 }
 
 export const rawEngine = {
@@ -28,16 +45,28 @@ export const rawEngine = {
     centerY: number,
     width: number,
     height: number,
-  ) => invoke<ArrayBuffer>("load_raw_detail_pixels", { assetId, centerX, centerY, width, height }),
-  pixels: (assetId: string) => invoke<ArrayBuffer>("load_raw_preview_pixels", { assetId }),
+    adjustments?: PhotoAdjustments,
+  ) =>
+    invokeRawBytes("load_raw_detail_pixels", {
+      assetId,
+      centerX,
+      centerY,
+      width,
+      height,
+      adjustments: engineAdjustments(adjustments),
+    }),
+  pixels: (assetId: string, adjustments?: PhotoAdjustments) =>
+    invokeRawBytes("load_raw_preview_pixels", {
+      assetId,
+      adjustments: engineAdjustments(adjustments),
+    }),
   render: (assetId: string, adjustments: PhotoAdjustments) =>
-    invoke<ArrayBuffer>("render_raw_preview", {
+    invokeRawBytes("render_raw_preview", {
       assetId,
       adjustments: engineAdjustments(adjustments),
     }),
   export: (assetId: string, adjustments?: PhotoAdjustments) =>
     invoke<string>("export_raw_photo", { assetId, adjustments: engineAdjustments(adjustments) }),
-  baselineUrl: (info: RawPreviewInfo) => convertFileSrc(info.baselinePath),
 };
 
 export type RawPreviewState = {
@@ -45,7 +74,9 @@ export type RawPreviewState = {
   info?: RawPreviewInfo;
   url?: string;
   busy: boolean;
+  stage?: "decode" | "transfer" | "render";
   error?: string;
+  frame?: RawPreviewFrame;
 };
 
 type Dependencies = Pick<typeof rawEngine, "prepare" | "render"> & {
@@ -74,15 +105,15 @@ export class RawPreviewSession {
       revokeUrl: (url) => URL.revokeObjectURL(url),
     },
   ) {
-    this.state = { assetId, busy: true };
+    this.state = { assetId, busy: true, stage: "decode" };
   }
 
-  async start() {
+  async start(prepared?: RawPreviewInfo) {
     try {
-      const info = await this.dependencies.prepare(this.assetId);
+      const info = prepared ?? (await this.dependencies.prepare(this.assetId));
       if (this.disposed) return;
       this.initialized = true;
-      this.update({ info });
+      this.update({ info, stage: "render" });
       void this.render();
     } catch (error) {
       if (!this.disposed) this.update({ busy: false, error: String(error) });
@@ -101,7 +132,7 @@ export class RawPreviewSession {
       this.update({ busy: false, error: String(error) });
       return;
     }
-    this.update({ busy: true, error: undefined });
+    this.update({ busy: true, stage: "render", error: undefined });
     this.timer = setTimeout(() => {
       void this.render();
     }, 70);

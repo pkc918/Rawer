@@ -1,13 +1,21 @@
 import type { PhotoAdjustments } from "@/features/projects/types";
 
 /** Per-photo, native-calibrated camera-space gains. The frontend only interpolates. */
-export type RawWhiteBalanceCalibration = {
+type CameraWhiteBalanceCalibration = {
+  source?: "camera";
   asShotTemperatureKelvin: number;
   cameraToWorking: readonly (readonly number[])[];
   workingToCamera: readonly (readonly number[])[];
   samples: readonly { temperatureKelvin: number; cameraGains: readonly number[] }[];
   legacyTemperatures: readonly number[];
 };
+export type RawWhiteBalanceCalibration =
+  | CameraWhiteBalanceCalibration
+  | {
+      source: "system";
+      asShotTemperatureKelvin: number;
+      legacyTemperatures: readonly number[];
+    };
 
 export const kelvinToSlider = (kelvin: number) =>
   ((1 / 2000 - 1 / kelvin) / (1 / 2000 - 1 / 50000)) * 1000;
@@ -43,6 +51,7 @@ export function rawWhiteBalanceMatrix(
   const identity = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
   if (kelvin === undefined) return identity;
   if (!calibration) throw new Error("此 RAW 缺少可用的开尔文白平衡校准");
+  if (calibration.source === "system") throw new Error("系统白平衡必须从 RAW 显影会话调整");
   if (!Number.isFinite(kelvin) || kelvin < 2000 || kelvin > 50000)
     throw new Error("色温必须在 2000 到 50000 K 之间");
   if (Math.abs(kelvin - calibration.asShotTemperatureKelvin) < 0.5) return identity;

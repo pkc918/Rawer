@@ -3,6 +3,13 @@ import { describe, expect, it } from "vite-plus/test";
 import { PhotoHistogram } from "./PhotoHistogram";
 
 describe("editor capture information", () => {
+  it("distinguishes loading from an unsupported editing state", () => {
+    const markup = renderToString(
+      <PhotoHistogram photo={{ id: "sony", name: "photo.ARW" }} disabled loading />,
+    );
+    expect(markup).toContain("正在加载原尺寸图像");
+    expect(markup).not.toContain("当前照片暂不可调");
+  });
   it("displays cached capture settings without treating them as editing values", () => {
     const markup = renderToString(
       <PhotoHistogram

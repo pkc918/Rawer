@@ -2,16 +2,31 @@ use crate::Result;
 
 pub const MAX_PIXELS: usize = 80_000_000;
 
-/// Unbounded, scene-linear Rec.2020 RGB, D65, f32. No display gamma or tone curve.
+/// Unbounded linear Rec.2020 RGB, D65, f32. Normally scene-referred; when
+/// system_rendered is true it contains the native RAW view in linear light.
 #[derive(Debug)]
 pub struct LinearImage {
     pub width: u32,
     pub height: u32,
     pub pixels: Vec<[f32; 3]>,
     pub white_balance: Option<crate::WhiteBalanceCalibration>,
+    /// The system RAW view has already been applied. Primary adjustments must
+    /// be re-rendered from the sensor-backed session, not applied a second time.
+    pub system_rendered: bool,
 }
 
 impl LinearImage {
+    /// Append original f32 samples without resampling, clipping or quantization.
+    /// This loop lives in the optimized pixel engine, including in debug builds.
+    pub fn append_rgb_f32_le(&self, bytes: &mut Vec<u8>) {
+        bytes.reserve(self.pixels.len() * 12);
+        for pixel in &self.pixels {
+            for value in pixel {
+                bytes.extend_from_slice(&value.to_le_bytes());
+            }
+        }
+    }
+
     pub fn new(width: u32, height: u32, pixels: Vec<[f32; 3]>) -> Result<Self> {
         let count = (width as usize)
             .checked_mul(height as usize)
@@ -27,6 +42,7 @@ impl LinearImage {
             height,
             pixels,
             white_balance: None,
+            system_rendered: false,
         })
     }
 
@@ -60,6 +76,7 @@ impl LinearImage {
         }
         let mut preview = Self::new(w, h, out)?;
         preview.white_balance = self.white_balance.clone();
+        preview.system_rendered = self.system_rendered;
         Ok(preview)
     }
 
@@ -97,6 +114,7 @@ impl LinearImage {
         }
         let mut image = Self::new(w, h, pixels)?;
         image.white_balance = self.white_balance.clone();
+        image.system_rendered = self.system_rendered;
         Ok((image, x, y))
     }
 
@@ -125,6 +143,7 @@ impl LinearImage {
         }
         let mut oriented = Self::new(ow, oh, out)?;
         oriented.white_balance = self.white_balance;
+        oriented.system_rendered = self.system_rendered;
         Ok(oriented)
     }
 }

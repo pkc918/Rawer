@@ -16,6 +16,7 @@ import {
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { RawPreviewRenderer, type RawPreviewFrame } from "@/features/editor/raw-preview-renderer";
 import { rawEngine, nativeRawPhoto, type RawPreviewInfo } from "@/features/editor/raw-engine";
+import { systemRawKey } from "@/features/editor/system-raw-session";
 import type { ProjectPhoto } from "@/features/projects/types";
 import { drawBitmapAdjustments } from "@/features/editor/bitmap-adjustments";
 import { disposeBitmapEffects } from "@/features/editor/bitmap-effects-renderer";
@@ -95,6 +96,7 @@ export function DetailPreview({
     { pointerId: number; x: number; y: number; point: Point; original: Point } | undefined
   >(undefined);
   const raw = nativeRawPhoto(photo);
+  const primaryKey = info?.systemRendered ? systemRawKey(photo.adjustments) : "";
   const fullWidth = raw ? info?.width : bitmap?.naturalWidth;
   const fullHeight = raw ? info?.height : bitmap?.naturalHeight;
   const margin =
@@ -173,6 +175,7 @@ export function DetailPreview({
             next.point.y,
             detailTileSize(next.width, next.halo),
             detailTileSize(next.height, next.halo),
+            photo.adjustments,
           ),
         ),
       (next) => {
@@ -182,11 +185,12 @@ export function DetailPreview({
       (e) => setError(String(e)),
     );
     session.current = current;
+    setRegion(undefined);
     return () => {
       current.dispose();
       session.current = undefined;
     };
-  }, [raw, photo.assetId]);
+  }, [raw, photo.assetId, primaryKey]);
   useEffect(() => {
     if (!active || !raw || !fullWidth || !fullHeight || samplingFallback) return;
     // Prefetch the final viewport once, rather than requesting every transition frame.
@@ -205,6 +209,7 @@ export function DetailPreview({
     readHeight,
     margin,
     samplingFallback,
+    primaryKey,
   ]);
   useLayoutEffect(() => {
     if (!active || raw || !bitmap || covered || samplingFallback) return;
@@ -323,6 +328,7 @@ export function DetailPreview({
                 { ...region, pixels: region.pixels },
                 shader,
                 info?.whiteBalance,
+                info?.systemRendered,
               );
               uploaded.current = region;
             } else if (uploaded.current !== region) {

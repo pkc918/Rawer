@@ -2,6 +2,8 @@
 //! Color mathematics and RAW decoding live in the independent rawer-engine crate.
 use crate::{library_root, photo_library};
 use rawer_engine::{Adjustments, LinearImage, OutputDepth, decode_raw, render_png, write_png};
+#[cfg(all(test, target_os = "macos", feature = "apple-raw-reference"))]
+use rawer_engine::{SystemRawControls, SystemRawSession};
 use serde::Serialize;
 use std::{
     collections::VecDeque,
@@ -12,8 +14,9 @@ use std::{
 };
 use tauri::Manager;
 
-const PREVIEW_EDGE: u32 = 1600;
-const CACHE_ENTRIES: usize = 2;
+// Full-resolution editing shares one immutable decoded source with the detail
+// inspector. Keep only one photo resident rather than downsampling its pixels.
+const CACHE_ENTRIES: usize = 1;
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -23,11 +26,11 @@ pub struct RawPreviewInfo {
     height: u32,
     preview_width: u32,
     preview_height: u32,
-    baseline_path: String,
     camera: String,
     warnings: Vec<String>,
     fragment_shader: &'static str,
-    white_balance: Option<rawer_engine::WhiteBalanceCalibration>,
+    white_balance: Option<serde_json::Value>,
+    system_rendered: bool,
 }
 
 struct CachedPreview {
@@ -40,9 +43,10 @@ struct CachedPreview {
 pub struct RawRenderService {
     cache: VecDeque<CachedPreview>,
     detail: Option<(String, Vec<u8>)>,
-    // Retain only the current photo's oriented original. Region changes must
-    // never repeat RAW demosaic/decode; other photos keep only small previews.
+    // Shares the current photo's full-resolution editing source, without a copy.
     detail_source: Option<(String, Arc<LinearImage>)>,
+    #[cfg(all(test, target_os = "macos", feature = "apple-raw-reference"))]
+    system: Option<(String, SystemRawSession, SystemRawControls)>,
 }
 
 impl RawRenderService {
@@ -69,25 +73,66 @@ impl RawRenderService {
         if !asset.is_raw {
             return Err("此显影入口仅支持相机 RAW 文件".into());
         }
-        let decoded = decode_raw(Path::new(&asset.original_path))?;
-        let preview = Arc::new(decoded.image.preview(PREVIEW_EDGE)?);
-        let baseline = root.join("assets").join(id).join("rawer-v1-baseline.png");
-        let bytes = render_png(&preview, &Adjustments::default(), OutputDepth::Eight)?;
-        // Baseline is replaceable cache, never an original or a saved adjustment.
-        fs::write(&baseline, bytes).map_err(|e| e.to_string())?;
+        self.cache.clear();
+        #[cfg(all(test, target_os = "macos", feature = "apple-raw-reference"))]
+        let system_image = {
+            self.system = None;
+            match SystemRawSession::open(Path::new(&asset.original_path)) {
+                Ok(mut session) => {
+                    let image = session.render(&Adjustments::default())?;
+                    let temperature = session.info.temperature;
+                    let balance = serde_json::json!({
+                        "source": "system",
+                        "asShotTemperatureKelvin": temperature,
+                        "legacyTemperatures": (-100..=100).map(|v|
+                            (temperature * 2.0_f32.powf(v as f32 / 200.0)).clamp(2000.0, 50000.0)
+                        ).collect::<Vec<_>>()
+                    });
+                    self.system = Some((id.to_owned(), session, SystemRawControls::default()));
+                    Some((image, balance))
+                }
+                Err(_) => None,
+            }
+        };
+        #[cfg(not(all(test, target_os = "macos", feature = "apple-raw-reference")))]
+        let system_image: Option<(LinearImage, serde_json::Value)> = None;
+        let (image, camera, warnings, white_balance) = if let Some((image, balance)) = system_image
+        {
+            (
+                image,
+                format!(
+                    "{} {}",
+                    asset.metadata.make.as_deref().unwrap_or(""),
+                    asset.metadata.model.as_deref().unwrap_or("")
+                ),
+                Vec::new(),
+                Some(balance),
+            )
+        } else {
+            let decoded = decode_raw(Path::new(&asset.original_path))?;
+            let balance = decoded
+                .image
+                .white_balance
+                .as_ref()
+                .map(serde_json::to_value)
+                .transpose()
+                .map_err(|e| e.to_string())?;
+            (decoded.image, decoded.camera, decoded.warnings, balance)
+        };
+        let preview = Arc::new(image);
         let info = RawPreviewInfo {
             engine_version: rawer_engine::ENGINE_VERSION,
-            width: decoded.image.width,
-            height: decoded.image.height,
+            width: preview.width,
+            height: preview.height,
             preview_width: preview.width,
             preview_height: preview.height,
-            baseline_path: baseline.to_string_lossy().into_owned(),
-            camera: decoded.camera,
-            warnings: decoded.warnings,
+            camera,
+            warnings,
             fragment_shader: rawer_engine::PREVIEW_FRAGMENT_SHADER,
-            white_balance: preview.white_balance.clone(),
+            white_balance,
+            system_rendered: preview.system_rendered,
         };
-        self.detail_source = Some((id.to_owned(), Arc::new(decoded.image)));
+        self.detail_source = Some((id.to_owned(), preview.clone()));
         self.cache.push_back(CachedPreview {
             id: id.to_owned(),
             image: preview.clone(),
@@ -99,6 +144,31 @@ impl RawRenderService {
         Ok((preview, info))
     }
 
+    pub(crate) fn working_image(
+        &mut self,
+        root: &Path,
+        id: &str,
+        adjustments: &Adjustments,
+    ) -> Result<Arc<LinearImage>, String> {
+        adjustments.validate()?;
+        let (image, _) = self.prepare(root, id)?;
+        #[cfg(all(test, target_os = "macos", feature = "apple-raw-reference"))]
+        if let Some((cached_id, session, previous)) = &mut self.system {
+            let controls = SystemRawControls::from(adjustments);
+            if cached_id == id && *previous != controls {
+                let image = Arc::new(session.render(adjustments)?);
+                *previous = controls;
+                if let Some(cached) = self.cache.iter_mut().find(|entry| entry.id == id) {
+                    cached.image = image.clone();
+                }
+                self.detail_source = Some((id.to_owned(), image.clone()));
+                self.detail = None;
+                return Ok(image);
+            }
+        }
+        Ok(image)
+    }
+
     fn detail_pixels(
         &mut self,
         root: &Path,
@@ -107,24 +177,28 @@ impl RawRenderService {
         center_y: f64,
         width: u32,
         height: u32,
+        adjustments: &Adjustments,
     ) -> Result<Vec<u8>, String> {
+        adjustments.validate()?;
+        #[cfg(all(test, target_os = "macos", feature = "apple-raw-reference"))]
+        if self.system.as_ref().is_some_and(|(id, _, previous)| {
+            id == asset_id && *previous != SystemRawControls::from(adjustments)
+        }) {
+            self.working_image(root, asset_id, adjustments)?;
+        }
         let key = format!("{asset_id}:{center_x}:{center_y}:{width}:{height}");
         if let Some((cached, bytes)) = &self.detail
             && cached == &key
         {
             return Ok(bytes.clone());
         }
-        if !self
+        if self
             .detail_source
             .as_ref()
-            .is_some_and(|(id, _)| id == asset_id)
+            .is_none_or(|(id, _)| id != asset_id)
         {
-            let asset = photo_library::load_photo(root, asset_id)?;
-            if !asset.is_raw {
-                return Err("此显影入口仅支持相机 RAW 文件".into());
-            }
-            let decoded = decode_raw(Path::new(&asset.original_path))?;
-            self.detail_source = Some((asset_id.to_owned(), Arc::new(decoded.image)));
+            let image = self.working_image(root, asset_id, adjustments)?;
+            self.detail_source = Some((asset_id.to_owned(), image));
         }
         let source = &self.detail_source.as_ref().ok_or("原片缓存失效")?.1;
         let full_size = [source.width, source.height];
@@ -142,11 +216,7 @@ impl RawRenderService {
         ] {
             bytes.extend_from_slice(&value.to_le_bytes());
         }
-        for pixel in image.pixels {
-            for value in pixel {
-                bytes.extend_from_slice(&value.to_le_bytes());
-            }
-        }
+        image.append_rgb_f32_le(&mut bytes);
         self.detail = Some((key, bytes.clone()));
         Ok(bytes)
     }
@@ -176,33 +246,34 @@ pub async fn prepare_raw_photo(
 pub async fn load_raw_preview_pixels(
     app: tauri::AppHandle,
     asset_id: String,
-) -> Result<tauri::ipc::Response, String> {
+    on_pixels: tauri::ipc::Channel<tauri::ipc::Response>,
+    adjustments: Option<Adjustments>,
+) -> Result<(), String> {
     let root = library_root(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         let service = app.state::<Mutex<RawRenderService>>();
-        let (image, _) = service
+        let image = service
             .lock()
             .map_err(|_| "显影服务不可用")?
-            .prepare(&root, &asset_id)?;
-        Ok(tauri::ipc::Response::new(preview_pixels(&image)))
+            .working_image(&root, &asset_id, &adjustments.unwrap_or_default())?;
+        on_pixels
+            .send(tauri::ipc::Response::new(preview_pixels(&image)))
+            .map_err(|e| e.to_string())
     })
     .await
     .map_err(|e| e.to_string())?
 }
 
 // RWR1, width/height/channels as u32 LE, then row-major scene-linear Rec.2020
-// RGB f32 LE. Transfer once per photo; slider changes stay entirely on the GPU.
+// RGB f32 LE. system_rendered in the accompanying metadata identifies whether
+// primary RAW edits and the system view have already been applied.
 fn preview_pixels(image: &LinearImage) -> Vec<u8> {
     let mut bytes = Vec::with_capacity(16 + image.pixels.len() * 12);
     bytes.extend_from_slice(b"RWR1");
     for value in [image.width, image.height, 3] {
         bytes.extend_from_slice(&value.to_le_bytes());
     }
-    for pixel in &image.pixels {
-        for value in pixel {
-            bytes.extend_from_slice(&value.to_le_bytes());
-        }
-    }
+    image.append_rgb_f32_le(&mut bytes);
     bytes
 }
 
@@ -221,16 +292,16 @@ mod tests {
         // This path deliberately does not contain a library or RAW file.
         let root = Path::new("/nonexistent-rawer-detail-cache-test");
         let left = service
-            .detail_pixels(root, "sample", 0.0, 0.5, 4, 2)
+            .detail_pixels(root, "sample", 0.0, 0.5, 4, 2, &Adjustments::default())
             .unwrap();
         let right = service
-            .detail_pixels(root, "sample", 1.0, 0.5, 4, 2)
+            .detail_pixels(root, "sample", 1.0, 0.5, 4, 2, &Adjustments::default())
             .unwrap();
         assert_ne!(left, right);
         assert_eq!(&right[16..20], &4_u32.to_le_bytes());
         assert_eq!(
             service
-                .detail_pixels(root, "sample", 1.0, 0.5, 4, 2)
+                .detail_pixels(root, "sample", 1.0, 0.5, 4, 2, &Adjustments::default())
                 .unwrap(),
             right
         );
@@ -261,20 +332,20 @@ pub async fn render_raw_preview(
     app: tauri::AppHandle,
     asset_id: String,
     adjustments: Adjustments,
-) -> Result<tauri::ipc::Response, String> {
+    on_pixels: tauri::ipc::Channel<tauri::ipc::Response>,
+) -> Result<(), String> {
     adjustments.validate()?;
     let root = library_root(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         let service = app.state::<Mutex<RawRenderService>>();
-        let (image, info) = service
+        let image = service
             .lock()
             .map_err(|_| "显影服务不可用")?
-            .prepare(&root, &asset_id)?;
-        let mut adjustments = adjustments;
-        if let Some(details) = &mut adjustments.details {
-            details.radius = (details.radius * image.width as f32 / info.width as f32).max(0.5);
-        }
-        render_png(&image, &adjustments, OutputDepth::Eight).map(tauri::ipc::Response::new)
+            .working_image(&root, &asset_id, &adjustments)?;
+        let bytes = render_png(&image, &adjustments, OutputDepth::Sixteen)?;
+        on_pixels
+            .send(tauri::ipc::Response::new(bytes))
+            .map_err(|e| e.to_string())
     })
     .await
     .map_err(|e| e.to_string())?
@@ -313,7 +384,13 @@ pub(crate) fn export_to(
     if !asset.is_raw {
         return Err("此显影入口仅支持相机 RAW 文件".into());
     }
-    let decoded = decode_raw(Path::new(&asset.original_path))?;
+    #[cfg(all(test, target_os = "macos", feature = "apple-raw-reference"))]
+    let image = match SystemRawSession::open(Path::new(&asset.original_path)) {
+        Ok(mut session) => session.render(adjustments)?,
+        Err(_) => decode_raw(Path::new(&asset.original_path))?.image,
+    };
+    #[cfg(not(all(test, target_os = "macos", feature = "apple-raw-reference")))]
+    let image = decode_raw(Path::new(&asset.original_path))?.image;
     fs::create_dir_all(output).map_err(|e| e.to_string())?;
     let name = Path::new(&asset.name)
         .file_stem()
@@ -335,7 +412,7 @@ pub(crate) fn export_to(
         .open(&path)
         .map_err(|e| e.to_string())?;
     let mut out = BufWriter::new(file);
-    let result = write_png(&decoded.image, adjustments, OutputDepth::Sixteen, &mut out)
+    let result = write_png(&image, adjustments, OutputDepth::Sixteen, &mut out)
         .and_then(|()| out.flush().map_err(|e| e.to_string()));
     drop(out);
     if let Err(e) = result {
@@ -353,7 +430,9 @@ pub async fn load_raw_detail_pixels(
     center_y: f64,
     width: u32,
     height: u32,
-) -> Result<tauri::ipc::Response, String> {
+    on_pixels: tauri::ipc::Channel<tauri::ipc::Response>,
+    adjustments: Option<Adjustments>,
+) -> Result<(), String> {
     // Reject malformed requests before any decode or cache lookup.
     if !center_x.is_finite()
         || !center_y.is_finite()
@@ -370,9 +449,18 @@ pub async fn load_raw_detail_pixels(
     tauri::async_runtime::spawn_blocking(move || {
         let service = app.state::<Mutex<RawRenderService>>();
         let mut guard = service.lock().map_err(|_| "显影服务不可用")?;
-        guard
-            .detail_pixels(&root, &asset_id, center_x, center_y, width, height)
-            .map(tauri::ipc::Response::new)
+        let bytes = guard.detail_pixels(
+            &root,
+            &asset_id,
+            center_x,
+            center_y,
+            width,
+            height,
+            &adjustments.unwrap_or_default(),
+        )?;
+        on_pixels
+            .send(tauri::ipc::Response::new(bytes))
+            .map_err(|e| e.to_string())
     })
     .await
     .map_err(|e| e.to_string())?

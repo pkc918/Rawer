@@ -428,6 +428,10 @@ mod tests {
     // An uncompressed 8×8 DNG with real TIFF/EXIF tags and a neutral camera matrix.
     // This exercises rawler's decoder rather than substituting mocked metadata.
     fn dng_fixture() -> Vec<u8> {
+        dng_fixture_size(8, 8)
+    }
+
+    fn dng_fixture_size(width: u32, height: u32) -> Vec<u8> {
         fn shorts(values: &[u16]) -> Vec<u8> {
             values.iter().flat_map(|v| v.to_le_bytes()).collect()
         }
@@ -441,8 +445,8 @@ mod tests {
                 .collect()
         }
         let mut tags: Vec<(u16, u16, u32, Vec<u8>)> = vec![
-            (256, 4, 1, longs(&[8])),
-            (257, 4, 1, longs(&[8])),
+            (256, 4, 1, longs(&[width])),
+            (257, 4, 1, longs(&[height])),
             (258, 3, 1, shorts(&[16])),
             (259, 3, 1, shorts(&[1])),
             (262, 3, 1, shorts(&[32803])),
@@ -450,8 +454,8 @@ mod tests {
             (272, 2, 9, b"Test DNG\0".to_vec()),
             (273, 4, 1, longs(&[0])),
             (277, 3, 1, shorts(&[1])),
-            (278, 4, 1, longs(&[8])),
-            (279, 4, 1, longs(&[128])),
+            (278, 4, 1, longs(&[height])),
+            (279, 4, 1, longs(&[width * height * 2])),
             (284, 3, 1, shorts(&[1])),
             (33421, 3, 2, shorts(&[2, 2])),
             (33422, 1, 4, vec![0, 1, 1, 2]),
@@ -512,8 +516,8 @@ mod tests {
         }
         let offset = bytes.len() as u32;
         bytes[strip_entry..strip_entry + 4].copy_from_slice(&offset.to_le_bytes());
-        for index in 0..64_u16 {
-            bytes.extend((index * 512).to_le_bytes());
+        for index in 0..width * height {
+            bytes.extend(((index % 64) as u16 * 512).to_le_bytes());
         }
         bytes
     }
@@ -578,7 +582,7 @@ mod tests {
         let samples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/assets/demo");
         let manifest: Vec<serde_json::Value> =
             serde_json::from_slice(&fs::read(samples.join("sources.json")).unwrap()).unwrap();
-        assert_eq!(manifest.len(), 4);
+        assert_eq!(manifest.len(), 5);
         for sample in manifest {
             let name = sample["file"].as_str().unwrap();
             let library = TestLibrary::new();
@@ -588,8 +592,29 @@ mod tests {
             assert_eq!(photo.metadata_status, "ready", "{name}");
             assert!(photo.preview_path.is_some(), "{name}: embedded thumbnail");
             let mut service = crate::raw_render::RawRenderService::default();
-            let (preview, _) = service.prepare(&library.0, &photo.id).unwrap();
-            let render = |settings: &Adjustments| {
+            let (preview, _info) = service.prepare(&library.0, &photo.id).unwrap();
+            #[cfg(not(feature = "apple-raw-reference"))]
+            assert_eq!(
+                serde_json::to_value(_info).unwrap()["systemRendered"],
+                false,
+                "{name}: normal app builds must use the cross-platform engine"
+            );
+            if let (Some(width), Some(height)) = (
+                sample["developedWidth"].as_u64(),
+                sample["developedHeight"].as_u64(),
+            ) {
+                assert_eq!(
+                    (preview.width as u64, preview.height as u64),
+                    (width, height),
+                    "{name}: original-resolution editing"
+                );
+            }
+            let dimensions = (preview.width, preview.height);
+            drop(preview);
+            let mut render = |settings: &Adjustments| {
+                let preview = service
+                    .working_image(&library.0, &photo.id, settings)
+                    .unwrap();
                 image::load_from_memory(
                     &render_png(&preview, settings, OutputDepth::Eight).unwrap(),
                 )
@@ -634,33 +659,140 @@ mod tests {
             .unwrap();
             let full = image::open(exported).unwrap();
             assert_eq!(full.color(), image::ColorType::Rgb16, "{name}");
-            assert!(
-                full.width() > preview.width && full.height() > preview.height,
-                "{name}"
-            );
+            assert_eq!((full.width(), full.height()), dimensions, "{name}");
             assert_eq!(fs::read(photo.original_path).unwrap(), bytes, "{name}");
             eprintln!(
                 "{name}: {:?}, {}×{} → {}×{} preview; tonal controls and 16-bit export OK",
                 photo.metadata.model,
                 full.width(),
                 full.height(),
-                preview.width,
-                preview.height
+                dimensions.0,
+                dimensions.1
             );
         }
+    }
+
+    #[cfg(all(target_os = "macos", feature = "apple-raw-reference"))]
+    #[test]
+    #[ignore = "requires macOS system graphics services and the full-resolution Sony demo"]
+    fn sony_system_raw_keeps_default_look_through_edits_reset_and_export() {
+        use rawer_engine::{Adjustments, OutputDepth, render_png};
+        let library = TestLibrary::new();
+        let input = Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/assets/demo/sony-a6400.ARW");
+        let bytes = fs::read(input).unwrap();
+        let photo = import_photo(&library.0, "sony-a6400.ARW", &bytes).unwrap();
+        let mut service = crate::raw_render::RawRenderService::default();
+        let (baseline, info) = service.prepare(&library.0, &photo.id).unwrap();
+        let info = serde_json::to_value(info).unwrap();
+        assert_eq!(info["systemRendered"], true);
+        assert_eq!(info["whiteBalance"]["source"], "system");
+        assert_eq!((baseline.width, baseline.height), (6000, 4000));
+        assert!(baseline.system_rendered);
+        let original_samples: Vec<_> = baseline.pixels.iter().step_by(997).copied().collect();
+        drop(baseline);
+        for values in [
+            Adjustments {
+                exposure: 1.0,
+                ..Default::default()
+            },
+            Adjustments {
+                shadows: 50.0,
+                highlights: -50.0,
+                ..Default::default()
+            },
+            Adjustments {
+                temperature_kelvin: Some(6500.0),
+                tint: 20.0,
+                ..Default::default()
+            },
+        ] {
+            let edited = service
+                .working_image(&library.0, &photo.id, &values)
+                .unwrap();
+            assert!(
+                edited
+                    .pixels
+                    .iter()
+                    .step_by(997)
+                    .zip(&original_samples)
+                    .any(|(a, b)| a.iter().zip(b).any(|(x, y)| (x - y).abs() > 1e-3))
+            );
+        }
+        let reset = service
+            .working_image(&library.0, &photo.id, &Adjustments::default())
+            .unwrap();
+        let max_reset_error = reset
+            .pixels
+            .iter()
+            .step_by(997)
+            .zip(&original_samples)
+            .flat_map(|(a, b)| a.iter().zip(b).map(|(x, y)| (x - y).abs()))
+            .fold(0.0_f32, f32::max);
+        assert!(
+            max_reset_error < 1e-5,
+            "reset changed the system baseline: {max_reset_error}"
+        );
+        let baseline = image::load_from_memory(
+            &render_png(&reset, &Adjustments::default(), OutputDepth::Eight).unwrap(),
+        )
+        .unwrap()
+        .to_rgb8();
+        drop(reset);
+        let output = crate::raw_render::export_to(
+            &library.0,
+            &photo.id,
+            &Adjustments::default(),
+            &library.0.join("exports"),
+        )
+        .unwrap();
+        let exported = image::open(output).unwrap().to_rgb16();
+        assert_eq!(exported.dimensions(), (6000, 4000));
+        let error = baseline
+            .as_raw()
+            .iter()
+            .step_by(997)
+            .zip(exported.as_raw().iter().step_by(997))
+            .map(|(a, b)| (*a as f32 / 255.0 - *b as f32 / 65535.0).abs())
+            .fold(0.0_f32, f32::max);
+        assert!(error <= 2.0 / 255.0, "preview/export mismatch: {error}");
+        assert_eq!(fs::read(photo.original_path).unwrap(), bytes);
+        eprintln!(
+            "Sony system RAW: original size retained; reset error {max_reset_error}; preview/export error {error}"
+        );
     }
 
     #[test]
     fn sensor_development_preview_cache_and_full_depth_export_share_one_engine() {
         use rawer_engine::{Adjustments, OutputDepth, render_png};
         let library = TestLibrary::new();
-        let bytes = dng_fixture();
+        let bytes = dng_fixture_size(1608, 8);
         let photo = import_photo(&library.0, "sensor.DNG", &bytes).unwrap();
         let mut service = crate::raw_render::RawRenderService::default();
-        let (preview, _) = service.prepare(&library.0, &photo.id).unwrap();
+        let (preview, info) = service.prepare(&library.0, &photo.id).unwrap();
+        let info = serde_json::to_value(info).unwrap();
         let (cached, _) = service.prepare(&library.0, &photo.id).unwrap();
         assert!(std::sync::Arc::ptr_eq(&preview, &cached));
-        assert_eq!((preview.width, preview.height), (8, 8));
+        assert_eq!((preview.width, preview.height), (1608, 8));
+        assert_eq!(info["width"], 1608);
+        assert_eq!(info["height"], 8);
+        assert_eq!(info["previewWidth"], 1608);
+        assert_eq!(info["previewHeight"], 8);
+        assert_eq!(info["systemRendered"], false);
+        // Preparing GPU editing must not encode or write a full-size PNG first.
+        assert!(info.get("baselinePath").is_none());
+        assert!(
+            !library
+                .0
+                .join("assets")
+                .join(&photo.id)
+                .join("rawer-v1-baseline.png")
+                .exists()
+        );
+        let neutral = render_png(&preview, &Adjustments::default(), OutputDepth::Sixteen).unwrap();
+        assert_eq!(
+            image::load_from_memory(&neutral).unwrap().color(),
+            image::ColorType::Rgb16
+        );
         let settings = Adjustments {
             exposure: 0.7,
             temperature: 20.0,
@@ -682,6 +814,23 @@ mod tests {
             assert!((*a as f32 / 255.0 - *b as f32 / 65535.0).abs() <= 1.0 / 255.0);
         }
         assert_eq!(fs::read(&photo.original_path).unwrap(), bytes);
+        // Repeated edits must always read the immutable sensor development;
+        // returning to default must reproduce the same full-resolution pixels.
+        for exposure in [-2.0, 2.0, -1.0, 1.0] {
+            render_png(
+                &preview,
+                &Adjustments {
+                    exposure,
+                    ..Default::default()
+                },
+                OutputDepth::Sixteen,
+            )
+            .unwrap();
+        }
+        assert_eq!(
+            neutral,
+            render_png(&preview, &Adjustments::default(), OutputDepth::Sixteen).unwrap()
+        );
     }
 
     #[test]

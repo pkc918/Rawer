@@ -38,5 +38,19 @@
     "license": "https://creativecommons.org/publicdomain/zero/1.0/",
     "sha256": "a35ebb2fbec929daa5beb20d1ce5c15a8aac7b1a7a231455387f3df8a7442e07",
     "bytes": 6160384
+  },
+  {
+    "file": "sony-a6400.ARW",
+    "originalName": "DSC07354(1).ARW",
+    "make": "Sony",
+    "model": "ILCE-6400",
+    "mode": "ARW (3:2)",
+    "developedWidth": 6000,
+    "developedHeight": 4000,
+    "source": "User-provided original for Rawer demo and regression testing",
+    "license": null,
+    "usage": "Authorized by the user for this project's demo and testing; no public license specified",
+    "sha256": "4bd32edd8bb2e9fd65e55ff4d83c3269cc2010da3df90d040403da486641279f",
+    "bytes": 24845056
   }
 ]

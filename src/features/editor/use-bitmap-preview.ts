@@ -4,11 +4,11 @@ import type { RawPreviewFrame } from "./raw-preview-renderer";
 import { BitmapPreviewRenderer } from "./bitmap-preview-renderer";
 import { defaultAdjustments } from "./editor-state";
 
-/** Decode once, then redraw a bounded canvas synchronously with each edit. */
+/** Decode once; every edit starts from the original, at native resolution by default. */
 export function useBitmapPreview(
   photo?: ProjectPhoto,
   original = false,
-  maxDimension = 1600,
+  maxDimension = Infinity,
   interactive = false,
 ) {
   const source = photo?.isRaw ? undefined : photo?.previewUrl;

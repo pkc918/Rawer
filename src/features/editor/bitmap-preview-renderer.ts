@@ -17,7 +17,7 @@ export class BitmapPreviewRenderer {
   render(
     image: HTMLImageElement,
     values: PhotoAdjustments,
-    maxDimension = 1600,
+    maxDimension = Infinity,
     interactive = false,
   ): RawPreviewFrame {
     const scale = Math.min(1, maxDimension / Math.max(image.naturalWidth, image.naturalHeight));

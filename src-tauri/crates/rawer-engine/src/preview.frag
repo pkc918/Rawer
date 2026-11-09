@@ -10,6 +10,7 @@ uniform vec2 saturation; // saturation, vibrance, in v1 units
 uniform vec4 effects; // texture, clarity, dehaze, vignette
 uniform vec3 grain; // amount, size, roughness
 uniform bool displayInput; // second pass reads the floating-point SDR view
+uniform bool systemRendered; // primary edits and system view are already applied
 uniform sampler2D curveTable;
 uniform bool curveEnabled;
 uniform bool curvesInInput;
@@ -82,6 +83,7 @@ vec3 opticsDefringe(vec3 c,float edge) {
 
 // Same scene-linear Rec.2020/D65 -> sRGB view as pipeline.rs / color.rs.
 vec3 process(vec3 c) {
+    if (systemRendered) return c;
     c = (whiteBalance * c) * gains;
     float y = dot(c, vec3(0.2627002, 0.67799807, 0.059301715));
     if (y <= 1e-10) return vec3(0.0);
@@ -111,6 +113,10 @@ vec3 display(vec3 c) {
         dot(vec3(-0.96924365, 1.8759675, 0.04155506), xyz),
         dot(vec3(0.05563008, -0.20397696, 1.0569715), xyz)
     );
+    if (systemRendered) {
+        vec3 linear = clamp(rgb, 0.0, 1.0);
+        return mix(1.055 * pow(linear, vec3(1.0 / 2.4)) - 0.055, 12.92 * linear, lessThanEqual(linear, vec3(0.0031308)));
+    }
     float y = max(dot(rgb, vec3(0.2126, 0.7152, 0.0722)), 0.0);
     if (y <= 1e-10) return vec3(0.0);
     float target = y <= 0.75 ? y : 0.75 + 0.25 * (1.0 - exp(-(y - 0.75) / 0.25));

@@ -11,10 +11,10 @@ import { applyBitmapGrading, gradingRanges, resolveGrading } from "@/features/ed
 import { StrictMode, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { mockIPC, mockConvertFileSrc } from "@tauri-apps/api/mocks";
+import type { Channel } from "@tauri-apps/api/core";
 import { EditorPage } from "@/components/editor/EditorPage";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { RawPreviewRenderer, decodePreviewPixels } from "@/features/editor/raw-preview-renderer";
-import { rawEngine } from "@/features/editor/raw-engine";
 import { drawBitmapAdjustments } from "@/features/editor/bitmap-adjustments";
 import { applyBitmapEffects } from "@/features/editor/bitmap-effects";
 import { applyBitmapCurves, resolveCurves } from "@/features/editor/curves";
@@ -355,8 +355,6 @@ try {
     throw new Error(`Bitmap GPU/CPU effects differ: ${metrics.maxBitmapChannelError}`);
   (window as Window & { isTauri: boolean }).isTauri = true;
   mockConvertFileSrc("macos");
-  const baselineUrl = usingRaw ? "/tests/fixtures/__raw-preview.bin.png" : readback.toDataURL();
-  rawEngine.baselineUrl = () => baselineUrl;
   const catalog = [
     {
       id: "isolation-test",
@@ -406,7 +404,6 @@ try {
         height: nativeDetailInfo?.height ?? image.height,
         previewWidth: image.width,
         previewHeight: image.height,
-        baselinePath: "test",
         camera: "Canon",
         warnings: ["此照片使用基础相机色彩配置，颜色可能与相机直出不同"],
         fragmentShader,
@@ -422,19 +419,24 @@ try {
         Math.max(0, Number(new URLSearchParams(location.search).get("detailDelay")) || 0),
       );
       if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
-      if (nativeDetail) return nativeDetail;
+      if (nativeDetail) {
+        (payload as { onPixels: Channel<ArrayBuffer> }).onPixels.onmessage(nativeDetail);
+        return;
+      }
       const buffer = new ArrayBuffer(32 + image.pixels.byteLength),
         h = new DataView(buffer);
       [0x31445752, image.width, image.height, 3, 0, 0, image.width, image.height].forEach((v, i) =>
         h.setUint32(i * 4, v, true),
       );
       new Float32Array(buffer, 32).set(image.pixels);
-      return buffer;
+      (payload as { onPixels: Channel<ArrayBuffer> }).onPixels.onmessage(buffer);
+      return;
     }
     if (command === "load_raw_preview_pixels") {
       metrics.pixelTransfers++;
       report();
-      return bytes;
+      (payload as { onPixels: Channel<ArrayBuffer> }).onPixels.onmessage(bytes);
+      return;
     }
     if (command === "render_raw_preview") {
       metrics.pngRenders++;

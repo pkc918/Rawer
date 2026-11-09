@@ -12,7 +12,7 @@ import {
   useState,
   type PointerEvent,
 } from "react";
-import { FileImage, ImageOff } from "lucide-react";
+import { FileImage, ImageOff, LoaderCircle } from "lucide-react";
 import type { PhotoAdjustments, ProjectPhoto } from "@/features/projects/types";
 import { cn } from "@/lib/utils";
 import { previewFilter } from "@/features/editor/editor-state";
@@ -33,6 +33,8 @@ export function EditorCanvas({
   frame,
   adjustments,
   original,
+  loadingMessage,
+  errorMessage,
   onZoomChange,
   className,
   analysis,
@@ -45,6 +47,8 @@ export function EditorCanvas({
   lensBlurDepth = false,
 }: {
   photo: ProjectPhoto;
+  loadingMessage?: string;
+  errorMessage?: string;
   opticsGrid?: boolean;
   lensBlurDepth?: boolean;
   lensBlurTool?: {
@@ -627,6 +631,7 @@ export function EditorCanvas({
             className="pointer-events-none block size-full max-w-none"
             style={{
               filter: frame || original || photo.isRaw ? undefined : previewFilter(adjustments),
+              imageRendering: view.scale >= 1 ? "pixelated" : "auto",
             }}
           />
           {lensBlurDepth && adjustments.lensBlur && (
@@ -687,16 +692,32 @@ export function EditorCanvas({
         </div>
       ) : (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-muted-foreground">
-          {failed ? (
+          {loadingMessage && !errorMessage ? (
+            <LoaderCircle
+              className="size-9 animate-spin motion-reduce:animate-none"
+              strokeWidth={1.25}
+              aria-hidden="true"
+            />
+          ) : failed || errorMessage ? (
             <ImageOff className="size-9" strokeWidth={1.25} aria-hidden="true" />
           ) : (
             <FileImage className="size-9" strokeWidth={1.25} aria-hidden="true" />
           )}
-          <p className="text-sm font-medium">
-            {failed ? "暂时无法预览这张照片" : `${extension} 照片`}
+          <p
+            role={errorMessage ? "alert" : loadingMessage ? "status" : undefined}
+            className="text-sm font-medium"
+          >
+            {errorMessage
+              ? "暂时无法显影这张照片"
+              : (loadingMessage ?? (failed ? "暂时无法预览这张照片" : `${extension} 照片`))}
           </p>
           <p className="text-xs">
-            {failed ? "可以切换到其他照片继续编辑" : "暂不支持此格式的预览"}
+            {errorMessage ??
+              (loadingMessage
+                ? "正在处理原尺寸数据，请稍候"
+                : failed
+                  ? "可以切换到其他照片继续编辑"
+                  : "暂不支持此格式的预览")}
           </p>
         </div>
       )}

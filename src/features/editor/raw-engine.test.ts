@@ -1,6 +1,13 @@
-import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
+import type { Channel } from "@tauri-apps/api/core";
 import { engineAdjustments, hasAdjustments } from "./adjustments";
-import { RawPreviewSession, type RawPreviewInfo, type RawPreviewState } from "./raw-engine";
+import {
+  invokeRawBytes,
+  RawPreviewSession,
+  type RawPreviewInfo,
+  type RawPreviewState,
+} from "./raw-engine";
 import { createPhotoEditHistory, photoEditHistoryReducer } from "./photo-edit-history";
 
 const baseline = { exposure: 0, contrast: 0, saturation: 0 };
@@ -10,7 +17,6 @@ const info: RawPreviewInfo = {
   height: 4000,
   previewWidth: 1600,
   previewHeight: 1067,
-  baselinePath: "/baseline.png",
   camera: "Canon",
   warnings: [],
   fragmentShader: "",
@@ -29,6 +35,43 @@ const flush = async () => {
   await Promise.resolve();
 };
 afterEach(() => vi.useRealTimers());
+
+describe("native binary image transfer", () => {
+  beforeEach(() => vi.stubGlobal("window", { crypto: globalThis.crypto }));
+  afterEach(() => {
+    clearMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("waits for original binary pixels even when the command acknowledgement arrives first", async () => {
+    let channel!: Channel<ArrayBuffer>;
+    mockIPC((_command, args) => {
+      channel = (args as { onPixels: Channel<ArrayBuffer> }).onPixels;
+      return null;
+    });
+    const publish = vi.fn();
+    const pending = invokeRawBytes("load_raw_preview_pixels", { assetId: "photo" }).then(publish);
+    await flush();
+    expect(publish).not.toHaveBeenCalled();
+    const bytes = new ArrayBuffer(4096);
+    channel.onmessage(bytes);
+    await pending;
+    expect(publish).toHaveBeenCalledExactlyOnceWith(bytes);
+  });
+
+  it("delivers binary pixels before acknowledgement and propagates native failures", async () => {
+    const bytes = new ArrayBuffer(32);
+    mockIPC((_command, args) => {
+      (args as { onPixels: Channel<ArrayBuffer> }).onPixels.onmessage(bytes);
+      return null;
+    });
+    expect(await invokeRawBytes("render_raw_preview", {})).toBe(bytes);
+    mockIPC(() => {
+      throw new Error("原片读取失败");
+    });
+    await expect(invokeRawBytes("load_raw_preview_pixels", {})).rejects.toThrow("原片读取失败");
+  });
+});
 
 describe("versioned RAW edit parameters", () => {
   it("migrates old defaults and rejects unsupported versions and non-finite tool input", () => {

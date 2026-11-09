@@ -98,7 +98,7 @@ describe("persisted photo library", () => {
     expect(reopened?.[0].photos[0].adjustments).toEqual(withCalibration);
     expect(reopened?.[0].photos[1].adjustments).toBeUndefined();
   });
-  it("imports all four bundled RAW originals on first use and reuses saved assets on reopen", async () => {
+  it("imports every bundled RAW original on first use and reuses saved assets on reopen", async () => {
     let catalog: ReturnType<typeof workspaceSnapshot> | null = null;
     const assets = new Map<string, ReturnType<typeof rawAsset>>();
     native.invoke.mockImplementation(async (command, args, options) => {
@@ -132,8 +132,12 @@ describe("persisted photo library", () => {
     }
     await saveProjects(projects!);
     expect(await loadProjects()).toEqual(projects);
-    expect(fetchRaw).toHaveBeenCalledTimes(4);
-    expect(assets.size).toBe(4);
+    expect(fetchRaw).toHaveBeenCalledTimes(demoDefinitions.length);
+    expect(assets.size).toBe(demoDefinitions.length);
+    expect(projects?.find((p) => p.id === "demo-sony-a6400")).toMatchObject({
+      name: "Sony α6400 · ARW",
+      photos: [{ id: "sony-a6400", name: "sony-a6400.ARW", isRaw: true }],
+    });
   });
 
   it("replaces legacy demo originals with fresh defaults and keeps user photos, project names and deletions", async () => {

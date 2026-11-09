@@ -97,7 +97,7 @@ pub fn write_png(
     out: impl Write,
 ) -> Result<()> {
     p.validate()?;
-    let white_balance = match p.temperature_kelvin {
+    let white_balance = match p.temperature_kelvin.filter(|_| !image.system_rendered) {
         Some(kelvin) => image
             .white_balance
             .as_ref()
@@ -132,10 +132,15 @@ pub fn write_png(
         let (pixel, edge) = optics
             .as_ref()
             .map_or((image.pixels[index], 0.0), |o| o.pixel(index));
-        let c = display_with(
-            process_with(pixel, p, gain, contrast, white_balance),
-            output_matrix,
-        );
+        let c = if image.system_rendered {
+            // Keep the system's default look; no second exposure, WB or shoulder.
+            color::apply(output_matrix, pixel).map(|v| color::encode_srgb(v.clamp(0.0, 1.0)))
+        } else {
+            display_with(
+                process_with(pixel, p, gain, contrast, white_balance),
+                output_matrix,
+            )
+        };
         let c = optics.as_ref().map_or(c, |o| o.p.defringe(c, edge));
         let c = calibration.as_ref().map_or(c, |p| p.apply(c));
         let c = p
@@ -380,6 +385,33 @@ mod tests {
             (reduced[0] - 0.5).abs() < 1e-6,
             "highlight data survives until exposure"
         );
+    }
+
+    #[test]
+    fn system_view_is_not_tone_mapped_or_primary_adjusted_twice() {
+        let mut image = LinearImage::new(1, 1, vec![[0.9; 3]]).unwrap();
+        image.system_rendered = true;
+        let neutral = render_png(&image, &Adjustments::default(), OutputDepth::Eight).unwrap();
+        let mut decoder = png::Decoder::new(std::io::Cursor::new(&neutral))
+            .read_info()
+            .unwrap();
+        let mut pixels = vec![0; decoder.output_buffer_size().unwrap()];
+        decoder.next_frame(&mut pixels).unwrap();
+        assert!(pixels.iter().take(3).all(|v| v.abs_diff(243) <= 1));
+        let changed = Adjustments {
+            exposure: 2.0,
+            contrast: 100.0,
+            highlights: -80.0,
+            temperature_kelvin: Some(6000.0),
+            tint: 50.0,
+            ..Default::default()
+        };
+        assert_eq!(
+            neutral,
+            render_png(&image, &changed, OutputDepth::Eight).unwrap()
+        );
+        assert!(image.preview(1).unwrap().system_rendered);
+        assert!(image.region(0.5, 0.5, 1, 1).unwrap().0.system_rendered);
     }
     #[test]
     fn tone_ranges_and_neutral_color_invariants() {

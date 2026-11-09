@@ -20,7 +20,9 @@ describe("scene-linear RAW preview transport", () => {
   });
 
   it("rejects invalid headers, versions, channel counts, dimensions and truncated packets", () => {
-    const invalid = [new ArrayBuffer(0), packet().slice(0, 20), packet(0), packet(1601)];
+    const oversized = packet();
+    new DataView(oversized).setUint32(4, 80_000_001, true);
+    const invalid = [new ArrayBuffer(0), packet().slice(0, 20), packet(0), oversized];
     for (const [offset, value] of [
       [0, 0],
       [12, 4],
@@ -30,5 +32,17 @@ describe("scene-linear RAW preview transport", () => {
       invalid.push(bytes);
     }
     for (const bytes of invalid) expect(() => decodePreviewPixels(bytes)).toThrow();
+  });
+
+  it("accepts original dimensions beyond 1600px and preserves individual fine-detail samples", () => {
+    const bytes = packet(6000, 2);
+    const pixels = new Float32Array(bytes, 16);
+    for (let x = 0; x < 6000; x++) pixels[x * 3] = x % 2 ? 1 : 0;
+    const decoded = decodePreviewPixels(bytes);
+    expect([decoded.width, decoded.height]).toEqual([6000, 2]);
+    expect(decoded.pixels.buffer).toBe(bytes);
+    expect(Array.from(decoded.pixels.subarray(4797, 4809))).toEqual([
+      1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0,
+    ]);
   });
 });

@@ -36,8 +36,7 @@ export function decodePreviewPixels(buffer: ArrayBuffer): RawPreviewPixels {
     header.getUint32(12, true) !== 3 ||
     !width ||
     !height ||
-    width > 1600 ||
-    height > 1600 ||
+    width * height > 80_000_000 ||
     buffer.byteLength !== 16 + width * height * 12
   )
     throw new Error("RAW 预览数据格式不支持");
@@ -75,6 +74,7 @@ export class RawPreviewRenderer {
     source: RawPreviewPixels | HTMLCanvasElement,
     fragmentShader: string,
     private whiteBalance?: RawWhiteBalanceCalibration | null,
+    private systemRendered = false,
   ) {
     this.inputSource = source;
     this.canvas.width = source.width;
@@ -91,6 +91,7 @@ export class RawPreviewRenderer {
     if (!gl) throw new Error("GPU 预览暂不可用");
     this.gl = gl;
     try {
+      this.validateSize(source.width, source.height);
       const program = gl.createProgram();
       if (!program) throw new Error("无法创建 GPU 预览");
       this.program = program;
@@ -138,6 +139,7 @@ export class RawPreviewRenderer {
         "effects",
         "grain",
         "displayInput",
+        "systemRendered",
         "curveTable",
         "curveEnabled",
         "curvesInInput",
@@ -177,13 +179,6 @@ export class RawPreviewRenderer {
           source.pixels,
         );
       else this.uploadBitmap(source);
-      if (gl.getExtension("EXT_color_buffer_float")) {
-        [this.stageTexture, this.framebuffer] = this.createStage(source.width, source.height);
-        [this.detailTexture, this.detailFramebuffer] = this.createStage(
-          source.width,
-          source.height,
-        );
-      }
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.bindTexture(gl.TEXTURE_2D, texture);
       gl.uniform1i(this.uniforms.get("pixels")!, 0);
@@ -237,6 +232,46 @@ export class RawPreviewRenderer {
     return [undefined, undefined];
   }
 
+  private validateSize(width: number, height: number) {
+    const gl = this.gl;
+    const maxTexture = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
+    const maxViewport = gl.getParameter(gl.MAX_VIEWPORT_DIMS) as Int32Array;
+    if (
+      width > maxTexture ||
+      height > maxTexture ||
+      width > maxViewport[0] ||
+      height > maxViewport[1]
+    )
+      throw new Error("原尺寸图像超出 GPU 限制，使用原生全尺寸渲染");
+    if (gl.drawingBufferWidth !== width || gl.drawingBufferHeight !== height)
+      throw new Error("GPU 无法创建原尺寸画布，使用原生全尺寸渲染");
+  }
+
+  private ensureStages(details: boolean) {
+    const gl = this.gl;
+    if (!gl.getExtension("EXT_color_buffer_float")) throw new Error("此设备不支持多阶段 GPU 预览");
+    // Full-resolution float buffers are substantial. Allocate only when an
+    // adjustment needs them, while retaining the immutable input texture.
+    if (!this.stageTexture || !this.framebuffer)
+      [this.stageTexture, this.framebuffer] = this.createStage(
+        this.canvas.width,
+        this.canvas.height,
+      );
+    if (details && (!this.detailTexture || !this.detailFramebuffer))
+      [this.detailTexture, this.detailFramebuffer] = this.createStage(
+        this.canvas.width,
+        this.canvas.height,
+      );
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.bindTexture(gl.TEXTURE_2D, this.texture!);
+    if (
+      !this.framebuffer ||
+      !this.stageTexture ||
+      (details && (!this.detailFramebuffer || !this.detailTexture))
+    )
+      throw new Error("GPU 无法创建原尺寸处理缓冲区，使用原生全尺寸渲染");
+  }
+
   render(values?: PhotoAdjustments, options: DetailRenderOptions = {}): RawPreviewFrame {
     const gl = this.gl;
     if (gl.isContextLost() || !this.program) throw new Error("GPU 预览已中断");
@@ -269,11 +304,8 @@ export class RawPreviewRenderer {
     const coefficients = opticsCoefficients(optics, options.aberration ?? this.autoAberration);
     const details = resolveDetails(p.details);
     const activeDetails = hasActiveDetails(p.details) || options.mask;
-    if (
-      (activeDetails || hasActiveOptics(p.optics)) &&
-      (!this.framebuffer || !this.stageTexture || !this.detailFramebuffer || !this.detailTexture)
-    )
-      throw new Error("此设备不支持多阶段 GPU 预览");
+    if (activeDetails || hasActiveOptics(p.optics) || p.texture || p.clarity)
+      this.ensureStages(Boolean(activeDetails));
     const temperature = p.temperatureKelvin === undefined ? p.temperature : 0;
     const gains = [2 ** (temperature / 200), 2 ** (-p.tint / 200), 2 ** (-temperature / 200)];
     const norm = gains[0] * 0.2627002 + gains[1] * 0.67799807 + gains[2] * 0.059301715;
@@ -333,7 +365,10 @@ export class RawPreviewRenderer {
     gl.uniformMatrix3fv(
       this.uniforms.get("whiteBalance")!,
       false,
-      rawWhiteBalanceMatrix(this.whiteBalance, p.temperatureKelvin),
+      rawWhiteBalanceMatrix(
+        this.whiteBalance,
+        this.systemRendered ? undefined : p.temperatureKelvin,
+      ),
     );
     gl.uniform3fv(
       this.uniforms.get("gains")!,
@@ -397,6 +432,7 @@ export class RawPreviewRenderer {
     gl.uniform1f(this.uniforms.get("refineSaturation")!, (p.curves?.refineSaturation ?? 100) / 100);
     gl.bindTexture(gl.TEXTURE_2D, this.texture!);
     gl.uniform1i(this.uniforms.get("displayInput")!, this.displaySource ? 1 : 0);
+    gl.uniform1i(this.uniforms.get("systemRendered")!, this.systemRendered ? 1 : 0);
     if (
       (activeDetails || hasActiveOptics(p.optics) || p.texture || p.clarity) &&
       this.framebuffer &&
@@ -436,6 +472,7 @@ export class RawPreviewRenderer {
     gl.uniform4f(this.uniforms.get("effects")!, p.texture, p.clarity, p.dehaze, p.vignette);
     gl.uniform3f(this.uniforms.get("grain")!, p.grain, p.grainSize, p.grainRoughness);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (gl.getError() !== gl.NO_ERROR) throw new Error("原尺寸 GPU 渲染失败，使用原生全尺寸渲染");
     this.baseRenderKey = baseKey;
     return this.finishLensBlur(p, options);
   }
@@ -499,6 +536,7 @@ export class RawPreviewRenderer {
     const resized = this.canvas.width !== width || this.canvas.height !== height;
     if (this.canvas.width !== width) this.canvas.width = width;
     if (this.canvas.height !== height) this.canvas.height = height;
+    this.validateSize(width, height);
     gl.viewport(0, 0, width, height);
     gl.activeTexture(gl.TEXTURE0);
     for (const texture of resized ? [this.stageTexture, this.detailTexture] : []) {

@@ -73,8 +73,9 @@ project's modification time; opening or previewing does not.
 All pages use `PageLayout` for fixed 20px padding and `PageHeader` for a shared
 18px title in the upper-left corner, with page actions aligned to the right.
 
-Four demo projects bundle actual camera originals: Canon EOS 5D (CR2), Canon EOS
-R6 (CR3), Nikon D70 (NEF), and Sony α7S (ARW), about 34 MiB total. First use imports
+Five demo projects bundle actual camera originals: Canon EOS 5D (CR2), Canon EOS
+R6 (CR3), Nikon D70 (NEF), Sony α7S (ARW), and the user-provided Sony α6400 (ARW),
+about 58 MiB total. First use imports
 them through the normal photo library; later launches reuse the saved assets.
 Existing JPEG demo references migrate automatically while preserving user imports,
 custom project names, their saved edits, and deletions. Replacement demo originals

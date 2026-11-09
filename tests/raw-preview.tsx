@@ -1,3 +1,4 @@
+import { applyBitmapOptics, resolveOptics } from "@/features/editor/optics";
 import { applyBitmapDetails, resolveDetails } from "@/features/editor/details";
 import { applyBitmapGrading, gradingRanges, resolveGrading } from "@/features/editor/color-grading";
 // Browser-only integration harness. It mounts the actual editor with native
@@ -110,7 +111,11 @@ try {
   readback.width = source.width;
   readback.height = source.height;
   const context = readback.getContext("2d", { willReadFrequently: true })!;
-  for (const { settings, expected } of reference.cases) {
+  const uiOnly = new URLSearchParams(location.search).has("ui");
+  const focusedOptics = new URLSearchParams(location.search).has("optics");
+  for (const { settings, expected } of reference.cases.filter(
+    (c) => !uiOnly && (!focusedOptics || "optics" in c.settings),
+  )) {
     renderer.render(settings);
     context.drawImage(renderer.canvas, 0, 0);
     const rgba = context.getImageData(0, 0, source.width, source.height).data;
@@ -253,6 +258,18 @@ try {
     })),
   ];
   const previewSettings = [
+    ...[
+      { distortion: 100 },
+      { distortion: -100 },
+      { distortion: -100, constrainCrop: false },
+      { vignette: 100 },
+      { vignette: -100, midpoint: 0 },
+      { red: 100, blue: -100 },
+      { removeAberration: true },
+      { purpleAmount: 100, purpleHue: 280, purpleRange: 90 },
+      { greenAmount: 100, greenRange: 90 },
+      { enabled: false, distortion: 100, vignette: 100 },
+    ].map((patch) => ({ optics: resolveOptics(patch) })),
     ...detailSettings,
     ...effectSettings,
     ...[0, 50, 100].map((refineSaturation) => ({
@@ -288,12 +305,13 @@ try {
       return { mixer, grading, curves: curveSettings, texture: 35, clarity: -25 };
     }),
   ];
-  for (const patch of previewSettings) {
+  for (const patch of previewSettings.filter((p) => !uiOnly && (!focusedOptics || "optics" in p))) {
     const settings = { exposure: 0, contrast: 0, saturation: 0, ...patch };
     effectsContext.putImageData(basePixels, 0, 0);
     if (drawBitmapEffects(effectsContext, basePixels.data, settings)) metrics.bitmapGpuRenders++;
     else throw new Error("Bitmap GPU effects unexpectedly unavailable");
     const expected = basePixels.data.slice();
+    applyBitmapOptics(expected, raster.width, raster.height, settings.optics);
     applyBitmapMixer(expected, settings.mixer);
     applyBitmapCurves(expected, settings.curves);
     applyBitmapGrading(expected, settings.grading);

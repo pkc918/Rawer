@@ -1,3 +1,4 @@
+import { hasActiveOptics, resolveOptics, opticsCoefficients, estimateAberration } from "./optics";
 import { resolveDetails, hasActiveDetails, hasNoise, hasSharpening } from "./details";
 import { hasActiveGrading, resolveGrading, gradingRanges } from "./color-grading";
 import type { PhotoAdjustments } from "@/features/projects/types";
@@ -12,8 +13,13 @@ export type DetailRenderOptions = {
   mask?: boolean;
   origin?: [number, number];
   fullSize?: [number, number];
+  aberration?: [number, number];
 };
-export type RawPreviewFrame = { canvas: HTMLCanvasElement; revision: number };
+export type RawPreviewFrame = {
+  canvas: HTMLCanvasElement;
+  revision: number;
+  aberration?: [number, number];
+};
 
 /** RWR1 transports unbounded scene-linear Rec.2020, never an already toned JPEG. */
 export function decodePreviewPixels(buffer: ArrayBuffer): RawPreviewPixels {
@@ -55,12 +61,15 @@ export class RawPreviewRenderer {
   private displaySource: boolean;
   private curveTexture?: WebGLTexture;
   private curveKey?: string;
+  private inputSource: RawPreviewPixels | HTMLCanvasElement;
+  private autoAberration?: [number, number];
 
   constructor(
     source: RawPreviewPixels | HTMLCanvasElement,
     fragmentShader: string,
     private whiteBalance?: RawWhiteBalanceCalibration | null,
   ) {
+    this.inputSource = source;
     this.canvas.width = source.width;
     this.canvas.height = source.height;
     this.displaySource = !("pixels" in source);
@@ -99,6 +108,13 @@ export class RawPreviewRenderer {
         throw new Error(`调色着色器链接失败：${gl.getProgramInfoLog(program)}`);
       gl.useProgram(program);
       for (const name of [
+        "opticsEnabled",
+        "opticsDistortion",
+        "opticsVignette",
+        "opticsCA",
+        "opticsMidpoint",
+        "opticsPurple",
+        "opticsGreen",
         "detailPass",
         "detailSharp",
         "detailNoise",
@@ -215,17 +231,66 @@ export class RawPreviewRenderer {
     const gl = this.gl;
     if (gl.isContextLost() || !this.program) throw new Error("GPU 预览已中断");
     const p = engineAdjustments(values);
+    const optics = resolveOptics(p.optics);
+    if (
+      hasActiveOptics(p.optics) &&
+      optics.removeAberration &&
+      !options.aberration &&
+      !this.autoAberration
+    ) {
+      const source = this.inputSource;
+      if ("pixels" in source)
+        this.autoAberration = estimateAberration(source.pixels, source.width, source.height);
+      else {
+        const rgba = source.getContext("2d")!.getImageData(0, 0, source.width, source.height).data;
+        const linear = Float32Array.from({ length: source.width * source.height * 3 }, (_, i) => {
+          const v = rgba[Math.floor(i / 3) * 4 + (i % 3)] / 255;
+          return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+        });
+        this.autoAberration = estimateAberration(linear, source.width, source.height);
+      }
+    }
+    const coefficients = opticsCoefficients(optics, options.aberration ?? this.autoAberration);
     const details = resolveDetails(p.details);
     const activeDetails = hasActiveDetails(p.details) || options.mask;
     if (
-      activeDetails &&
+      (activeDetails || hasActiveOptics(p.optics)) &&
       (!this.framebuffer || !this.stageTexture || !this.detailFramebuffer || !this.detailTexture)
     )
-      throw new Error("此设备不支持细节 GPU 预览");
+      throw new Error("此设备不支持多阶段 GPU 预览");
     const temperature = p.temperatureKelvin === undefined ? p.temperature : 0;
     const gains = [2 ** (temperature / 200), 2 ** (-p.tint / 200), 2 ** (-temperature / 200)];
     const norm = gains[0] * 0.2627002 + gains[1] * 0.67799807 + gains[2] * 0.059301715;
     gl.useProgram(this.program);
+    gl.uniform1i(this.uniforms.get("opticsEnabled")!, hasActiveOptics(p.optics) ? 1 : 0);
+    gl.uniform4f(
+      this.uniforms.get("opticsDistortion")!,
+      coefficients.k[0],
+      coefficients.k[1],
+      coefficients.k[2],
+      coefficients.zoom,
+    );
+    gl.uniform4f(
+      this.uniforms.get("opticsVignette")!,
+      coefficients.v[0],
+      coefficients.v[1],
+      coefficients.v[2],
+      optics.vignette * 0.02,
+    );
+    gl.uniform2f(this.uniforms.get("opticsCA")!, coefficients.ca[0], coefficients.ca[1]);
+    gl.uniform1f(this.uniforms.get("opticsMidpoint")!, optics.midpoint);
+    gl.uniform3f(
+      this.uniforms.get("opticsPurple")!,
+      optics.purpleAmount,
+      optics.purpleHue,
+      optics.purpleRange,
+    );
+    gl.uniform3f(
+      this.uniforms.get("opticsGreen")!,
+      optics.greenAmount,
+      optics.greenHue,
+      optics.greenRange,
+    );
     gl.uniform1i(this.uniforms.get("detailPass")!, 0);
     gl.uniform1i(this.uniforms.get("detailMask")!, options.mask ? 1 : 0);
     gl.uniform1f(this.uniforms.get("detailScale")!, options.scale ?? 1);
@@ -306,7 +371,11 @@ export class RawPreviewRenderer {
     gl.uniform1f(this.uniforms.get("refineSaturation")!, (p.curves?.refineSaturation ?? 100) / 100);
     gl.bindTexture(gl.TEXTURE_2D, this.texture!);
     gl.uniform1i(this.uniforms.get("displayInput")!, this.displaySource ? 1 : 0);
-    if ((activeDetails || p.texture || p.clarity) && this.framebuffer && this.stageTexture) {
+    if (
+      (activeDetails || hasActiveOptics(p.optics) || p.texture || p.clarity) &&
+      this.framebuffer &&
+      this.stageTexture
+    ) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.framebuffer);
       gl.uniform4f(this.uniforms.get("effects")!, 0, 0, 0, 0);
       gl.uniform3f(this.uniforms.get("grain")!, 0, 25, 50);
@@ -331,12 +400,20 @@ export class RawPreviewRenderer {
       gl.uniform4f(this.uniforms.get("effects")!, 0, 0, 0, 0);
       gl.uniform3f(this.uniforms.get("grain")!, 0, 25, 50);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      return { canvas: this.canvas, revision: ++this.revision };
+      return {
+        canvas: this.canvas,
+        revision: ++this.revision,
+        aberration: options.aberration ?? this.autoAberration,
+      };
     }
     gl.uniform4f(this.uniforms.get("effects")!, p.texture, p.clarity, p.dehaze, p.vignette);
     gl.uniform3f(this.uniforms.get("grain")!, p.grain, p.grainSize, p.grainRoughness);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    return { canvas: this.canvas, revision: ++this.revision };
+    return {
+      canvas: this.canvas,
+      revision: ++this.revision,
+      aberration: options.aberration ?? this.autoAberration,
+    };
   }
 
   get available() {
@@ -345,6 +422,8 @@ export class RawPreviewRenderer {
 
   /** Already developed opaque bitmap input uses only the shared effects stage. */
   uploadBitmap(source: HTMLCanvasElement) {
+    this.inputSource = source;
+    this.autoAberration = undefined;
     this.resizeInput(source.width, source.height);
     const gl = this.gl;
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
@@ -354,6 +433,8 @@ export class RawPreviewRenderer {
 
   /** Replace a native tile without recompiling shaders or creating a GL context. */
   uploadPixels(source: RawPreviewPixels) {
+    this.inputSource = source;
+    this.autoAberration = undefined;
     this.resizeInput(source.width, source.height);
     const gl = this.gl;
     gl.texImage2D(

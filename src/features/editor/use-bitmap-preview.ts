@@ -57,11 +57,20 @@ export function useBitmapPreview(photo?: ProjectPhoto, original = false, maxDime
     const context = target.getContext("2d", { willReadFrequently: true });
     if (!context) return;
     try {
-      drawBitmapAdjustments(context, image, original ? defaultAdjustments : adjustments, {
-        gpuEffects: true,
-        detail: { scale },
+      const aberration = drawBitmapAdjustments(
+        context,
+        image,
+        original ? defaultAdjustments : adjustments,
+        {
+          gpuEffects: true,
+          detail: { scale },
+        },
+      );
+      setResult({
+        source,
+        photoId,
+        frame: { canvas: target, revision: ++revision.current, aberration },
       });
-      setResult({ source, photoId, frame: { canvas: target, revision: ++revision.current } });
     } catch {
       // Keep the last valid preview if a source temporarily becomes unreadable.
     }

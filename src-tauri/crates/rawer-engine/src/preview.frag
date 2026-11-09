@@ -27,6 +27,55 @@ uniform bool detailMask;
 uniform float detailScale;
 uniform vec4 imageGeometry; // crop origin xy, full image width/height
 out vec4 outputColor;
+uniform bool opticsEnabled;
+uniform vec4 opticsDistortion; // k1,k2,k3,crop zoom
+uniform vec4 opticsVignette; // profile EV polynomial, manual EV
+uniform vec2 opticsCA;
+uniform float opticsMidpoint;
+uniform vec3 opticsPurple; // amount,hue,range
+uniform vec3 opticsGreen;
+vec3 decodeOptics(vec3 c) { return mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, lessThanEqual(c, vec3(0.04045))); }
+vec3 encodeOptics(vec3 c) { c = clamp(c,0.0,1.0); return mix(1.055 * pow(c,vec3(1.0/2.4))-0.055, c*12.92, lessThanEqual(c,vec3(0.0031308))); }
+vec3 opticsFetch(ivec2 p) {
+    ivec2 size = textureSize(pixels,0); p = clamp(p,ivec2(0),size-1);
+    if (displayInput) return decodeOptics(texelFetch(pixels,ivec2(p.x,size.y-1-p.y),0).rgb);
+    return texelFetch(pixels,p,0).rgb;
+}
+vec3 opticsSample(vec2 p) {
+    p = clamp(p,vec2(0.0),vec2(textureSize(pixels,0)-1));
+    ivec2 i = ivec2(floor(p)); vec2 f = fract(p);
+    if (f.x < 1e-6 && f.y < 1e-6) return opticsFetch(i);
+    return mix(mix(opticsFetch(i),opticsFetch(i+ivec2(1,0)),f.x),mix(opticsFetch(i+ivec2(0,1)),opticsFetch(i+ivec2(1,1)),f.x),f.y);
+}
+vec3 opticalInput(ivec2 position, out float edge) {
+    vec2 n = (2.0*(vec2(position)+imageGeometry.xy+0.5)/imageGeometry.zw-1.0)/opticsDistortion.w;
+    float r2 = dot(n,n)*0.5;
+    float scale = clamp(1.0+r2*(opticsDistortion.x+r2*(opticsDistortion.y+r2*opticsDistortion.z)),0.1,4.0);
+    vec2 center = imageGeometry.zw*0.5-0.5-imageGeometry.xy;
+    vec2 radial = n*scale*imageGeometry.zw*0.5;
+    vec2 q = radial + center;
+    vec2 fullQ = q + imageGeometry.xy;
+    edge = 0.0;
+    if (any(lessThan(fullQ,vec2(-0.5))) || any(greaterThan(fullQ,imageGeometry.zw-0.5))) return vec3(0.0);
+    vec3 c = vec3(opticsSample(radial*(1.0+opticsCA.x)+center).r,opticsSample(q).g,opticsSample(radial*(1.0+opticsCA.y)+center).b);
+    if (opticsPurple.x > 0.0 || opticsGreen.x > 0.0)
+      edge = clamp((abs(opticsSample(q+vec2(1,0)).g-opticsSample(q-vec2(1,0)).g)+abs(opticsSample(q+vec2(0,1)).g-opticsSample(q-vec2(0,1)).g))*2.0,0.0,1.0);
+    float ev = r2*(opticsVignette.x+r2*(opticsVignette.y+r2*opticsVignette.z))+opticsVignette.w*smoothstep(opticsMidpoint*0.009,1.0,r2);
+    return c*exp2(clamp(ev,-4.0,4.0));
+}
+float fringeWeight(float hue,vec3 p) {
+    float diff = abs(hue-p.y); diff = min(diff,360.0-diff);
+    return p.x/100.0*(1.0-smoothstep(p.z*0.5,p.z,diff));
+}
+vec3 opticsDefringe(vec3 c,float edge) {
+    float hi = max(c.r,max(c.g,c.b)), lo = min(c.r,min(c.g,c.b)), d = hi-lo;
+    if (d < 1e-7 || edge == 0.0) return c;
+    float h = hi == c.r ? (c.g-c.b)/d : hi == c.g ? (c.b-c.r)/d+2.0 : (c.r-c.g)/d+4.0;
+    h = mod(h*60.0+360.0,360.0);
+    float strength = max(fringeWeight(h,opticsPurple),fringeWeight(h,opticsGreen))*edge;
+    return mix(c,vec3(dot(c,vec3(0.2126,0.7152,0.0722))),strength);
+}
+
 
 // Same scene-linear Rec.2020/D65 -> sRGB view as pipeline.rs / color.rs.
 vec3 process(vec3 c) {
@@ -218,6 +267,12 @@ void main() {
     ivec2 size = textureSize(pixels, 0);
     ivec2 position = ivec2(gl_FragCoord.xy);
     position.y = size.y - 1 - position.y;
+    if (opticsEnabled && !curvesInInput) {
+        float edge; vec3 inputColor = opticalInput(position,edge);
+        vec3 c = displayInput ? encodeOptics(inputColor) : display(process(inputColor));
+        outputColor = vec4(applyGrading(applyCurves(applyMixer(opticsDefringe(c,edge)))),1.0);
+        return;
+    }
     if (detailPass == 1) { outputColor = vec4(denoise(position),1.0); return; }
     if (detailPass == 2) { outputColor = vec4(sharpen(position),1.0); return; }
     vec3 c = base(position);

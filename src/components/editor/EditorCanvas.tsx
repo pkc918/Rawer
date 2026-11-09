@@ -39,8 +39,10 @@ export function EditorCanvas({
   onSample,
   targetAdjustment,
   detailSelection,
+  opticsGrid = false,
 }: {
   photo: ProjectPhoto;
+  opticsGrid?: boolean;
   frame?: RawPreviewFrame;
   adjustments: PhotoAdjustments;
   original: boolean;
@@ -525,6 +527,27 @@ export function EditorCanvas({
             }}
           />
           <ClippingOverlay analysis={analysis} warnings={warnings} />
+          {opticsGrid && (
+            <svg
+              aria-label="光学畸变参考网格"
+              className="pointer-events-none absolute inset-0 size-full"
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+            >
+              {[10, 20, 30, 40, 50, 60, 70, 80, 90].map((n) => (
+                <path
+                  key={n}
+                  d={`M ${n} 0 V 100 M 0 ${n} H 100`}
+                  fill="none"
+                  stroke="white"
+                  strokeOpacity="0.7"
+                  strokeWidth="1"
+                  vectorEffect="non-scaling-stroke"
+                  style={{ filter: "drop-shadow(0 0 1px black)" }}
+                />
+              ))}
+            </svg>
+          )}
           {detailSelection &&
             (() => {
               const rect = detailSelectionRect(detailSelection.point, detailSelection.viewport);

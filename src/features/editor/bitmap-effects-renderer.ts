@@ -41,13 +41,14 @@ export function drawBitmapEffects(
         mixer: p.mixer,
         grading: p.grading,
         details: p.details,
+        optics: p.optics,
       },
       options,
     );
     context.filter = "none";
     context.clearRect(0, 0, canvas.width, canvas.height);
     context.drawImage(frame.canvas, 0, 0);
-    return true;
+    return frame;
   } catch {
     disposeBitmapEffects(canvas);
     return false;

@@ -1,3 +1,4 @@
+import { hasActiveOptics } from "@/features/editor/optics";
 import { useEffect, useId, useRef } from "react";
 import { FileImage, PanelBottomClose, PanelBottomOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -171,7 +172,8 @@ function FilmstripImage({ photo, frame }: { photo: ProjectPhoto; frame?: RawPrev
     values?.vibrance ||
     values?.saturation ||
     hasEffects(values) ||
-    hasCurves(values?.curves),
+    hasCurves(values?.curves) ||
+    hasActiveOptics(values?.optics),
   );
   const bitmapFrame = useBitmapPreview(!frame && needsProcessing ? photo : undefined, false, 320);
   return (

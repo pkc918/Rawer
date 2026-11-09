@@ -1,3 +1,4 @@
+import { applyBitmapOptics, hasActiveOptics } from "./optics";
 import { applyBitmapDetails, hasActiveDetails } from "./details";
 import type { DetailRenderOptions } from "./raw-preview-renderer";
 import { applyBitmapGrading, hasActiveGrading } from "./color-grading";
@@ -98,10 +99,35 @@ export function drawBitmapAdjustments(
   options: { gpuEffects?: boolean; detail?: DetailRenderOptions } = {},
 ) {
   const { width, height } = context.canvas;
+  let corrected: HTMLCanvasElement | undefined;
+  let aberration: [number, number] | undefined;
+  if (hasActiveOptics(values.optics)) {
+    context.filter = "none";
+    context.clearRect(0, 0, width, height);
+    context.drawImage(image, 0, 0, width, height);
+    const pixels = context.getImageData(0, 0, width, height);
+    const opticalFrame =
+      options.gpuEffects &&
+      drawBitmapEffects(
+        context,
+        pixels.data,
+        { ...defaultAdjustments, optics: values.optics },
+        { ...options.detail, mask: false },
+      );
+    if (opticalFrame) aberration = opticalFrame.aberration;
+    else {
+      aberration = applyBitmapOptics(pixels.data, width, height, values.optics, options.detail);
+      context.putImageData(pixels, 0, 0);
+    }
+    corrected = document.createElement("canvas");
+    corrected.width = width;
+    corrected.height = height;
+    corrected.getContext("2d")!.drawImage(context.canvas, 0, 0);
+  }
   context.clearRect(0, 0, width, height);
   // Saturation follows white balance so -100 always produces neutral grayscale.
   context.filter = previewFilter({ ...values, saturation: 0 });
-  context.drawImage(image, 0, 0, width, height);
+  context.drawImage(corrected ?? image, 0, 0, width, height);
   if (
     !values.highlights &&
     !values.shadows &&
@@ -118,7 +144,7 @@ export function drawBitmapAdjustments(
     !hasActiveDetails(values.details) &&
     !options.detail?.mask
   )
-    return;
+    return aberration;
   const pixels = context.getImageData(0, 0, width, height);
   applyBitmapTones(pixels.data, values);
   applyBitmapColors(pixels.data, values);
@@ -131,8 +157,12 @@ export function drawBitmapAdjustments(
     !hasActiveDetails(values.details) &&
     !options.detail?.mask
   )
-    return;
-  if (options.gpuEffects && drawBitmapEffects(context, pixels.data, values, options.detail)) return;
+    return aberration;
+  if (
+    options.gpuEffects &&
+    drawBitmapEffects(context, pixels.data, { ...values, optics: undefined }, options.detail)
+  )
+    return aberration;
   applyBitmapMixer(pixels.data, values.mixer);
   applyBitmapCurves(pixels.data, values.curves);
   applyBitmapGrading(pixels.data, values.grading);
@@ -146,4 +176,5 @@ export function drawBitmapAdjustments(
   );
   if (!options.detail?.mask) applyBitmapEffects(pixels.data, width, height, values, options.detail);
   context.putImageData(pixels, 0, 0);
+  return aberration;
 }

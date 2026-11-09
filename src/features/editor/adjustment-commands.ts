@@ -1,3 +1,4 @@
+import { resolveOptics, validateOptics, type OpticsChanges } from "./optics";
 import { resolveDetails, validateDetails, type DetailChanges } from "./details";
 import { resolveGrading, validateGrading, type GradingChanges } from "./color-grading";
 import type { PhotoAdjustments } from "@/features/projects/types";
@@ -45,7 +46,8 @@ export type AdjustmentCommand =
   | { module: "curves"; changes: CurveChanges }
   | { module: "mixer"; changes: MixerChanges }
   | { module: "grading"; changes: GradingChanges }
-  | { module: "details"; changes: DetailChanges };
+  | { module: "details"; changes: DetailChanges }
+  | { module: "optics"; changes: OpticsChanges };
 
 function changeModule(
   current: PhotoAdjustments | undefined,
@@ -172,6 +174,17 @@ export function changeDetailAdjustments(
   return engineAdjustments({ exposure: 0, contrast: 0, saturation: 0, ...current, details });
 }
 
+export function changeOpticsAdjustments(
+  current: PhotoAdjustments | undefined,
+  changes: OpticsChanges,
+) {
+  if (!changes || typeof changes !== "object" || Array.isArray(changes))
+    throw new Error("无效的光学修改");
+  const optics = { ...resolveOptics(current?.optics), ...changes };
+  validateOptics(optics);
+  return engineAdjustments({ exposure: 0, contrast: 0, saturation: 0, ...current, optics });
+}
+
 /** Transport-neutral dispatcher. Persistence/history stay in the application layer. */
 export function applyAdjustmentCommand(
   current: PhotoAdjustments | undefined,
@@ -186,6 +199,8 @@ export function applyAdjustmentCommand(
       return changeEffectsAdjustments(current, command.changes);
     case "curves":
       return changeCurveAdjustments(current, command.changes);
+    case "optics":
+      return changeOpticsAdjustments(current, command.changes);
     case "details":
       return changeDetailAdjustments(current, command.changes);
     case "grading":

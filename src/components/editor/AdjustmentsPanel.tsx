@@ -1,3 +1,4 @@
+import type { OpticsSettings } from "@/features/editor/optics";
 import type { DetailView } from "@/features/editor/detail-inspector";
 import type { DetailSettings } from "@/features/editor/details";
 import type { GradingSettings } from "@/features/editor/color-grading";
@@ -42,6 +43,7 @@ import {
   changeMixerAdjustments,
   changeGradingAdjustments,
   changeDetailAdjustments,
+  changeOpticsAdjustments,
 } from "@/features/editor/adjustment-commands";
 import type { CurveSettings, CurveTool } from "@/features/editor/curves";
 import type { MixerSettings, MixerAxis, MixerColorSample } from "@/features/editor/color-mixer";
@@ -93,6 +95,14 @@ export function AdjustmentsPanel({
   onDetailCopy,
   onDetailPaste,
   canPasteDetails,
+  onOpticsPreview,
+  onOpticsCopy,
+  onOpticsPaste,
+  canPasteOptics,
+  opticsGrid,
+  onOpticsGridChange,
+  opticsSampleTarget,
+  onOpticsSampleTargetChange,
 }: {
   id: string;
   open: boolean;
@@ -130,6 +140,14 @@ export function AdjustmentsPanel({
   onDetailCopy?: (settings: DetailSettings) => void;
   onDetailPaste?: () => void;
   canPasteDetails?: boolean;
+  onOpticsPreview?: (settings?: OpticsSettings) => void;
+  onOpticsCopy?: (settings: OpticsSettings) => void;
+  onOpticsPaste?: () => void;
+  canPasteOptics?: boolean;
+  opticsGrid?: boolean;
+  onOpticsGridChange?: (grid: boolean) => void;
+  opticsSampleTarget?: "purple" | "green";
+  onOpticsSampleTargetChange?: (target?: "purple" | "green") => void;
 }) {
   const exporting = editorActions?.exporting ?? false;
   const exportLabel = exporting ? "正在导出图片" : "导出图片";
@@ -319,7 +337,23 @@ export function AdjustmentsPanel({
                   onPaste={() => onDetailPaste?.()}
                   canPaste={canPasteDetails}
                 />
-                <OpticsPanel key={`optics:${photoKey}`} />
+                <OpticsPanel
+                  key={`optics:${photoKey}`}
+                  photo={photo}
+                  disabled={!editingEnabled}
+                  onChange={(changes) =>
+                    onAdjustmentsChange(changeOpticsAdjustments(photo.adjustments, changes))
+                  }
+                  onPreview={(settings) => onOpticsPreview?.(settings)}
+                  onCopy={(settings) => onOpticsCopy?.(settings)}
+                  onPaste={() => onOpticsPaste?.()}
+                  canPaste={canPasteOptics}
+                  grid={opticsGrid}
+                  onGridChange={(grid) => onOpticsGridChange?.(grid)}
+                  sampleTarget={opticsSampleTarget}
+                  onSampleTargetChange={(target) => onOpticsSampleTargetChange?.(target)}
+                  canSample={Boolean(histogram?.analysis)}
+                />
                 <LensBlurPanel key={`blur:${photoKey}`} />
                 <CalibrationPanel key={`calibration:${photoKey}`} />
               </div>

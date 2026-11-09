@@ -1,3 +1,4 @@
+import { hasOpticsGeometry, opticsSamplingHalo } from "@/features/editor/optics";
 import {
   clampDetailPoint,
   type DetailView,
@@ -80,6 +81,7 @@ export function DetailPreview({
     | {
         region: Region;
         values: unknown;
+        aberration?: [number, number];
         mask: boolean;
         before: boolean;
         view: DetailView;
@@ -95,6 +97,12 @@ export function DetailPreview({
   const fullWidth = raw ? info?.width : bitmap?.naturalWidth;
   const fullHeight = raw ? info?.height : bitmap?.naturalHeight;
   const margin =
+    opticsSamplingHalo(
+      photo.adjustments?.optics,
+      fullWidth ?? 0,
+      fullHeight ?? 0,
+      previewFrame?.aberration,
+    ) +
     8 +
     (photo.adjustments?.clarity && fullWidth && fullHeight
       ? Math.round(Math.min(fullWidth, fullHeight) * 0.02)
@@ -104,7 +112,12 @@ export function DetailPreview({
   const request = { point, width: size.width / zoom, height: size.height / zoom, halo: margin };
   const readWidth = Math.max(size.width, targetSize.width) / zoom,
     readHeight = Math.max(size.height, targetSize.height) / zoom;
-  const covered = Boolean(region && detailRegionCovers(region, request));
+  const opticsFallback = Boolean(
+    hasOpticsGeometry(photo.adjustments?.optics) &&
+    ((readWidth + 2 * margin > 1024 && (fullWidth ?? 0) > 1024) ||
+      (readHeight + 2 * margin > 1024 && (fullHeight ?? 0) > 1024)),
+  );
+  const covered = Boolean(!opticsFallback && region && detailRegionCovers(region, request));
   useEffect(() => {
     if (!viewport.current) return;
     const observer = new ResizeObserver(([entry]) => {
@@ -144,7 +157,7 @@ export function DetailPreview({
       image.onload = null;
       image.onerror = null;
     };
-  }, [raw, photo.previewUrl]);
+  }, [raw, photo.previewUrl, opticsFallback]);
   useEffect(() => {
     if (!raw || !photo.assetId) return;
     const assetId = photo.assetId;
@@ -172,15 +185,26 @@ export function DetailPreview({
     };
   }, [raw, photo.assetId]);
   useEffect(() => {
-    if (!active || !raw || !fullWidth || !fullHeight) return;
+    if (!active || !raw || !fullWidth || !fullHeight || opticsFallback) return;
     // Prefetch the final viewport once, rather than requesting every transition frame.
     const frame = requestAnimationFrame(() =>
       session.current?.request({ point, width: readWidth, height: readHeight, halo: margin }),
     );
     return () => cancelAnimationFrame(frame);
-  }, [active, raw, fullWidth, fullHeight, point.x, point.y, readWidth, readHeight, margin]);
+  }, [
+    active,
+    raw,
+    fullWidth,
+    fullHeight,
+    point.x,
+    point.y,
+    readWidth,
+    readHeight,
+    margin,
+    opticsFallback,
+  ]);
   useLayoutEffect(() => {
-    if (!active || raw || !bitmap || covered) return;
+    if (!active || raw || !bitmap || covered || opticsFallback) return;
     const width = Math.min(bitmap.naturalWidth, detailTileSize(request.width, margin)),
       height = Math.min(bitmap.naturalHeight, detailTileSize(request.height, margin));
     const origin: [number, number] = [
@@ -212,7 +236,19 @@ export function DetailPreview({
       full: [bitmap.naturalWidth, bitmap.naturalHeight],
       bitmap: tile,
     });
-  }, [active, raw, bitmap, covered, point.x, point.y, size.width, size.height, zoom, margin]);
+  }, [
+    active,
+    raw,
+    bitmap,
+    covered,
+    point.x,
+    point.y,
+    size.width,
+    size.height,
+    zoom,
+    margin,
+    opticsFallback,
+  ]);
   useEffect(
     () => () => {
       renderer.current?.dispose();
@@ -230,13 +266,13 @@ export function DetailPreview({
     [region],
   );
   useEffect(() => {
-    if (!active || covered || error) {
+    if (!active || covered || error || opticsFallback) {
       setShowUpdating(false);
       return;
     }
     const timer = setTimeout(() => setShowUpdating(true), 300);
     return () => clearTimeout(timer);
-  }, [active, covered, error]);
+  }, [active, covered, error, opticsFallback]);
   useLayoutEffect(() => {
     if (!active || !canvas.current || !fullWidth || !fullHeight) return;
     try {
@@ -256,6 +292,8 @@ export function DetailPreview({
           !cached ||
           cached.region !== region ||
           cached.values !== photo.adjustments ||
+          cached.aberration?.[0] !== previewFrame?.aberration?.[0] ||
+          cached.aberration?.[1] !== previewFrame?.aberration?.[1] ||
           cached.mask !== mask ||
           cached.before !== before ||
           cached.view !== view
@@ -269,7 +307,12 @@ export function DetailPreview({
                 },
               }
             : photo.adjustments;
-          const options = { origin: region.origin, fullSize: region.full, mask: mask && !before };
+          const options = {
+            origin: region.origin,
+            fullSize: region.full,
+            mask: mask && !before,
+            aberration: previewFrame?.aberration,
+          };
           let output: HTMLCanvasElement;
           if (region.pixels) {
             if (!renderer.current?.available) {
@@ -301,7 +344,15 @@ export function DetailPreview({
           const snapshotContext = snapshot.getContext("2d", { willReadFrequently: true })!;
           snapshotContext.clearRect(0, 0, snapshot.width, snapshot.height);
           snapshotContext.drawImage(output, 0, 0);
-          cached = { region, values: photo.adjustments, mask, before, view, source: snapshot };
+          cached = {
+            region,
+            values: photo.adjustments,
+            aberration: previewFrame?.aberration,
+            mask,
+            before,
+            view,
+            source: snapshot,
+          };
           processed.current = cached;
         }
         source = cached.source;
@@ -474,6 +525,14 @@ export function DetailPreview({
         className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 [image-rendering:pixelated]"
         style={{ width: size.width, height: size.height }}
       />
+      {opticsFallback && (
+        <div
+          role="status"
+          className="pointer-events-none absolute top-2 left-2 rounded-md bg-background/90 px-2 py-1 text-[10px] shadow-sm"
+        >
+          光学校正预览 · 超出原尺寸取样范围
+        </div>
+      )}
       {showUpdating && !covered && !error && (
         <div
           role="status"

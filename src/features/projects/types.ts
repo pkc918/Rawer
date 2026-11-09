@@ -1,3 +1,4 @@
+import type { OpticsSettings } from "@/features/editor/optics";
 import type { DetailSettings } from "@/features/editor/details";
 import type { GradingSettings } from "@/features/editor/color-grading";
 import type { CurveSettings } from "@/features/editor/curves";
@@ -27,6 +28,7 @@ export type PhotoAdjustments = {
   mixer?: MixerSettings;
   grading?: GradingSettings;
   details?: DetailSettings;
+  optics?: OpticsSettings;
 };
 
 export type ProjectPhoto = {

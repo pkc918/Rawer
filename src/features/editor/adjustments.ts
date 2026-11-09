@@ -1,3 +1,4 @@
+import { validateOptics, sameOptics, hasOpticsEdits } from "./optics";
 import { sameDetails, hasDetailEdits, validateDetails } from "./details";
 import { hasGradingEdits, sameGrading, validateGrading } from "./color-grading";
 import type { PhotoAdjustments } from "@/features/projects/types";
@@ -39,6 +40,7 @@ export function resolveAdjustments(values?: Partial<PhotoAdjustments>) {
 export function engineAdjustments(values?: PhotoAdjustments) {
   const result = resolveAdjustments(values);
   if (result.engineVersion !== 1) throw new Error("照片使用了暂不支持的调色引擎版本");
+  if (result.optics !== undefined) validateOptics(result.optics);
   if (result.details !== undefined) validateDetails(result.details);
   if (result.curves !== undefined) validateCurves(result.curves);
   if (result.grading !== undefined) validateGrading(result.grading);
@@ -68,6 +70,7 @@ export function sameAdjustments(a: PhotoAdjustments, b: PhotoAdjustments): boole
     sameMixer(a.mixer, b.mixer) &&
     sameGrading(a.grading, b.grading) &&
     sameDetails(a.details, b.details) &&
+    sameOptics(a.optics, b.optics) &&
     (Object.keys(adjustmentDefaults) as AdjustmentKey[]).every(
       (key) => (a[key] ?? adjustmentDefaults[key]) === (b[key] ?? adjustmentDefaults[key]),
     )
@@ -81,6 +84,7 @@ export function hasAdjustments(values?: PhotoAdjustments): boolean {
     hasMixerEdits(values?.mixer) ||
     hasGradingEdits(values?.grading) ||
     hasDetailEdits(values?.details) ||
+    hasOpticsEdits(values?.optics) ||
     (Object.keys(adjustmentDefaults) as AdjustmentKey[]).some(
       (key) => key !== "grainSize" && key !== "grainRoughness" && (values?.[key] ?? 0) !== 0,
     )

@@ -118,11 +118,20 @@ pub fn write_png(
         .as_ref()
         .filter(|g| g.active())
         .map(crate::grading::Grader::new);
-    let display_pixel = |pixel| {
+    let optics = p
+        .optics
+        .as_ref()
+        .filter(|o| o.active())
+        .map(|o| crate::optics::Optics::new(o, image));
+    let display_pixel = |index: usize| {
+        let (pixel, edge) = optics
+            .as_ref()
+            .map_or((image.pixels[index], 0.0), |o| o.pixel(index));
         let c = display_with(
             process_with(pixel, p, gain, contrast, white_balance),
             output_matrix,
         );
+        let c = optics.as_ref().map_or(c, |o| o.p.defringe(c, edge));
         let c = p
             .mixer
             .as_ref()
@@ -139,7 +148,7 @@ pub fn write_png(
             start,
             end,
             details.unwrap(),
-            &|i| display_pixel(image.pixels[i]),
+            &display_pixel,
         )
     };
     let effects = crate::effects::Effects {
@@ -157,7 +166,8 @@ pub fn write_png(
                 image
                     .pixels
                     .iter()
-                    .map(|&pixel| crate::effects::luminance(display_pixel(pixel)))
+                    .enumerate()
+                    .map(|(index, _)| crate::effects::luminance(display_pixel(index)))
                     .collect()
             })
         } else {
@@ -182,11 +192,11 @@ pub fn write_png(
                 stripe = detail_rows(y, (y + 64).min(image.height as usize));
             }
             row.clear();
-            for (x, &pixel) in source.iter().enumerate() {
+            for (x, _) in source.iter().enumerate() {
                 let c = if details.is_some() {
                     stripe[(y % 64) * image.width as usize + x]
                 } else {
-                    display_pixel(pixel)
+                    display_pixel(y * image.width as usize + x)
                 };
                 let result = effects.apply(c, x, y);
                 if result.iter().any(|v| !v.is_finite()) {

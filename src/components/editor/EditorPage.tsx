@@ -1,3 +1,4 @@
+import { opticsLimits, resolveOptics, type OpticsSettings } from "@/features/editor/optics";
 import { DetailInspector } from "@/components/editor/DetailInspector";
 import {
   clampDetailPoint,
@@ -38,6 +39,7 @@ import {
   changeMixerAdjustments,
   changeGradingAdjustments,
   changeDetailAdjustments,
+  changeOpticsAdjustments,
 } from "@/features/editor/adjustment-commands";
 import {
   mixerColors,
@@ -78,6 +80,9 @@ export function EditorPage({
   const [mixerSampledColor, setMixerSampledColor] = useState<MixerColorSample>();
   const [copiedMixer, setCopiedMixer] = useState<MixerSettings>();
   const [copiedGrading, setCopiedGrading] = useState<GradingSettings>();
+  const [copiedOptics, setCopiedOptics] = useState<OpticsSettings>();
+  const [opticsGrid, setOpticsGrid] = useState(false);
+  const [opticsSampleTarget, setOpticsSampleTarget] = useState<"purple" | "green">();
   const [copiedDetails, setCopiedDetails] = useState<DetailSettings>();
   const [detailInspection, setDetailInspection] = useState<{
     photoId: string;
@@ -173,10 +178,14 @@ export function EditorPage({
     setDetailMaskPreview(false);
     setDetailView("sharpen");
     setDetailZoom("1");
+    setOpticsGrid(false);
+    setOpticsSampleTarget(undefined);
     setDetailViewport(defaultDetailViewport);
   }, [selected?.id]);
   useEffect(() => {
     if (!showPanel || original) {
+      setOpticsGrid(false);
+      setOpticsSampleTarget(undefined);
       setDetailInspection((current) => (current ? { ...current, open: false } : current));
       setDetailMask(false);
       setDetailMaskPreview(false);
@@ -303,105 +312,136 @@ export function EditorPage({
       adjustments: changeCurveAdjustments(selected?.adjustments, curves),
     });
   }
+  const opticsTarget =
+    opticsSampleTarget && showPanel && !original && active?.adjustments?.optics?.enabled !== false
+      ? opticsSampleTarget
+      : undefined;
   const targetAdjustment =
-    mixerTarget && active
+    opticsTarget && active && analysis
       ? {
           onStart: (point: PhotoSample) => {
-            const rgb = mixerAnalysis && samplePixel(mixerAnalysis.pixels, point);
+            const rgb = samplePixel(analysis.pixels, point);
             if (!rgb) return false;
-            const [h, s] = rgbToHsl(rgb.map((v) => v / 255));
-            if (s < 0.01) return false;
-            const weights = mixerWeights(h);
-            const base = resolveAdjustments(selected?.adjustments);
-            setMixerSampledColor({ color: mixerColors[weights.indexOf(Math.max(...weights))].key });
-            mixerGesture.current = {
-              photoId: active.id,
-              base,
-              mixer: resolveMixer(base.mixer),
-              axis: mixerTarget,
-              weights,
-              last: base,
-            };
-            return true;
-          },
-          onDrag: (deltaY: number) => {
-            const drag = mixerGesture.current;
-            if (!drag || drag.photoId !== active.id) return;
-            drag.last = changeMixerAdjustments(
-              drag.base,
-              targetMixer(drag.mixer, drag.axis, drag.weights, -deltaY * 0.5),
+            const [hue, saturation] = rgbToHsl(rgb.map((v) => v / 255));
+            const key = `${opticsTarget}Hue` as const;
+            const [min, max] = opticsLimits[key];
+            if (saturation < 0.05 || hue < min || hue > max) return false;
+            onAdjustmentsChange(
+              active.id,
+              changeOpticsAdjustments(selected?.adjustments, {
+                [key]: Math.round(hue),
+                [`${opticsTarget}Amount`]: Math.max(
+                  50,
+                  resolveOptics(selected?.adjustments?.optics)[`${opticsTarget}Amount`],
+                ),
+              }),
             );
-            setPreviewEdit({ photoId: drag.photoId, adjustments: drag.last });
+            setOpticsSampleTarget(undefined);
+            return false;
           },
-          onEnd: (cancel: boolean) => {
-            const drag = mixerGesture.current;
-            mixerGesture.current = undefined;
-            if (drag && !cancel && drag.photoId === active.id)
-              onAdjustmentsChange(drag.photoId, drag.last);
-            setPreviewEdit(undefined);
-          },
+          onDrag: () => {},
+          onEnd: () => {},
         }
-      : curveTarget && analysis && active
+      : mixerTarget && active
         ? {
             onStart: (point: PhotoSample) => {
-              const rgb = samplePixel(analysis.pixels, point);
+              const rgb = mixerAnalysis && samplePixel(mixerAnalysis.pixels, point);
               if (!rgb) return false;
-              const curves = resolveCurves(selected?.adjustments?.curves),
-                base = resolveAdjustments(selected?.adjustments);
-              const input = curveSampleInput(curves, curveTarget.channel, rgb);
-              let index: number;
-              if (curveTarget.mode === "point") {
-                const list = curves[curveTarget.channel];
-                index = list.findIndex((p) => Math.abs(p.x - input) <= 8);
-                if (index < 0) {
-                  if (list.length >= 32) return false;
-                  const x = Math.max(list[0].x, Math.min(list[list.length - 1].x, input));
-                  index = list.findIndex((p) => p.x >= x);
-                  if (list[index]?.x !== x)
-                    list.splice(index, 0, { x, y: Math.round(evaluateCurve(list, x)) });
-                }
-                setCurveTargetPoint({ index });
-              } else index = [...curves.parametric.splits, 255].findIndex((x) => input <= x);
-              const last = changeCurveAdjustments(base, curves);
-              curveGesture.current = {
+              const [h, s] = rgbToHsl(rgb.map((v) => v / 255));
+              if (s < 0.01) return false;
+              const weights = mixerWeights(h);
+              const base = resolveAdjustments(selected?.adjustments);
+              setMixerSampledColor({
+                color: mixerColors[weights.indexOf(Math.max(...weights))].key,
+              });
+              mixerGesture.current = {
                 photoId: active.id,
                 base,
-                curves: resolveCurves(curves),
-                tool: curveTarget,
-                index,
-                last,
+                mixer: resolveMixer(base.mixer),
+                axis: mixerTarget,
+                weights,
+                last: base,
               };
-              setOriginal(false);
-              setPreviewEdit({ photoId: active.id, adjustments: last });
               return true;
             },
             onDrag: (deltaY: number) => {
-              const drag = curveGesture.current;
+              const drag = mixerGesture.current;
               if (!drag || drag.photoId !== active.id) return;
-              const curves = resolveCurves(drag.curves),
-                delta = Math.round(-deltaY * 0.5);
-              if (drag.tool.mode === "point") {
-                const p = curves[drag.tool.channel][drag.index];
-                p.y = Math.max(0, Math.min(255, p.y + delta));
-              } else {
-                const key = curveRegions[drag.index];
-                curves.parametric[key] = Math.max(
-                  -100,
-                  Math.min(100, curves.parametric[key] + delta),
-                );
-              }
-              drag.last = changeCurveAdjustments(drag.base, curves);
+              drag.last = changeMixerAdjustments(
+                drag.base,
+                targetMixer(drag.mixer, drag.axis, drag.weights, -deltaY * 0.5),
+              );
               setPreviewEdit({ photoId: drag.photoId, adjustments: drag.last });
             },
             onEnd: (cancel: boolean) => {
-              const drag = curveGesture.current;
-              curveGesture.current = undefined;
+              const drag = mixerGesture.current;
+              mixerGesture.current = undefined;
               if (drag && !cancel && drag.photoId === active.id)
                 onAdjustmentsChange(drag.photoId, drag.last);
               setPreviewEdit(undefined);
             },
           }
-        : undefined;
+        : curveTarget && analysis && active
+          ? {
+              onStart: (point: PhotoSample) => {
+                const rgb = samplePixel(analysis.pixels, point);
+                if (!rgb) return false;
+                const curves = resolveCurves(selected?.adjustments?.curves),
+                  base = resolveAdjustments(selected?.adjustments);
+                const input = curveSampleInput(curves, curveTarget.channel, rgb);
+                let index: number;
+                if (curveTarget.mode === "point") {
+                  const list = curves[curveTarget.channel];
+                  index = list.findIndex((p) => Math.abs(p.x - input) <= 8);
+                  if (index < 0) {
+                    if (list.length >= 32) return false;
+                    const x = Math.max(list[0].x, Math.min(list[list.length - 1].x, input));
+                    index = list.findIndex((p) => p.x >= x);
+                    if (list[index]?.x !== x)
+                      list.splice(index, 0, { x, y: Math.round(evaluateCurve(list, x)) });
+                  }
+                  setCurveTargetPoint({ index });
+                } else index = [...curves.parametric.splits, 255].findIndex((x) => input <= x);
+                const last = changeCurveAdjustments(base, curves);
+                curveGesture.current = {
+                  photoId: active.id,
+                  base,
+                  curves: resolveCurves(curves),
+                  tool: curveTarget,
+                  index,
+                  last,
+                };
+                setOriginal(false);
+                setPreviewEdit({ photoId: active.id, adjustments: last });
+                return true;
+              },
+              onDrag: (deltaY: number) => {
+                const drag = curveGesture.current;
+                if (!drag || drag.photoId !== active.id) return;
+                const curves = resolveCurves(drag.curves),
+                  delta = Math.round(-deltaY * 0.5);
+                if (drag.tool.mode === "point") {
+                  const p = curves[drag.tool.channel][drag.index];
+                  p.y = Math.max(0, Math.min(255, p.y + delta));
+                } else {
+                  const key = curveRegions[drag.index];
+                  curves.parametric[key] = Math.max(
+                    -100,
+                    Math.min(100, curves.parametric[key] + delta),
+                  );
+                }
+                drag.last = changeCurveAdjustments(drag.base, curves);
+                setPreviewEdit({ photoId: drag.photoId, adjustments: drag.last });
+              },
+              onEnd: (cancel: boolean) => {
+                const drag = curveGesture.current;
+                curveGesture.current = undefined;
+                if (drag && !cancel && drag.photoId === active.id)
+                  onAdjustmentsChange(drag.photoId, drag.last);
+                setPreviewEdit(undefined);
+              },
+            }
+          : undefined;
   const actions = editorActions && {
     ...editorActions,
     canExport: active?.isRaw ? rawPreview.ready && !rawPreview.busy : editorActions.canExport,
@@ -410,6 +450,12 @@ export function EditorPage({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
+      if (event.key === "Escape" && opticsSampleTarget) {
+        event.preventDefault();
+        setOpticsSampleTarget(undefined);
+        setPreviewEdit(undefined);
+        return;
+      }
       if (event.key === "Escape" && detailInspecting) {
         event.preventDefault();
         setDetailInspection((current) => (current ? { ...current, open: false } : current));
@@ -490,6 +536,7 @@ export function EditorPage({
     analysis,
     curveTool,
     mixerTool,
+    opticsSampleTarget,
     editorActions,
     detailInspecting,
   ]);
@@ -522,6 +569,7 @@ export function EditorPage({
           onZoomChange={setZoom}
           analysis={analysis}
           targetAdjustment={targetAdjustment}
+          opticsGrid={showPanel && !original && opticsGrid}
           detailSelection={
             detailInspecting && detailInspection
               ? {
@@ -601,6 +649,7 @@ export function EditorPage({
           curveSampleInput={targetInput}
           curveTargetPoint={curveTargetPoint}
           onCurveTargetChange={(tool) => {
+            setOpticsSampleTarget(undefined);
             closeDetailInspection();
             mixerGesture.current = undefined;
             setMixerTool(undefined);
@@ -613,6 +662,7 @@ export function EditorPage({
           mixerTarget={mixerTarget}
           mixerSampledColor={mixerTarget ? mixerSampledColor : undefined}
           onMixerTargetChange={(axis) => {
+            setOpticsSampleTarget(undefined);
             closeDetailInspection();
             curveGesture.current = undefined;
             setCurveTool(undefined);
@@ -646,6 +696,42 @@ export function EditorPage({
               toggleDetailInspection(true);
               setDetailView("sharpen");
             }
+          }}
+          opticsGrid={opticsGrid}
+          onOpticsGridChange={setOpticsGrid}
+          opticsSampleTarget={opticsTarget}
+          onOpticsSampleTargetChange={(target) => {
+            setOpticsSampleTarget(target);
+            setCurveTool(undefined);
+            setMixerTool(undefined);
+            setPreviewEdit(undefined);
+            if (target) setOriginal(false);
+          }}
+          onOpticsPreview={(optics) => {
+            if (optics) {
+              setOriginal(false);
+              setCurveTool(undefined);
+              setMixerTool(undefined);
+            }
+            setPreviewEdit(
+              optics
+                ? {
+                    photoId: active.id,
+                    adjustments: changeOpticsAdjustments(selected?.adjustments, optics),
+                  }
+                : undefined,
+            );
+          }}
+          onOpticsCopy={setCopiedOptics}
+          canPasteOptics={Boolean(copiedOptics)}
+          onOpticsPaste={() => {
+            if (!copiedOptics) return;
+            setOriginal(false);
+            onAdjustmentsChange(
+              active.id,
+              changeOpticsAdjustments(selected?.adjustments, structuredClone(copiedOptics)),
+            );
+            setPreviewEdit(undefined);
           }}
           onDetailPreview={(details) => {
             if (details) {

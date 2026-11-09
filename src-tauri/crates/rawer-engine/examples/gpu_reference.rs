@@ -295,6 +295,36 @@ fn main() -> Result<(), String> {
     for enabled in [true, false] {
         settings.push(Adjustments { details:Some(serde_json::from_value(json!({"enabled":enabled,"sharpening":150,"radius":2.4,"masking":45,"luminanceNoise":80,"colorNoise":100})).unwrap()), texture:35.0, clarity:-25.0, vignette:-30.0, grain:20.0, ..Default::default() });
     }
+    for patch in [
+        json!({"distortion":-100}),
+        json!({"distortion":100}),
+        json!({"distortion":-100,"constrainCrop":false}),
+        json!({"vignette":100}),
+        json!({"vignette":-100,"midpoint":0}),
+        json!({"vignette":100,"midpoint":100}),
+        json!({"red":100,"blue":-100}),
+        json!({"removeAberration":true}),
+        json!({"purpleAmount":100,"purpleHue":275,"purpleRange":90}),
+        json!({"greenAmount":100,"greenHue":120,"greenRange":90}),
+        json!({"enabled":false,"distortion":100,"vignette":100,"removeAberration":true}),
+        json!({"profileEnabled":true,"profile":{"name":"Reference calibration","make":"Reference","model":"Fixture","distortion":[-0.12,0.02,0.005],"vignette":[0.6,0.2,0.1],"aberration":[0.002,-0.001]}}),
+        json!({"profileEnabled":true,"distortionAmount":200,"vignetteAmount":0,"distortion":-20,"profile":{"name":"Reference calibration","make":"Reference","model":"Fixture","distortion":[0.12,0.02,0.005],"vignette":[0.6,0.2,0.1],"aberration":[0.002,-0.001]}}),
+    ] {
+        settings.push(Adjustments {
+            optics: Some(serde_json::from_value(patch.clone()).unwrap()),
+            ..Default::default()
+        });
+        settings.push(Adjustments {
+            optics: Some(serde_json::from_value(patch).unwrap()),
+            texture: 25.0,
+            clarity: -15.0,
+            exposure: 0.4,
+            details: Some(
+                serde_json::from_value(json!({"sharpening":60,"colorNoise":25})).unwrap(),
+            ),
+            ..Default::default()
+        });
+    }
     let cases: Vec<_> = settings
         .into_iter()
         .map(|settings| {

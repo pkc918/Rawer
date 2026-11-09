@@ -5,10 +5,12 @@ export function AdjustmentToggle({
   label,
   checked,
   onChange,
+  disabled = false,
 }: {
   label: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
+  disabled?: boolean;
 }) {
   const id = useId();
   return (
@@ -16,10 +18,14 @@ export function AdjustmentToggle({
       <Checkbox
         id={id}
         checked={checked}
+        disabled={disabled}
         onCheckedChange={(value) => onChange(value === true)}
         className="size-3.5"
       />
-      <label htmlFor={id} className="cursor-pointer text-[11px] text-foreground/85">
+      <label
+        htmlFor={id}
+        className={`text-[11px] text-foreground/85 ${disabled ? "cursor-default opacity-40" : "cursor-pointer"}`}
+      >
         {label}
       </label>
     </div>

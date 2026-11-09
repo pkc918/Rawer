@@ -51,6 +51,17 @@ void main() {
 
 /** Upload once, then update only uniforms. No IPC, pixel loop or PNG per edit. */
 export class RawPreviewRenderer {
+  get estimatedBytes() {
+    return (
+      this.canvas.width *
+      this.canvas.height *
+      (28 +
+        (this.stageTexture ? 16 : 0) +
+        (this.detailTexture ? 16 : 0) +
+        (this.lensCanvas ? 4 : 0))
+    );
+  }
+  private cameraLookTexture?: WebGLTexture;
   readonly canvas = document.createElement("canvas");
   private gl: WebGL2RenderingContext;
   private program?: WebGLProgram;
@@ -75,6 +86,7 @@ export class RawPreviewRenderer {
     fragmentShader: string,
     private whiteBalance?: RawWhiteBalanceCalibration | null,
     private systemRendered = false,
+    cameraLook?: import("./camera-look").RawCameraLook | null,
   ) {
     this.inputSource = source;
     this.canvas.width = source.width;
@@ -140,6 +152,8 @@ export class RawPreviewRenderer {
         "grain",
         "displayInput",
         "systemRendered",
+        "cameraLookEnabled",
+        "cameraLookTable",
         "curveTable",
         "curveEnabled",
         "curvesInInput",
@@ -200,6 +214,31 @@ export class RawPreviewRenderer {
         buildCurveLut(),
       );
       gl.uniform1i(this.uniforms.get("curveTable")!, 1);
+      this.cameraLookTexture = gl.createTexture() ?? undefined;
+      if (!this.cameraLookTexture) throw new Error("无法创建相机影调纹理");
+      gl.activeTexture(gl.TEXTURE2);
+      gl.bindTexture(gl.TEXTURE_2D, this.cameraLookTexture);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      if (
+        cameraLook &&
+        (cameraLook.tone.length !== 4096 ||
+          cameraLook.tone.some((v) => !Number.isFinite(v) || v < 0 || v > 1))
+      )
+        throw new Error("相机影调数据无效");
+      gl.texImage2D(
+        gl.TEXTURE_2D,
+        0,
+        gl.R32F,
+        4096,
+        1,
+        0,
+        gl.RED,
+        gl.FLOAT,
+        cameraLook ? new Float32Array(cameraLook.tone) : new Float32Array(4096),
+      );
+      gl.uniform1i(this.uniforms.get("cameraLookTable")!, 2);
+      gl.uniform1i(this.uniforms.get("cameraLookEnabled")!, cameraLook ? 1 : 0);
       gl.activeTexture(gl.TEXTURE0);
       gl.disable(gl.DITHER);
       gl.viewport(0, 0, source.width, source.height);
@@ -307,7 +346,11 @@ export class RawPreviewRenderer {
     if (activeDetails || hasActiveOptics(p.optics) || p.texture || p.clarity)
       this.ensureStages(Boolean(activeDetails));
     const temperature = p.temperatureKelvin === undefined ? p.temperature : 0;
-    const gains = [2 ** (temperature / 200), 2 ** (-p.tint / 200), 2 ** (-temperature / 200)];
+    const gains = [
+      2 ** (temperature / 200),
+      2 ** (-(p.tintAbsolute === undefined ? p.tint : 0) / 200),
+      2 ** (-temperature / 200),
+    ];
     const norm = gains[0] * 0.2627002 + gains[1] * 0.67799807 + gains[2] * 0.059301715;
     gl.useProgram(this.program);
     gl.uniform1i(this.uniforms.get("opticsEnabled")!, hasActiveOptics(p.optics) ? 1 : 0);
@@ -368,6 +411,7 @@ export class RawPreviewRenderer {
       rawWhiteBalanceMatrix(
         this.whiteBalance,
         this.systemRendered ? undefined : p.temperatureKelvin,
+        this.systemRendered ? undefined : p.tintAbsolute,
       ),
     );
     gl.uniform3fv(
@@ -554,6 +598,7 @@ export class RawPreviewRenderer {
     this.gl.deleteTexture(this.detailTexture ?? null);
     this.gl.deleteFramebuffer(this.detailFramebuffer ?? null);
     this.gl.deleteTexture(this.curveTexture ?? null);
+    this.gl.deleteTexture(this.cameraLookTexture ?? null);
     this.gl.deleteFramebuffer(this.framebuffer ?? null);
     this.gl.deleteProgram(this.program ?? null);
     this.gl.getExtension("WEBGL_lose_context")?.loseContext();

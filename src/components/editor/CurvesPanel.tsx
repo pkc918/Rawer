@@ -24,7 +24,6 @@ import {
   type CurveSettings,
   type CurveTool,
 } from "@/features/editor/curves";
-import type { PhotoAdjustments } from "@/features/projects/types";
 import type { PhotoAnalysis } from "@/features/editor/use-photo-analysis";
 
 const channels = [
@@ -115,7 +114,7 @@ export function CurvesPanel({
   sampleInput,
   targetPoint,
 }: {
-  values: PhotoAdjustments;
+  values: CurveSettings;
   onChange: (changes: CurveChanges) => void;
   onPreview: (curves?: CurveSettings) => void;
   disabled?: boolean;
@@ -131,7 +130,7 @@ export function CurvesPanel({
   useEffect(() => {
     if (targetPoint !== undefined) setSelected(targetPoint.index);
   }, [targetPoint]);
-  const curves = resolveCurves(values.curves),
+  const curves = resolveCurves(values),
     points = curves[channel];
   const index = Math.min(selected, points.length - 1),
     point = points[index];

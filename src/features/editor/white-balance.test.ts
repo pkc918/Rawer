@@ -5,6 +5,7 @@ import {
   rawWhiteBalanceMatrix,
   kelvinToSlider,
   sliderToKelvin,
+  rawTint,
 } from "./white-balance";
 import { createPhotoEditHistory, photoEditHistoryReducer } from "./photo-edit-history";
 import reference from "../../../src-tauri/crates/rawer-engine/tests/fixtures/gpu-reference.json";
@@ -13,6 +14,30 @@ const defaults = { exposure: 0, contrast: 0, saturation: 0 };
 const calibration = reference.whiteBalance;
 
 describe("native-calibrated Kelvin white balance", () => {
+  it("displays as-shot calibrated tint while keeping legacy and new edits distinct", () => {
+    expect(rawTint(defaults, calibration)).toBe(calibration.asShotTint);
+    expect(rawTint({ ...defaults, tintAbsolute: 35 }, calibration)).toBe(35);
+    expect(rawTint(defaults)).toBeUndefined();
+    expect([
+      ...rawWhiteBalanceMatrix(
+        calibration,
+        calibration.asShotTemperatureKelvin,
+        calibration.asShotTint,
+      ),
+    ]).toEqual([1, 0, 0, 0, 1, 0, 0, 0, 1]);
+    for (const tintAbsolute of [-150, 0, 150])
+      expect(engineAdjustments({ ...defaults, tintAbsolute }).tintAbsolute).toBe(tintAbsolute);
+    for (const tintAbsolute of [-151, 151, NaN])
+      expect(() => engineAdjustments({ ...defaults, tintAbsolute })).toThrow(/色调/);
+    const changed = photoEditHistoryReducer(createPhotoEditHistory(defaults), {
+      type: "adjust",
+      adjustments: { ...defaults, tintAbsolute: 35 },
+    });
+    expect(hasAdjustments(changed.present)).toBe(true);
+    expect(
+      photoEditHistoryReducer(changed, { type: "reset" }).present.tintAbsolute,
+    ).toBeUndefined();
+  });
   it("uses reciprocal temperature positions while preserving numeric Kelvin values", () => {
     expect(kelvinToSlider(2000)).toBe(0);
     expect(kelvinToSlider(50000)).toBe(1000);

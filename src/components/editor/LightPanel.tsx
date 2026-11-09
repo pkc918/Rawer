@@ -1,4 +1,4 @@
-import type { PhotoAdjustments } from "@/features/projects/types";
+import type { LightParameters } from "@/features/editor/editor-parameters";
 import type { LightChanges } from "@/features/editor/adjustment-commands";
 import { AdjustmentSection } from "@/components/editor/AdjustmentSection";
 import { AdjustmentSlider } from "@/components/editor/AdjustmentSlider";
@@ -17,7 +17,7 @@ export function LightPanel({
   onChange,
   disabled = false,
 }: {
-  values: PhotoAdjustments;
+  values: LightParameters;
   onChange: (patch: LightChanges) => void;
   disabled?: boolean;
 }) {

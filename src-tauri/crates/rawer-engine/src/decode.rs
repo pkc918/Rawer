@@ -141,7 +141,19 @@ fn decode(path: &Path) -> Result<DecodedRaw> {
             }
         }
     });
-    let image = image.orient(orientation)?;
+    let mut image = image.orient(orientation)?;
+    let reference = catch_unwind(AssertUnwindSafe(|| {
+        decoder
+            .preview_image(&source, &params)
+            .ok()
+            .flatten()
+            .or_else(|| decoder.full_image(&source, &params).ok().flatten())
+    }))
+    .ok()
+    .flatten();
+    image.camera_look = reference
+        .as_ref()
+        .and_then(|reference| crate::CameraLook::from_preview(&image, reference));
     Ok(DecodedRaw {
         image,
         camera,

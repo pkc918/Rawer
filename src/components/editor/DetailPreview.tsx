@@ -329,6 +329,7 @@ export function DetailPreview({
                 shader,
                 info?.whiteBalance,
                 info?.systemRendered,
+                info?.cameraLook,
               );
               uploaded.current = region;
             } else if (uploaded.current !== region) {

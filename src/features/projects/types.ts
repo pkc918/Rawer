@@ -18,6 +18,7 @@ export type PhotoAdjustments = {
   temperature?: number;
   temperatureKelvin?: number;
   tint?: number;
+  tintAbsolute?: number;
   vibrance?: number;
   texture?: number;
   clarity?: number;
@@ -41,6 +42,8 @@ export type ProjectPhoto = {
   previewUrl?: string;
   file?: File;
   adjustments?: PhotoAdjustments;
+  editorState?: import("@/features/editor/editor-parameters").PhotoEditorState;
+  thumbnailUrl?: string;
   assetId?: string;
   originalPath?: string;
   byteLength?: number;

@@ -7,7 +7,6 @@ import { ColorGradingWheel } from "@/components/editor/ColorGradingWheel";
 import { Button } from "@/components/ui/button";
 import { IconTooltip } from "@/components/ui/icon-tooltip";
 import { cn } from "@/lib/utils";
-import type { PhotoAdjustments } from "@/features/projects/types";
 import {
   gradingRanges,
   hasGrade,
@@ -33,7 +32,7 @@ export function ColorGradingPanel({
   onPaste,
   canPaste = false,
 }: {
-  values: PhotoAdjustments;
+  values: GradingSettings;
   disabled?: boolean;
   onChange: (changes: GradingChanges) => void;
   onPreview: (grading?: GradingSettings) => void;
@@ -45,7 +44,7 @@ export function ColorGradingPanel({
   const [range, setRange] = useState<GradingRange>("midtones");
   const [copied, setCopied] = useState(false);
   const [wheelCopy, setWheelCopy] = useState<ColorGrade>();
-  const grading = resolveGrading(values.grading);
+  const grading = resolveGrading(values);
   const controlsDisabled = disabled || !grading.enabled;
   const label = gradingRanges.find(({ key }) => key === range)!.label;
   const grade = grading[range];

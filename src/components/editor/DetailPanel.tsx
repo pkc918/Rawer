@@ -14,7 +14,6 @@ import {
   type DetailKey,
   type DetailSettings,
 } from "@/features/editor/details";
-import type { ProjectPhoto } from "@/features/projects/types";
 
 const sharpenKeys = ["sharpening", "radius", "detail", "masking"] as const;
 const noiseKeys = [
@@ -50,7 +49,7 @@ const fields: Record<DetailKey, { label: string; description: string }> = {
   smoothness: { label: "平滑度", description: "控制颜色降噪的空间平滑程度。" },
 };
 export function DetailPanel({
-  photo,
+  values,
   inspecting = false,
   view = "sharpen",
   onInspectChange,
@@ -64,7 +63,7 @@ export function DetailPanel({
   onPaste,
   canPaste = false,
 }: {
-  photo: ProjectPhoto;
+  values: DetailSettings;
   inspecting?: boolean;
   view?: DetailView;
   onInspectChange?: (open: boolean) => void;
@@ -81,7 +80,7 @@ export function DetailPanel({
   const [copied, setCopied] = useState(false);
   const maskCallback = useRef(onMaskPreviewChange);
   maskCallback.current = onMaskPreviewChange;
-  const details = resolveDetails(photo.adjustments?.details);
+  const details = resolveDetails(values);
   const controlsDisabled = disabled || !details.enabled;
   useEffect(() => {
     const stop = (e: KeyboardEvent) => {

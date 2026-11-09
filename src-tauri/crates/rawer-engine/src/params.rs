@@ -18,6 +18,8 @@ pub struct Adjustments {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub temperature_kelvin: Option<f32>,
     pub tint: f32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tint_absolute: Option<f32>,
     pub saturation: f32,
     pub vibrance: f32,
     pub texture: f32,
@@ -56,6 +58,7 @@ impl Default for Adjustments {
             temperature: 0.0,
             temperature_kelvin: None,
             tint: 0.0,
+            tint_absolute: None,
             saturation: 0.0,
             vibrance: 0.0,
             texture: 0.0,
@@ -106,6 +109,12 @@ impl Adjustments {
             && (!kelvin.is_finite() || !(2000.0..=50000.0).contains(&kelvin))
         {
             return Err("色温必须在 2000 到 50000 K 之间".into());
+        }
+        if self
+            .tint_absolute
+            .is_some_and(|tint| !tint.is_finite() || tint.abs() > 150.0)
+        {
+            return Err("色调必须在 -150 到 150 之间".into());
         }
         for (name, value, max) in [
             ("exposure", self.exposure, 5.0),

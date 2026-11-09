@@ -17,7 +17,13 @@ fn gains(p: &Adjustments) -> [f32; 3] {
     };
     let wb = [
         2.0f32.powf(temperature / 200.0),
-        2.0f32.powf(-p.tint / 200.0),
+        2.0f32.powf(
+            -if p.tint_absolute.is_some() {
+                0.0
+            } else {
+                p.tint
+            } / 200.0,
+        ),
         2.0f32.powf(-temperature / 200.0),
     ];
     let norm = color::luminance(wb);
@@ -57,7 +63,7 @@ fn process_with(
 /// Rawer SDR view v1: identity below Y=.75, exponential shoulder above; then
 /// neutral-axis chroma compression into sRGB. This is a versioned creative view,
 /// not the BT.2020 transfer function or an ACES Output Transform.
-fn display_with(c: [f32; 3], matrix: color::Matrix) -> [f32; 3] {
+pub(crate) fn display_with(c: [f32; 3], matrix: color::Matrix) -> [f32; 3] {
     let rgb = color::apply(matrix, c);
     let y = (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]).max(0.0);
     if y <= 1e-10 {
@@ -97,12 +103,20 @@ pub fn write_png(
     out: impl Write,
 ) -> Result<()> {
     p.validate()?;
-    let white_balance = match p.temperature_kelvin.filter(|_| !image.system_rendered) {
+    let kelvin = p.temperature_kelvin.or_else(|| {
+        p.tint_absolute.and_then(|_| {
+            image
+                .white_balance
+                .as_ref()
+                .map(|c| c.as_shot_temperature_kelvin)
+        })
+    });
+    let white_balance = match kelvin.filter(|_| !image.system_rendered) {
         Some(kelvin) => image
             .white_balance
             .as_ref()
             .ok_or("此 RAW 缺少可用的开尔文白平衡校准")?
-            .matrix(kelvin)?,
+            .matrix_with_tint(kelvin, p.tint_absolute)?,
         None => crate::white_balance::IDENTITY,
     };
     let gain = gains(p);
@@ -141,6 +155,7 @@ pub fn write_png(
                 output_matrix,
             )
         };
+        let c = image.camera_look.as_ref().map_or(c, |look| look.apply(c));
         let c = optics.as_ref().map_or(c, |o| o.p.defringe(c, edge));
         let c = calibration.as_ref().map_or(c, |p| p.apply(c));
         let c = p

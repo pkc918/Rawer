@@ -14,6 +14,7 @@ const primaryKeys = [
   "temperatureKelvin",
   "temperature",
   "tint",
+  "tintAbsolute",
   "contrast",
   "highlights",
   "shadows",

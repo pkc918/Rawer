@@ -58,6 +58,9 @@ describe("module adjustment commands shared by UI and Agent", () => {
     );
     expect(kelvin).toMatchObject({ temperature: 0, temperatureKelvin: 5000, tint: 12 });
     expect(changeColorAdjustments(kelvin, { temperature: -20 }).temperatureKelvin).toBeUndefined();
+    const absolute = changeColorAdjustments(kelvin, { tintAbsolute: 35 });
+    expect(absolute).toMatchObject({ tint: 0, tintAbsolute: 35 });
+    expect(changeColorAdjustments(absolute, { tint: 10 }).tintAbsolute).toBeUndefined();
     expect(
       changeColorAdjustments(kelvin, { temperature: 0, temperatureKelvin: undefined, tint: 0 }),
     ).toMatchObject({ temperature: 0, temperatureKelvin: undefined, tint: 0, grain: 20 });

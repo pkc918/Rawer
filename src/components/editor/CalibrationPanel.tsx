@@ -5,7 +5,6 @@ import { AdjustmentSlider } from "@/components/editor/AdjustmentSlider";
 import type { AdjustmentField } from "@/components/editor/AdjustmentFields";
 import { Button } from "@/components/ui/button";
 import { IconTooltip } from "@/components/ui/icon-tooltip";
-import type { PhotoAdjustments } from "@/features/projects/types";
 import {
   resolveCalibration,
   hasCalibrationEdits,
@@ -82,7 +81,7 @@ export function CalibrationPanel({
   onPaste,
   canPaste = false,
 }: {
-  values: PhotoAdjustments;
+  values: CalibrationSettings;
   disabled?: boolean;
   onChange: (changes: CalibrationChanges) => void;
   onPreview: (settings?: CalibrationSettings) => void;
@@ -90,7 +89,7 @@ export function CalibrationPanel({
   onPaste: () => void;
   canPaste?: boolean;
 }) {
-  const settings = resolveCalibration(values.calibration);
+  const settings = resolveCalibration(values);
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;

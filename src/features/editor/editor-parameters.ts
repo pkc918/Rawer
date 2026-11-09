@@ -1,0 +1,366 @@
+import type { PhotoAdjustments, ProjectPhoto } from "@/features/projects/types";
+import type { RawPreviewInfo } from "./raw-engine";
+import { engineAdjustments } from "./adjustments";
+import { rawTemperatureKelvin, rawTint } from "./white-balance";
+import { resolveCurves, type CurveSettings } from "./curves";
+import { resolveMixer, type MixerSettings } from "./color-mixer";
+import { resolveGrading, type GradingSettings } from "./color-grading";
+import { resolveDetails, type DetailSettings } from "./details";
+import { resolveOptics, type OpticsSettings } from "./optics";
+import { resolveLensBlur, type LensBlurSettings } from "./lens-blur";
+import { resolveCalibration, type CalibrationSettings } from "./calibration";
+
+export type LightParameters = {
+  exposure: number;
+  contrast: number;
+  highlights: number;
+  shadows: number;
+  whites: number;
+  blacks: number;
+};
+export type ColorParameters = {
+  whiteBalance: "as-shot" | "custom";
+  temperatureScale: "kelvin" | "relative";
+  temperature: number | null;
+  tint: number | null;
+  saturation: number;
+  vibrance: number;
+  /** Preserve old relative RAW edits until the user changes white balance. */
+  legacyWhiteBalance?: { temperature: number; tint: number; temperatureKelvin?: number };
+};
+export type EffectsParameters = {
+  texture: number;
+  clarity: number;
+  dehaze: number;
+  vignette: number;
+  grain: number;
+  grainSize: number;
+  grainRoughness: number;
+};
+
+/** One object per editor component. Flat PhotoAdjustments is a render/legacy adapter. */
+export type EditorParameters = {
+  light: LightParameters;
+  color: ColorParameters;
+  effects: EffectsParameters;
+  curves: CurveSettings;
+  mixer: MixerSettings;
+  grading: GradingSettings;
+  details: DetailSettings;
+  optics: OpticsSettings;
+  lensBlur: LensBlurSettings;
+  calibration: CalibrationSettings;
+};
+export type PhotoEditorState = {
+  schemaVersion: 1;
+  source: {
+    assetKey: string;
+    initialized: boolean;
+    whiteBalance: "camera-calibration" | "relative" | "unavailable";
+    profile: "camera-matched" | "basic" | "pending";
+  };
+  defaults: EditorParameters;
+  values: EditorParameters;
+};
+type PhotoSource = Pick<ProjectPhoto, "id" | "assetId" | "isRaw" | "adjustments" | "editorState">;
+type Parsed = Pick<RawPreviewInfo, "whiteBalance" | "cameraLook">;
+
+function groups(values?: PhotoAdjustments): EditorParameters {
+  const p = engineAdjustments(values);
+  return {
+    light: {
+      exposure: p.exposure,
+      contrast: p.contrast,
+      highlights: p.highlights,
+      shadows: p.shadows,
+      whites: p.whites,
+      blacks: p.blacks,
+    },
+    color: {
+      whiteBalance: "as-shot",
+      temperatureScale: "relative",
+      temperature: 0,
+      tint: 0,
+      saturation: p.saturation,
+      vibrance: p.vibrance,
+    },
+    effects: {
+      texture: p.texture,
+      clarity: p.clarity,
+      dehaze: p.dehaze,
+      vignette: p.vignette,
+      grain: p.grain,
+      grainSize: p.grainSize,
+      grainRoughness: p.grainRoughness,
+    },
+    curves: resolveCurves(p.curves),
+    mixer: resolveMixer(p.mixer),
+    grading: resolveGrading(p.grading),
+    details: resolveDetails(p.details),
+    optics: resolveOptics(p.optics),
+    lensBlur: resolveLensBlur(p.lensBlur),
+    calibration: resolveCalibration(p.calibration),
+  };
+}
+
+function legacyValues(photo: PhotoSource, defaults: EditorParameters, parsed?: Parsed) {
+  const p = engineAdjustments(photo.adjustments);
+  const values = groups(p);
+  const custom =
+    p.temperatureKelvin !== undefined ||
+    p.tintAbsolute !== undefined ||
+    p.temperature !== 0 ||
+    p.tint !== 0;
+  values.color = { ...defaults.color, saturation: p.saturation, vibrance: p.vibrance };
+  if (custom) {
+    values.color.whiteBalance = "custom";
+    if (photo.isRaw) {
+      values.color.temperature =
+        rawTemperatureKelvin(p, parsed?.whiteBalance) ?? p.temperatureKelvin ?? null;
+      values.color.tint = rawTint(p, parsed?.whiteBalance) ?? p.tintAbsolute ?? null;
+      if (p.tintAbsolute === undefined)
+        values.color.legacyWhiteBalance = {
+          temperature: p.temperature,
+          tint: p.tint,
+          temperatureKelvin: p.temperatureKelvin,
+        };
+    } else {
+      values.color.temperature = p.temperature;
+      values.color.tint = p.tint;
+    }
+  }
+  return values;
+}
+
+/** Retain only user differences when parsed defaults become available/refreshed. */
+function rebase(oldDefaults: unknown, oldValues: unknown, nextDefaults: unknown): unknown {
+  if (JSON.stringify(oldDefaults) === JSON.stringify(oldValues))
+    return structuredClone(nextDefaults);
+  if (
+    oldDefaults &&
+    oldValues &&
+    nextDefaults &&
+    typeof oldDefaults === "object" &&
+    typeof oldValues === "object" &&
+    typeof nextDefaults === "object" &&
+    !Array.isArray(oldDefaults) &&
+    !Array.isArray(oldValues) &&
+    !Array.isArray(nextDefaults)
+  ) {
+    return Object.fromEntries(
+      [...new Set([...Object.keys(nextDefaults), ...Object.keys(oldValues)])].map((key) => [
+        key,
+        rebase(
+          Reflect.get(oldDefaults, key),
+          Reflect.get(oldValues, key),
+          Reflect.get(nextDefaults, key),
+        ),
+      ]),
+    );
+  }
+  return structuredClone(oldValues);
+}
+
+export function createPhotoEditorState(photo: PhotoSource, parsed?: Parsed): PhotoEditorState {
+  const assetKey = photo.assetId ?? photo.id;
+  const previous = photo.editorState;
+  if (previous && previous.schemaVersion !== 1) throw new Error("照片的编辑参数结构版本暂不支持");
+  if (previous && previous.source.assetKey !== assetKey)
+    throw new Error("照片的编辑参数与原片不匹配");
+  if (previous && !parsed) return previous;
+  const defaults = groups();
+  if (photo.isRaw)
+    defaults.color = {
+      ...defaults.color,
+      temperatureScale: "kelvin",
+      temperature: parsed?.whiteBalance?.asShotTemperatureKelvin ?? null,
+      tint: rawTint({ exposure: 0, contrast: 0, saturation: 0 }, parsed?.whiteBalance) ?? null,
+    };
+  const state: PhotoEditorState = {
+    schemaVersion: 1,
+    source: {
+      assetKey,
+      initialized: !photo.isRaw || Boolean(parsed),
+      whiteBalance: photo.isRaw
+        ? parsed?.whiteBalance
+          ? "camera-calibration"
+          : "unavailable"
+        : "relative",
+      profile: photo.isRaw
+        ? parsed
+          ? parsed.cameraLook
+            ? "camera-matched"
+            : "basic"
+          : "pending"
+        : "basic",
+    },
+    defaults,
+    values: previous
+      ? (rebase(previous.defaults, previous.values, defaults) as EditorParameters)
+      : legacyValues(photo, defaults, parsed),
+  };
+  // Old relative records retain their exact render semantics, but their display
+  // coordinates can now be calculated from this photo's calibration.
+  if (state.values.color.legacyWhiteBalance && parsed) {
+    const legacy = state.values.color.legacyWhiteBalance;
+    const p = { exposure: 0, contrast: 0, saturation: 0, ...legacy };
+    state.values.color.temperature = rawTemperatureKelvin(p, parsed.whiteBalance) ?? null;
+    state.values.color.tint = rawTint(p, parsed.whiteBalance) ?? null;
+  }
+  return state;
+}
+
+export function editorParametersToAdjustments(values: EditorParameters): PhotoAdjustments {
+  const { color } = values;
+  let wb: Partial<PhotoAdjustments> = { temperature: 0, tint: 0 };
+  if (color.whiteBalance === "custom") {
+    if (color.legacyWhiteBalance) wb = { ...color.legacyWhiteBalance };
+    else if (color.temperatureScale === "kelvin")
+      wb = {
+        temperature: 0,
+        tint: 0,
+        temperatureKelvin: color.temperature ?? undefined,
+        tintAbsolute: color.tint ?? undefined,
+      };
+    else wb = { temperature: color.temperature ?? 0, tint: color.tint ?? 0 };
+  }
+  return engineAdjustments({
+    ...values.light,
+    ...values.effects,
+    ...wb,
+    saturation: color.saturation,
+    vibrance: color.vibrance,
+    curves: values.curves,
+    mixer: values.mixer,
+    grading: values.grading,
+    details: values.details,
+    optics: values.optics,
+    lensBlur: values.lensBlur,
+    calibration: values.calibration,
+  });
+}
+
+export function updatePhotoEditorState(
+  state: PhotoEditorState,
+  adjustments: PhotoAdjustments,
+): PhotoEditorState {
+  // Convert the render adapter back into component objects while retaining the
+  // immutable parsed defaults. Source coordinates are used only for display.
+  const values = legacyValues(
+    {
+      id: state.source.assetKey,
+      isRaw: state.defaults.color.temperatureScale === "kelvin",
+      adjustments,
+    },
+    state.defaults,
+  );
+  if (values.color.whiteBalance === "custom" && values.color.temperatureScale === "kelvin") {
+    values.color.temperature = adjustments.temperatureKelvin ?? state.values.color.temperature;
+    values.color.tint = adjustments.tintAbsolute ?? state.values.color.tint;
+  }
+  return { ...state, values };
+}
+
+export function updateEditorComponent<K extends keyof EditorParameters>(
+  state: PhotoEditorState,
+  component: K,
+  values: EditorParameters[K],
+): PhotoEditorState {
+  const next = { ...state, values: { ...state.values, [component]: structuredClone(values) } };
+  editorParametersToAdjustments(next.values);
+  return next;
+}
+
+export function attachPhotoEditorState(photo: ProjectPhoto): ProjectPhoto {
+  const editorState = createPhotoEditorState(photo);
+  return { ...photo, editorState, adjustments: editorParametersToAdjustments(editorState.values) };
+}
+
+export type ParameterHistory = {
+  past: EditorParameters[];
+  present: EditorParameters;
+  future: EditorParameters[];
+};
+export type ParameterAction =
+  | { type: "adjust"; adjustments: PhotoAdjustments }
+  | { type: "parameters"; state: PhotoEditorState }
+  | { type: "undo" }
+  | { type: "redo" }
+  | { type: "reset" };
+export function applyPhotoParameterEdit(
+  photo: ProjectPhoto,
+  history: ParameterHistory | undefined,
+  action: ParameterAction,
+) {
+  let state = createPhotoEditorState(photo);
+  const previous = history ?? { past: [], present: state.values, future: [] };
+  let next = previous;
+  if (action.type === "undo") {
+    const value = previous.past[previous.past.length - 1];
+    if (value)
+      next = {
+        past: previous.past.slice(0, -1),
+        present: value,
+        future: [previous.present, ...previous.future],
+      };
+  } else if (action.type === "redo") {
+    const value = previous.future[0];
+    if (value)
+      next = {
+        past: [...previous.past, previous.present],
+        present: value,
+        future: previous.future.slice(1),
+      };
+  } else {
+    if (action.type === "parameters") {
+      if (action.state.source.assetKey !== state.source.assetKey)
+        throw new Error("编辑参数不能跨原片初始化");
+      state = { ...action.state, values: state.values };
+    }
+    const values =
+      action.type === "reset"
+        ? state.defaults
+        : action.type === "parameters"
+          ? action.state.values
+          : updatePhotoEditorState(state, action.adjustments).values;
+    editorParametersToAdjustments(values);
+    if (JSON.stringify(previous.present) !== JSON.stringify(values))
+      next = {
+        past: [...previous.past, previous.present],
+        present: structuredClone(values),
+        future: [],
+      };
+  }
+  if (next === previous) return undefined;
+  state = { ...state, values: next.present };
+  return {
+    history: next,
+    photo: {
+      ...photo,
+      editorState: state,
+      adjustments: editorParametersToAdjustments(state.values),
+    },
+  };
+}
+
+export function initializePhotoEditor(
+  photo: ProjectPhoto,
+  parsed: Parsed,
+  history?: ParameterHistory,
+) {
+  const old = createPhotoEditorState(photo);
+  const next = createPhotoEditorState({ ...photo, editorState: old }, parsed);
+  if (JSON.stringify(old) === JSON.stringify(next) && photo.editorState) return undefined;
+  return {
+    photo: { ...photo, editorState: next, adjustments: editorParametersToAdjustments(next.values) },
+    history: history
+      ? {
+          past: history.past.map((v) => rebase(old.defaults, v, next.defaults) as EditorParameters),
+          present: next.values,
+          future: history.future.map(
+            (v) => rebase(old.defaults, v, next.defaults) as EditorParameters,
+          ),
+        }
+      : undefined,
+  };
+}

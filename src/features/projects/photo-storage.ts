@@ -2,6 +2,7 @@ import { convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
 import { readPhotoMetadata, type PhotoMetadata } from "@/features/editor/photo-metadata";
 import { demoDefinitions, demoProjects } from "./demo-projects";
 import type { Project, ProjectPhoto } from "./types";
+import { attachPhotoEditorState } from "@/features/editor/editor-parameters";
 
 export const rawExtensions = [
   "3fr",
@@ -36,7 +37,7 @@ export const rawExtensions = [
 ];
 
 type CatalogProject = Omit<Project, "photos"> & {
-  photos: Pick<ProjectPhoto, "id" | "name" | "assetId" | "adjustments">[];
+  photos: Pick<ProjectPhoto, "id" | "name" | "assetId" | "adjustments" | "editorState">[];
 };
 
 type StoredPhoto = {
@@ -104,22 +105,24 @@ async function writeValue(store: string, value: unknown, key?: IDBValidKey) {
 }
 
 function hydrateNative(asset: StoredPhoto): ProjectPhoto {
-  return {
+  return attachPhotoEditorState({
     id: asset.id,
     assetId: asset.id,
     name: asset.name,
     originalPath: asset.originalPath,
     byteLength: asset.byteLength,
     previewUrl: asset.previewPath ? convertFileSrc(asset.previewPath) : undefined,
+    thumbnailUrl: asset.previewPath ? convertFileSrc(asset.previewPath) : undefined,
     previewKind: asset.previewKind,
     metadata: asset.metadata,
     metadataStatus: asset.metadataStatus,
     isRaw: asset.isRaw,
-  };
+  });
 }
 
 function hydrateBrowser(asset: BrowserAsset): ProjectPhoto {
-  return {
+  const previewUrl = asset.isRaw ? undefined : URL.createObjectURL(asset.file);
+  return attachPhotoEditorState({
     id: asset.id,
     assetId: asset.id,
     name: asset.name,
@@ -129,8 +132,9 @@ function hydrateBrowser(asset: BrowserAsset): ProjectPhoto {
     metadataStatus: asset.metadataStatus,
     isRaw: asset.isRaw,
     previewKind: asset.previewKind,
-    previewUrl: asset.isRaw ? undefined : URL.createObjectURL(asset.file),
-  };
+    previewUrl,
+    thumbnailUrl: previewUrl,
+  });
 }
 
 export async function storeImportedPhoto(
@@ -169,11 +173,11 @@ export async function storeImportedPhoto(
 export function workspaceSnapshot(projects: Project[]): CatalogProject[] {
   return projects.map(({ photos, ...project }) => ({
     ...project,
-    photos: photos.map(({ id, name, assetId, adjustments }) => ({
+    photos: photos.map(({ id, name, assetId, adjustments, editorState }) => ({
       id,
       name,
       assetId,
-      adjustments,
+      ...(editorState ? { editorState } : { adjustments }),
     })),
   }));
 }
@@ -181,7 +185,7 @@ export function workspaceSnapshot(projects: Project[]): CatalogProject[] {
 export async function saveProjects(projects: Project[]) {
   const snapshot = workspaceSnapshot(projects);
   if (isTauri()) await invoke("save_workspace", { projects: snapshot });
-  else await writeValue("workspace", { version: 1, projects: snapshot }, "current");
+  else await writeValue("workspace", { version: 2, projects: snapshot }, "current");
 }
 
 // React StrictMode may load the library twice. Share pending imports so a RAW
@@ -210,7 +214,7 @@ export async function loadProjects(): Promise<Project[] | undefined> {
       "workspace",
       "current",
     );
-    if (stored && stored.version !== 1) throw new Error("照片库版本暂不支持");
+    if (stored && ![1, 2].includes(stored.version)) throw new Error("照片库版本暂不支持");
     catalog = stored?.projects;
   }
   // An empty saved library stays empty; only a missing catalog seeds the demos.
@@ -233,7 +237,15 @@ export async function loadProjects(): Promise<Project[] | undefined> {
               if (!value) throw new Error("原始图片不存在");
               return hydrateBrowser(value);
             });
-        photos.push({ ...asset, ...photo });
+        photos.push(
+          attachPhotoEditorState({
+            ...asset,
+            ...photo,
+            // The catalog owns editor state; the asset's empty initial state must
+            // not override legacy edits during migration.
+            editorState: photo.editorState,
+          }),
+        );
       } catch {
         photos.push({ ...photo, metadata: {}, metadataStatus: "unavailable", previewKind: "none" });
       }

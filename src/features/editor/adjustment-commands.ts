@@ -26,6 +26,7 @@ export const colorKeys = [
   "temperature",
   "temperatureKelvin",
   "tint",
+  "tintAbsolute",
   "vibrance",
   "saturation",
 ] as const;
@@ -84,6 +85,8 @@ export function changeColorAdjustments(
   // Absolute and legacy relative temperature are mutually exclusive on new edits.
   if (next.temperatureKelvin !== undefined) next.temperature = 0;
   else if (next.temperature !== undefined) next.temperatureKelvin = undefined;
+  if (next.tintAbsolute !== undefined) next.tint = 0;
+  else if (next.tint !== undefined) next.tintAbsolute = undefined;
   return changeModule(current, next, colorKeys);
 }
 

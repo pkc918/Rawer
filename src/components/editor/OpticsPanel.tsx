@@ -40,10 +40,11 @@ import {
   type OpticsKey,
   type OpticsSettings,
 } from "@/features/editor/optics";
-import type { ProjectPhoto } from "@/features/projects/types";
+import type { PhotoMetadata } from "@/features/editor/photo-metadata";
 
 export function OpticsPanel({
-  photo,
+  values,
+  metadata,
   disabled = false,
   onChange,
   onPreview,
@@ -56,7 +57,8 @@ export function OpticsPanel({
   onSampleTargetChange,
   canSample = false,
 }: {
-  photo: ProjectPhoto;
+  values: OpticsSettings;
+  metadata?: PhotoMetadata;
   disabled?: boolean;
   onChange: (changes: OpticsChanges) => void;
   onPreview: (settings?: OpticsSettings) => void;
@@ -69,7 +71,7 @@ export function OpticsPanel({
   onSampleTargetChange: (target?: "purple" | "green") => void;
   canSample?: boolean;
 }) {
-  const p = resolveOptics(photo.adjustments?.optics);
+  const p = resolveOptics(values);
   const [tab, setTab] = useState("manual");
   const [profiles, setProfiles] = useState(readLensProfiles);
   const [error, setError] = useState("");
@@ -106,7 +108,7 @@ export function OpticsPanel({
     return () => window.removeEventListener("blur", stop);
   }, [comparing]);
   const available = mergeLensProfiles(profiles, p.profile ? [p.profile] : []);
-  const matched = findLensProfile(available, photo.metadata);
+  const matched = findLensProfile(available, metadata);
   const inactive = disabled || !p.enabled;
   const commit = (patch: OpticsChanges) => {
     onPreview();
@@ -273,11 +275,11 @@ export function OpticsPanel({
         <div className="space-y-3">
           <div className="rounded-lg bg-foreground/[0.035] p-2 text-[10px] leading-relaxed">
             <p className="break-words text-foreground/85">
-              {photo.metadata?.lensModel ?? "未识别镜头型号"}
+              {metadata?.lensModel ?? "未识别镜头型号"}
             </p>
             <p className="text-muted-foreground">
               {p.profile
-                ? matchesLens(p.profile, photo.metadata)
+                ? matchesLens(p.profile, metadata)
                   ? "镜头配置已匹配"
                   : "使用手动选择的镜头配置"
                 : matched
@@ -336,7 +338,7 @@ export function OpticsPanel({
                   setError("配置已载入，本次无法保存到配置库");
                 }
                 const selected =
-                  findLensProfile(imported, photo.metadata) ??
+                  findLensProfile(imported, metadata) ??
                   (imported.length === 1 ? imported[0] : undefined);
                 if (selected) commit({ profile: selected, profileEnabled: true });
               } catch (cause) {

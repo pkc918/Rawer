@@ -2,6 +2,7 @@
 #[cfg(all(target_os = "macos", feature = "apple-raw-reference"))]
 mod apple_raw;
 mod calibration;
+mod camera_look;
 mod color;
 mod curves;
 mod decode;
@@ -19,6 +20,7 @@ mod white_balance;
 pub use apple_raw::{SystemRawControls, SystemRawInfo, SystemRawSession};
 
 pub use calibration::CalibrationSettings;
+pub use camera_look::CameraLook;
 pub use curves::{CurvePoint, CurveSettings, ParametricCurve};
 pub use decode::{DecodedRaw, decode_raw};
 pub use details::DetailSettings;

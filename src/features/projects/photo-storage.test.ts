@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 import { loadProjects, saveProjects, workspaceSnapshot } from "./photo-storage";
 import { demoDefinitions, demoProjects } from "./demo-projects";
 import type { Project } from "./types";
+import { attachPhotoEditorState } from "@/features/editor/editor-parameters";
+import { sameAdjustments, hasAdjustments } from "@/features/editor/adjustments";
 import {
   changeGradingAdjustments,
   changeCalibrationAdjustments,
@@ -89,14 +91,23 @@ describe("persisted photo library", () => {
         createdAt: "now",
         updatedAt: "now",
         photos: [
-          { id: "edited", assetId: "edited", name: "edited.CR3", adjustments: withCalibration },
+          attachPhotoEditorState({
+            id: "edited",
+            assetId: "edited",
+            name: "edited.CR3",
+            isRaw: true,
+            adjustments: withCalibration,
+          }),
           { id: "untouched", assetId: "untouched", name: "untouched.CR3" },
         ],
       },
     ]);
+    expect(catalog[0].photos[0]).not.toHaveProperty("adjustments");
+    expect(catalog[0].photos[0].editorState?.values.calibration.blueHue).toBe(-70);
     const reopened = await loadProjects();
-    expect(reopened?.[0].photos[0].adjustments).toEqual(withCalibration);
-    expect(reopened?.[0].photos[1].adjustments).toBeUndefined();
+    expect(sameAdjustments(reopened![0].photos[0].adjustments!, withCalibration)).toBe(true);
+    expect(reopened?.[0].photos[0].editorState?.values.calibration.enabled).toBe(false);
+    expect(hasAdjustments(reopened?.[0].photos[1].adjustments)).toBe(false);
   });
   it("imports every bundled RAW original on first use and reuses saved assets on reopen", async () => {
     let catalog: ReturnType<typeof workspaceSnapshot> | null = null;
@@ -172,7 +183,7 @@ describe("persisted photo library", () => {
       assetId: "demo-raw",
       isRaw: true,
     });
-    expect(projects?.[0].photos[0].adjustments).toBeUndefined();
+    expect(hasAdjustments(projects?.[0].photos[0].adjustments)).toBe(false);
     expect(projects?.[0].photos[1]).toMatchObject({
       id: "mine",
       assetId: "mine",

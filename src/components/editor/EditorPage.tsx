@@ -31,6 +31,12 @@ import { AdjustmentsPanel } from "@/components/editor/AdjustmentsPanel";
 import { AiColorWorkspace } from "@/components/editor/AiColorWorkspace";
 import { EditorCanvas } from "@/components/editor/EditorCanvas";
 import { EditorFilmstrip } from "@/components/editor/EditorFilmstrip";
+import {
+  createPhotoEditorState,
+  updatePhotoEditorState,
+  type PhotoEditorState,
+} from "@/features/editor/editor-parameters";
+import type { RawPreviewInfo } from "@/features/editor/raw-engine";
 import type { EditorToolbarProps } from "@/components/editor/EditorToolbar";
 import { defaultAdjustments, type EditorMode } from "@/features/editor/editor-state";
 import { resolveAdjustments } from "@/features/editor/adjustments";
@@ -72,6 +78,8 @@ export function EditorPage({
   onSelect,
   onBack,
   onAdjustmentsChange,
+  onInitializePhoto,
+  onParametersChange,
 }: {
   mode?: EditorMode;
   photos: ProjectPhoto[];
@@ -80,6 +88,8 @@ export function EditorPage({
   onSelect: (photoId: string) => void;
   onBack: () => void;
   onAdjustmentsChange: (photoId: string, adjustments: PhotoAdjustments) => void;
+  onInitializePhoto?: (photoId: string, info: RawPreviewInfo) => void;
+  onParametersChange?: (photoId: string, state: PhotoEditorState) => void;
 }) {
   const [panelOpen, setPanelOpen] = useState(true);
   const [aiPanelOpen, setAiPanelOpen] = useState(true);
@@ -247,6 +257,16 @@ export function EditorPage({
   );
   const lensPainting = Boolean(previewEdit?.photoId === selected?.id && previewEdit?.lensPainting);
   const rawPreview = useRawPreview(active, original, lensPainting);
+  const parameters = useMemo(() => {
+    if (!selected) return undefined;
+    const state = createPhotoEditorState(selected, rawPreview.info);
+    return previewEdit?.photoId === selected.id
+      ? updatePhotoEditorState(state, previewEdit.adjustments)
+      : state;
+  }, [selected, rawPreview.info, previewEdit]);
+  useEffect(() => {
+    if (selected && rawPreview.info) onInitializePhoto?.(selected.id, rawPreview.info);
+  }, [selected?.id, rawPreview.info, onInitializePhoto]);
   const bitmapFrame = useBitmapPreview(active, original, Infinity, lensPainting);
   const frame = rawPreview.frame ?? bitmapFrame;
   const displayed = rawPreview.photo ?? active;
@@ -789,7 +809,9 @@ export function EditorPage({
         <EditorFilmstrip
           open={filmstrip.open}
           onOpenChange={(open) => setFilmstrip({ mode, open })}
-          photos={photos.map((photo) => (photo.id === active.id ? displayed : photo))}
+          photos={photos.map((photo) =>
+            photo.id === active.id ? { ...photo, adjustments: active.adjustments } : photo,
+          )}
           activeFrame={frame}
           activePhotoId={active.id}
           onSelect={onSelect}
@@ -801,6 +823,10 @@ export function EditorPage({
           id={panelId}
           open={showPanel}
           photo={displayed}
+          parameters={parameters}
+          onParametersChange={
+            onParametersChange ? (state) => onParametersChange(active.id, state) : undefined
+          }
           original={original}
           onToggleOriginal={() => setOriginal((show) => !show)}
           editorActions={actions}
@@ -816,6 +842,7 @@ export function EditorPage({
                 : undefined
           }
           whiteBalance={rawPreview.whiteBalance}
+          cameraLook={rawPreview.info?.cameraLook}
           onCurvePreview={previewCurves}
           curveTarget={curveTarget}
           curveSampleInput={targetInput}

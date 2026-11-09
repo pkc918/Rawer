@@ -72,7 +72,10 @@ pub struct CatalogPhoto {
     pub id: String,
     pub name: String,
     pub asset_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub adjustments: Option<serde_json::Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub editor_state: Option<serde_json::Value>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -393,7 +396,7 @@ pub fn load_workspace(root: &Path) -> Result<Option<Vec<CatalogProject>>, String
     }
     let catalog: Catalog = serde_json::from_slice(&fs::read(path).map_err(|e| e.to_string())?)
         .map_err(|e| e.to_string())?;
-    if catalog.version != 1 {
+    if ![1, 2].contains(&catalog.version) {
         return Err("照片库版本暂不支持".into());
     }
     Ok(Some(catalog.projects))
@@ -403,7 +406,7 @@ pub fn save_workspace(root: &Path, projects: Vec<CatalogProject>) -> Result<(), 
     write_json(
         &root.join("workspace.json"),
         &Catalog {
-            version: 1,
+            version: 2,
             projects,
         },
     )
@@ -834,6 +837,20 @@ mod tests {
     }
 
     #[test]
+    fn switching_recent_raws_reuses_original_pixels_without_reopening_files() {
+        let library = TestLibrary::new();
+        let first = import_photo(&library.0, "first.DNG", &dng_fixture()).unwrap();
+        let second = import_photo(&library.0, "second.DNG", &dng_fixture()).unwrap();
+        let mut service = crate::raw_render::RawRenderService::default();
+        let (original, _) = service.prepare(&library.0, &first.id).unwrap();
+        service.prepare(&library.0, &second.id).unwrap();
+        fs::remove_file(first.original_path).unwrap();
+        let (reused, _) = service.prepare(&library.0, &first.id).unwrap();
+        assert!(std::sync::Arc::ptr_eq(&original, &reused));
+        assert_eq!(original.pixels, reused.pixels);
+    }
+
+    #[test]
     fn raw_engine_rejects_corruption_and_unknown_versions_without_fake_previews() {
         let library = TestLibrary::new();
         let photo = import_photo(&library.0, "broken.CR3", b"not a RAW").unwrap();
@@ -922,6 +939,48 @@ mod tests {
     }
 
     #[test]
+    fn catalog_preserves_component_documents_and_reads_legacy_records() {
+        let library = TestLibrary::new();
+        fs::create_dir_all(&library.0).unwrap();
+        let legacy = serde_json::json!({
+            "version": 1, "projects": [{
+                "id": "project", "name": "old", "createdAt": "now", "updatedAt": "now",
+                "photos": [{"id": "photo", "name": "original.ARW", "assetId": "asset",
+                    "adjustments": {"exposure": 0.7, "contrast": 0, "saturation": 0}}]
+            }]
+        });
+        fs::write(
+            library.0.join("workspace.json"),
+            serde_json::to_vec(&legacy).unwrap(),
+        )
+        .unwrap();
+        let mut projects = load_workspace(&library.0).unwrap().unwrap();
+        assert_eq!(
+            projects[0].photos[0].adjustments.as_ref().unwrap()["exposure"],
+            0.7
+        );
+        assert!(projects[0].photos[0].editor_state.is_none());
+        let state = serde_json::json!({
+            "schemaVersion": 1, "source": {"assetKey": "asset", "initialized": true},
+            "defaults": {"color": {"temperature": 4786, "tint": 50.2}, "light": {"exposure": 0}},
+            "values": {"color": {"temperature": 4786, "tint": 25}, "light": {"exposure": 0.7}}
+        });
+        projects[0].photos[0].editor_state = Some(state.clone());
+        projects[0].photos[0].adjustments = None;
+        save_workspace(&library.0, projects).unwrap();
+        let saved: serde_json::Value =
+            serde_json::from_slice(&fs::read(library.0.join("workspace.json")).unwrap()).unwrap();
+        assert_eq!(saved["version"], 2);
+        assert!(
+            saved["projects"][0]["photos"][0]
+                .get("adjustments")
+                .is_none()
+        );
+        let reopened = load_workspace(&library.0).unwrap().unwrap();
+        assert_eq!(reopened[0].photos[0].editor_state, Some(state));
+    }
+
+    #[test]
     fn catalog_links_assets_and_editing_values_without_mutating_capture_data() {
         let library = TestLibrary::new();
         assert!(load_workspace(&library.0).unwrap().is_none());
@@ -937,6 +996,7 @@ mod tests {
                     id: photo.id.clone(),
                     name: photo.name.clone(),
                     asset_id: Some(photo.id.clone()),
+                    editor_state: None,
                     adjustments: Some(
                         serde_json::json!({"exposure":0.5,"contrast":10,"saturation":0}),
                     ),

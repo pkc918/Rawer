@@ -40,8 +40,6 @@ import type { HistogramGraphProps } from "@/components/editor/HistogramGraph";
 import type { RawWhiteBalanceCalibration } from "@/features/editor/white-balance";
 import {
   changeLightAdjustments,
-  changeColorAdjustments,
-  changeEffectsAdjustments,
   changeCurveAdjustments,
   changeMixerAdjustments,
   changeGradingAdjustments,
@@ -52,6 +50,13 @@ import {
 } from "@/features/editor/adjustment-commands";
 import type { CurveSettings, CurveTool } from "@/features/editor/curves";
 import type { MixerSettings, MixerAxis, MixerColorSample } from "@/features/editor/color-mixer";
+import {
+  createPhotoEditorState,
+  updateEditorComponent,
+  editorParametersToAdjustments,
+  type EditorParameters,
+  type PhotoEditorState,
+} from "@/features/editor/editor-parameters";
 
 const tools = [
   { value: "adjust", label: "调整", Icon: SlidersHorizontal },
@@ -67,6 +72,8 @@ export function AdjustmentsPanel({
   id,
   open,
   photo,
+  parameters,
+  onParametersChange,
   original,
   onToggleOriginal,
   editorActions,
@@ -75,6 +82,7 @@ export function AdjustmentsPanel({
   previewNotice,
   histogram,
   whiteBalance,
+  cameraLook,
   onCurvePreview,
   curveTarget,
   onCurveTargetChange,
@@ -124,6 +132,8 @@ export function AdjustmentsPanel({
   id: string;
   open: boolean;
   photo: ProjectPhoto;
+  parameters?: PhotoEditorState;
+  onParametersChange?: (state: PhotoEditorState) => void;
   original: boolean;
   onToggleOriginal: () => void;
   editorActions?: Pick<EditorToolbarProps, "canExport" | "exporting" | "onExport">;
@@ -132,6 +142,7 @@ export function AdjustmentsPanel({
   previewNotice?: { text: string; error: boolean };
   histogram?: HistogramGraphProps;
   whiteBalance?: RawWhiteBalanceCalibration | null;
+  cameraLook?: import("@/features/editor/camera-look").RawCameraLook | null;
   onCurvePreview?: (curves?: CurveSettings) => void;
   curveTarget?: CurveTool;
   onCurveTargetChange?: (tool?: CurveTool) => void;
@@ -181,6 +192,16 @@ export function AdjustmentsPanel({
   const exporting = editorActions?.exporting ?? false;
   const exportLabel = exporting ? "正在导出图片" : "导出图片";
   const photoKey = `${photo.id}:${photo.assetId ?? ""}`;
+  const state = parameters ?? createPhotoEditorState(photo, { whiteBalance, cameraLook });
+  const values = state.values;
+  function changeComponent<K extends keyof EditorParameters>(
+    component: K,
+    patch: Partial<EditorParameters[K]>,
+  ) {
+    const next = updateEditorComponent(state, component, { ...values[component], ...patch });
+    if (onParametersChange) onParametersChange(next);
+    else onAdjustmentsChange(editorParametersToAdjustments(next.values));
+  }
   return (
     <aside
       id={id}
@@ -282,33 +303,28 @@ export function AdjustmentsPanel({
                 />
                 <LightPanel
                   key={`light:${photoKey}`}
-                  values={photo.adjustments ?? defaultAdjustments}
-                  onChange={(changes) =>
-                    onAdjustmentsChange(changeLightAdjustments(photo.adjustments, changes))
-                  }
+                  values={values.light}
+                  onChange={(changes) => changeComponent("light", changes)}
                   disabled={!editingEnabled}
                 />
                 <ColorPanel
                   key={`color:${photoKey}`}
-                  values={photo.adjustments ?? defaultAdjustments}
-                  onChange={(changes) =>
-                    onAdjustmentsChange(changeColorAdjustments(photo.adjustments, changes))
-                  }
+                  values={values.color}
+                  defaults={state.defaults.color}
+                  onChange={(changes) => changeComponent("color", changes)}
                   raw={photo.isRaw}
-                  whiteBalanceCalibration={whiteBalance}
+                  cameraLook={cameraLook}
                   disabled={!editingEnabled}
                 />
                 <EffectsPanel
                   key={`effects:${photoKey}`}
-                  values={photo.adjustments ?? defaultAdjustments}
-                  onChange={(changes) =>
-                    onAdjustmentsChange(changeEffectsAdjustments(photo.adjustments, changes))
-                  }
+                  values={values.effects}
+                  onChange={(changes) => changeComponent("effects", changes)}
                   disabled={!editingEnabled}
                 />
                 <CurvesPanel
                   key={`curves:${photoKey}`}
-                  values={photo.adjustments ?? defaultAdjustments}
+                  values={values.curves}
                   onChange={(changes) =>
                     onAdjustmentsChange(changeCurveAdjustments(photo.adjustments, changes))
                   }
@@ -322,7 +338,7 @@ export function AdjustmentsPanel({
                 />
                 <ColorMixerPanel
                   key={`mixer:${photoKey}`}
-                  values={photo.adjustments ?? defaultAdjustments}
+                  values={values.mixer}
                   onChange={(changes) =>
                     onAdjustmentsChange(changeMixerAdjustments(photo.adjustments, changes))
                   }
@@ -338,7 +354,7 @@ export function AdjustmentsPanel({
                 />
                 <ColorGradingPanel
                   key={`grading:${photoKey}`}
-                  values={photo.adjustments ?? defaultAdjustments}
+                  values={values.grading}
                   disabled={!editingEnabled}
                   onChange={(changes) =>
                     onAdjustmentsChange(changeGradingAdjustments(photo.adjustments, changes))
@@ -350,7 +366,7 @@ export function AdjustmentsPanel({
                 />
                 <DetailPanel
                   key={`detail:${photoKey}`}
-                  photo={photo}
+                  values={values.details}
                   inspecting={detailInspecting}
                   view={detailView}
                   onInspectChange={onDetailInspectChange}
@@ -368,7 +384,8 @@ export function AdjustmentsPanel({
                 />
                 <OpticsPanel
                   key={`optics:${photoKey}`}
-                  photo={photo}
+                  values={values.optics}
+                  metadata={photo.metadata}
                   disabled={!editingEnabled}
                   onChange={(changes) =>
                     onAdjustmentsChange(changeOpticsAdjustments(photo.adjustments, changes))
@@ -385,7 +402,7 @@ export function AdjustmentsPanel({
                 />
                 <LensBlurPanel
                   key={`blur:${photoKey}`}
-                  photo={photo}
+                  values={values.lensBlur}
                   disabled={!editingEnabled}
                   onChange={(changes) =>
                     onAdjustmentsChange(changeLensBlurAdjustments(photo.adjustments, changes))
@@ -401,7 +418,7 @@ export function AdjustmentsPanel({
                 />
                 <CalibrationPanel
                   key={`calibration:${photoKey}`}
-                  values={photo.adjustments ?? defaultAdjustments}
+                  values={values.calibration}
                   disabled={!editingEnabled}
                   onChange={(changes) =>
                     onAdjustmentsChange(changeCalibrationAdjustments(photo.adjustments, changes))

@@ -38,6 +38,8 @@ export function Workspace() {
     redoPhotoEdit,
     resetPhotoEdit,
     updatePhotoAdjustments,
+    initializePhoto,
+    updatePhotoParameters,
   } = useProjects();
   const localEditor = useLocalEditor();
   const [exporting, setExporting] = useState(false);
@@ -307,6 +309,14 @@ export function Workspace() {
                 }));
               }}
               onBack={() => navigate("editor")}
+              onInitializePhoto={(photoId, info) => {
+                if (isLocalEditor) localEditor.initializePhoto(photoId, info);
+                else if (editingProject) initializePhoto(editingProject.id, photoId, info);
+              }}
+              onParametersChange={(photoId, state) => {
+                if (isLocalEditor) localEditor.applyEdit(photoId, { type: "parameters", state });
+                else if (editingProject) updatePhotoParameters(editingProject.id, photoId, state);
+              }}
               onAdjustmentsChange={(photoId, adjustments) => {
                 if (isLocalEditor) localEditor.applyEdit(photoId, { type: "adjust", adjustments });
                 else if (editingProject)

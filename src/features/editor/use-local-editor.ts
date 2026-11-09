@@ -3,17 +3,18 @@ import { storeImportedPhoto } from "@/features/projects/photo-storage";
 import { isPhotoFile } from "@/features/projects/use-projects";
 import type { ProjectPhoto } from "@/features/projects/types";
 import {
-  createPhotoEditHistory,
-  photoEditHistoryReducer,
-  type PhotoEditAction,
-  type PhotoEditHistory,
-} from "./photo-edit-history";
+  applyPhotoParameterEdit,
+  initializePhotoEditor,
+  type ParameterAction,
+  type ParameterHistory,
+} from "./editor-parameters";
+import type { RawPreviewInfo } from "./raw-engine";
 
 export function useLocalEditor() {
   const [state, setState] = useState<{
     photos: ProjectPhoto[];
     activePhotoId?: string;
-    histories: Record<string, PhotoEditHistory>;
+    histories: Record<string, ParameterHistory>;
   }>({ photos: [], histories: {} });
   const [progress, setProgress] = useState<{ completed: number; total: number }>();
   const importing = useRef(false);
@@ -66,19 +67,16 @@ export function useLocalEditor() {
     }
   }
 
-  function applyEdit(photoId: string, action: PhotoEditAction) {
+  function applyEdit(photoId: string, action: ParameterAction) {
     setState((current) => {
       const photo = current.photos.find((item) => item.id === photoId);
       if (!photo) return current;
-      const history = current.histories[photoId] ?? createPhotoEditHistory(photo.adjustments);
-      const next = photoEditHistoryReducer(history, action);
-      if (next === history) return current;
+      const edited = applyPhotoParameterEdit(photo, current.histories[photoId], action);
+      if (!edited) return current;
       return {
         ...current,
-        histories: { ...current.histories, [photoId]: next },
-        photos: current.photos.map((item) =>
-          item.id === photoId ? { ...item, adjustments: next.present } : item,
-        ),
+        histories: { ...current.histories, [photoId]: edited.history },
+        photos: current.photos.map((item) => (item.id === photoId ? edited.photo : item)),
       };
     });
   }
@@ -88,6 +86,20 @@ export function useLocalEditor() {
     progress,
     importPhotos,
     applyEdit,
+    initializePhoto: (photoId: string, info: RawPreviewInfo) =>
+      setState((current) => {
+        const photo = current.photos.find((p) => p.id === photoId);
+        if (!photo) return current;
+        const initialized = initializePhotoEditor(photo, info, current.histories[photoId]);
+        if (!initialized) return current;
+        return {
+          ...current,
+          photos: current.photos.map((p) => (p.id === photoId ? initialized.photo : p)),
+          histories: initialized.history
+            ? { ...current.histories, [photoId]: initialized.history }
+            : current.histories,
+        };
+      }),
     selectPhoto: (activePhotoId: string) => setState((current) => ({ ...current, activePhotoId })),
   };
 }

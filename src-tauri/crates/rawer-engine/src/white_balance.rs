@@ -51,6 +51,27 @@ fn locus_uv(kelvin: f32) -> [f32; 2] {
     [1, 2].map(|i| pair[0][i] + t * (pair[1][i] - pair[0][i]))
 }
 
+// DNG temperature/tint convention: signed distance along the Robertson
+// isotherm in CIE 1960 uv, scaled by -3000. This is a calibrated coordinate,
+// not a camera MakerNote tint copied into another renderer's units.
+fn tint_direction(kelvin: f32) -> [f32; 2] {
+    let mired = 1_000_000.0 / kelvin.clamp(MIN_KELVIN, MAX_KELVIN);
+    let index = LOCUS.windows(2).position(|p| mired <= p[1][0]).unwrap();
+    let t = (mired - LOCUS[index][0]) / (LOCUS[index + 1][0] - LOCUS[index][0]);
+    let vectors = [index, index + 1].map(|i| {
+        let length = 1.0_f32.hypot(ISOTHERM_SLOPES[i]);
+        [1.0 / length, ISOTHERM_SLOPES[i] / length]
+    });
+    let v: [f32; 2] = std::array::from_fn(|i| vectors[0][i] + (vectors[1][i] - vectors[0][i]) * t);
+    let length = v[0].hypot(v[1]);
+    v.map(|v| v / length)
+}
+fn estimate_tint(uv: [f32; 2], kelvin: f32) -> f32 {
+    let locus = locus_uv(kelvin);
+    let direction = tint_direction(kelvin);
+    -3000.0 * ((uv[0] - locus[0]) * direction[0] + (uv[1] - locus[1]) * direction[1])
+}
+
 fn xyz_to_uv(xyz: [f32; 3]) -> Result<[f32; 2]> {
     if xyz.iter().any(|v| !v.is_finite() || *v <= 0.0) {
         return Err("拍摄白平衡无法换算为有效色温".into());
@@ -94,6 +115,10 @@ fn estimate_kelvin(uv: [f32; 2]) -> Result<f32> {
 pub struct WhiteBalanceSample {
     pub temperature_kelvin: f32,
     pub camera_gains: [f32; 3],
+    #[serde(default)]
+    pub camera_neutral: [f32; 3],
+    #[serde(default)]
+    pub tint_direction: [f32; 3],
 }
 
 /// One per-photo calibration, shared unchanged with the GPU client. Camera-space
@@ -102,10 +127,16 @@ pub struct WhiteBalanceSample {
 #[serde(rename_all = "camelCase")]
 pub struct WhiteBalanceCalibration {
     pub as_shot_temperature_kelvin: f32,
+    #[serde(default)]
+    pub as_shot_tint: f32,
+    #[serde(default)]
+    pub as_shot_gains: [f32; 3],
     pub camera_to_working: Matrix,
     pub working_to_camera: Matrix,
     pub samples: Vec<WhiteBalanceSample>,
     pub legacy_temperatures: Vec<f32>,
+    #[serde(default)]
+    pub legacy_tints: Vec<Option<f32>>,
 }
 
 impl WhiteBalanceCalibration {
@@ -130,6 +161,7 @@ impl WhiteBalanceCalibration {
         let neutral = as_shot.map(|v| 1.0 / v);
         let original_uv = neutral_white_point(&profiles, neutral)?;
         let as_shot_temperature_kelvin = estimate_kelvin(original_uv)?;
+        let as_shot_tint = estimate_tint(original_uv, as_shot_temperature_kelvin);
         let original_locus = locus_uv(as_shot_temperature_kelvin);
         let residual = [
             original_uv[0] - original_locus[0],
@@ -152,17 +184,30 @@ impl WhiteBalanceCalibration {
                 (6.0 - 1.5 * uv[0] - 15.0 * uv[1]) / (3.0 * uv[1]),
             ];
             let camera = color::apply(interpolate_profile(&profiles, temperature_kelvin), xyz);
-            if camera.iter().any(|v| !v.is_finite() || *v <= 0.0) {
-                return Err("相机配置不支持此开尔文色温范围".into());
+            if camera.iter().any(|v| !v.is_finite()) {
+                return Err("相机色温标定产生了无效数值".into());
             }
             let camera_gains = if temperature_kelvin == as_shot_temperature_kelvin {
                 [1.0; 3]
+            } else if camera.iter().any(|v| *v <= 0.0) {
+                // An impossible remote temperature must not discard a valid
+                // as-shot white point. Reject it only if the user requests it.
+                [0.0; 3]
             } else {
                 std::array::from_fn(|i| (camera[1] / camera[i]) / (as_shot[i] / as_shot[1]))
             };
             samples.push(WhiteBalanceSample {
                 temperature_kelvin,
                 camera_gains,
+                camera_neutral: camera.map(|v| v * uv[1]),
+                tint_direction: {
+                    let [u, v] = tint_direction(temperature_kelvin);
+                    color::apply(
+                        interpolate_profile(&profiles, temperature_kelvin),
+                        [1.5 * u, v, (-1.5 * u - 15.0 * v) / 3.0],
+                    )
+                    .map(|v| v / -3000.0)
+                },
             });
         }
         // Display old relative edits in K without changing their existing pixels.
@@ -175,20 +220,43 @@ impl WhiteBalanceCalibration {
                     .unwrap_or(as_shot_temperature_kelvin)
             })
             .collect();
+        let legacy_tints = (-100..=100)
+            .map(|offset| {
+                let camera = color::apply(
+                    working_to_camera,
+                    [1.0, 2.0_f32.powf(offset as f32 / 200.0), 1.0],
+                );
+                neutral_white_point(&profiles, std::array::from_fn(|i| camera[i] / as_shot[i]))
+                    .ok()
+                    .and_then(|uv| estimate_kelvin(uv).ok().map(|k| estimate_tint(uv, k)))
+            })
+            .collect();
         Ok(Self {
             as_shot_temperature_kelvin,
+            as_shot_tint,
+            as_shot_gains: as_shot,
             camera_to_working,
             working_to_camera,
             samples,
             legacy_temperatures,
+            legacy_tints,
         })
     }
 
     pub fn matrix(&self, kelvin: f32) -> Result<Matrix> {
+        self.matrix_with_tint(kelvin, None)
+    }
+
+    pub fn matrix_with_tint(&self, kelvin: f32, tint: Option<f32>) -> Result<Matrix> {
         if !kelvin.is_finite() || !(MIN_KELVIN..=MAX_KELVIN).contains(&kelvin) {
             return Err("色温必须在 2000 到 50000 K 之间".into());
         }
-        if (kelvin - self.as_shot_temperature_kelvin).abs() < 0.5 {
+        if tint.is_some_and(|v| !v.is_finite() || v.abs() > 150.0) {
+            return Err("色调必须在 -150 到 150 之间".into());
+        }
+        if (kelvin - self.as_shot_temperature_kelvin).abs() < 0.5
+            && tint.is_none_or(|v| (v - self.as_shot_tint).abs() < 0.005)
+        {
             return Ok(IDENTITY);
         }
         let pair = self
@@ -198,9 +266,35 @@ impl WhiteBalanceCalibration {
             .ok_or("色温校准数据不完整")?;
         let t = ((1.0 / kelvin) - 1.0 / pair[0].temperature_kelvin)
             / ((1.0 / pair[1].temperature_kelvin) - 1.0 / pair[0].temperature_kelvin);
-        let gains: [f32; 3] = std::array::from_fn(|i| {
-            pair[0].camera_gains[i] + t * (pair[1].camera_gains[i] - pair[0].camera_gains[i])
-        });
+        let gains: [f32; 3] = if let Some(tint) = tint {
+            let camera: [f32; 3] = std::array::from_fn(|i| {
+                let a = pair[0].camera_neutral[i]
+                    + (tint - self.as_shot_tint) * pair[0].tint_direction[i];
+                let b = pair[1].camera_neutral[i]
+                    + (tint - self.as_shot_tint) * pair[1].tint_direction[i];
+                a + (b - a) * t
+            });
+            if camera
+                .iter()
+                .chain(&self.as_shot_gains)
+                .any(|v| !v.is_finite() || *v <= 0.0)
+            {
+                return Err("此色温与色调组合超出相机的可标定范围".into());
+            }
+            std::array::from_fn(|i| {
+                (camera[1] / camera[i]) / (self.as_shot_gains[i] / self.as_shot_gains[1])
+            })
+        } else {
+            if pair
+                .iter()
+                .any(|p| p.camera_gains.iter().any(|v| *v <= 0.0))
+            {
+                return Err("此色温超出相机的可标定范围".into());
+            }
+            std::array::from_fn(|i| {
+                pair[0].camera_gains[i] + t * (pair[1].camera_gains[i] - pair[0].camera_gains[i])
+            })
+        };
         let scaled: Matrix = std::array::from_fn(|row| {
             std::array::from_fn(|col| self.camera_to_working[row][col] * gains[col])
         });
@@ -246,6 +340,35 @@ fn neutral_white_point(profiles: &[(f32, Matrix)], neutral: [f32; 3]) -> Result<
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn calibrated_tint_recovers_the_original_white_point_and_preserves_reset() {
+        for (kelvin, tint) in [(3200.0, -25.0), (4800.0, 50.0), (6500.0, 10.0)] {
+            let mut uv = locus_uv(kelvin);
+            let direction = tint_direction(kelvin);
+            for i in 0..2 {
+                uv[i] += direction[i] * tint / -3000.0;
+            }
+            let camera = [1.5 * uv[0], uv[1], (6.0 - 1.5 * uv[0] - 15.0 * uv[1]) / 3.0];
+            let wb = camera.map(|v| camera[1] / v);
+            let c = WhiteBalanceCalibration::new(IDENTITY, IDENTITY, wb).unwrap();
+            assert!((c.as_shot_temperature_kelvin - kelvin).abs() < 20.0);
+            assert!(
+                (c.as_shot_tint - tint).abs() < 0.25,
+                "{tint}: {}",
+                c.as_shot_tint
+            );
+            assert_eq!(
+                c.matrix_with_tint(c.as_shot_temperature_kelvin, Some(c.as_shot_tint))
+                    .unwrap(),
+                IDENTITY
+            );
+            let changed = c
+                .matrix_with_tint(c.as_shot_temperature_kelvin, Some(c.as_shot_tint + 10.0))
+                .unwrap();
+            assert_ne!(changed, IDENTITY);
+            assert!(changed.iter().flatten().all(|v| v.is_finite()));
+        }
+    }
     #[test]
     fn dual_illuminant_calibration_recovers_a_known_light_source() {
         let profiles = vec![

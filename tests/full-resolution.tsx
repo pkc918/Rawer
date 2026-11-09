@@ -7,6 +7,7 @@ import { BitmapPreviewRenderer } from "@/features/editor/bitmap-preview-renderer
 import { RawPreviewRenderer } from "@/features/editor/raw-preview-renderer";
 import { LensBlurPreview } from "@/features/editor/lens-blur-preview";
 import { resolveLensBlur } from "@/features/editor/lens-blur";
+import { resolveDetails } from "@/features/editor/details";
 import { defaultAdjustments } from "@/features/editor/editor-state";
 import { useRawPreview } from "@/features/editor/use-raw-preview";
 import { useBitmapPreview } from "@/features/editor/use-bitmap-preview";
@@ -95,6 +96,30 @@ try {
   );
   check(equal(systemBaseline, systemEdited), "Primary RAW controls were applied twice");
   systemRenderer.dispose();
+
+  const cameraRenderer = new RawPreviewRenderer(
+    { width: 1, height: 1, pixels: new Float32Array([0.18, 0.18, 0.18]) },
+    shader,
+    undefined,
+    false,
+    {
+      source: "embedded-preview",
+      tone: Array.from({ length: 4096 }, (_, i) => Math.sqrt(i / 4095)),
+    },
+  );
+  const cameraBaseline = pixels(cameraRenderer.render(defaultAdjustments).canvas);
+  check(Math.abs(cameraBaseline[0] - 173) <= 1, "Camera view was not applied to the RAW frame");
+  const cameraDetails = pixels(
+    cameraRenderer.render({
+      ...defaultAdjustments,
+      details: resolveDetails({ sharpening: 0, colorNoise: 10 }),
+    }).canvas,
+  );
+  check(
+    Math.abs(cameraDetails[0] - 173) <= 1,
+    "Camera view was applied twice in a processing pass",
+  );
+  cameraRenderer.dispose();
 
   const blur = new LensBlurPreview();
   const settings = resolveLensBlur({ enabled: true, amount: 20 });
@@ -186,6 +211,7 @@ try {
     interactiveBlurExact: true,
     sourcesUnchanged: true,
     systemViewExact: true,
+    cameraViewExact: true,
   });
 } catch (error) {
   result.textContent = `FAIL: ${String(error)}`;

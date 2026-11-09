@@ -54,7 +54,8 @@ fn main() -> Result<(), String> {
         .map_err(|e| e.to_string())?;
         fs::write(
             format!("{}.json", args[1]),
-            json!({"whiteBalance": image.white_balance}).to_string(),
+            json!({"whiteBalance": image.white_balance, "cameraLook": image.camera_look})
+                .to_string(),
         )
         .map_err(|e| e.to_string())?;
         eprintln!(
@@ -174,6 +175,13 @@ fn main() -> Result<(), String> {
         saturation: 20.0,
         ..Default::default()
     });
+    for tint in [-40.0, 0.0, 50.0] {
+        settings.push(Adjustments {
+            temperature_kelvin: Some(5300.0),
+            tint_absolute: Some(tint),
+            ..Default::default()
+        });
+    }
     settings.push(Adjustments {
         exposure: 0.7,
         temperature: 35.0,

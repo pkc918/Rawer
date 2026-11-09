@@ -388,7 +388,7 @@ try {
         id: payload?.id,
         name: catalog[0].photos.find((p) => p.id === payload?.id)?.name,
         originalPath: "/test.CR3",
-        previewPath: null,
+        previewPath: "/thumbnail.png",
         previewKind: "none",
         byteLength: bytes.byteLength,
         isRaw: true,
@@ -398,6 +398,8 @@ try {
     if (command === "prepare_raw_photo") {
       metrics.prepare++;
       report();
+      const delay = Number(new URLSearchParams(location.search).get("decodeDelay")) || 0;
+      if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
       return {
         engineVersion: 1,
         width: nativeDetailInfo?.width ?? image.width,
@@ -450,6 +452,8 @@ try {
       projects,
       ready,
       updatePhotoAdjustments,
+      updatePhotoParameters,
+      initializePhoto,
       editHistories,
       undoPhotoEdit,
       redoPhotoEdit,
@@ -460,8 +464,14 @@ try {
       () =>
         (projects.find((project) => project.id === "isolation-test")?.photos ?? []).map((photo) =>
           photo.id === "raster"
-            ? { ...photo, isRaw: false, previewUrl: rasterUrl, metadata: {} }
-            : photo,
+            ? {
+                ...photo,
+                isRaw: false,
+                previewUrl: rasterUrl,
+                thumbnailUrl: rasterUrl,
+                metadata: {},
+              }
+            : { ...photo, previewUrl: rasterUrl, thumbnailUrl: rasterUrl },
         ),
       [projects],
     );
@@ -530,6 +540,13 @@ try {
             onRedo: () => redoPhotoEdit("isolation-test", activePhotoId),
             onReset: () => resetPhotoEdit("isolation-test", activePhotoId),
             onExport: () => {},
+          }}
+          onInitializePhoto={(photoId, info) => initializePhoto("isolation-test", photoId, info)}
+          onParametersChange={(photoId, state) => {
+            editAt = performance.now();
+            metrics.edits++;
+            report();
+            updatePhotoParameters("isolation-test", photoId, state);
           }}
           onAdjustmentsChange={(photoId, next) => {
             editAt = performance.now();

@@ -3276,6 +3276,7 @@ name = "rawer-engine"
 version = "0.1.0"
 dependencies = [
  "cc",
+ "image",
  "png",
  "rawler",
  "serde",

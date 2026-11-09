@@ -15,8 +15,9 @@ use std::{
 use tauri::Manager;
 
 // Full-resolution editing shares one immutable decoded source with the detail
-// inspector. Keep only one photo resident rather than downsampling its pixels.
-const CACHE_ENTRIES: usize = 1;
+// inspector. Bound recent originals by both count and bytes, never by resampling.
+const CACHE_ENTRIES: usize = 2;
+const CACHE_BYTES: usize = 768 * 1024 * 1024;
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -31,6 +32,7 @@ pub struct RawPreviewInfo {
     fragment_shader: &'static str,
     white_balance: Option<serde_json::Value>,
     system_rendered: bool,
+    camera_look: Option<rawer_engine::CameraLook>,
 }
 
 struct CachedPreview {
@@ -66,6 +68,7 @@ impl RawRenderService {
         if let Some(index) = self.cache.iter().position(|p| p.id == id) {
             let entry = self.cache.remove(index).ok_or("预览缓存失效")?;
             let result = (entry.image.clone(), entry.info.clone());
+            self.detail_source = Some((id.to_owned(), entry.image.clone()));
             self.cache.push_back(entry);
             return Ok(result);
         }
@@ -73,9 +76,9 @@ impl RawRenderService {
         if !asset.is_raw {
             return Err("此显影入口仅支持相机 RAW 文件".into());
         }
-        self.cache.clear();
         #[cfg(all(test, target_os = "macos", feature = "apple-raw-reference"))]
         let system_image = {
+            self.cache.clear();
             self.system = None;
             match SystemRawSession::open(Path::new(&asset.original_path)) {
                 Ok(mut session) => {
@@ -131,6 +134,7 @@ impl RawRenderService {
             fragment_shader: rawer_engine::PREVIEW_FRAGMENT_SHADER,
             white_balance,
             system_rendered: preview.system_rendered,
+            camera_look: preview.camera_look.clone(),
         };
         self.detail_source = Some((id.to_owned(), preview.clone()));
         self.cache.push_back(CachedPreview {
@@ -138,7 +142,15 @@ impl RawRenderService {
             image: preview.clone(),
             info: info.clone(),
         });
-        while self.cache.len() > CACHE_ENTRIES {
+        while self.cache.len() > 1
+            && (self.cache.len() > CACHE_ENTRIES
+                || self
+                    .cache
+                    .iter()
+                    .map(|entry| entry.image.pixels.len() * std::mem::size_of::<[f32; 3]>())
+                    .sum::<usize>()
+                    > CACHE_BYTES)
+        {
             self.cache.pop_front();
         }
         Ok((preview, info))

@@ -50,6 +50,11 @@ export function engineAdjustments(values?: PhotoAdjustments) {
   if (result.grading !== undefined) validateGrading(result.grading);
   if (result.mixer !== undefined) validateMixer(result.mixer);
   if (
+    result.tintAbsolute !== undefined &&
+    (!Number.isFinite(result.tintAbsolute) || Math.abs(result.tintAbsolute) > 150)
+  )
+    throw new Error("色调必须在 -150 到 150 之间");
+  if (
     result.temperatureKelvin !== undefined &&
     (!Number.isFinite(result.temperatureKelvin) ||
       result.temperatureKelvin < 2000 ||
@@ -70,6 +75,7 @@ export function sameAdjustments(a: PhotoAdjustments, b: PhotoAdjustments): boole
   return (
     (a.engineVersion ?? 1) === (b.engineVersion ?? 1) &&
     a.temperatureKelvin === b.temperatureKelvin &&
+    a.tintAbsolute === b.tintAbsolute &&
     sameCurves(a.curves, b.curves) &&
     sameMixer(a.mixer, b.mixer) &&
     sameGrading(a.grading, b.grading) &&
@@ -86,6 +92,7 @@ export function sameAdjustments(a: PhotoAdjustments, b: PhotoAdjustments): boole
 export function hasAdjustments(values?: PhotoAdjustments): boolean {
   return (
     values?.temperatureKelvin !== undefined ||
+    values?.tintAbsolute !== undefined ||
     hasCurves(values?.curves) ||
     hasMixerEdits(values?.mixer) ||
     hasGradingEdits(values?.grading) ||

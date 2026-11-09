@@ -1,8 +1,7 @@
 import { AdjustmentSection } from "@/components/editor/AdjustmentSection";
 import { AdjustmentFields, type AdjustmentField } from "@/components/editor/AdjustmentFields";
-import type { PhotoAdjustments } from "@/features/projects/types";
+import type { EffectsParameters } from "@/features/editor/editor-parameters";
 import type { EffectsChanges } from "@/features/editor/adjustment-commands";
-import { resolveAdjustments } from "@/features/editor/adjustments";
 
 const effects = [
   { key: "texture", label: "纹理" },
@@ -21,11 +20,11 @@ export function EffectsPanel({
   onChange,
   disabled = false,
 }: {
-  values: PhotoAdjustments;
+  values: EffectsParameters;
   onChange: (changes: EffectsChanges) => void;
   disabled?: boolean;
 }) {
-  const resolved = resolveAdjustments(values);
+  const resolved = values;
   const state = {
     values: Object.fromEntries(
       [...effects, ...grain].map(({ key }) => [key, resolved[key as keyof EffectsChanges]]),

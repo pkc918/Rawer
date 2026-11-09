@@ -29,7 +29,6 @@ import {
   type MixerSettings,
   type MixerChanges,
 } from "@/features/editor/color-mixer";
-import type { PhotoAdjustments } from "@/features/projects/types";
 
 const views = [
   { value: "color", label: "颜色" },
@@ -48,7 +47,7 @@ export function ColorMixerPanel({
   onPaste,
   canPaste = false,
 }: {
-  values: PhotoAdjustments;
+  values: MixerSettings;
   onChange: (changes: MixerChanges) => void;
   onPreview: (settings?: MixerSettings) => void;
   disabled?: boolean;
@@ -73,7 +72,7 @@ export function ColorMixerPanel({
       return () => clearTimeout(timer);
     }
   }, [copied]);
-  const mixer = resolveMixer(values.mixer);
+  const mixer = resolveMixer(values);
   const changed = hasMixerEdits(mixer);
   const controlsDisabled = disabled || !mixer.enabled;
   const color = mixerColors.find((c) => c.key === selected)!;

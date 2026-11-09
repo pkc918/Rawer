@@ -11,6 +11,8 @@ uniform vec4 effects; // texture, clarity, dehaze, vignette
 uniform vec3 grain; // amount, size, roughness
 uniform bool displayInput; // second pass reads the floating-point SDR view
 uniform bool systemRendered; // primary edits and system view are already applied
+uniform bool cameraLookEnabled;
+uniform sampler2D cameraLookTable;
 uniform sampler2D curveTable;
 uniform bool curveEnabled;
 uniform bool curvesInInput;
@@ -102,6 +104,16 @@ vec3 process(vec3 c) {
     return vec3(toneY) + (c - toneY) * sat;
 }
 
+vec3 cameraView(vec3 c) {
+    if (!cameraLookEnabled) return c;
+    float y = dot(c,vec3(0.2126,0.7152,0.0722));
+    if (y <= 1e-10) return c;
+    float x = clamp(y,0.0,1.0)*4095.0;
+    int i = int(floor(x));
+    float target = mix(texelFetch(cameraLookTable,ivec2(i,0),0).r,
+        texelFetch(cameraLookTable,ivec2(min(i+1,4095),0),0).r,fract(x));
+    return clamp(c*target/y,0.0,1.0);
+}
 vec3 display(vec3 c) {
     vec3 xyz = vec3(
         dot(vec3(0.636958, 0.1446169, 0.16888098), c),
@@ -128,8 +140,8 @@ vec3 display(vec3 c) {
         if (delta[i] < 0.0) scale = min(scale, -target / delta[i]);
     }
     vec3 linear = clamp(vec3(target) + delta * scale, 0.0, 1.0);
-    return mix(1.055 * pow(linear, vec3(1.0 / 2.4)) - 0.055,
-        12.92 * linear, lessThanEqual(linear, vec3(0.0031308)));
+    return cameraView(mix(1.055 * pow(linear, vec3(1.0 / 2.4)) - 0.055,
+        12.92 * linear, lessThanEqual(linear, vec3(0.0031308))));
 }
 
 float curveValue(float value, int channel) {

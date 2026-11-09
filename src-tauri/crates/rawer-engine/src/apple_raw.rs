@@ -100,6 +100,9 @@ impl SystemRawSession {
 
     pub fn render(&mut self, values: &Adjustments) -> Result<LinearImage> {
         values.validate()?;
+        if values.tint_absolute.is_some() {
+            return Err("Apple 对照工具不支持 Rawer 的绝对色调标定".into());
+        }
         let controls = SystemRawControls::from(values);
         let mut rgba = vec![[0.0_f32; 4]; self.info.width as usize * self.info.height as usize];
         let mut error = [0; 1024];

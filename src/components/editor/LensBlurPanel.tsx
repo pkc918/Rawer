@@ -31,7 +31,6 @@ import {
   type LensBlurSettings,
   type LensBlurTool,
 } from "@/features/editor/lens-blur";
-import type { ProjectPhoto } from "@/features/projects/types";
 
 const shapes = [
   { value: "circle", label: "圆形", Icon: Circle },
@@ -47,7 +46,7 @@ export type LensBlurWorkspace = {
   feather: number;
 };
 export function LensBlurPanel({
-  photo,
+  values,
   disabled = false,
   onChange,
   onPreview,
@@ -59,7 +58,7 @@ export function LensBlurPanel({
   workspace,
   onWorkspaceChange,
 }: {
-  photo: ProjectPhoto;
+  values: LensBlurSettings;
   disabled?: boolean;
   onChange: (changes: LensBlurChanges) => void;
   onPreview: (settings?: LensBlurSettings) => void;
@@ -71,7 +70,7 @@ export function LensBlurPanel({
   workspace: LensBlurWorkspace;
   onWorkspaceChange: (patch: Partial<LensBlurWorkspace>) => void;
 }) {
-  const p = resolveLensBlur(photo.adjustments?.lensBlur);
+  const p = resolveLensBlur(values);
   const inactive = disabled || !p.enabled;
   const fullFocus = p.focusNear === 0 && p.focusFar === 100;
   const [error, setError] = useState("");
@@ -109,8 +108,8 @@ export function LensBlurPanel({
     window.addEventListener("blur", stop);
     return () => window.removeEventListener("blur", stop);
   }, [comparing]);
-  const histogramSettings = useRef(photo.adjustments?.lensBlur);
-  if (!painting) histogramSettings.current = photo.adjustments?.lensBlur;
+  const histogramSettings = useRef(values);
+  if (!painting) histogramSettings.current = values;
   const histogram = useMemo(() => {
     const grid = previewDepthGrid(resolveLensBlur(histogramSettings.current), aspect);
     const bins = Array.from({ length: 40 }, () => 0);

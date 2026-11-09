@@ -1,5 +1,5 @@
 import { hasActiveOptics } from "@/features/editor/optics";
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useLayoutEffect } from "react";
 import { FileImage, PanelBottomClose, PanelBottomOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
@@ -44,6 +44,19 @@ export function EditorFilmstrip({
   const photosId = useId();
   const active = useRef<HTMLButtonElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
+  const developed = useRef(new Map<string, RawPreviewFrame>());
+  useLayoutEffect(() => {
+    if (!activeFrame) return;
+    const scale = Math.min(1, 320 / Math.max(activeFrame.canvas.width, activeFrame.canvas.height));
+    const canvas = developed.current.get(activePhotoId)?.canvas ?? document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(activeFrame.canvas.width * scale));
+    canvas.height = Math.max(1, Math.round(activeFrame.canvas.height * scale));
+    canvas.getContext("2d")?.drawImage(activeFrame.canvas, 0, 0, canvas.width, canvas.height);
+    developed.current.delete(activePhotoId);
+    developed.current.set(activePhotoId, { canvas, revision: activeFrame.revision });
+    while (developed.current.size > 64)
+      developed.current.delete(developed.current.keys().next().value!);
+  }, [activeFrame, activePhotoId]);
   useEffect(() => {
     if (!filmstripOpen) return;
     const revealActive = () =>
@@ -76,39 +89,44 @@ export function EditorFilmstrip({
           className="min-h-0 w-full flex-1 [&_[data-slot=scroll-area-viewport]>div]:!block"
         >
           <div className="flex w-max min-w-full gap-3 p-1.5">
-            {photos.map((photo) => (
-              <Button
-                key={photo.id}
-                ref={photo.id === activePhotoId ? active : undefined}
-                variant="ghost"
-                onClick={() => onSelect(photo.id)}
-                aria-label={`编辑照片：${photo.name}`}
-                aria-pressed={photo.id === activePhotoId}
-                className={cn(
-                  "group/thumbnail relative h-[calc(var(--editor-filmstrip-size)-4.25rem)] w-auto shrink-0 overflow-hidden rounded-lg bg-transparent p-0 hover:bg-transparent dark:hover:bg-transparent",
-                  !photo.previewUrl && "aspect-4/3 bg-muted/40",
-                  photo.id === activePhotoId &&
-                    "ring-2 ring-foreground/70 ring-offset-2 ring-offset-background",
-                )}
-              >
-                {photo.previewUrl || (photo.id === activePhotoId && activeFrame) ? (
-                  <FilmstripImage
-                    photo={photo}
-                    frame={photo.id === activePhotoId ? activeFrame : undefined}
-                  />
-                ) : (
-                  <FileImage aria-hidden="true" className="size-6 text-muted-foreground" />
-                )}
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/45 text-5xl font-semibold tracking-tight text-white opacity-0 transition-opacity group-hover/thumbnail:opacity-100 group-focus-visible/thumbnail:opacity-100 motion-reduce:transition-none"
+            {photos.map((photo) => {
+              const thumbnailFrame =
+                photo.id === activePhotoId && activeFrame
+                  ? activeFrame
+                  : developed.current.get(photo.id);
+              return (
+                <Button
+                  key={photo.id}
+                  ref={photo.id === activePhotoId ? active : undefined}
+                  variant="ghost"
+                  onClick={() => onSelect(photo.id)}
+                  aria-label={`编辑照片：${photo.name}`}
+                  aria-pressed={photo.id === activePhotoId}
+                  className={cn(
+                    "group/thumbnail relative h-[calc(var(--editor-filmstrip-size)-4.25rem)] w-auto shrink-0 overflow-hidden rounded-lg bg-transparent p-0 hover:bg-transparent dark:hover:bg-transparent",
+                    !(photo.thumbnailUrl ?? photo.previewUrl) &&
+                      !thumbnailFrame &&
+                      "aspect-4/3 bg-muted/40",
+                    photo.id === activePhotoId &&
+                      "ring-2 ring-foreground/70 ring-offset-2 ring-offset-background",
+                  )}
                 >
-                  {photo.name.includes(".")
-                    ? photo.name.split(".").pop()?.toUpperCase() || "IMAGE"
-                    : "IMAGE"}
-                </span>
-              </Button>
-            ))}
+                  {(photo.thumbnailUrl ?? photo.previewUrl) || thumbnailFrame ? (
+                    <FilmstripImage photo={photo} frame={thumbnailFrame} />
+                  ) : (
+                    <FileImage aria-hidden="true" className="size-6 text-muted-foreground" />
+                  )}
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/45 text-5xl font-semibold tracking-tight text-white opacity-0 transition-opacity group-hover/thumbnail:opacity-100 group-focus-visible/thumbnail:opacity-100 motion-reduce:transition-none"
+                  >
+                    {photo.name.includes(".")
+                      ? photo.name.split(".").pop()?.toUpperCase() || "IMAGE"
+                      : "IMAGE"}
+                  </span>
+                </Button>
+              );
+            })}
           </div>
           <ScrollBar orientation="horizontal" />
         </ScrollArea>
@@ -179,7 +197,8 @@ function FilmstripImage({ photo, frame }: { photo: ProjectPhoto; frame?: RawPrev
   return (
     <PreviewImage
       frame={frame ?? bitmapFrame}
-      src={photo.previewUrl}
+      src={photo.thumbnailUrl ?? photo.previewUrl}
+      maxDimension={320}
       loading="lazy"
       alt=""
       className="block h-full w-auto max-w-none rounded-lg object-contain"

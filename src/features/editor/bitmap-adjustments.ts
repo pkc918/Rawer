@@ -1,3 +1,5 @@
+import { renderLensBlur } from "./lens-blur-renderer";
+import { applyBitmapLensBlur, hasActiveLensBlur } from "./lens-blur";
 import { applyBitmapOptics, hasActiveOptics } from "./optics";
 import { applyBitmapDetails, hasActiveDetails } from "./details";
 import type { DetailRenderOptions } from "./raw-preview-renderer";
@@ -142,6 +144,7 @@ export function drawBitmapAdjustments(
     !hasActiveMixer(values.mixer) &&
     !hasActiveGrading(values.grading) &&
     !hasActiveDetails(values.details) &&
+    !hasActiveLensBlur(values.lensBlur) &&
     !options.detail?.mask
   )
     return aberration;
@@ -155,14 +158,27 @@ export function drawBitmapAdjustments(
     !hasActiveMixer(values.mixer) &&
     !hasActiveGrading(values.grading) &&
     !hasActiveDetails(values.details) &&
+    !hasActiveLensBlur(values.lensBlur) &&
     !options.detail?.mask
   )
     return aberration;
   if (
     options.gpuEffects &&
     drawBitmapEffects(context, pixels.data, { ...values, optics: undefined }, options.detail)
-  )
+  ) {
+    if (hasActiveLensBlur(values.lensBlur) && !options.detail?.mask) {
+      try {
+        const blurred = renderLensBlur(context.canvas, values.lensBlur!, options.detail);
+        context.clearRect(0, 0, width, height);
+        context.drawImage(blurred, 0, 0);
+      } catch {
+        const blurred = context.getImageData(0, 0, width, height);
+        applyBitmapLensBlur(blurred.data, width, height, values.lensBlur, options.detail);
+        context.putImageData(blurred, 0, 0);
+      }
+    }
     return aberration;
+  }
   applyBitmapMixer(pixels.data, values.mixer);
   applyBitmapCurves(pixels.data, values.curves);
   applyBitmapGrading(pixels.data, values.grading);
@@ -175,6 +191,8 @@ export function drawBitmapAdjustments(
     options.detail?.mask,
   );
   if (!options.detail?.mask) applyBitmapEffects(pixels.data, width, height, values, options.detail);
+  if (!options.detail?.mask)
+    applyBitmapLensBlur(pixels.data, width, height, values.lensBlur, options.detail);
   context.putImageData(pixels, 0, 0);
   return aberration;
 }

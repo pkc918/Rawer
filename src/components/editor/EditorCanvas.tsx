@@ -1,3 +1,4 @@
+import { LensBlurOverlay } from "./LensBlurOverlay";
 import {
   clampDetailPoint,
   detailSelectionRect,
@@ -40,9 +41,18 @@ export function EditorCanvas({
   targetAdjustment,
   detailSelection,
   opticsGrid = false,
+  lensBlurTool,
+  lensBlurDepth = false,
 }: {
   photo: ProjectPhoto;
   opticsGrid?: boolean;
+  lensBlurDepth?: boolean;
+  lensBlurTool?: {
+    size?: number;
+    onStart: (point: Point, aspect: number) => boolean;
+    onMove: (point: Point, aspect: number) => void;
+    onEnd: (cancel: boolean) => void;
+  };
   frame?: RawPreviewFrame;
   adjustments: PhotoAdjustments;
   original: boolean;
@@ -69,6 +79,26 @@ export function EditorCanvas({
   const [view, setView] = useState<CanvasView>({ x: 0, y: 0, scale: 1 });
   const [dragging, setDragging] = useState(false);
   const [spaceHeld, setSpaceHeld] = useState(false);
+  const [brushPoint, setBrushPoint] = useState<Point>();
+  const lensDrag = useRef<number | undefined>(undefined);
+  const currentLensTool = useRef(lensBlurTool);
+  currentLensTool.current = lensBlurTool;
+  useEffect(() => {
+    const cancel = () => {
+      if (lensDrag.current !== undefined) {
+        lensDrag.current = undefined;
+        currentLensTool.current?.onEnd(true);
+      }
+    };
+    window.addEventListener("blur", cancel);
+    return () => window.removeEventListener("blur", cancel);
+  }, []);
+  useEffect(() => {
+    if (!lensBlurTool) {
+      lensDrag.current = undefined;
+      setBrushPoint(undefined);
+    }
+  }, [Boolean(lensBlurTool)]);
   const detailDrag = useRef<
     | {
         pointerId: number;
@@ -264,6 +294,19 @@ export function EditorCanvas({
       return;
     event.preventDefault();
     event.currentTarget.focus({ preventScroll: true });
+    if (lensBlurTool && event.button !== 1 && !spaceHeld) {
+      const point = photoPoint(event.clientX, event.clientY);
+      if (
+        point &&
+        lensDrag.current === undefined &&
+        lensBlurTool.onStart(point, size.width / size.height)
+      ) {
+        lensDrag.current = event.pointerId;
+        setBrushPoint(point);
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }
+      return;
+    }
     if (detailSelection && event.button !== 1 && !spaceHeld) {
       const point = photoPoint(event.clientX, event.clientY);
       if (!point || detailDrag.current) return;
@@ -303,6 +346,14 @@ export function EditorCanvas({
   }
 
   function pointerMove(event: PointerEvent<HTMLDivElement>) {
+    if (lensBlurTool) {
+      const point = photoPoint(event.clientX, event.clientY);
+      setBrushPoint(point);
+      if (lensDrag.current === event.pointerId) {
+        if (point) lensBlurTool.onMove(point, size.width / size.height);
+        return;
+      }
+    }
     if (detailDrag.current?.pointerId === event.pointerId && detailSelection) {
       const point = photoPoint(event.clientX, event.clientY, true),
         drag = detailDrag.current;
@@ -362,6 +413,14 @@ export function EditorCanvas({
   }
 
   function pointerEnd(event: PointerEvent<HTMLDivElement>) {
+    if (lensDrag.current === event.pointerId) {
+      // Include the final point even when the browser coalesces move events.
+      const point = photoPoint(event.clientX, event.clientY);
+      if (point && event.type === "pointerup")
+        lensBlurTool?.onMove(point, size.width / size.height);
+      lensDrag.current = undefined;
+      lensBlurTool?.onEnd(event.type !== "pointerup");
+    }
     if (detailDrag.current?.pointerId === event.pointerId) {
       if (event.type !== "pointerup") detailSelection?.onChange(detailDrag.current.original);
       else if (
@@ -393,6 +452,7 @@ export function EditorCanvas({
       onPointerDown={pointerDown}
       onPointerMove={pointerMove}
       onPointerLeave={() => {
+        setBrushPoint(undefined);
         lastSample.current = undefined;
         onSample?.();
       }}
@@ -400,10 +460,35 @@ export function EditorCanvas({
       onPointerCancel={pointerEnd}
       onLostPointerCapture={pointerEnd}
       onDoubleClick={() => {
-        if (!targetAdjustment && !detailSelection) fit();
+        if (!targetAdjustment && !detailSelection && !lensBlurTool) fit();
       }}
       onKeyDown={(event) => {
         if (!hasPreview) return;
+        if (lensBlurTool) {
+          if (event.key === "Escape" && lensDrag.current !== undefined) {
+            event.preventDefault();
+            event.stopPropagation();
+            lensDrag.current = undefined;
+            lensBlurTool.onEnd(true);
+            return;
+          }
+          if (event.key === " ") {
+            event.preventDefault();
+            setSpaceHeld(true);
+            return;
+          }
+          if (event.key === "Enter") {
+            event.preventDefault();
+            if (
+              lensBlurTool.onStart(
+                lastSample.current ?? { x: 0.5, y: 0.5 },
+                size.width / size.height,
+              )
+            )
+              lensBlurTool.onEnd(false);
+            return;
+          }
+        }
         if (detailSelection) {
           if (event.key === "Escape" && detailDrag.current) {
             event.preventDefault();
@@ -489,7 +574,7 @@ export function EditorCanvas({
       )}
       style={{
         cursor: hasPreview
-          ? targetAdjustment || (detailSelection && !spaceHeld)
+          ? targetAdjustment || ((detailSelection || lensBlurTool) && !spaceHeld)
             ? "crosshair"
             : dragging
               ? "grabbing"
@@ -526,7 +611,24 @@ export function EditorCanvas({
               filter: frame || original || photo.isRaw ? undefined : previewFilter(adjustments),
             }}
           />
+          {lensBlurDepth && adjustments.lensBlur && (
+            <LensBlurOverlay settings={adjustments.lensBlur} aspect={size.width / size.height} />
+          )}
           <ClippingOverlay analysis={analysis} warnings={warnings} />
+          {lensBlurTool?.size && brushPoint && !spaceHeld && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute rounded-full border-white shadow-[0_0_0_1px_rgb(0_0_0/0.65)]"
+              style={{
+                left: `${brushPoint.x * 100}%`,
+                top: `${brushPoint.y * 100}%`,
+                width: `${lensBlurTool.size * Math.min(1, size.height / size.width)}%`,
+                height: `${lensBlurTool.size * Math.min(1, size.width / size.height)}%`,
+                borderWidth: 1 / view.scale,
+                transform: "translate(-50%, -50%)",
+              }}
+            />
+          )}
           {opticsGrid && (
             <svg
               aria-label="光学畸变参考网格"

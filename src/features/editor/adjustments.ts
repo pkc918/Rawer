@@ -1,3 +1,4 @@
+import { validateLensBlur, sameLensBlur, hasLensBlurEdits } from "./lens-blur";
 import { validateOptics, sameOptics, hasOpticsEdits } from "./optics";
 import { sameDetails, hasDetailEdits, validateDetails } from "./details";
 import { hasGradingEdits, sameGrading, validateGrading } from "./color-grading";
@@ -40,6 +41,7 @@ export function resolveAdjustments(values?: Partial<PhotoAdjustments>) {
 export function engineAdjustments(values?: PhotoAdjustments) {
   const result = resolveAdjustments(values);
   if (result.engineVersion !== 1) throw new Error("照片使用了暂不支持的调色引擎版本");
+  if (result.lensBlur !== undefined) validateLensBlur(result.lensBlur);
   if (result.optics !== undefined) validateOptics(result.optics);
   if (result.details !== undefined) validateDetails(result.details);
   if (result.curves !== undefined) validateCurves(result.curves);
@@ -71,6 +73,7 @@ export function sameAdjustments(a: PhotoAdjustments, b: PhotoAdjustments): boole
     sameGrading(a.grading, b.grading) &&
     sameDetails(a.details, b.details) &&
     sameOptics(a.optics, b.optics) &&
+    sameLensBlur(a.lensBlur, b.lensBlur) &&
     (Object.keys(adjustmentDefaults) as AdjustmentKey[]).every(
       (key) => (a[key] ?? adjustmentDefaults[key]) === (b[key] ?? adjustmentDefaults[key]),
     )
@@ -85,6 +88,7 @@ export function hasAdjustments(values?: PhotoAdjustments): boolean {
     hasGradingEdits(values?.grading) ||
     hasDetailEdits(values?.details) ||
     hasOpticsEdits(values?.optics) ||
+    hasLensBlurEdits(values?.lensBlur) ||
     (Object.keys(adjustmentDefaults) as AdjustmentKey[]).some(
       (key) => key !== "grainSize" && key !== "grainRoughness" && (values?.[key] ?? 0) !== 0,
     )

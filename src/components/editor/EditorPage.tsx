@@ -1,3 +1,11 @@
+import {
+  focusLensBlur,
+  resolveLensBlur,
+  type DepthPoint,
+  type DepthStroke,
+  type LensBlurSettings,
+} from "@/features/editor/lens-blur";
+import type { LensBlurWorkspace } from "./LensBlurPanel";
 import { opticsLimits, resolveOptics, type OpticsSettings } from "@/features/editor/optics";
 import { DetailInspector } from "@/components/editor/DetailInspector";
 import {
@@ -40,6 +48,7 @@ import {
   changeGradingAdjustments,
   changeDetailAdjustments,
   changeOpticsAdjustments,
+  changeLensBlurAdjustments,
 } from "@/features/editor/adjustment-commands";
 import {
   mixerColors,
@@ -80,6 +89,22 @@ export function EditorPage({
   const [mixerSampledColor, setMixerSampledColor] = useState<MixerColorSample>();
   const [copiedMixer, setCopiedMixer] = useState<MixerSettings>();
   const [copiedGrading, setCopiedGrading] = useState<GradingSettings>();
+  const [copiedLensBlur, setCopiedLensBlur] = useState<LensBlurSettings>();
+  const [lensWorkspace, setLensWorkspace] = useState<LensBlurWorkspace>({
+    depth: false,
+    size: 12,
+    feather: 70,
+  });
+  const lensGesture = useRef<
+    | {
+        photoId: string;
+        base: PhotoAdjustments | undefined;
+        settings: LensBlurSettings;
+        stroke?: DepthStroke;
+        last: PhotoAdjustments;
+      }
+    | undefined
+  >(undefined);
   const [copiedOptics, setCopiedOptics] = useState<OpticsSettings>();
   const [opticsGrid, setOpticsGrid] = useState(false);
   const [opticsSampleTarget, setOpticsSampleTarget] = useState<"purple" | "green">();
@@ -178,12 +203,16 @@ export function EditorPage({
     setDetailMaskPreview(false);
     setDetailView("sharpen");
     setDetailZoom("1");
+    lensGesture.current = undefined;
+    setLensWorkspace((current) => ({ ...current, tool: undefined, depth: false }));
     setOpticsGrid(false);
     setOpticsSampleTarget(undefined);
     setDetailViewport(defaultDetailViewport);
   }, [selected?.id]);
   useEffect(() => {
     if (!showPanel || original) {
+      lensGesture.current = undefined;
+      setLensWorkspace((current) => ({ ...current, tool: undefined, depth: false }));
       setOpticsGrid(false);
       setOpticsSampleTarget(undefined);
       setDetailInspection((current) => (current ? { ...current, open: false } : current));
@@ -230,12 +259,90 @@ export function EditorPage({
     editingEnabled &&
     !original,
   );
+  function updateLensWorkspace(patch: Partial<LensBlurWorkspace>) {
+    if (Object.prototype.hasOwnProperty.call(patch, "tool")) {
+      lensGesture.current = undefined;
+      setPreviewEdit(undefined);
+    }
+    setLensWorkspace((current) => ({ ...current, ...patch }));
+    if (patch.tool) {
+      setOriginal(false);
+      setCurveTool(undefined);
+      setMixerTool(undefined);
+      setOpticsSampleTarget(undefined);
+      closeDetailInspection();
+    }
+  }
+  const lensTool =
+    showPanel && !original && editingEnabled && active?.adjustments.lensBlur?.enabled
+      ? lensWorkspace.tool
+      : undefined;
+  const lensCanvasTool =
+    lensTool && active
+      ? {
+          size: lensTool === "point" ? undefined : lensWorkspace.size,
+          onStart: (point: DepthPoint, aspect: number) => {
+            const settings = resolveLensBlur(selected?.adjustments?.lensBlur);
+            if (lensTool !== "point" && settings.strokes.length >= 64) return false;
+            const stroke: DepthStroke | undefined =
+              lensTool === "point"
+                ? undefined
+                : {
+                    mode: lensTool,
+                    size: lensWorkspace.size,
+                    feather: lensWorkspace.feather,
+                    points: [point],
+                  };
+            const changes = stroke
+              ? { strokes: [...settings.strokes, stroke] }
+              : focusLensBlur(settings, point, aspect);
+            const last = changeLensBlurAdjustments(selected?.adjustments, changes);
+            lensGesture.current = {
+              photoId: active.id,
+              base: selected?.adjustments,
+              settings,
+              stroke,
+              last,
+            };
+            setPreviewEdit({ photoId: active.id, adjustments: last });
+            return true;
+          },
+          onMove: (point: DepthPoint, aspect: number) => {
+            const drag = lensGesture.current;
+            if (!drag?.stroke || drag.photoId !== active.id) return;
+            const stroke = drag.stroke,
+              last = stroke.points[stroke.points.length - 1];
+            const distance = Math.hypot(
+              (point.x - last.x) * Math.max(1, aspect),
+              (point.y - last.y) * Math.max(1, 1 / aspect),
+            );
+            const step = (stroke.size / 100) * 0.15;
+            if (distance < step) return;
+            // Keep a bounded path; the rasterizer connects adjacent control points.
+            if (stroke.points.length >= 256)
+              stroke.points = stroke.points.filter((_, i) => i % 2 === 0 || i === 255);
+            stroke.points.push(point);
+            drag.last = changeLensBlurAdjustments(drag.base, {
+              strokes: [...drag.settings.strokes, stroke],
+            });
+            setPreviewEdit({ photoId: active.id, adjustments: drag.last });
+          },
+          onEnd: (cancel: boolean) => {
+            const drag = lensGesture.current;
+            lensGesture.current = undefined;
+            if (drag && !cancel && drag.photoId === active.id)
+              onAdjustmentsChange(drag.photoId, drag.last);
+            setPreviewEdit(undefined);
+          },
+        }
+      : undefined;
   function toggleDetailInspection(open: boolean) {
     if (!active) return;
     if (!open) {
       closeDetailInspection();
       return;
     }
+    setLensWorkspace((current) => ({ ...current, tool: undefined }));
     setDetailInspection((current) => ({
       photoId: active.id,
       open: true,
@@ -273,6 +380,7 @@ export function EditorPage({
             ...selected,
             adjustments: {
               ...resolveAdjustments(selected.adjustments),
+              lensBlur: undefined,
               mixer: undefined,
               grading: undefined,
               details: undefined,
@@ -450,6 +558,13 @@ export function EditorPage({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
+      if (event.key === "Escape" && lensWorkspace.tool) {
+        event.preventDefault();
+        lensGesture.current = undefined;
+        setLensWorkspace((current) => ({ ...current, tool: undefined }));
+        setPreviewEdit(undefined);
+        return;
+      }
       if (event.key === "Escape" && opticsSampleTarget) {
         event.preventDefault();
         setOpticsSampleTarget(undefined);
@@ -483,7 +598,8 @@ export function EditorPage({
         event.key.toLowerCase() === "z"
       ) {
         event.preventDefault();
-        if (curveGesture.current || mixerGesture.current) {
+        if (curveGesture.current || mixerGesture.current || lensGesture.current) {
+          lensGesture.current = undefined;
           curveGesture.current = undefined;
           mixerGesture.current = undefined;
           setPreviewEdit(undefined);
@@ -537,6 +653,7 @@ export function EditorPage({
     curveTool,
     mixerTool,
     opticsSampleTarget,
+    lensWorkspace.tool,
     editorActions,
     detailInspecting,
   ]);
@@ -569,6 +686,13 @@ export function EditorPage({
           onZoomChange={setZoom}
           analysis={analysis}
           targetAdjustment={targetAdjustment}
+          lensBlurTool={lensCanvasTool}
+          lensBlurDepth={
+            showPanel &&
+            !original &&
+            Boolean(active.adjustments.lensBlur?.enabled) &&
+            lensWorkspace.depth
+          }
           opticsGrid={showPanel && !original && opticsGrid}
           detailSelection={
             detailInspecting && detailInspection
@@ -649,6 +773,7 @@ export function EditorPage({
           curveSampleInput={targetInput}
           curveTargetPoint={curveTargetPoint}
           onCurveTargetChange={(tool) => {
+            setLensWorkspace((current) => ({ ...current, tool: undefined }));
             setOpticsSampleTarget(undefined);
             closeDetailInspection();
             mixerGesture.current = undefined;
@@ -662,6 +787,7 @@ export function EditorPage({
           mixerTarget={mixerTarget}
           mixerSampledColor={mixerTarget ? mixerSampledColor : undefined}
           onMixerTargetChange={(axis) => {
+            setLensWorkspace((current) => ({ ...current, tool: undefined }));
             setOpticsSampleTarget(undefined);
             closeDetailInspection();
             curveGesture.current = undefined;
@@ -701,11 +827,37 @@ export function EditorPage({
           onOpticsGridChange={setOpticsGrid}
           opticsSampleTarget={opticsTarget}
           onOpticsSampleTargetChange={(target) => {
+            setLensWorkspace((current) => ({ ...current, tool: undefined }));
             setOpticsSampleTarget(target);
             setCurveTool(undefined);
             setMixerTool(undefined);
             setPreviewEdit(undefined);
             if (target) setOriginal(false);
+          }}
+          lensBlurAspect={analysis ? analysis.pixels.width / analysis.pixels.height : 1}
+          lensBlurWorkspace={lensWorkspace}
+          onLensBlurWorkspaceChange={updateLensWorkspace}
+          onLensBlurPreview={(lensBlur) => {
+            if (lensBlur) setOriginal(false);
+            setPreviewEdit(
+              lensBlur
+                ? {
+                    photoId: active.id,
+                    adjustments: changeLensBlurAdjustments(selected?.adjustments, lensBlur),
+                  }
+                : undefined,
+            );
+          }}
+          onLensBlurCopy={setCopiedLensBlur}
+          canPasteLensBlur={Boolean(copiedLensBlur)}
+          onLensBlurPaste={() => {
+            if (!copiedLensBlur) return;
+            setOriginal(false);
+            onAdjustmentsChange(
+              active.id,
+              changeLensBlurAdjustments(selected?.adjustments, copiedLensBlur),
+            );
+            setPreviewEdit(undefined);
           }}
           onOpticsPreview={(optics) => {
             if (optics) {

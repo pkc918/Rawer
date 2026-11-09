@@ -1,0 +1,347 @@
+{
+  "width": 97,
+  "height": 73,
+  "cases": [
+    {
+      "settings": {
+        "enabled": true,
+        "amount": 100,
+        "source": "radial",
+        "centerX": 50,
+        "centerY": 50,
+        "angle": 0,
+        "focusNear": 20,
+        "focusFar": 40,
+        "transition": 35,
+        "shape": "circle",
+        "rotation": 31,
+        "boost": 35,
+        "threshold": 75,
+        "catEye": 50,
+        "invert": false,
+        "strokes": []
+      },
+      "samples": [
+        {
+          "index": 0,
+          "rgb": [21, 85, 151]
+        },
+        {
+          "index": 1,
+          "rgb": [33, 97, 163]
+        },
+        {
+          "index": 45,
+          "rgb": [177, 77, 142]
+        },
+        {
+          "index": 96,
+          "rgb": [104, 170, 196]
+        },
+        {
+          "index": 97,
+          "rgb": [45, 108, 174]
+        },
+        {
+          "index": 980,
+          "rgb": [210, 101, 108]
+        },
+        {
+          "index": 1970,
+          "rgb": [111, 176, 188]
+        },
+        {
+          "index": 3540,
+          "rgb": [150, 218, 115]
+        },
+        {
+          "index": 5905,
+          "rgb": [202, 112, 117]
+        },
+        {
+          "index": 7080,
+          "rgb": [149, 77, 144]
+        }
+      ]
+    },
+    {
+      "settings": {
+        "enabled": true,
+        "amount": 100,
+        "source": "linear",
+        "centerX": 50,
+        "centerY": 50,
+        "angle": 0,
+        "focusNear": 20,
+        "focusFar": 40,
+        "transition": 35,
+        "shape": "bubble",
+        "rotation": 31,
+        "boost": 35,
+        "threshold": 75,
+        "catEye": 50,
+        "invert": false,
+        "strokes": []
+      },
+      "samples": [
+        {
+          "index": 0,
+          "rgb": [27, 91, 157]
+        },
+        {
+          "index": 1,
+          "rgb": [38, 102, 168]
+        },
+        {
+          "index": 45,
+          "rgb": [157, 82, 147]
+        },
+        {
+          "index": 96,
+          "rgb": [107, 173, 187]
+        },
+        {
+          "index": 97,
+          "rgb": [50, 112, 178]
+        },
+        {
+          "index": 980,
+          "rgb": [196, 127, 110]
+        },
+        {
+          "index": 1970,
+          "rgb": [118, 182, 175]
+        },
+        {
+          "index": 3540,
+          "rgb": [145, 212, 86]
+        },
+        {
+          "index": 5905,
+          "rgb": [233, 44, 111]
+        },
+        {
+          "index": 7080,
+          "rgb": [135, 80, 147]
+        }
+      ]
+    },
+    {
+      "settings": {
+        "enabled": true,
+        "amount": 100,
+        "source": "map",
+        "centerX": 50,
+        "centerY": 50,
+        "angle": 0,
+        "focusNear": 20,
+        "focusFar": 40,
+        "transition": 35,
+        "shape": "pentagon",
+        "rotation": 31,
+        "boost": 35,
+        "threshold": 75,
+        "catEye": 50,
+        "invert": false,
+        "strokes": [],
+        "depthMap": {
+          "width": 3,
+          "height": 2,
+          "values": [0, 0.4, 1, 0.2, 0.7, 0.9]
+        }
+      },
+      "samples": [
+        {
+          "index": 0,
+          "rgb": [11, 77, 143]
+        },
+        {
+          "index": 1,
+          "rgb": [26, 91, 157]
+        },
+        {
+          "index": 45,
+          "rgb": [253, 64, 131]
+        },
+        {
+          "index": 96,
+          "rgb": [102, 169, 198]
+        },
+        {
+          "index": 97,
+          "rgb": [38, 103, 169]
+        },
+        {
+          "index": 980,
+          "rgb": [223, 59, 105]
+        },
+        {
+          "index": 1970,
+          "rgb": [106, 173, 240]
+        },
+        {
+          "index": 3540,
+          "rgb": [146, 214, 94]
+        },
+        {
+          "index": 5905,
+          "rgb": [206, 98, 116]
+        },
+        {
+          "index": 7080,
+          "rgb": [142, 79, 145]
+        }
+      ]
+    },
+    {
+      "settings": {
+        "enabled": true,
+        "amount": 100,
+        "source": "map",
+        "centerX": 50,
+        "centerY": 50,
+        "angle": 0,
+        "focusNear": 20,
+        "focusFar": 40,
+        "transition": 35,
+        "shape": "ring",
+        "rotation": 31,
+        "boost": 35,
+        "threshold": 75,
+        "catEye": 50,
+        "invert": false,
+        "strokes": [],
+        "depthMap": {
+          "width": 3,
+          "height": 2,
+          "values": [0, 0.4, 1, 0.2, 0.7, 0.9]
+        }
+      },
+      "samples": [
+        {
+          "index": 0,
+          "rgb": [17, 82, 148]
+        },
+        {
+          "index": 1,
+          "rgb": [30, 95, 161]
+        },
+        {
+          "index": 45,
+          "rgb": [253, 64, 131]
+        },
+        {
+          "index": 96,
+          "rgb": [107, 173, 187]
+        },
+        {
+          "index": 97,
+          "rgb": [42, 106, 172]
+        },
+        {
+          "index": 980,
+          "rgb": [221, 76, 106]
+        },
+        {
+          "index": 1970,
+          "rgb": [106, 173, 240]
+        },
+        {
+          "index": 3540,
+          "rgb": [149, 218, 112]
+        },
+        {
+          "index": 5905,
+          "rgb": [191, 145, 120]
+        },
+        {
+          "index": 7080,
+          "rgb": [169, 72, 138]
+        }
+      ]
+    },
+    {
+      "settings": {
+        "enabled": true,
+        "amount": 100,
+        "source": "map",
+        "centerX": 50,
+        "centerY": 50,
+        "angle": 0,
+        "focusNear": 20,
+        "focusFar": 40,
+        "transition": 35,
+        "shape": "anamorphic",
+        "rotation": 31,
+        "boost": 35,
+        "threshold": 75,
+        "catEye": 50,
+        "invert": false,
+        "strokes": [
+          {
+            "mode": "focus",
+            "size": 30,
+            "feather": 50,
+            "points": [
+              {
+                "x": 0.2,
+                "y": 0.3
+              },
+              {
+                "x": 0.25,
+                "y": 0.4
+              }
+            ]
+          }
+        ],
+        "depthMap": {
+          "width": 3,
+          "height": 2,
+          "values": [0, 0.4, 1, 0.2, 0.7, 0.9]
+        }
+      },
+      "samples": [
+        {
+          "index": 0,
+          "rgb": [13, 78, 144]
+        },
+        {
+          "index": 1,
+          "rgb": [27, 91, 158]
+        },
+        {
+          "index": 45,
+          "rgb": [253, 64, 131]
+        },
+        {
+          "index": 96,
+          "rgb": [104, 170, 187]
+        },
+        {
+          "index": 97,
+          "rgb": [40, 104, 171]
+        },
+        {
+          "index": 980,
+          "rgb": [218, 88, 106]
+        },
+        {
+          "index": 1970,
+          "rgb": [106, 173, 240]
+        },
+        {
+          "index": 3540,
+          "rgb": [149, 217, 100]
+        },
+        {
+          "index": 5905,
+          "rgb": [194, 130, 119]
+        },
+        {
+          "index": 7080,
+          "rgb": [141, 79, 145]
+        }
+      ]
+    }
+  ]
+}

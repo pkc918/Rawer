@@ -1,3 +1,5 @@
+import type { LensBlurSettings } from "@/features/editor/lens-blur";
+import type { LensBlurWorkspace } from "./LensBlurPanel";
 import type { OpticsSettings } from "@/features/editor/optics";
 import type { DetailView } from "@/features/editor/detail-inspector";
 import type { DetailSettings } from "@/features/editor/details";
@@ -44,6 +46,7 @@ import {
   changeGradingAdjustments,
   changeDetailAdjustments,
   changeOpticsAdjustments,
+  changeLensBlurAdjustments,
 } from "@/features/editor/adjustment-commands";
 import type { CurveSettings, CurveTool } from "@/features/editor/curves";
 import type { MixerSettings, MixerAxis, MixerColorSample } from "@/features/editor/color-mixer";
@@ -95,6 +98,13 @@ export function AdjustmentsPanel({
   onDetailCopy,
   onDetailPaste,
   canPasteDetails,
+  onLensBlurPreview,
+  onLensBlurCopy,
+  onLensBlurPaste,
+  canPasteLensBlur,
+  lensBlurAspect,
+  lensBlurWorkspace,
+  onLensBlurWorkspaceChange,
   onOpticsPreview,
   onOpticsCopy,
   onOpticsPaste,
@@ -140,6 +150,13 @@ export function AdjustmentsPanel({
   onDetailCopy?: (settings: DetailSettings) => void;
   onDetailPaste?: () => void;
   canPasteDetails?: boolean;
+  onLensBlurPreview?: (settings?: LensBlurSettings) => void;
+  onLensBlurCopy?: (settings: LensBlurSettings) => void;
+  onLensBlurPaste?: () => void;
+  canPasteLensBlur?: boolean;
+  lensBlurAspect?: number;
+  lensBlurWorkspace?: LensBlurWorkspace;
+  onLensBlurWorkspaceChange?: (patch: Partial<LensBlurWorkspace>) => void;
   onOpticsPreview?: (settings?: OpticsSettings) => void;
   onOpticsCopy?: (settings: OpticsSettings) => void;
   onOpticsPaste?: () => void;
@@ -354,7 +371,21 @@ export function AdjustmentsPanel({
                   onSampleTargetChange={(target) => onOpticsSampleTargetChange?.(target)}
                   canSample={Boolean(histogram?.analysis)}
                 />
-                <LensBlurPanel key={`blur:${photoKey}`} />
+                <LensBlurPanel
+                  key={`blur:${photoKey}`}
+                  photo={photo}
+                  disabled={!editingEnabled}
+                  onChange={(changes) =>
+                    onAdjustmentsChange(changeLensBlurAdjustments(photo.adjustments, changes))
+                  }
+                  onPreview={(settings) => onLensBlurPreview?.(settings)}
+                  onCopy={(settings) => onLensBlurCopy?.(settings)}
+                  onPaste={() => onLensBlurPaste?.()}
+                  canPaste={canPasteLensBlur}
+                  aspect={lensBlurAspect}
+                  workspace={lensBlurWorkspace ?? { depth: false, size: 12, feather: 70 }}
+                  onWorkspaceChange={(patch) => onLensBlurWorkspaceChange?.(patch)}
+                />
                 <CalibrationPanel key={`calibration:${photoKey}`} />
               </div>
             )}

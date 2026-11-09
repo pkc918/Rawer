@@ -1,3 +1,4 @@
+import { resolveLensBlur, validateLensBlur, type LensBlurChanges } from "./lens-blur";
 import { resolveOptics, validateOptics, type OpticsChanges } from "./optics";
 import { resolveDetails, validateDetails, type DetailChanges } from "./details";
 import { resolveGrading, validateGrading, type GradingChanges } from "./color-grading";
@@ -47,7 +48,8 @@ export type AdjustmentCommand =
   | { module: "mixer"; changes: MixerChanges }
   | { module: "grading"; changes: GradingChanges }
   | { module: "details"; changes: DetailChanges }
-  | { module: "optics"; changes: OpticsChanges };
+  | { module: "optics"; changes: OpticsChanges }
+  | { module: "lensBlur"; changes: LensBlurChanges };
 
 function changeModule(
   current: PhotoAdjustments | undefined,
@@ -185,6 +187,24 @@ export function changeOpticsAdjustments(
   return engineAdjustments({ exposure: 0, contrast: 0, saturation: 0, ...current, optics });
 }
 
+export function changeLensBlurAdjustments(
+  current: PhotoAdjustments | undefined,
+  changes: LensBlurChanges,
+) {
+  if (!changes || typeof changes !== "object" || Array.isArray(changes))
+    throw new Error("无效的镜头模糊修改");
+  const lensBlur = { ...resolveLensBlur(current?.lensBlur), ...changes };
+  validateLensBlur(lensBlur);
+  // Own nested data so importing/pasting cannot mutate an existing history entry.
+  return engineAdjustments({
+    exposure: 0,
+    contrast: 0,
+    saturation: 0,
+    ...current,
+    lensBlur: structuredClone(lensBlur),
+  });
+}
+
 /** Transport-neutral dispatcher. Persistence/history stay in the application layer. */
 export function applyAdjustmentCommand(
   current: PhotoAdjustments | undefined,
@@ -199,6 +219,8 @@ export function applyAdjustmentCommand(
       return changeEffectsAdjustments(current, command.changes);
     case "curves":
       return changeCurveAdjustments(current, command.changes);
+    case "lensBlur":
+      return changeLensBlurAdjustments(current, command.changes);
     case "optics":
       return changeOpticsAdjustments(current, command.changes);
     case "details":

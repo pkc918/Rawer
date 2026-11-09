@@ -1,3 +1,4 @@
+import type { LensBlurSettings } from "@/features/editor/lens-blur";
 import type { OpticsSettings } from "@/features/editor/optics";
 import type { DetailSettings } from "@/features/editor/details";
 import type { GradingSettings } from "@/features/editor/color-grading";
@@ -29,6 +30,7 @@ export type PhotoAdjustments = {
   grading?: GradingSettings;
   details?: DetailSettings;
   optics?: OpticsSettings;
+  lensBlur?: LensBlurSettings;
 };
 
 export type ProjectPhoto = {

@@ -1,3 +1,4 @@
+import { disposeLensBlur } from "./lens-blur-renderer";
 import fragmentShader from "../../../src-tauri/crates/rawer-engine/src/preview.frag?raw";
 import type { PhotoAdjustments } from "@/features/projects/types";
 import { RawPreviewRenderer, type DetailRenderOptions } from "./raw-preview-renderer";
@@ -5,6 +6,7 @@ import { RawPreviewRenderer, type DetailRenderOptions } from "./raw-preview-rend
 const renderers = new WeakMap<HTMLCanvasElement, RawPreviewRenderer>();
 
 export function disposeBitmapEffects(canvas: HTMLCanvasElement) {
+  disposeLensBlur(canvas);
   renderers.get(canvas)?.dispose();
   renderers.delete(canvas);
 }

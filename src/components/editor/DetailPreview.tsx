@@ -1,3 +1,4 @@
+import { hasActiveLensBlur, lensBlurSamplingHalo } from "@/features/editor/lens-blur";
 import { hasOpticsGeometry, opticsSamplingHalo } from "@/features/editor/optics";
 import {
   clampDetailPoint,
@@ -103,6 +104,7 @@ export function DetailPreview({
       fullHeight ?? 0,
       previewFrame?.aberration,
     ) +
+    lensBlurSamplingHalo(photo.adjustments?.lensBlur, fullWidth ?? 0, fullHeight ?? 0) +
     8 +
     (photo.adjustments?.clarity && fullWidth && fullHeight
       ? Math.round(Math.min(fullWidth, fullHeight) * 0.02)
@@ -112,12 +114,13 @@ export function DetailPreview({
   const request = { point, width: size.width / zoom, height: size.height / zoom, halo: margin };
   const readWidth = Math.max(size.width, targetSize.width) / zoom,
     readHeight = Math.max(size.height, targetSize.height) / zoom;
-  const opticsFallback = Boolean(
-    hasOpticsGeometry(photo.adjustments?.optics) &&
+  const samplingFallback = Boolean(
+    (hasOpticsGeometry(photo.adjustments?.optics) ||
+      hasActiveLensBlur(photo.adjustments?.lensBlur)) &&
     ((readWidth + 2 * margin > 1024 && (fullWidth ?? 0) > 1024) ||
       (readHeight + 2 * margin > 1024 && (fullHeight ?? 0) > 1024)),
   );
-  const covered = Boolean(!opticsFallback && region && detailRegionCovers(region, request));
+  const covered = Boolean(!samplingFallback && region && detailRegionCovers(region, request));
   useEffect(() => {
     if (!viewport.current) return;
     const observer = new ResizeObserver(([entry]) => {
@@ -157,7 +160,7 @@ export function DetailPreview({
       image.onload = null;
       image.onerror = null;
     };
-  }, [raw, photo.previewUrl, opticsFallback]);
+  }, [raw, photo.previewUrl, samplingFallback]);
   useEffect(() => {
     if (!raw || !photo.assetId) return;
     const assetId = photo.assetId;
@@ -185,7 +188,7 @@ export function DetailPreview({
     };
   }, [raw, photo.assetId]);
   useEffect(() => {
-    if (!active || !raw || !fullWidth || !fullHeight || opticsFallback) return;
+    if (!active || !raw || !fullWidth || !fullHeight || samplingFallback) return;
     // Prefetch the final viewport once, rather than requesting every transition frame.
     const frame = requestAnimationFrame(() =>
       session.current?.request({ point, width: readWidth, height: readHeight, halo: margin }),
@@ -201,10 +204,10 @@ export function DetailPreview({
     readWidth,
     readHeight,
     margin,
-    opticsFallback,
+    samplingFallback,
   ]);
   useLayoutEffect(() => {
-    if (!active || raw || !bitmap || covered || opticsFallback) return;
+    if (!active || raw || !bitmap || covered || samplingFallback) return;
     const width = Math.min(bitmap.naturalWidth, detailTileSize(request.width, margin)),
       height = Math.min(bitmap.naturalHeight, detailTileSize(request.height, margin));
     const origin: [number, number] = [
@@ -247,7 +250,7 @@ export function DetailPreview({
     size.height,
     zoom,
     margin,
-    opticsFallback,
+    samplingFallback,
   ]);
   useEffect(
     () => () => {
@@ -266,13 +269,13 @@ export function DetailPreview({
     [region],
   );
   useEffect(() => {
-    if (!active || covered || error || opticsFallback) {
+    if (!active || covered || error || samplingFallback) {
       setShowUpdating(false);
       return;
     }
     const timer = setTimeout(() => setShowUpdating(true), 300);
     return () => clearTimeout(timer);
-  }, [active, covered, error, opticsFallback]);
+  }, [active, covered, error, samplingFallback]);
   useLayoutEffect(() => {
     if (!active || !canvas.current || !fullWidth || !fullHeight) return;
     try {
@@ -525,12 +528,13 @@ export function DetailPreview({
         className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 [image-rendering:pixelated]"
         style={{ width: size.width, height: size.height }}
       />
-      {opticsFallback && (
+      {samplingFallback && (
         <div
           role="status"
           className="pointer-events-none absolute top-2 left-2 rounded-md bg-background/90 px-2 py-1 text-[10px] shadow-sm"
         >
-          光学校正预览 · 超出原尺寸取样范围
+          {hasActiveLensBlur(photo.adjustments?.lensBlur) ? "镜头模糊预览" : "光学校正预览"} ·
+          超出原尺寸取样范围
         </div>
       )}
       {showUpdating && !covered && !error && (

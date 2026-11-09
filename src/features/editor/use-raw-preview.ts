@@ -93,7 +93,7 @@ export function useRawPreview(photo: ProjectPhoto | undefined, original: boolean
     rendered.assetId === assetId &&
     gpu.assetId === assetId &&
     gpu.renderer.available &&
-    rendered.frame.canvas === gpu.renderer.canvas
+    gpu.renderer.ownsFrame(rendered.frame)
       ? rendered.frame
       : undefined;
   const baseline = current?.info ? rawEngine.baselineUrl(current.info) : undefined;

@@ -37,6 +37,8 @@ pub struct Adjustments {
     pub details: Option<crate::DetailSettings>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub optics: Option<crate::OpticsSettings>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lens_blur: Option<crate::LensBlurSettings>,
 }
 
 impl Default for Adjustments {
@@ -66,12 +68,16 @@ impl Default for Adjustments {
             grading: None,
             details: None,
             optics: None,
+            lens_blur: None,
         }
     }
 }
 
 impl Adjustments {
     pub fn validate(&self) -> crate::Result<()> {
+        if let Some(blur) = &self.lens_blur {
+            blur.validate()?;
+        }
         if let Some(optics) = &self.optics {
             optics.validate()?;
         }

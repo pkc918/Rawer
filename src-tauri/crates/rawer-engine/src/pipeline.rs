@@ -174,6 +174,22 @@ pub fn write_png(
             None
         },
     };
+    let blur = p.lens_blur.as_ref().filter(|b| b.active()).map(|settings| {
+        let width = image.width as usize;
+        let mut source = Vec::with_capacity(width * image.height as usize);
+        for y in (0..image.height as usize).step_by(64) {
+            let end = (y + 64).min(image.height as usize);
+            let stripe = if details.is_some() {
+                detail_rows(y, end)
+            } else {
+                (y * width..end * width).map(&display_pixel).collect()
+            };
+            for (i, c) in stripe.into_iter().enumerate() {
+                source.push(effects.apply(c, i % width, y + i / width));
+            }
+        }
+        crate::lens_blur::LensBlur::new(source, width, image.height as usize, settings)
+    });
     let mut encoder = png::Encoder::new(out, image.width, image.height);
     encoder.set_color(png::ColorType::Rgb);
     encoder.set_depth(match depth {
@@ -199,6 +215,7 @@ pub fn write_png(
                     display_pixel(y * image.width as usize + x)
                 };
                 let result = effects.apply(c, x, y);
+                let result = blur.as_ref().map_or(result, |b| b.pixel(x, y, result));
                 if result.iter().any(|v| !v.is_finite()) {
                     return Err("调色结果超出可计算范围".into());
                 }
@@ -220,6 +237,41 @@ pub fn write_png(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lens_blur_survives_native_preview_and_sixteen_bit_export() {
+        let pixels = (0..81 * 61)
+            .map(|i| std::array::from_fn(|c| 0.03 + ((i * 17 + c * 31) % 97) as f32 / 120.0))
+            .collect();
+        let image = LinearImage::new(81, 61, pixels).unwrap();
+        let settings = Adjustments {
+            lens_blur: Some(crate::LensBlurSettings {
+                enabled: true,
+                amount: 100.0,
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let read = |data| {
+            let mut decoder = png::Decoder::new(std::io::Cursor::new(data))
+                .read_info()
+                .unwrap();
+            let mut out = vec![0; decoder.output_buffer_size().unwrap()];
+            decoder.next_frame(&mut out).unwrap();
+            out
+        };
+        let baseline =
+            read(render_png(&image, &Adjustments::default(), OutputDepth::Eight).unwrap());
+        let preview = read(render_png(&image, &settings, OutputDepth::Eight).unwrap());
+        let export = read(render_png(&image, &settings, OutputDepth::Sixteen).unwrap());
+        assert_ne!(preview, baseline);
+        let center = (30 * 81 + 40) * 3;
+        assert_eq!(&preview[center..center + 3], &baseline[center..center + 3]);
+        for (i, value) in preview.iter().enumerate() {
+            let full = u16::from_be_bytes([export[i * 2], export[i * 2 + 1]]) as f32 / 257.0;
+            assert!((full - *value as f32).abs() <= 0.51);
+        }
+    }
 
     #[test]
     fn gpu_reference_vectors_match_the_current_cpu_pipeline_and_shader() {

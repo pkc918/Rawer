@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><title>Lens blur browser verification</title>
+  <style>
+    body {
+      font: 14px system-ui;
+      background: #18181b;
+      color: #eee;
+      padding: 24px;
+    }
+    canvas {
+      max-width: 46%;
+      margin: 8px;
+    }
+    pre {
+      white-space: pre-wrap;
+    }
+  </style>
+  <h1>Lens blur GPU / CPU verification</h1>
+  <pre id="result">Running…</pre>
+  <main></main>
+  <script type="module">
+    import {
+      applyBitmapLensBlur,
+      resolveLensBlur,
+      bokehShapes,
+    } from "/src/features/editor/lens-blur.ts";
+    import { renderLensBlur, disposeLensBlur } from "/src/features/editor/lens-blur-renderer.ts";
+    import { drawBitmapAdjustments } from "/src/features/editor/bitmap-adjustments.ts";
+    import { RawPreviewRenderer } from "/src/features/editor/raw-preview-renderer.ts";
+    import { disposeBitmapEffects } from "/src/features/editor/bitmap-effects-renderer.ts";
+    import fragment from "/src-tauri/crates/rawer-engine/src/preview.frag?raw";
+    const results = [];
+    function assert(condition, message) {
+      if (!condition) throw new Error(message);
+    }
+    function fixture(w, h) {
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const context = canvas.getContext("2d");
+      const image = context.createImageData(w, h);
+      for (let i = 0; i < image.data.length; i++)
+        image.data[i] =
+          i % 4 === 3
+            ? 255
+            : ((Math.floor(i / 4) % w) * 17 +
+                Math.floor(Math.floor(i / 4) / w) * 31 +
+                (i % 4) * 67) %
+              256;
+      context.putImageData(image, 0, 0);
+      return canvas;
+    }
+    function read(canvas) {
+      const out = document.createElement("canvas");
+      out.width = canvas.width;
+      out.height = canvas.height;
+      const context = out.getContext("2d");
+      context.drawImage(canvas, 0, 0);
+      return context.getImageData(0, 0, out.width, out.height).data;
+    }
+    function difference(a, b) {
+      let max = 0;
+      for (let i = 0; i < a.length; i++) max = Math.max(max, Math.abs(a[i] - b[i]));
+      return max;
+    }
+    try {
+      const source = fixture(97, 73);
+      for (const [i, shape] of bokehShapes.entries()) {
+        const p = resolveLensBlur({
+          enabled: true,
+          amount: 100,
+          shape,
+          rotation: 38,
+          boost: 30,
+          catEye: 70,
+          source: i > 1 ? "map" : "linear",
+          depthMap: i > 1 ? { width: 2, height: 2, values: [0, 0.4, 1, 0.9] } : undefined,
+          strokes:
+            i === 4 ? [{ mode: "focus", size: 30, feather: 50, points: [{ x: 0.2, y: 0.4 }] }] : [],
+        });
+        const cpu = read(source);
+        applyBitmapLensBlur(cpu, 97, 73, p);
+        const gpu = read(renderLensBlur(source, p));
+        const delta = difference(cpu, gpu);
+        assert(delta <= 2, `${shape} GPU mismatch: ${delta}`);
+        results.push({ test: `${shape}: GPU/CPU`, maxByteError: delta });
+      }
+      disposeLensBlur(source);
+      const p = resolveLensBlur({ enabled: true, amount: 85, source: "linear", shape: "ring" });
+      const base = { exposure: 0, contrast: 0, saturation: 0 };
+      const raw = new RawPreviewRenderer(source, fragment);
+      const expected = read(raw.render(base).canvas);
+      applyBitmapLensBlur(expected, 97, 73, p);
+      const rawBlur = raw.render({ ...base, lensBlur: p });
+      assert(raw.ownsFrame(rawBlur), "RAW post-process frame ownership");
+      const rawDelta = difference(expected, read(rawBlur.canvas));
+      assert(rawDelta <= 2, `RAW preview mismatch ${rawDelta}`);
+      results.push({ test: "RAW GPU preview frame", maxByteError: rawDelta });
+      raw.dispose();
+      for (const gpuEffects of [false, true]) {
+        const target = document.createElement("canvas");
+        target.width = 97;
+        target.height = 73;
+        drawBitmapAdjustments(
+          target.getContext("2d"),
+          source,
+          { ...base, lensBlur: p },
+          { gpuEffects },
+        );
+        const expected = read(source);
+        applyBitmapLensBlur(expected, 97, 73, p);
+        const delta = difference(expected, read(target));
+        assert(delta <= 2, `Bitmap pipeline mismatch ${gpuEffects}: ${delta}`);
+        results.push({
+          test: `Bitmap ${gpuEffects ? "GPU preview" : "CPU export"} pipeline`,
+          maxByteError: delta,
+        });
+        disposeBitmapEffects(target);
+      }
+      const large = fixture(800, 600);
+      const start = performance.now();
+      const blurred = renderLensBlur(large, resolveLensBlur({ enabled: true, amount: 70 }));
+      read(blurred);
+      results.push({
+        test: "800x600 GPU render including readback",
+        milliseconds: Math.round(performance.now() - start),
+      });
+      document.querySelector("main").append(large, blurred);
+      document.querySelector("#result").textContent = JSON.stringify(
+        { passed: true, results },
+        null,
+        2,
+      );
+    } catch (error) {
+      document.querySelector("#result").textContent = JSON.stringify(
+        { passed: false, error: String(error), stack: error.stack, results },
+        null,
+        2,
+      );
+    }
+  </script>
+</html>

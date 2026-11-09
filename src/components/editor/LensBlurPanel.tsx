@@ -23,7 +23,7 @@ import { IconTooltip } from "@/components/ui/icon-tooltip";
 import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
 import {
-  buildDepthGrid,
+  previewDepthGrid,
   hasLensBlurEdits,
   lensBlurDefaults,
   resolveLensBlur,
@@ -55,6 +55,7 @@ export function LensBlurPanel({
   onPaste,
   canPaste = false,
   aspect = 1,
+  painting = false,
   workspace,
   onWorkspaceChange,
 }: {
@@ -66,11 +67,13 @@ export function LensBlurPanel({
   onPaste: () => void;
   canPaste?: boolean;
   aspect?: number;
+  painting?: boolean;
   workspace: LensBlurWorkspace;
   onWorkspaceChange: (patch: Partial<LensBlurWorkspace>) => void;
 }) {
   const p = resolveLensBlur(photo.adjustments?.lensBlur);
   const inactive = disabled || !p.enabled;
+  const fullFocus = p.focusNear === 0 && p.focusFar === 100;
   const [error, setError] = useState("");
   const [importing, setImporting] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -106,17 +109,22 @@ export function LensBlurPanel({
     window.addEventListener("blur", stop);
     return () => window.removeEventListener("blur", stop);
   }, [comparing]);
+  const histogramSettings = useRef(photo.adjustments?.lensBlur);
+  if (!painting) histogramSettings.current = photo.adjustments?.lensBlur;
   const histogram = useMemo(() => {
-    const grid = buildDepthGrid(resolveLensBlur(photo.adjustments?.lensBlur), aspect);
+    const grid = previewDepthGrid(resolveLensBlur(histogramSettings.current), aspect);
     const bins = Array.from({ length: 40 }, () => 0);
     for (const depth of grid.values) bins[Math.min(39, Math.floor(depth * 40))]++;
     const max = Math.max(1, ...bins);
     return bins.map((count) => Math.max(3, Math.sqrt(count / max) * 100));
-  }, [photo.adjustments?.lensBlur, aspect]);
+  }, [histogramSettings.current, aspect]);
   function commit(patch: LensBlurChanges) {
     setError("");
     onPreview();
     onChange(patch);
+    const next = { ...p, ...patch };
+    if (workspace.tool === "blur" && next.focusNear === 0 && next.focusFar === 100)
+      onWorkspaceChange({ tool: undefined });
   }
   function field(
     key:
@@ -170,6 +178,7 @@ export function LensBlurPanel({
             <Button
               variant="ghost"
               size="icon-xs"
+              className="rounded-full"
               aria-label="启用镜头模糊"
               aria-pressed={p.enabled}
               disabled={disabled}
@@ -185,6 +194,7 @@ export function LensBlurPanel({
             <Button
               variant="ghost"
               size="icon-xs"
+              className="rounded-full"
               aria-label="复制镜头模糊设置"
               disabled={disabled}
               onClick={() => {
@@ -199,6 +209,7 @@ export function LensBlurPanel({
             <Button
               variant="ghost"
               size="icon-xs"
+              className="rounded-full"
               aria-label="粘贴镜头模糊设置"
               disabled={disabled || !canPaste}
               onClick={() => {
@@ -213,6 +224,7 @@ export function LensBlurPanel({
             <Button
               variant="ghost"
               size="icon-xs"
+              className="rounded-full"
               aria-label="重置镜头模糊设置"
               disabled={disabled}
               onClick={() => {
@@ -227,7 +239,7 @@ export function LensBlurPanel({
         <Button
           variant="ghost"
           size="xs"
-          className="text-[10px]"
+          className="rounded-full text-[10px]"
           aria-label="按住对比镜头模糊效果"
           disabled={disabled || (!p.enabled && !comparing)}
           onPointerDown={(event) => {
@@ -266,6 +278,7 @@ export function LensBlurPanel({
             disabled={inactive}
             aria-label="显示镜头模糊深度图"
             aria-pressed={workspace.depth}
+            className="rounded-full text-[10px] aria-pressed:bg-foreground/5"
             onClick={() => onWorkspaceChange({ depth: !workspace.depth })}
           >
             <Layers className="size-3" />
@@ -273,6 +286,7 @@ export function LensBlurPanel({
           </Button>
         </div>
         <AdjustmentChoices
+          compact
           label="镜头模糊深度来源"
           value={p.source}
           disabled={inactive}
@@ -300,24 +314,24 @@ export function LensBlurPanel({
         </p>
         <div className="flex gap-1.5">
           <Button
-            variant={workspace.tool === "point" ? "secondary" : "outline"}
-            size="xs"
+            variant="outline"
+            size="sm"
             disabled={inactive}
             aria-pressed={workspace.tool === "point"}
             onClick={() =>
               onWorkspaceChange({ tool: workspace.tool === "point" ? undefined : "point" })
             }
-            className="flex-1"
+            className="min-w-0 flex-1 gap-1.5 rounded-full text-[11px] aria-pressed:bg-foreground/5"
           >
             <Focus className="size-3" />
             {p.source === "radial" ? "定位焦点" : "取样对焦"}
           </Button>
           <Button
             variant="outline"
-            size="xs"
+            size="sm"
             disabled={inactive || importing}
             onClick={() => input.current?.click()}
-            className="flex-1"
+            className="min-w-0 flex-1 gap-1.5 rounded-full text-[11px]"
           >
             <Upload className="size-3" />
             {importing ? "正在导入…" : "导入深度图"}
@@ -383,7 +397,12 @@ export function LensBlurPanel({
         {field("centerX", "焦点横向位置", p.source === "map")}
         {field("centerY", "焦点纵向位置", p.source === "map")}
         {p.source === "linear" && field("angle", "深度方向")}
-        <div className={cn("space-y-1", inactive && "opacity-40")}>
+        <div
+          className={cn(
+            "space-y-2 rounded-lg bg-foreground/[0.025] p-2.5",
+            inactive && "opacity-40",
+          )}
+        >
           <div className="flex items-center justify-between text-[11px]">
             <span>对焦范围</span>
             <span className="text-muted-foreground tabular-nums">
@@ -391,20 +410,20 @@ export function LensBlurPanel({
             </span>
           </div>
           <div
-            className="relative h-10 overflow-hidden rounded-md bg-gradient-to-r from-amber-500/15 via-cyan-500/15 to-violet-500/20"
+            className="relative h-10 overflow-hidden rounded-lg bg-gradient-to-r from-amber-500/15 via-cyan-500/15 to-violet-500/20"
             aria-hidden="true"
           >
             <div className="absolute inset-0 flex items-end gap-px px-1 pt-1">
               {histogram.map((height, i) => (
                 <span
                   key={i}
-                  className="flex-1 bg-foreground/20"
+                  className="flex-1 rounded-t-sm bg-foreground/20"
                   style={{ height: `${height}%` }}
                 />
               ))}
             </div>
             <div
-              className="absolute inset-y-0 border-x border-cyan-400 bg-cyan-400/20"
+              className="absolute inset-y-0 rounded-md border border-cyan-400/70 bg-cyan-400/20"
               style={{ left: `${p.focusNear}%`, width: `${p.focusFar - p.focusNear}%` }}
             />
           </div>
@@ -437,7 +456,7 @@ export function LensBlurPanel({
                 onPreview();
               } else rangeCancelled.current = false;
             }}
-            className="h-5 [&_[data-slot=slider-range]]:bg-cyan-500/40 [&_[data-slot=slider-thumb]]:size-3"
+            className="h-4 [&_[data-slot=slider-range]]:bg-cyan-500/40 [&_[data-slot=slider-thumb]]:size-3 [&_[data-slot=slider-thumb]]:rounded-[3px] [&_[data-slot=slider-thumb]]:border-foreground/30 [&_[data-slot=slider-thumb]]:bg-zinc-50 [&_[data-slot=slider-track]]:h-1"
           />
           <div className="flex justify-between text-[10px] text-muted-foreground">
             <span>近景</span>
@@ -459,31 +478,32 @@ export function LensBlurPanel({
           role="group"
           aria-label="散景形状"
           className={cn(
-            "grid grid-cols-5 gap-1 rounded-lg bg-foreground/[0.04] p-1",
+            "grid grid-cols-5 gap-1 rounded-full bg-foreground/[0.04] p-1",
             inactive && "opacity-40",
           )}
         >
           {shapes.map(({ value, label, Icon }) => (
-            <Button
-              key={value}
-              variant="ghost"
-              className="h-auto min-w-0 flex-col gap-1 rounded-md px-0 py-2 aria-pressed:bg-background/90 dark:aria-pressed:bg-white/10"
-              aria-label={`${label}散景`}
-              aria-pressed={p.shape === value}
-              disabled={inactive}
-              onClick={() => commit({ shape: value })}
-            >
-              <Icon
-                aria-hidden="true"
-                className={cn(
-                  "size-4",
-                  value === "anamorphic" && "scale-x-125 scale-y-75",
-                  value === "ring" && "stroke-[3]",
-                )}
-                strokeWidth={1.5}
-              />
-              <span className="text-[10px]">{label}</span>
-            </Button>
+            <IconTooltip key={value} label={`${label}散景`} className="justify-center">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="rounded-full text-muted-foreground aria-pressed:bg-background/90 aria-pressed:text-foreground aria-pressed:shadow-xs dark:aria-pressed:bg-white/10"
+                aria-label={`${label}散景`}
+                aria-pressed={p.shape === value}
+                disabled={inactive}
+                onClick={() => commit({ shape: value })}
+              >
+                <Icon
+                  aria-hidden="true"
+                  className={cn(
+                    "size-4",
+                    value === "anamorphic" && "scale-x-125 scale-y-75",
+                    value === "ring" && "stroke-[3]",
+                  )}
+                  strokeWidth={1.5}
+                />
+              </Button>
+            </IconTooltip>
           ))}
         </div>
         {field("boost", "高光增强")}
@@ -497,6 +517,7 @@ export function LensBlurPanel({
           <Button
             variant="ghost"
             size="xs"
+            className="rounded-full text-[10px]"
             disabled={inactive || !p.strokes.length}
             onClick={() => commit({ strokes: [] })}
           >
@@ -507,11 +528,11 @@ export function LensBlurPanel({
           {(["focus", "blur"] as const).map((tool) => (
             <Button
               key={tool}
-              variant={workspace.tool === tool ? "secondary" : "outline"}
-              size="xs"
-              className="flex-1"
+              variant="outline"
+              size="sm"
+              className="min-w-0 flex-1 gap-1.5 rounded-full text-[11px] aria-pressed:bg-foreground/5"
               aria-pressed={workspace.tool === tool}
-              disabled={inactive || p.strokes.length >= 64}
+              disabled={inactive || p.strokes.length >= 64 || (tool === "blur" && fullFocus)}
               onClick={() =>
                 onWorkspaceChange({ tool: workspace.tool === tool ? undefined : tool })
               }
@@ -547,9 +568,11 @@ export function LensBlurPanel({
           </>
         )}
         <p className="text-[10px] leading-relaxed text-muted-foreground">
-          {workspace.tool
-            ? "在照片上操作，Esc 退出工具；空格或鼠标中键平移。"
-            : "修正误判的清晰与模糊区域，每笔支持撤销。"}
+          {fullFocus
+            ? "所有深度均在对焦范围内，缩小对焦范围后可涂抹模糊。"
+            : workspace.tool
+              ? "在照片上操作，Esc 退出工具；空格或鼠标中键平移。"
+              : "修正误判的清晰与模糊区域，每笔支持撤销。"}
           {p.strokes.length >= 64 && " 已达到 64 笔上限，可撤销或清除修正。"}
         </p>
       </div>

@@ -1,6 +1,6 @@
 import { calibrationMatrix, hasActiveCalibration, resolveCalibration } from "./calibration";
-import { disposeLensBlur, renderLensBlur } from "./lens-blur-renderer";
-import { applyBitmapLensBlur, hasActiveLensBlur } from "./lens-blur";
+import { LensBlurPreview } from "./lens-blur-preview";
+import { hasActiveLensBlur } from "./lens-blur";
 import { hasActiveOptics, resolveOptics, opticsCoefficients, estimateAberration } from "./optics";
 import { resolveDetails, hasActiveDetails, hasNoise, hasSharpening } from "./details";
 import { hasActiveGrading, resolveGrading, gradingRanges } from "./color-grading";
@@ -12,6 +12,7 @@ import { hasActiveMixer, mixerColors, mixerAxes, resolveMixer } from "./color-mi
 
 export type RawPreviewPixels = { width: number; height: number; pixels: Float32Array };
 export type DetailRenderOptions = {
+  lensBlurInteractive?: boolean;
   scale?: number;
   mask?: boolean;
   origin?: [number, number];
@@ -60,7 +61,8 @@ export class RawPreviewRenderer {
   private detailTexture?: WebGLTexture;
   private detailFramebuffer?: WebGLFramebuffer;
   private revision = 0;
-  private blurredCanvas?: HTMLCanvasElement;
+  private baseRenderKey?: string;
+  private blurPreview?: LensBlurPreview;
   private lensCanvas?: HTMLCanvasElement;
   private uniforms = new Map<string, WebGLUniformLocation>();
   private displaySource: boolean;
@@ -239,6 +241,12 @@ export class RawPreviewRenderer {
     const gl = this.gl;
     if (gl.isContextLost() || !this.program) throw new Error("GPU 预览已中断");
     const p = engineAdjustments(values);
+    const baseKey = JSON.stringify([
+      { ...p, lensBlur: undefined },
+      { ...options, lensBlurInteractive: undefined },
+    ]);
+    // The display image survives depth-only edits. Reuse it through the whole stroke.
+    if (!options.mask && baseKey === this.baseRenderKey) return this.finishLensBlur(p, options);
     const optics = resolveOptics(p.optics);
     if (
       hasActiveOptics(p.optics) &&
@@ -415,6 +423,7 @@ export class RawPreviewRenderer {
       gl.uniform1i(this.uniforms.get("detailPass")!, 0);
     }
     if (options.mask) {
+      this.baseRenderKey = undefined;
       gl.uniform4f(this.uniforms.get("effects")!, 0, 0, 0, 0);
       gl.uniform3f(this.uniforms.get("grain")!, 0, 25, 50);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -427,21 +436,15 @@ export class RawPreviewRenderer {
     gl.uniform4f(this.uniforms.get("effects")!, p.texture, p.clarity, p.dehaze, p.vignette);
     gl.uniform3f(this.uniforms.get("grain")!, p.grain, p.grainSize, p.grainRoughness);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    this.baseRenderKey = baseKey;
+    return this.finishLensBlur(p, options);
+  }
+
+  private finishLensBlur(p: PhotoAdjustments, options: DetailRenderOptions): RawPreviewFrame {
     let canvas = this.canvas;
     if (hasActiveLensBlur(p.lensBlur)) {
-      try {
-        canvas = renderLensBlur(this.canvas, p.lensBlur!, options);
-      } catch {
-        canvas = this.blurredCanvas ??= document.createElement("canvas");
-        canvas.width = this.canvas.width;
-        canvas.height = this.canvas.height;
-        const context = canvas.getContext("2d", { willReadFrequently: true });
-        if (!context) throw new Error("无法生成镜头模糊预览");
-        context.drawImage(this.canvas, 0, 0);
-        const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
-        applyBitmapLensBlur(pixels.data, canvas.width, canvas.height, p.lensBlur, options);
-        context.putImageData(pixels, 0, 0);
-      }
+      this.blurPreview ??= new LensBlurPreview();
+      canvas = this.blurPreview.render(this.canvas, p.lensBlur!, options);
       this.lensCanvas = canvas;
     }
     return {
@@ -461,6 +464,7 @@ export class RawPreviewRenderer {
 
   /** Already developed opaque bitmap input uses only the shared effects stage. */
   uploadBitmap(source: HTMLCanvasElement) {
+    this.baseRenderKey = undefined;
     this.inputSource = source;
     this.autoAberration = undefined;
     this.resizeInput(source.width, source.height);
@@ -472,6 +476,7 @@ export class RawPreviewRenderer {
 
   /** Replace a native tile without recompiling shaders or creating a GL context. */
   uploadPixels(source: RawPreviewPixels) {
+    this.baseRenderKey = undefined;
     this.inputSource = source;
     this.autoAberration = undefined;
     this.resizeInput(source.width, source.height);
@@ -505,7 +510,7 @@ export class RawPreviewRenderer {
   }
 
   dispose() {
-    disposeLensBlur(this.canvas);
+    this.blurPreview?.dispose();
     this.gl.deleteTexture(this.texture ?? null);
     this.gl.deleteTexture(this.stageTexture ?? null);
     this.gl.deleteTexture(this.detailTexture ?? null);

@@ -7,7 +7,11 @@ import {
   type RawPreviewFrame,
 } from "./raw-preview-renderer";
 
-export function useRawPreview(photo: ProjectPhoto | undefined, original: boolean) {
+export function useRawPreview(
+  photo: ProjectPhoto | undefined,
+  original: boolean,
+  interactive = false,
+) {
   const [state, setState] = useState<RawPreviewState>();
   const [gpu, setGpu] = useState<{ assetId: string; renderer: RawPreviewRenderer }>();
   const [rendered, setRendered] = useState<{ assetId: string; frame: RawPreviewFrame }>();
@@ -66,6 +70,7 @@ export function useRawPreview(photo: ProjectPhoto | undefined, original: boolean
       setRendered({
         assetId,
         frame: gpu.renderer.render(original ? undefined : photo?.adjustments, {
+          lensBlurInteractive: interactive,
           scale: state?.info ? state.info.previewWidth / state.info.width : 1,
         }),
       });
@@ -79,7 +84,7 @@ export function useRawPreview(photo: ProjectPhoto | undefined, original: boolean
       gpu.renderer.dispose();
       setGpu(undefined);
     }
-  }, [assetId, gpu, original, photo?.adjustments, state?.info]);
+  }, [assetId, gpu, original, photo?.adjustments, state?.info, interactive]);
 
   useEffect(() => {
     if (session.current?.assetId === assetId)

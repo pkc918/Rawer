@@ -1,3 +1,4 @@
+import { PreviewFrameQueue } from "@/features/editor/preview-frame-queue";
 import type { CalibrationSettings } from "@/features/editor/calibration";
 import {
   focusLensBlur,
@@ -98,6 +99,8 @@ export function EditorPage({
     size: 12,
     feather: 70,
   });
+  const [lensUpdates] = useState(() => new PreviewFrameQueue());
+  useEffect(() => () => lensUpdates.cancel(), [lensUpdates]);
   const lensGesture = useRef<
     | {
         photoId: string;
@@ -175,6 +178,7 @@ export function EditorPage({
   const [previewEdit, setPreviewEdit] = useState<{
     photoId: string;
     adjustments: PhotoAdjustments;
+    lensPainting?: boolean;
   }>();
   const [warningState, setWarningState] = useState<{
     photoId: string;
@@ -206,6 +210,7 @@ export function EditorPage({
     setDetailMaskPreview(false);
     setDetailView("sharpen");
     setDetailZoom("1");
+    lensUpdates.cancel();
     lensGesture.current = undefined;
     setLensWorkspace((current) => ({ ...current, tool: undefined, depth: false }));
     setOpticsGrid(false);
@@ -214,6 +219,7 @@ export function EditorPage({
   }, [selected?.id]);
   useEffect(() => {
     if (!showPanel || original) {
+      lensUpdates.cancel();
       lensGesture.current = undefined;
       setLensWorkspace((current) => ({ ...current, tool: undefined, depth: false }));
       setOpticsGrid(false);
@@ -239,11 +245,12 @@ export function EditorPage({
       },
     [selected, previewEdit],
   );
-  const rawPreview = useRawPreview(active, original);
-  const bitmapFrame = useBitmapPreview(active, original);
+  const lensPainting = Boolean(previewEdit?.photoId === selected?.id && previewEdit?.lensPainting);
+  const rawPreview = useRawPreview(active, original, lensPainting);
+  const bitmapFrame = useBitmapPreview(active, original, 1600, lensPainting);
   const frame = rawPreview.frame ?? bitmapFrame;
   const displayed = rawPreview.photo ?? active;
-  const { analysis } = usePhotoAnalysis(displayed, frame, original);
+  const { analysis } = usePhotoAnalysis(displayed, frame, original, lensPainting);
   const warnings =
     warningState && warningState.photoId === active?.id
       ? warningState.warnings
@@ -264,6 +271,7 @@ export function EditorPage({
   );
   function updateLensWorkspace(patch: Partial<LensBlurWorkspace>) {
     if (Object.prototype.hasOwnProperty.call(patch, "tool")) {
+      lensUpdates.cancel();
       lensGesture.current = undefined;
       setPreviewEdit(undefined);
     }
@@ -287,6 +295,8 @@ export function EditorPage({
           onStart: (point: DepthPoint, aspect: number) => {
             const settings = resolveLensBlur(selected?.adjustments?.lensBlur);
             if (lensTool !== "point" && settings.strokes.length >= 64) return false;
+            if (lensTool === "blur" && settings.focusNear === 0 && settings.focusFar === 100)
+              return false;
             const stroke: DepthStroke | undefined =
               lensTool === "point"
                 ? undefined
@@ -299,7 +309,15 @@ export function EditorPage({
             const changes = stroke
               ? { strokes: [...settings.strokes, stroke] }
               : focusLensBlur(settings, point, aspect);
-            const last = changeLensBlurAdjustments(selected?.adjustments, changes);
+            const last = stroke
+              ? {
+                  ...resolveAdjustments(selected?.adjustments),
+                  lensBlur: {
+                    ...settings,
+                    strokes: [...settings.strokes, { ...stroke, points: stroke.points.slice() }],
+                  },
+                }
+              : changeLensBlurAdjustments(selected?.adjustments, changes);
             lensGesture.current = {
               photoId: active.id,
               base: selected?.adjustments,
@@ -307,10 +325,14 @@ export function EditorPage({
               stroke,
               last,
             };
-            setPreviewEdit({ photoId: active.id, adjustments: last });
+            setPreviewEdit({
+              photoId: active.id,
+              adjustments: last,
+              lensPainting: Boolean(stroke),
+            });
             return true;
           },
-          onMove: (point: DepthPoint, aspect: number) => {
+          onMove: (point: DepthPoint, aspect: number, final = false) => {
             const drag = lensGesture.current;
             if (!drag?.stroke || drag.photoId !== active.id) return;
             const stroke = drag.stroke,
@@ -320,21 +342,38 @@ export function EditorPage({
               (point.y - last.y) * Math.max(1, 1 / aspect),
             );
             const step = (stroke.size / 100) * 0.15;
-            if (distance < step) return;
+            if (distance === 0 || (!final && distance < step)) return;
             // Keep a bounded path; the rasterizer connects adjacent control points.
             if (stroke.points.length >= 256)
               stroke.points = stroke.points.filter((_, i) => i % 2 === 0 || i === 255);
             stroke.points.push(point);
-            drag.last = changeLensBlurAdjustments(drag.base, {
-              strokes: [...drag.settings.strokes, stroke],
+            lensUpdates.schedule(() => {
+              if (lensGesture.current !== drag) return;
+              // This draft is trusted UI state. Copy only the current path, not
+              // the imported depth map or all completed strokes on every event.
+              const lensBlur = {
+                ...drag.settings,
+                strokes: [...drag.settings.strokes, { ...stroke, points: stroke.points.slice() }],
+              };
+              setPreviewEdit({
+                photoId: drag.photoId,
+                adjustments: { ...resolveAdjustments(drag.base), lensBlur },
+                lensPainting: true,
+              });
             });
-            setPreviewEdit({ photoId: active.id, adjustments: drag.last });
           },
           onEnd: (cancel: boolean) => {
             const drag = lensGesture.current;
+            lensUpdates.cancel();
             lensGesture.current = undefined;
-            if (drag && !cancel && drag.photoId === active.id)
-              onAdjustmentsChange(drag.photoId, drag.last);
+            if (drag && !cancel && drag.photoId === active.id) {
+              const committed = drag.stroke
+                ? changeLensBlurAdjustments(drag.base, {
+                    strokes: [...drag.settings.strokes, drag.stroke],
+                  })
+                : drag.last;
+              onAdjustmentsChange(drag.photoId, committed);
+            }
             setPreviewEdit(undefined);
           },
         }
@@ -563,6 +602,7 @@ export function EditorPage({
       if (event.defaultPrevented) return;
       if (event.key === "Escape" && lensWorkspace.tool) {
         event.preventDefault();
+        lensUpdates.cancel();
         lensGesture.current = undefined;
         setLensWorkspace((current) => ({ ...current, tool: undefined }));
         setPreviewEdit(undefined);
@@ -602,6 +642,7 @@ export function EditorPage({
       ) {
         event.preventDefault();
         if (curveGesture.current || mixerGesture.current || lensGesture.current) {
+          lensUpdates.cancel();
           lensGesture.current = undefined;
           curveGesture.current = undefined;
           mixerGesture.current = undefined;
@@ -838,6 +879,7 @@ export function EditorPage({
             if (target) setOriginal(false);
           }}
           lensBlurAspect={analysis ? analysis.pixels.width / analysis.pixels.height : 1}
+          lensBlurPainting={lensPainting}
           lensBlurWorkspace={lensWorkspace}
           onLensBlurWorkspaceChange={updateLensWorkspace}
           onLensBlurPreview={(lensBlur) => {

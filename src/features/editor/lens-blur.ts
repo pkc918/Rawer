@@ -135,7 +135,15 @@ export function lensBlurSamplingHalo(
 }
 export const hasActiveLensBlur = (p?: LensBlurSettings) => Boolean(p?.enabled && p.amount > 0);
 export const hasLensBlurEdits = (p?: LensBlurSettings) =>
-  Boolean(p && JSON.stringify(resolveLensBlur(p)) !== JSON.stringify(resolveLensBlur()));
+  Boolean(
+    p &&
+    (p.enabled ||
+      p.depthMap ||
+      p.strokes.length ||
+      Object.keys(lensBlurDefaults).some(
+        (key) => key !== "strokes" && Reflect.get(p, key) !== Reflect.get(lensBlurDefaults, key),
+      )),
+  );
 export const sameLensBlur = (a?: LensBlurSettings, b?: LensBlurSettings) =>
   JSON.stringify(resolveLensBlur(a)) === JSON.stringify(resolveLensBlur(b));
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
@@ -175,53 +183,180 @@ export function lensDepth(p: LensBlurSettings, x: number, y: number, aspect = 1)
   }
   return p.invert ? 1 - depth : depth;
 }
-export function buildDepthGrid(p: LensBlurSettings, aspect = 1) {
+export type DepthGrid = { width: number; height: number; values: Float32Array };
+/** Rasterize only newly appended segments into the current stroke's union mask. */
+export function paintDepthStroke(
+  mask: Float32Array,
+  width: number,
+  height: number,
+  stroke: DepthStroke,
+  aspect: number,
+  fromPoint = 0,
+) {
+  const sx = Math.max(1, aspect),
+    sy = Math.max(1, 1 / aspect),
+    radius = stroke.size / 200;
+  for (let index = fromPoint; index < stroke.points.length; index++) {
+    const point = stroke.points[index],
+      previous = stroke.points[Math.max(0, index - 1)];
+    const dx = (point.x - previous.x) * sx,
+      dy = (point.y - previous.y) * sy;
+    const lengthSquared = dx * dx + dy * dy;
+    const x0 = Math.max(0, Math.floor((Math.min(point.x, previous.x) - radius / sx) * width));
+    const x1 = Math.min(
+      width - 1,
+      Math.ceil((Math.max(point.x, previous.x) + radius / sx) * width),
+    );
+    const y0 = Math.max(0, Math.floor((Math.min(point.y, previous.y) - radius / sy) * height));
+    const y1 = Math.min(
+      height - 1,
+      Math.ceil((Math.max(point.y, previous.y) + radius / sy) * height),
+    );
+    for (let y = y0; y <= y1; y++)
+      for (let x = x0; x <= x1; x++) {
+        const vx = ((x + 0.5) / width - previous.x) * sx,
+          vy = ((y + 0.5) / height - previous.y) * sy;
+        const t = lengthSquared > 0 ? clamp((vx * dx + vy * dy) / lengthSquared) : 0;
+        const distance = Math.hypot(vx - dx * t, vy - dy * t) / radius;
+        mask[y * width + x] = Math.max(
+          mask[y * width + x],
+          1 - smooth(1 - stroke.feather / 100, 1, distance),
+        );
+      }
+  }
+}
+/** Blur stays on the pixel's side of focus, including through the feather. */
+export function refineDepth(
+  depth: number,
+  coverage: number,
+  mode: DepthStroke["mode"],
+  focusNear: number,
+  focusFar: number,
+) {
+  const near = focusNear / 100,
+    far = focusFar / 100;
+  if (mode === "focus") return depth + ((near + far) / 2 - depth) * coverage;
+  // No out-of-focus depth exists when the entire range is selected.
+  if (near === 0 && far === 1) return depth;
+  const target = near === 0 ? 1 : far === 1 ? 0 : depth < (near + far) / 2 ? 0 : 1;
+  return depth + (target - depth) * coverage;
+}
+function blendDepthStroke(
+  values: Float32Array,
+  mask: Float32Array,
+  stroke: DepthStroke,
+  p: LensBlurSettings,
+) {
+  for (let i = 0; i < values.length; i++) {
+    if (mask[i] > 0)
+      values[i] = refineDepth(values[i], mask[i], stroke.mode, p.focusNear, p.focusFar);
+  }
+}
+export function buildDepthGrid(p: LensBlurSettings, aspect = 1): DepthGrid {
   const width = Math.max(1, Math.round(256 * Math.min(1, aspect)));
   const height = Math.max(1, Math.round(256 * Math.min(1, 1 / aspect)));
   const values = Float32Array.from({ length: width * height }, (_, i) =>
     lensDepth(p, ((i % width) + 0.5) / width, (Math.floor(i / width) + 0.5) / height, aspect),
   );
-  const sx = Math.max(1, aspect),
-    sy = Math.max(1, 1 / aspect);
   for (const stroke of p.strokes) {
     const mask = new Float32Array(width * height);
-    const radius = stroke.size / 200;
-    for (const [index, point] of stroke.points.entries()) {
-      const previous = stroke.points[Math.max(0, index - 1)];
-      const dx = (point.x - previous.x) * sx,
-        dy = (point.y - previous.y) * sy;
-      const lengthSquared = dx * dx + dy * dy;
-      const x0 = Math.max(0, Math.floor((Math.min(point.x, previous.x) - radius / sx) * width));
-      const x1 = Math.min(
-        width - 1,
-        Math.ceil((Math.max(point.x, previous.x) + radius / sx) * width),
-      );
-      const y0 = Math.max(0, Math.floor((Math.min(point.y, previous.y) - radius / sy) * height));
-      const y1 = Math.min(
-        height - 1,
-        Math.ceil((Math.max(point.y, previous.y) + radius / sy) * height),
-      );
-      for (let y = y0; y <= y1; y++)
-        for (let x = x0; x <= x1; x++) {
-          const vx = ((x + 0.5) / width - previous.x) * sx,
-            vy = ((y + 0.5) / height - previous.y) * sy;
-          const t = lengthSquared > 0 ? clamp((vx * dx + vy * dy) / lengthSquared) : 0;
-          const distance = Math.hypot(vx - dx * t, vy - dy * t) / radius;
-          mask[y * width + x] = Math.max(
-            mask[y * width + x],
-            1 - smooth(1 - stroke.feather / 100, 1, distance),
-          );
-        }
-    }
-    const target =
-      stroke.mode === "focus"
-        ? (p.focusNear + p.focusFar) / 200
-        : p.focusNear > 100 - p.focusFar
-          ? 0
-          : 1;
-    for (let i = 0; i < values.length; i++) values[i] += (target - values[i]) * mask[i];
+    paintDepthStroke(mask, width, height, stroke, aspect);
+    blendDepthStroke(values, mask, stroke, p);
   }
   return { width, height, values };
+}
+/** Preview snapshots are immutable. Reuse completed strokes and extend only the last mask. */
+export class LensDepthCache {
+  private config: unknown[] = [];
+  private prefix: DepthStroke[] = [];
+  private base?: DepthGrid;
+  private mask?: Float32Array;
+  private tail?: DepthStroke;
+  private points: DepthPoint[] = [];
+  private strokes?: DepthStroke[];
+  private result?: DepthGrid;
+  matches(p: LensBlurSettings, aspect: number) {
+    const config = this.configuration(p, aspect);
+    return config.length === this.config.length && config.every((v, i) => v === this.config[i]);
+  }
+  private configuration(p: LensBlurSettings, aspect: number): unknown[] {
+    return [
+      aspect,
+      p.source,
+      p.centerX,
+      p.centerY,
+      p.angle,
+      p.invert,
+      p.focusNear,
+      p.focusFar,
+      p.depthMap,
+    ];
+  }
+  read(p: LensBlurSettings, aspect = 1): DepthGrid {
+    const compatible = this.matches(p, aspect);
+    if (compatible && p.strokes === this.strokes && this.result) return this.result;
+    const prefix = p.strokes.slice(0, -1);
+    const reuseBase =
+      compatible &&
+      this.base &&
+      prefix.length === this.prefix.length &&
+      prefix.every((v, i) => v === this.prefix[i]);
+    const extendBase =
+      compatible &&
+      this.result &&
+      prefix.length === this.strokes?.length &&
+      prefix.every((v, i) => v === this.strokes![i]);
+    if (!reuseBase) {
+      this.config = this.configuration(p, aspect);
+      this.prefix = prefix;
+      this.base = extendBase ? this.result! : buildDepthGrid({ ...p, strokes: prefix }, aspect);
+      this.mask = new Float32Array(this.base.values.length);
+      this.tail = undefined;
+      this.points = [];
+    }
+    const base = this.base!,
+      tail = p.strokes[p.strokes.length - 1];
+    let result = base;
+    if (tail) {
+      const append =
+        this.tail &&
+        tail.mode === this.tail.mode &&
+        tail.size === this.tail.size &&
+        tail.feather === this.tail.feather &&
+        tail.points.length >= this.points.length &&
+        this.points.every((point, i) => point === tail.points[i]);
+      if (!append) this.mask!.fill(0);
+      paintDepthStroke(
+        this.mask!,
+        base.width,
+        base.height,
+        tail,
+        aspect,
+        append ? this.points.length : 0,
+      );
+      result = { ...base, values: base.values.slice() };
+      blendDepthStroke(result.values, this.mask!, tail, p);
+      this.points = tail.points.slice();
+    } else {
+      this.mask!.fill(0);
+      this.points = [];
+    }
+    this.tail = tail;
+    this.strokes = p.strokes;
+    this.result = result;
+    return result;
+  }
+}
+// Share a small preview cache between the GPU, overlay and histogram. Export is stateless.
+const previewDepthCaches: LensDepthCache[] = [];
+export function previewDepthGrid(p: LensBlurSettings, aspect = 1) {
+  let cache = previewDepthCaches.find((entry) => entry.matches(p, aspect));
+  if (!cache) {
+    cache = new LensDepthCache();
+    previewDepthCaches.unshift(cache);
+    if (previewDepthCaches.length > 4) previewDepthCaches.pop();
+  }
+  return cache.read(p, aspect);
 }
 export function defocus(depth: number, p: LensBlurSettings) {
   const distance = Math.max(p.focusNear / 100 - depth, depth - p.focusFar / 100, 0);

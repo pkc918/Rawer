@@ -28,6 +28,7 @@
     import { renderLensBlur, disposeLensBlur } from "/src/features/editor/lens-blur-renderer.ts";
     import { drawBitmapAdjustments } from "/src/features/editor/bitmap-adjustments.ts";
     import { RawPreviewRenderer } from "/src/features/editor/raw-preview-renderer.ts";
+    import { LensBlurPreview } from "/src/features/editor/lens-blur-preview.ts";
     import { disposeBitmapEffects } from "/src/features/editor/bitmap-effects-renderer.ts";
     import fragment from "/src-tauri/crates/rawer-engine/src/preview.frag?raw";
     const results = [];
@@ -86,6 +87,27 @@
         assert(delta <= 2, `${shape} GPU mismatch: ${delta}`);
         results.push({ test: `${shape}: GPU/CPU`, maxByteError: delta });
       }
+      const featherSettings = resolveLensBlur({
+        enabled: true,
+        amount: 100,
+        source: "map",
+        depthMap: { width: 1, height: 1, values: [0] },
+        focusNear: 40,
+        focusFar: 60,
+      });
+      const beforeFeather = read(renderLensBlur(source, featherSettings));
+      const afterFeather = read(
+        renderLensBlur(source, {
+          ...featherSettings,
+          strokes: [{ mode: "blur", size: 60, feather: 100, points: [{ x: 0.5, y: 0.5 }] }],
+        }),
+      );
+      const featherDelta = difference(beforeFeather, afterFeather);
+      assert(featherDelta === 0, `Blur brush created a sharp feather ring: ${featherDelta}`);
+      results.push({
+        test: "Blur brush preserves an already blurred foreground through feather",
+        maxByteError: featherDelta,
+      });
       disposeLensBlur(source);
       const p = resolveLensBlur({ enabled: true, amount: 85, source: "linear", shape: "ring" });
       const base = { exposure: 0, contrast: 0, saturation: 0 };
@@ -97,6 +119,21 @@
       const rawDelta = difference(expected, read(rawBlur.canvas));
       assert(rawDelta <= 2, `RAW preview mismatch ${rawDelta}`);
       results.push({ test: "RAW GPU preview frame", maxByteError: rawDelta });
+      raw.render({ ...base, lensBlur: p }, { lensBlurInteractive: true });
+      const restoredRaw = raw.render({ ...base, lensBlur: p });
+      assert(
+        difference(expected, read(restoredRaw.canvas)) <= 2,
+        "RAW full quality after brushing",
+      );
+      const changedEffects = read(raw.render({ ...base, vignette: -80, lensBlur: p }).canvas);
+      assert(difference(changedEffects, expected) > 2, "RAW base cache ignored effect changes");
+      const changedSource = fixture(97, 73);
+      changedSource.getContext("2d").fillStyle = "#7030b0";
+      changedSource.getContext("2d").fillRect(0, 0, 97, 73);
+      raw.uploadBitmap(changedSource);
+      const updatedRaw = read(raw.render({ ...base, lensBlur: p }).canvas);
+      assert(difference(updatedRaw, expected) > 2, "RAW base cache ignored source changes");
+      results.push({ test: "RAW base cache invalidation", passed: true });
       raw.dispose();
       for (const gpuEffects of [false, true]) {
         const target = document.createElement("canvas");
@@ -117,6 +154,56 @@
           maxByteError: delta,
         });
         disposeBitmapEffects(target);
+      }
+      // Reduced working resolution must not change output dimensions or final quality.
+      const progressiveSource = fixture(800, 500);
+      const preview = new LensBlurPreview();
+      const progressive = preview.render(progressiveSource, p, { lensBlurInteractive: true });
+      assert(
+        progressive.width === 800 && progressive.height === 500,
+        "Interactive frame changed dimensions",
+      );
+      const final = preview.render(progressiveSource, p);
+      const reference = read(progressiveSource);
+      applyBitmapLensBlur(reference, 800, 500, p);
+      const finalDelta = difference(reference, read(final));
+      assert(finalDelta <= 2, `Full quality did not return: ${finalDelta}`);
+      results.push({ test: "Full quality after interactive preview", maxByteError: finalDelta });
+      preview.dispose();
+      const getContext = HTMLCanvasElement.prototype.getContext;
+      let gpuAttempts = 0;
+      HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+        if (type === "webgl2") {
+          gpuAttempts++;
+          return null;
+        }
+        return getContext.call(this, type, ...args);
+      };
+      try {
+        const fallbackSource = fixture(241, 161),
+          fallback = new LensBlurPreview();
+        const first = fallback.render(fallbackSource, p, { lensBlurInteractive: true });
+        const second = fallback.render(
+          fallbackSource,
+          { ...p, amount: 60 },
+          { lensBlurInteractive: true },
+        );
+        assert(
+          first.width === 241 && second.height === 161 && gpuAttempts === 1,
+          "CPU fallback retried the GPU or changed dimensions",
+        );
+        const full = fallback.render(fallbackSource, p),
+          expected = read(fallbackSource);
+        applyBitmapLensBlur(expected, 241, 161, p);
+        assert(difference(expected, read(full)) === 0, "CPU fallback final quality mismatch");
+        results.push({
+          test: "Bounded CPU brush fallback and full-quality restore",
+          gpuAttempts,
+          passed: true,
+        });
+        fallback.dispose();
+      } finally {
+        HTMLCanvasElement.prototype.getContext = getContext;
       }
       const large = fixture(800, 600);
       const start = performance.now();

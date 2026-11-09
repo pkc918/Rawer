@@ -86,6 +86,24 @@ fn encode(v: f32) -> f32 {
         1.055 * v.max(0.0).powf(1.0 / 2.4) - 0.055
     }
 }
+fn refine_depth(depth: f32, coverage: f32, mode: &str, near: f32, far: f32) -> f32 {
+    let near = near / 100.0;
+    let far = far / 100.0;
+    if mode == "focus" {
+        return depth + ((near + far) / 2.0 - depth) * coverage;
+    }
+    if near == 0.0 && far == 1.0 {
+        return depth;
+    }
+    let target = if near == 0.0 {
+        1.0
+    } else if far == 1.0 || depth < (near + far) / 2.0 {
+        0.0
+    } else {
+        1.0
+    };
+    depth + (target - depth) * coverage
+}
 impl LensBlurSettings {
     pub fn active(&self) -> bool {
         self.enabled && self.amount > 0.0
@@ -239,15 +257,10 @@ fn depth_grid(p: &LensBlurSettings, aspect: f32) -> (usize, usize, Vec<f32>) {
                 }
             }
         }
-        let target = if stroke.mode == "focus" {
-            (p.focus_near + p.focus_far) / 200.0
-        } else if p.focus_near > 100.0 - p.focus_far {
-            0.0
-        } else {
-            1.0
-        };
         for (v, m) in values.iter_mut().zip(mask) {
-            *v += (target - *v) * m;
+            if m > 0.0 {
+                *v = refine_depth(*v, m, &stroke.mode, p.focus_near, p.focus_far);
+            }
         }
     }
     (w, h, values)
@@ -408,6 +421,60 @@ mod tests {
         }
         assert!(serde_json::from_str::<LensBlurSettings>(r#"{"unknown":1}"#).is_err());
         assert!(serde_json::from_str::<LensBlurSettings>(r#"{"enabled":1}"#).is_err());
+    }
+    #[test]
+    fn blur_brush_never_reduces_defocus_through_its_feather() {
+        for (near, far) in [
+            (0.0, 20.0),
+            (40.0, 60.0),
+            (10.0, 80.0),
+            (70.0, 90.0),
+            (80.0, 100.0),
+            (0.0, 100.0),
+        ] {
+            let p = LensBlurSettings {
+                focus_near: near,
+                focus_far: far,
+                ..Default::default()
+            };
+            for d in 0..=100 {
+                let depth = d as f32 / 100.0;
+                let mut previous = p.defocus(depth);
+                for m in 0..=100 {
+                    let result = refine_depth(depth, m as f32 / 100.0, "blur", near, far);
+                    let blur = p.defocus(result);
+                    assert!(
+                        blur + 1e-6 >= previous,
+                        "depth={depth} mask={m} focus={near}..{far}"
+                    );
+                    previous = blur;
+                }
+            }
+        }
+    }
+    #[test]
+    fn blurred_foreground_cannot_gain_a_sharp_feather_ring() {
+        let p = LensBlurSettings {
+            enabled: true,
+            focus_near: 40.0,
+            focus_far: 60.0,
+            source: "map".into(),
+            depth_map: Some(DepthMap {
+                width: 1,
+                height: 1,
+                values: vec![0.0],
+            }),
+            strokes: vec![DepthStroke {
+                mode: "blur".into(),
+                size: 60.0,
+                feather: 100.0,
+                points: vec![DepthPoint { x: 0.5, y: 0.5 }],
+            }],
+            ..Default::default()
+        };
+        let (_, _, grid) = depth_grid(&p, 1.0);
+        assert!(grid.iter().all(|d| *d == 0.0));
+        assert_eq!(p.defocus(sample(&grid, 256, 256, 0.65, 0.5)), 1.0);
     }
     #[test]
     fn matches_shared_javascript_aperture_reference() {

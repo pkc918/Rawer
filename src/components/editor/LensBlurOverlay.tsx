@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
-import { buildDepthGrid, defocus, type LensBlurSettings } from "@/features/editor/lens-blur";
+import { previewDepthGrid, defocus, type LensBlurSettings } from "@/features/editor/lens-blur";
 
 /** A view-only depth display. Never enters the adjustment or export pipeline. */
 export function LensBlurOverlay({
@@ -13,7 +13,7 @@ export function LensBlurOverlay({
   useLayoutEffect(() => {
     const target = canvas.current;
     if (!target) return;
-    const grid = buildDepthGrid(settings, aspect || 1);
+    const grid = previewDepthGrid(settings, aspect || 1);
     target.width = grid.width;
     target.height = grid.height;
     const context = target.getContext("2d");

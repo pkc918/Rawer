@@ -10,6 +10,7 @@ import {
   lensDepth,
   lensBlurSamplingHalo,
   resolveLensBlur,
+  refineDepth,
   sampleDepth,
   validateLensBlur,
 } from "./lens-blur";
@@ -191,6 +192,118 @@ describe("lens blur depth and editing contract", () => {
     ])
       expect(() => changeLensBlurAdjustments(base, patch as never)).toThrow();
     expect(() => validateLensBlur(resolveLensBlur())).not.toThrow();
+  });
+});
+
+describe("blur brush semantics", () => {
+  it("keeps the feather of a blurred foreground out of the focus band", () => {
+    const base = resolveLensBlur({
+      enabled: true,
+      source: "map",
+      depthMap: { width: 1, height: 1, values: [0] },
+      focusNear: 40,
+      focusFar: 60,
+      transition: 35,
+    });
+    const painted = {
+      ...base,
+      strokes: [{ mode: "blur" as const, size: 60, feather: 100, points: [{ x: 0.5, y: 0.5 }] }],
+    };
+    const before = buildDepthGrid(base),
+      after = buildDepthGrid(painted);
+    expect(after.values).toEqual(before.values);
+    // This exact point used to land at depth .5 and become fully sharp.
+    expect(defocus(sampleDepth(after, 0.65, 0.5), painted)).toBe(1);
+  });
+  it("never decreases defocus at any feather strength on either side or within focus", () => {
+    for (const [focusNear, focusFar] of [
+      [0, 20],
+      [40, 60],
+      [10, 80],
+      [70, 90],
+      [80, 100],
+      [0, 100],
+    ]) {
+      const p = resolveLensBlur({ focusNear, focusFar });
+      for (let d = 0; d <= 100; d++) {
+        const depth = d / 100;
+        let previous = defocus(depth, p);
+        for (let m = 0; m <= 100; m++) {
+          const result = refineDepth(depth, m / 100, "blur", focusNear, focusFar);
+          const blur = defocus(result, p);
+          expect(result).toBeGreaterThanOrEqual(0);
+          expect(result).toBeLessThanOrEqual(1);
+          expect(blur + 1e-12).toBeGreaterThanOrEqual(previous);
+          previous = blur;
+        }
+      }
+    }
+  });
+  it("preserves near/far ordering and chooses an available exit for focused pixels", () => {
+    expect(refineDepth(0.1, 0.5, "blur", 40, 60)).toBeCloseTo(0.05);
+    expect(refineDepth(0.9, 0.5, "blur", 40, 60)).toBeCloseTo(0.95);
+    expect(refineDepth(0.45, 1, "blur", 40, 60)).toBe(0);
+    expect(refineDepth(0.55, 1, "blur", 40, 60)).toBe(1);
+    expect(refineDepth(0, 1, "blur", 0, 20)).toBe(1);
+    expect(refineDepth(1, 1, "blur", 80, 100)).toBe(0);
+    expect(refineDepth(0.3, 1, "blur", 0, 100)).toBe(0.3);
+  });
+  it("does not reduce blur for reversed maps, overlapping strokes or repeated passes", () => {
+    for (const invert of [false, true]) {
+      const p = resolveLensBlur({
+        source: "map",
+        depthMap: { width: 2, height: 2, values: [0.05, 0.45, 0.55, 0.95] },
+        focusNear: 40,
+        focusFar: 60,
+        invert,
+      });
+      let current = buildDepthGrid(p);
+      for (let pass = 0; pass < 3; pass++) {
+        p.strokes = [
+          ...p.strokes,
+          {
+            mode: "blur",
+            size: 70,
+            feather: 100,
+            points: [
+              { x: 0.4, y: 0.4 },
+              { x: 0.6, y: 0.6 },
+            ],
+          },
+        ];
+        const next = buildDepthGrid(p);
+        let minimumChange = 0;
+        for (let i = 0; i < next.values.length; i++)
+          minimumChange = Math.min(
+            minimumChange,
+            defocus(next.values[i], p) - defocus(current.values[i], p),
+          );
+        expect(minimumChange).toBeGreaterThanOrEqual(-1e-7);
+        current = next;
+      }
+    }
+  });
+  it("preserves the actual blurred image instead of producing a sharp feather ring", () => {
+    const w = 97,
+      h = 73,
+      original = pattern(w, h),
+      baseline = original.slice(),
+      painted = original.slice();
+    const p = resolveLensBlur({
+      enabled: true,
+      amount: 100,
+      source: "map",
+      depthMap: { width: 1, height: 1, values: [0] },
+      focusNear: 40,
+      focusFar: 60,
+    });
+    applyBitmapLensBlur(baseline, w, h, p);
+    applyBitmapLensBlur(painted, w, h, {
+      ...p,
+      strokes: [{ mode: "blur", size: 60, feather: 100, points: [{ x: 0.5, y: 0.5 }] }],
+    });
+    expect(baseline).not.toEqual(original);
+    expect(painted).toEqual(baseline);
   });
 });
 

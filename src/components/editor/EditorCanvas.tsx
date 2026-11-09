@@ -50,7 +50,7 @@ export function EditorCanvas({
   lensBlurTool?: {
     size?: number;
     onStart: (point: Point, aspect: number) => boolean;
-    onMove: (point: Point, aspect: number) => void;
+    onMove: (point: Point, aspect: number, final?: boolean) => void;
     onEnd: (cancel: boolean) => void;
   };
   frame?: RawPreviewFrame;
@@ -79,7 +79,20 @@ export function EditorCanvas({
   const [view, setView] = useState<CanvasView>({ x: 0, y: 0, scale: 1 });
   const [dragging, setDragging] = useState(false);
   const [spaceHeld, setSpaceHeld] = useState(false);
-  const [brushPoint, setBrushPoint] = useState<Point>();
+  const brushPoint = useRef<Point | undefined>(undefined);
+  const brushCursor = useRef<HTMLDivElement>(null);
+  // Pointer feedback must not wait for React or image rendering.
+  function moveBrushCursor(point?: Point) {
+    brushPoint.current = point;
+    const cursor = brushCursor.current;
+    if (!cursor) return;
+    cursor.style.visibility = point && !spaceHeld ? "visible" : "hidden";
+    if (point)
+      cursor.style.transform = `translate3d(${point.x * size.width}px, ${point.y * size.height}px, 0) translate(-50%, -50%)`;
+  }
+  useLayoutEffect(() => {
+    moveBrushCursor(brushPoint.current);
+  }, [spaceHeld, size, view, lensBlurTool?.size]);
   const lensDrag = useRef<number | undefined>(undefined);
   const currentLensTool = useRef(lensBlurTool);
   currentLensTool.current = lensBlurTool;
@@ -96,7 +109,7 @@ export function EditorCanvas({
   useEffect(() => {
     if (!lensBlurTool) {
       lensDrag.current = undefined;
-      setBrushPoint(undefined);
+      moveBrushCursor();
     }
   }, [Boolean(lensBlurTool)]);
   const detailDrag = useRef<
@@ -302,7 +315,7 @@ export function EditorCanvas({
         lensBlurTool.onStart(point, size.width / size.height)
       ) {
         lensDrag.current = event.pointerId;
-        setBrushPoint(point);
+        moveBrushCursor(point);
         event.currentTarget.setPointerCapture(event.pointerId);
       }
       return;
@@ -348,9 +361,14 @@ export function EditorCanvas({
   function pointerMove(event: PointerEvent<HTMLDivElement>) {
     if (lensBlurTool) {
       const point = photoPoint(event.clientX, event.clientY);
-      setBrushPoint(point);
+      moveBrushCursor(point);
       if (lensDrag.current === event.pointerId) {
         if (point) lensBlurTool.onMove(point, size.width / size.height);
+        return;
+      }
+      // Hovering a brush should not update the histogram or the editor page.
+      if (!pointers.current.has(event.pointerId)) {
+        lastSample.current = point;
         return;
       }
     }
@@ -417,7 +435,7 @@ export function EditorCanvas({
       // Include the final point even when the browser coalesces move events.
       const point = photoPoint(event.clientX, event.clientY);
       if (point && event.type === "pointerup")
-        lensBlurTool?.onMove(point, size.width / size.height);
+        lensBlurTool?.onMove(point, size.width / size.height, true);
       lensDrag.current = undefined;
       lensBlurTool?.onEnd(event.type !== "pointerup");
     }
@@ -452,7 +470,7 @@ export function EditorCanvas({
       onPointerDown={pointerDown}
       onPointerMove={pointerMove}
       onPointerLeave={() => {
-        setBrushPoint(undefined);
+        moveBrushCursor();
         lastSample.current = undefined;
         onSample?.();
       }}
@@ -615,17 +633,16 @@ export function EditorCanvas({
             <LensBlurOverlay settings={adjustments.lensBlur} aspect={size.width / size.height} />
           )}
           <ClippingOverlay analysis={analysis} warnings={warnings} />
-          {lensBlurTool?.size && brushPoint && !spaceHeld && (
+          {lensBlurTool?.size && (
             <div
+              ref={brushCursor}
               aria-hidden="true"
-              className="pointer-events-none absolute rounded-full border-white shadow-[0_0_0_1px_rgb(0_0_0/0.65)]"
+              data-brush-cursor
+              className="pointer-events-none invisible absolute top-0 left-0 rounded-full border-white shadow-[0_0_0_1px_rgb(0_0_0/0.65)] will-change-transform"
               style={{
-                left: `${brushPoint.x * 100}%`,
-                top: `${brushPoint.y * 100}%`,
                 width: `${lensBlurTool.size * Math.min(1, size.height / size.width)}%`,
                 height: `${lensBlurTool.size * Math.min(1, size.width / size.height)}%`,
                 borderWidth: 1 / view.scale,
-                transform: "translate(-50%, -50%)",
               }}
             />
           )}

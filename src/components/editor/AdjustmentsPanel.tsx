@@ -108,6 +108,7 @@ export function AdjustmentsPanel({
   onLensBlurCopy,
   onLensBlurPaste,
   canPasteLensBlur,
+  lensBlurPainting,
   lensBlurAspect,
   lensBlurWorkspace,
   onLensBlurWorkspaceChange,
@@ -164,6 +165,7 @@ export function AdjustmentsPanel({
   onLensBlurCopy?: (settings: LensBlurSettings) => void;
   onLensBlurPaste?: () => void;
   canPasteLensBlur?: boolean;
+  lensBlurPainting?: boolean;
   lensBlurAspect?: number;
   lensBlurWorkspace?: LensBlurWorkspace;
   onLensBlurWorkspaceChange?: (patch: Partial<LensBlurWorkspace>) => void;
@@ -392,6 +394,7 @@ export function AdjustmentsPanel({
                   onCopy={(settings) => onLensBlurCopy?.(settings)}
                   onPaste={() => onLensBlurPaste?.()}
                   canPaste={canPasteLensBlur}
+                  painting={lensBlurPainting}
                   aspect={lensBlurAspect}
                   workspace={lensBlurWorkspace ?? { depth: false, size: 12, feather: 70 }}
                   onWorkspaceChange={(patch) => onLensBlurWorkspaceChange?.(patch)}

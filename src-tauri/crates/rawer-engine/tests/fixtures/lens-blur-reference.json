@@ -342,6 +342,212 @@
           "rgb": [141, 79, 145]
         }
       ]
+    },
+    {
+      "settings": {
+        "enabled": true,
+        "amount": 100,
+        "source": "map",
+        "centerX": 50,
+        "centerY": 50,
+        "angle": 0,
+        "focusNear": 40,
+        "focusFar": 60,
+        "transition": 35,
+        "shape": "circle",
+        "rotation": 0,
+        "boost": 0,
+        "threshold": 75,
+        "catEye": 0,
+        "invert": false,
+        "strokes": [
+          {
+            "mode": "blur",
+            "size": 70,
+            "feather": 100,
+            "points": [
+              {
+                "x": 0.35,
+                "y": 0.4
+              },
+              {
+                "x": 0.65,
+                "y": 0.6
+              }
+            ]
+          }
+        ],
+        "depthMap": {
+          "width": 2,
+          "height": 2,
+          "values": [0.05, 0.4, 0.6, 0.95]
+        }
+      },
+      "samples": [
+        {
+          "index": 2051,
+          "rgb": [127, 189, 178]
+        },
+        {
+          "index": 2070,
+          "rgb": [189, 177, 81]
+        },
+        {
+          "index": 2085,
+          "rgb": [189, 183, 74]
+        },
+        {
+          "index": 2100,
+          "rgb": [186, 253, 64]
+        },
+        {
+          "index": 2119,
+          "rgb": [253, 64, 131]
+        },
+        {
+          "index": 3506,
+          "rgb": [76, 142, 208]
+        },
+        {
+          "index": 3525,
+          "rgb": [146, 190, 132]
+        },
+        {
+          "index": 3540,
+          "rgb": [140, 207, 18]
+        },
+        {
+          "index": 3555,
+          "rgb": [145, 200, 130]
+        },
+        {
+          "index": 3574,
+          "rgb": [207, 77, 85]
+        },
+        {
+          "index": 4961,
+          "rgb": [27, 94, 161]
+        },
+        {
+          "index": 4980,
+          "rgb": [94, 161, 228]
+        },
+        {
+          "index": 4995,
+          "rgb": [98, 163, 193]
+        },
+        {
+          "index": 5010,
+          "rgb": [100, 164, 185]
+        },
+        {
+          "index": 5029,
+          "rgb": [164, 186, 108]
+        }
+      ]
+    },
+    {
+      "settings": {
+        "enabled": true,
+        "amount": 100,
+        "source": "map",
+        "centerX": 50,
+        "centerY": 50,
+        "angle": 0,
+        "focusNear": 40,
+        "focusFar": 60,
+        "transition": 35,
+        "shape": "circle",
+        "rotation": 0,
+        "boost": 0,
+        "threshold": 75,
+        "catEye": 0,
+        "invert": true,
+        "strokes": [
+          {
+            "mode": "blur",
+            "size": 70,
+            "feather": 100,
+            "points": [
+              {
+                "x": 0.35,
+                "y": 0.4
+              },
+              {
+                "x": 0.65,
+                "y": 0.6
+              }
+            ]
+          }
+        ],
+        "depthMap": {
+          "width": 2,
+          "height": 2,
+          "values": [0.05, 0.4, 0.6, 0.95]
+        }
+      },
+      "samples": [
+        {
+          "index": 2051,
+          "rgb": [127, 189, 178]
+        },
+        {
+          "index": 2070,
+          "rgb": [189, 177, 81]
+        },
+        {
+          "index": 2085,
+          "rgb": [189, 183, 74]
+        },
+        {
+          "index": 2100,
+          "rgb": [186, 253, 64]
+        },
+        {
+          "index": 2119,
+          "rgb": [253, 64, 131]
+        },
+        {
+          "index": 3506,
+          "rgb": [76, 142, 208]
+        },
+        {
+          "index": 3525,
+          "rgb": [146, 190, 133]
+        },
+        {
+          "index": 3540,
+          "rgb": [140, 207, 18]
+        },
+        {
+          "index": 3555,
+          "rgb": [144, 200, 131]
+        },
+        {
+          "index": 3574,
+          "rgb": [207, 77, 85]
+        },
+        {
+          "index": 4961,
+          "rgb": [27, 94, 161]
+        },
+        {
+          "index": 4980,
+          "rgb": [94, 161, 228]
+        },
+        {
+          "index": 4995,
+          "rgb": [98, 163, 193]
+        },
+        {
+          "index": 5010,
+          "rgb": [100, 164, 185]
+        },
+        {
+          "index": 5029,
+          "rgb": [164, 186, 108]
+        }
+      ]
     }
   ]
 }

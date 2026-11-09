@@ -1,6 +1,6 @@
 import {
   apertureSamples,
-  buildDepthGrid,
+  previewDepthGrid,
   resolveLensBlur,
   type LensBlurSettings,
 } from "./lens-blur";
@@ -68,7 +68,7 @@ class LensBlurRenderer {
   private program?: WebGLProgram;
   private image?: WebGLTexture;
   private depths?: WebGLTexture;
-  private depthKey?: string;
+  private depthGrid?: ReturnType<typeof previewDepthGrid>;
   private uniforms = new Map<string, WebGLUniformLocation>();
   constructor() {
     const gl = this.canvas.getContext("webgl2", {
@@ -156,20 +156,8 @@ class LensBlurRenderer {
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, this.depths!);
-    const depthKey = JSON.stringify([
-      fw / fh,
-      p.source,
-      p.centerX,
-      p.centerY,
-      p.angle,
-      p.invert,
-      p.focusNear,
-      p.focusFar,
-      p.depthMap,
-      p.strokes,
-    ]);
-    if (depthKey !== this.depthKey) {
-      const grid = buildDepthGrid(p, fw / fh);
+    const grid = previewDepthGrid(p, fw / fh);
+    if (grid !== this.depthGrid) {
       gl.texImage2D(
         gl.TEXTURE_2D,
         0,
@@ -181,7 +169,7 @@ class LensBlurRenderer {
         gl.FLOAT,
         grid.values,
       );
-      this.depthKey = depthKey;
+      this.depthGrid = grid;
     }
     gl.uniform2f(this.uniforms.get("size")!, width, height);
     gl.uniform4f(this.uniforms.get("geometry")!, ox, oy, fw, fh);

@@ -11,7 +11,12 @@ export type PhotoAnalysis = {
 };
 
 /** Share one bounded, filtered preview between the histogram, warnings and readout. */
-export function usePhotoAnalysis(photo?: ProjectPhoto, frame?: RawPreviewFrame, original = false) {
+export function usePhotoAnalysis(
+  photo?: ProjectPhoto,
+  frame?: RawPreviewFrame,
+  original = false,
+  paused = false,
+) {
   const source = photo?.previewUrl;
   const photoId = photo?.id;
   const filter =
@@ -49,6 +54,7 @@ export function usePhotoAnalysis(photo?: ProjectPhoto, frame?: RawPreviewFrame, 
   // Analyze the current frame before paint. The previous graph remains visible
   // until a replacement is ready, including when the native fallback decodes.
   useLayoutEffect(() => {
+    if (paused) return;
     const image =
       frame?.canvas ??
       (bitmap && bitmap.photoId === photoId && bitmap.source === source ? bitmap.image : undefined);
@@ -83,7 +89,7 @@ export function usePhotoAnalysis(photo?: ProjectPhoto, frame?: RawPreviewFrame, 
     } catch {
       // Keep the last valid graph if a preview is temporarily unreadable.
     }
-  }, [photoId, source, frame, filter, bitmap]);
+  }, [photoId, source, frame, filter, bitmap, paused]);
 
   return {
     analysis: (source || frame) && result?.photoId === photoId ? result?.analysis : undefined,

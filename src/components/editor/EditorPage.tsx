@@ -738,7 +738,7 @@ export function EditorPage({
   return (
     <div
       aria-label="照片编辑器"
-      className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden [--editor-filmstrip-size:11.5rem] [--editor-panel-size:20rem] lg:[--editor-filmstrip-size:12.5rem] lg:[--editor-panel-size:22rem]"
+      className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden [--editor-filmstrip-size:9.5rem] [--editor-panel-size:20rem] lg:[--editor-filmstrip-size:10.5rem] lg:[--editor-panel-size:22rem]"
     >
       <div className="relative isolate flex min-h-0 min-w-0 flex-1 overflow-hidden bg-editor-canvas">
         <EditorCanvas

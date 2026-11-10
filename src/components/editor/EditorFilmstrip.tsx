@@ -88,7 +88,7 @@ export function EditorFilmstrip({
           inert={!filmstripOpen}
           className="min-h-0 w-full flex-1 [&_[data-slot=scroll-area-viewport]>div]:!block"
         >
-          <div className="flex w-max min-w-full gap-3 p-1.5">
+          <div className="flex w-max min-w-full gap-2 p-1.5">
             {photos.map((photo) => {
               const thumbnailFrame =
                 photo.id === activePhotoId && activeFrame
@@ -118,7 +118,7 @@ export function EditorFilmstrip({
                   )}
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/45 text-5xl font-semibold tracking-tight text-white opacity-0 transition-opacity group-hover/thumbnail:opacity-100 group-focus-visible/thumbnail:opacity-100 motion-reduce:transition-none"
+                    className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/45 text-3xl font-semibold tracking-tight text-white opacity-0 transition-opacity group-hover/thumbnail:opacity-100 group-focus-visible/thumbnail:opacity-100 motion-reduce:transition-none"
                   >
                     {photo.name.includes(".")
                       ? photo.name.split(".").pop()?.toUpperCase() || "IMAGE"

@@ -1,0 +1,53 @@
+import type { ProjectPhoto } from "@/features/projects/types";
+import { createPhotoEditorState, type PhotoEditorState } from "./editor-parameters";
+
+export const editorComponentKeys = [
+  "light",
+  "color",
+  "effects",
+  "curves",
+  "mixer",
+  "grading",
+  "details",
+  "optics",
+  "lensBlur",
+  "calibration",
+] as const;
+
+/** One sidecar per original. Component values never share a flat parameter bag. */
+export type PhotoEditDocument = {
+  version: 1;
+  editorState: PhotoEditorState;
+};
+
+export function createPhotoEditDocument(photo: ProjectPhoto): PhotoEditDocument {
+  return { version: 1, editorState: createPhotoEditorState(photo) };
+}
+
+export function readPhotoEditDocument(
+  photo: ProjectPhoto,
+  document: PhotoEditDocument,
+): PhotoEditorState {
+  if (document.version !== 1) throw new Error("照片配置文件版本暂不支持");
+  const state = document.editorState;
+  if (
+    !state?.source ||
+    !editorComponentKeys.every(
+      (key) =>
+        state.values?.[key] &&
+        typeof state.values[key] === "object" &&
+        !Array.isArray(state.values[key]) &&
+        state.defaults?.[key] &&
+        typeof state.defaults[key] === "object" &&
+        !Array.isArray(state.defaults[key]),
+    )
+  )
+    throw new Error("照片配置文件缺少组件参数");
+  if (
+    [state.defaults, state.values].some(
+      (groups) => Object.keys(groups).length !== editorComponentKeys.length,
+    )
+  )
+    throw new Error("照片配置文件包含未知组件参数");
+  return createPhotoEditorState({ ...photo, editorState: state });
+}

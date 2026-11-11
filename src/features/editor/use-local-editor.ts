@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { storeImportedPhoto } from "@/features/projects/photo-storage";
+import { savePhotoEdits, storeImportedPhoto } from "@/features/projects/photo-storage";
+import { LatestSaveQueue } from "./latest-save-queue";
+import { createPhotoEditDocument } from "./photo-edit-document";
 import { isPhotoFile } from "@/features/projects/use-projects";
 import type { ProjectPhoto } from "@/features/projects/types";
 import {
@@ -17,9 +19,49 @@ export function useLocalEditor() {
     histories: Record<string, ParameterHistory>;
   }>({ photos: [], histories: {} });
   const [progress, setProgress] = useState<{ completed: number; total: number }>();
+  const [storageError, setStorageError] = useState("");
+  const savedEdits = useRef(new Map<string, string>());
+  const [saves] = useState(() => {
+    const saved = savedEdits.current;
+    return new LatestSaveQueue<ProjectPhoto[]>(
+      async (photos) => {
+        const changed = photos.filter(
+          (photo) => saved.get(photo.id) !== JSON.stringify(createPhotoEditDocument(photo)),
+        );
+        if (changed.length) {
+          await savePhotoEdits(changed);
+          changed.forEach((photo) =>
+            saved.set(photo.id, JSON.stringify(createPhotoEditDocument(photo))),
+          );
+        }
+        setStorageError("");
+      },
+      250,
+      () => setStorageError("照片配置保存失败，请检查可用存储空间后重试"),
+    );
+  });
   const importing = useRef(false);
   const previewUrls = useRef(new Set<string>());
   const mounted = useRef(false);
+
+  useEffect(() => {
+    if (state.photos.length) saves.schedule(state.photos);
+  }, [state.photos, saves]);
+  useEffect(() => {
+    const flush = () => {
+      void saves.flush().catch(() => {});
+    };
+    const hide = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", hide);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", hide);
+      flush();
+    };
+  }, [saves]);
 
   useEffect(() => {
     mounted.current = true;
@@ -39,6 +81,7 @@ export function useLocalEditor() {
     importing.current = true;
     setProgress({ completed: 0, total: accepted.length });
     try {
+      await saves.flush();
       for (const [index, file] of accepted.entries()) {
         try {
           const photo = await storeImportedPhoto(file, { persist: false });
@@ -47,6 +90,7 @@ export function useLocalEditor() {
             return { imported: 0, failed };
           }
           if (photo.previewUrl?.startsWith("blob:")) previewUrls.current.add(photo.previewUrl);
+          savedEdits.current.set(photo.id, JSON.stringify(createPhotoEditDocument(photo)));
           photos.push(photo);
         } catch {
           failed += 1;
@@ -56,7 +100,19 @@ export function useLocalEditor() {
       if (photos.length && mounted.current) {
         setState((current) => ({
           ...current,
-          photos: [...current.photos, ...photos],
+          photos: [
+            ...current.photos.map((photo) => photos.find((item) => item.id === photo.id) ?? photo),
+            ...photos.filter(
+              (photo, index) =>
+                !current.photos.some((item) => item.id === photo.id) &&
+                photos.findIndex((item) => item.id === photo.id) === index,
+            ),
+          ],
+          histories: Object.fromEntries(
+            Object.entries(current.histories).filter(
+              ([id]) => !photos.some((photo) => photo.id === id),
+            ),
+          ),
           activePhotoId: photos[0].id,
         }));
       }
@@ -84,6 +140,7 @@ export function useLocalEditor() {
   return {
     ...state,
     progress,
+    storageError,
     importPhotos,
     applyEdit,
     initializePhoto: (photoId: string, info: RawPreviewInfo) =>

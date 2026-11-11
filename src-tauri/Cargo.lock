@@ -3050,6 +3050,7 @@ dependencies = [
  "objc2-app-kit",
  "objc2-foundation",
  "percent-encoding",
+ "quick-xml",
  "rawer-engine",
  "rawer-raw",
  "serde",

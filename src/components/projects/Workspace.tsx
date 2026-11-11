@@ -26,7 +26,7 @@ export function Workspace() {
   const {
     projects,
     ready,
-    storageError,
+    storageError: libraryStorageError,
     importProgress,
     createProject,
     importPhotos,
@@ -42,6 +42,7 @@ export function Workspace() {
     updatePhotoParameters,
   } = useProjects();
   const localEditor = useLocalEditor();
+  const storageError = libraryStorageError || localEditor.storageError;
   const [exporting, setExporting] = useState(false);
   const [editorMode, setEditorMode] = useState<EditorMode>("manual");
   const [history, setHistory] = useState<WorkspaceHistory>({

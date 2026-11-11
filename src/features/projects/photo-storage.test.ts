@@ -3,6 +3,7 @@ import { loadProjects, saveProjects, workspaceSnapshot } from "./photo-storage";
 import { demoDefinitions, demoProjects } from "./demo-projects";
 import type { Project } from "./types";
 import { attachPhotoEditorState } from "@/features/editor/editor-parameters";
+import { createPhotoEditDocument } from "@/features/editor/photo-edit-document";
 import { sameAdjustments, hasAdjustments } from "@/features/editor/adjustments";
 import {
   changeGradingAdjustments,
@@ -40,6 +41,116 @@ function rawAsset(id: string, name: string) {
 }
 
 describe("persisted photo library", () => {
+  it("ignores JSON index edits when XMP is absent or the native asset cannot be loaded", async () => {
+    const photo = attachPhotoEditorState({
+      id: "native",
+      assetId: "native",
+      name: "native.ARW",
+      isRaw: true,
+    });
+    photo.editorState!.values.light.exposure = 1.5;
+    native.invoke.mockImplementation(async (command, args) => {
+      if (command === "load_workspace")
+        return [
+          {
+            id: "p",
+            name: "test",
+            createdAt: "now",
+            updatedAt: "now",
+            photos: [photo, { ...photo, id: "missing", assetId: "missing" }],
+          },
+        ];
+      if (command === "load_photo" && args.id === "native") return rawAsset("native", "native.ARW");
+      throw new Error("Missing native asset");
+    });
+    const photos = (await loadProjects())![0].photos;
+    expect(photos[0].adjustments?.exposure).toBe(0);
+    expect(photos[0].editorState?.values.color.temperature).toBeNull();
+    expect(photos[1].adjustments).toBeUndefined();
+    expect(photos[1].editorState).toBeUndefined();
+  });
+  it("restores the sidecar before rendering instead of stale catalog edits", async () => {
+    const asset = rawAsset("sidecar", "image.ARW");
+    const document = createPhotoEditDocument({
+      id: asset.id,
+      assetId: asset.id,
+      name: asset.name,
+      isRaw: true,
+    });
+    document.editorState.values.light.exposure = 1.25;
+    document.editorState.values.color.vibrance = -20;
+    document.editorState.values.calibration.enabled = false;
+    native.invoke.mockImplementation(async (command) => {
+      if (command === "load_workspace")
+        return [
+          {
+            id: "p",
+            name: "test",
+            createdAt: "now",
+            updatedAt: "now",
+            photos: [
+              {
+                id: "view",
+                assetId: asset.id,
+                name: asset.name,
+                adjustments: { exposure: -2, contrast: 0, saturation: 0 },
+              },
+            ],
+          },
+        ];
+      if (command === "load_photo") return { ...asset, editDocument: document };
+      if (command === "save_workspace") return;
+      throw new Error(`Unexpected command: ${command}`);
+    });
+    const projects = (await loadProjects())!;
+    expect(projects[0].photos[0]).toMatchObject({
+      id: "view",
+      adjustments: { exposure: 1.25, vibrance: -20 },
+      editorState: { values: { calibration: { enabled: false } } },
+    });
+    await saveProjects(projects);
+    const unchanged = native.invoke.mock.calls
+      .filter(([command]) => command === "save_workspace")
+      .pop()![1].projects[0].photos[0];
+    expect(unchanged).not.toHaveProperty("editorState");
+    expect(unchanged).not.toHaveProperty("adjustments");
+    // Renaming a project must not send old config over a local session's newer sidecar.
+    await saveProjects([{ ...projects[0], name: "renamed" }]);
+    expect(
+      native.invoke.mock.calls.filter(([command]) => command === "save_workspace").pop()![1]
+        .projects[0].photos[0],
+    ).not.toHaveProperty("editorState");
+    const edited = structuredClone(projects);
+    edited[0].photos[0].editorState!.values.light.exposure = 0.5;
+    await saveProjects(edited);
+    expect(
+      native.invoke.mock.calls.filter(([command]) => command === "save_workspace").pop()![1]
+        .projects[0].photos[0].editorState.values.light.exposure,
+    ).toBe(0.5);
+  });
+
+  it("reopens local native photos with their grouped sidecar and saves them outside a project", async () => {
+    const { storeImportedPhoto, savePhotoEdits } = await import("./photo-storage");
+    const asset = rawAsset("local-sidecar", "local.ARW");
+    const document = createPhotoEditDocument({
+      id: asset.id,
+      assetId: asset.id,
+      name: asset.name,
+      isRaw: true,
+    });
+    document.editorState.values.light.exposure = 0.8;
+    native.invoke.mockResolvedValue({ ...asset, editDocument: document });
+    const photo = await storeImportedPhoto(new File([new Uint8Array([1, 2, 3])], asset.name), {
+      persist: false,
+    });
+    expect(photo.adjustments?.exposure).toBe(0.8);
+    expect(native.invoke.mock.calls[0][2].headers["x-reuse-existing"]).toBe("true");
+    await savePhotoEdits([photo]);
+    expect(native.invoke).toHaveBeenLastCalledWith("save_photo_edits", {
+      photos: [{ assetId: asset.id, document }],
+    });
+  });
+
   it("keeps native previews when reopening saved editor state from either version", async () => {
     const original = attachPhotoEditorState({
       id: "photo",
@@ -67,7 +178,11 @@ describe("persisted photo library", () => {
               photos: [{ ...original, editorState: state }],
             },
           ];
-        if (command === "load_photo") return rawAsset("photo", "photo.ARW");
+        if (command === "load_photo")
+          return {
+            ...rawAsset("photo", "photo.ARW"),
+            editDocument: { version: 1, editorState: state },
+          };
         throw new Error(`Unexpected command: ${command}`);
       });
       const projects = await loadProjects();
@@ -82,13 +197,21 @@ describe("persisted photo library", () => {
   });
   it("saves and reopens structured edits per photo including disabled calibration", async () => {
     let catalog: ReturnType<typeof workspaceSnapshot> = [];
+    const xmp = new Map<string, ReturnType<typeof createPhotoEditDocument>>();
     native.invoke.mockImplementation(async (command, args) => {
       if (command === "save_workspace") {
         catalog = JSON.parse(JSON.stringify(args.projects));
+        for (const project of catalog)
+          for (const photo of project.photos) {
+            if (photo.assetId && photo.editorState)
+              xmp.set(photo.assetId, { version: 1, editorState: photo.editorState });
+            delete photo.editorState;
+          }
         return;
       }
       if (command === "load_workspace") return catalog;
-      if (command === "load_photo") return rawAsset(args.id, `${args.id}.CR3`);
+      if (command === "load_photo")
+        return { ...rawAsset(args.id, `${args.id}.CR3`), editDocument: xmp.get(args.id) };
       throw new Error(`Unexpected command: ${command}`);
     });
     const adjustments = changeGradingAdjustments(
@@ -143,7 +266,7 @@ describe("persisted photo library", () => {
       },
     ]);
     expect(catalog[0].photos[0]).not.toHaveProperty("adjustments");
-    expect(catalog[0].photos[0].editorState?.values.calibration.blueHue).toBe(-70);
+    expect(xmp.get("edited")?.editorState.values.calibration.blueHue).toBe(-70);
     const reopened = await loadProjects();
     expect(sameAdjustments(reopened![0].photos[0].adjustments!, withCalibration)).toBe(true);
     expect(reopened?.[0].photos[0].editorState?.values.calibration.enabled).toBe(false);
@@ -228,7 +351,7 @@ describe("persisted photo library", () => {
       id: "mine",
       assetId: "mine",
       name: "my.CR3",
-      adjustments,
+      adjustments: { exposure: 0, contrast: 0, saturation: 0 },
     });
     expect(projects?.[1]).toMatchObject({ name: "我的测试", photos: [] });
     expect(fetch).toHaveBeenCalledTimes(1);
@@ -275,7 +398,7 @@ describe("persisted photo library", () => {
     }
   });
 
-  it("stores stable asset references and adjustments without runtime preview URLs or original bytes", () => {
+  it("stores stable asset references and grouped edits without runtime preview URLs or original bytes", () => {
     const project: Project = {
       id: "project",
       name: "Test",
@@ -293,14 +416,11 @@ describe("persisted photo library", () => {
         },
       ],
     };
-    expect(workspaceSnapshot([project])[0].photos).toEqual([
-      {
-        id: "photo",
-        name: "photo.CR3",
-        assetId: "asset",
-        adjustments: project.photos[0].adjustments,
-      },
-    ]);
+    const stored = workspaceSnapshot([project])[0].photos[0];
+    expect(Object.keys(stored).sort()).toEqual(["assetId", "editorState", "id", "name"]);
+    expect(stored).toMatchObject({ id: "photo", name: "photo.CR3", assetId: "asset" });
+    expect(stored.editorState?.values.light).toMatchObject({ exposure: 0.5, contrast: 10 });
+    expect(stored.editorState?.values.color.saturation).toBe(0);
     expect(project.photos[0].metadata?.iso).toBe(800);
   });
 
@@ -351,7 +471,7 @@ describe("persisted photo library", () => {
     const projects = await loadProjects();
     expect(projects?.[0].photos[0]).toMatchObject({
       metadata: { iso: 800 },
-      adjustments: { exposure: 0.5 },
+      adjustments: { exposure: 0 },
       previewUrl: "asset:/library/preview.jpg",
     });
   });

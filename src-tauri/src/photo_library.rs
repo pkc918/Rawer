@@ -5,6 +5,10 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use crate::{
+    atomic_file::write_json,
+    photo_edits::{self, PhotoEditDocument},
+};
 use exif::{In, Reader, Tag, Value};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -47,6 +51,8 @@ pub struct StoredPhoto {
     pub metadata: PhotoMetadata,
     pub metadata_status: String,
     pub is_raw: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub edit_document: Option<PhotoEditDocument>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -257,15 +263,15 @@ pub fn import_photo(root: &Path, name: &str, bytes: &[u8]) -> Result<StoredPhoto
     let id = Uuid::new_v4().to_string();
     let directory = root.join("assets").join(&id);
     fs::create_dir_all(&directory).map_err(|e| e.to_string())?;
-    let original_file = format!("original.{extension}");
+    let original_file = name.to_owned();
     let original_path = directory.join(&original_file);
     fs::write(&original_path, bytes).map_err(|e| e.to_string())?;
     let mut record = AssetRecord {
         id,
         name: name.to_owned(),
         byte_length: bytes.len() as u64,
+        preview_file: (!is_raw).then(|| original_file.clone()),
         original_file,
-        preview_file: (!is_raw).then(|| format!("original.{extension}")),
         preview_kind: if is_raw { "none" } else { "original" }.into(),
         metadata: PhotoMetadata::default(),
         metadata_status: "unavailable".into(),
@@ -311,19 +317,25 @@ pub fn import_photo(root: &Path, name: &str, bytes: &[u8]) -> Result<StoredPhoto
     load_photo(root, &record.id)
 }
 
-pub fn load_photo(root: &Path, id: &str) -> Result<StoredPhoto, String> {
+fn read_asset(root: &Path, id: &str) -> Result<(PathBuf, AssetRecord), String> {
     Uuid::parse_str(id).map_err(|_| "无效的照片标识")?;
     let directory = root.join("assets").join(id);
     let record: AssetRecord = serde_json::from_slice(
         &fs::read(directory.join("metadata.json")).map_err(|e| e.to_string())?,
     )
     .map_err(|e| e.to_string())?;
-    fn local_file(directory: &Path, name: &str) -> Result<PathBuf, String> {
-        if name.is_empty() || Path::new(name).file_name().and_then(|v| v.to_str()) != Some(name) {
-            return Err("无效的照片存储路径".into());
-        }
-        Ok(directory.join(name))
+    Ok((directory, record))
+}
+
+fn local_file(directory: &Path, name: &str) -> Result<PathBuf, String> {
+    if name.is_empty() || Path::new(name).file_name().and_then(|v| v.to_str()) != Some(name) {
+        return Err("无效的照片存储路径".into());
     }
+    Ok(directory.join(name))
+}
+
+pub fn load_photo(root: &Path, id: &str) -> Result<StoredPhoto, String> {
+    let (directory, record) = read_asset(root, id)?;
     let original = local_file(&directory, &record.original_file)?;
     if !original.is_file() {
         return Err("原始图片文件不存在".into());
@@ -334,6 +346,7 @@ pub fn load_photo(root: &Path, id: &str) -> Result<StoredPhoto, String> {
         .map(|v| local_file(&directory, v))
         .transpose()?
         .filter(|v| v.is_file());
+    let edit_document = photo_edits::load(&original, id)?;
     Ok(StoredPhoto {
         id: record.id,
         name: record.name,
@@ -344,19 +357,41 @@ pub fn load_photo(root: &Path, id: &str) -> Result<StoredPhoto, String> {
         metadata: record.metadata,
         metadata_status: record.metadata_status,
         is_raw: record.is_raw,
+        edit_document,
     })
 }
 
-fn write_json(path: &Path, value: &impl Serialize) -> Result<(), String> {
-    let parent = path.parent().ok_or("无效的存储目录")?;
-    fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-    let temporary = path.with_extension(format!("{}.tmp", Uuid::new_v4()));
-    fs::write(
-        &temporary,
-        serde_json::to_vec_pretty(value).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| e.to_string())?;
-    fs::rename(&temporary, path).map_err(|e| e.to_string())
+/// Local reopening reuses the original and its sidecar, not a fresh asset with empty edits.
+pub fn reopen_photo(root: &Path, name: &str, bytes: &[u8]) -> Result<StoredPhoto, String> {
+    let mut candidates = Vec::new();
+    if let Ok(entries) = fs::read_dir(root.join("assets")) {
+        for entry in entries.flatten() {
+            let Some(id) = entry.file_name().to_str().map(str::to_owned) else {
+                continue;
+            };
+            let Ok((directory, record)) = read_asset(root, &id) else {
+                continue;
+            };
+            if record.name != name || record.byte_length != bytes.len() as u64 {
+                continue;
+            }
+            let original = local_file(&directory, &record.original_file)?;
+            let modified = photo_edits::modified_at(&original);
+            candidates.push((modified, id, original));
+        }
+    }
+    candidates.sort_by(|a, b| b.0.cmp(&a.0));
+    for (_, id, original) in candidates {
+        if fs::read(original).ok().as_deref() == Some(bytes) {
+            return load_photo(root, &id);
+        }
+    }
+    import_photo(root, name, bytes)
+}
+
+pub fn save_photo_edits(root: &Path, id: &str, document: &PhotoEditDocument) -> Result<(), String> {
+    let photo = load_photo(root, id)?;
+    photo_edits::save(Path::new(&photo.original_path), id, document)
 }
 
 pub fn load_workspace(root: &Path) -> Result<Option<Vec<CatalogProject>>, String> {
@@ -364,19 +399,60 @@ pub fn load_workspace(root: &Path) -> Result<Option<Vec<CatalogProject>>, String
     if !path.exists() {
         return Ok(None);
     }
-    let catalog: Catalog = serde_json::from_slice(&fs::read(path).map_err(|e| e.to_string())?)
+    let mut catalog: Catalog = serde_json::from_slice(&fs::read(path).map_err(|e| e.to_string())?)
         .map_err(|e| e.to_string())?;
-    if ![1, 2].contains(&catalog.version) {
+    if ![1, 2, 3].contains(&catalog.version) {
         return Err("照片库版本暂不支持".into());
+    }
+    for project in &mut catalog.projects {
+        for photo in &mut project.photos {
+            // JSON is only the project index. Edits come exclusively from XMP.
+            photo.editor_state = None;
+            photo.adjustments = None;
+            let Some(id) = &photo.asset_id else {
+                continue;
+            };
+            if !root.join("assets").join(id).join("metadata.json").is_file() {
+                continue;
+            }
+            let (directory, record) = read_asset(root, id)?;
+            let original = local_file(&directory, &record.original_file)?;
+            if let Some(document) = photo_edits::load(&original, id)? {
+                photo.editor_state = Some(document.editor_state);
+                photo.adjustments = None;
+            }
+        }
     }
     Ok(Some(catalog.projects))
 }
 
-pub fn save_workspace(root: &Path, projects: Vec<CatalogProject>) -> Result<(), String> {
+pub fn save_workspace(root: &Path, mut projects: Vec<CatalogProject>) -> Result<(), String> {
+    for project in &mut projects {
+        for photo in &mut project.photos {
+            let state = photo.editor_state.take();
+            photo.adjustments = None;
+            let Some(id) = &photo.asset_id else {
+                continue;
+            };
+            if !root.join("assets").join(id).join("metadata.json").is_file() {
+                continue;
+            }
+            if let Some(state) = state {
+                save_photo_edits(
+                    root,
+                    id,
+                    &PhotoEditDocument {
+                        version: 1,
+                        editor_state: state,
+                    },
+                )?;
+            }
+        }
+    }
     write_json(
         &root.join("workspace.json"),
         &Catalog {
-            version: 2,
+            version: 3,
             projects,
         },
     )
@@ -820,45 +896,37 @@ mod tests {
     }
 
     #[test]
-    fn catalog_preserves_component_documents_and_reads_legacy_records() {
+    fn json_index_does_not_restore_or_migrate_photo_edits() {
         let library = TestLibrary::new();
-        fs::create_dir_all(&library.0).unwrap();
-        let legacy = serde_json::json!({
-            "version": 1, "projects": [{
-                "id": "project", "name": "old", "createdAt": "now", "updatedAt": "now",
-                "photos": [{"id": "photo", "name": "original.ARW", "assetId": "asset",
-                    "adjustments": {"exposure": 0.7, "contrast": 0, "saturation": 0}}]
-            }]
-        });
-        fs::write(
-            library.0.join("workspace.json"),
-            serde_json::to_vec(&legacy).unwrap(),
+        let photo = import_photo(&library.0, "old.DNG", &dng_fixture()).unwrap();
+        let document = component_document(&photo.id, 0.7);
+        let mut projects = project_for(&photo, &document);
+        projects[0].photos[0].adjustments = Some(serde_json::json!({"exposure":-2}));
+        write_json(
+            &library.0.join("workspace.json"),
+            &Catalog {
+                version: 2,
+                projects,
+            },
         )
         .unwrap();
-        let mut projects = load_workspace(&library.0).unwrap().unwrap();
-        assert_eq!(
-            projects[0].photos[0].adjustments.as_ref().unwrap()["exposure"],
-            0.7
-        );
-        assert!(projects[0].photos[0].editor_state.is_none());
-        let state = serde_json::json!({
-            "schemaVersion": 1, "source": {"assetKey": "asset", "initialized": true},
-            "defaults": {"color": {"temperature": 4786, "tint": 50.2}, "light": {"exposure": 0}},
-            "values": {"color": {"temperature": 4786, "tint": 25}, "light": {"exposure": 0.7}}
-        });
-        projects[0].photos[0].editor_state = Some(state.clone());
-        projects[0].photos[0].adjustments = None;
-        save_workspace(&library.0, projects).unwrap();
-        let saved: serde_json::Value =
+        let loaded = load_workspace(&library.0).unwrap().unwrap();
+        assert!(loaded[0].photos[0].editor_state.is_none());
+        assert!(loaded[0].photos[0].adjustments.is_none());
+        assert!(!photo_edits::sidecar_path(Path::new(&photo.original_path)).exists());
+        save_workspace(&library.0, loaded).unwrap();
+        let index: serde_json::Value =
             serde_json::from_slice(&fs::read(library.0.join("workspace.json")).unwrap()).unwrap();
-        assert_eq!(saved["version"], 2);
         assert!(
-            saved["projects"][0]["photos"][0]
+            index["projects"][0]["photos"][0]
+                .get("editorState")
+                .is_none()
+        );
+        assert!(
+            index["projects"][0]["photos"][0]
                 .get("adjustments")
                 .is_none()
         );
-        let reopened = load_workspace(&library.0).unwrap().unwrap();
-        assert_eq!(reopened[0].photos[0].editor_state, Some(state));
     }
 
     #[test]
@@ -877,10 +945,8 @@ mod tests {
                     id: photo.id.clone(),
                     name: photo.name.clone(),
                     asset_id: Some(photo.id.clone()),
-                    editor_state: None,
-                    adjustments: Some(
-                        serde_json::json!({"exposure":0.5,"contrast":10,"saturation":0}),
-                    ),
+                    editor_state: Some(component_document(&photo.id, 0.5).editor_state),
+                    adjustments: None,
                 }],
             }],
         )
@@ -891,7 +957,7 @@ mod tests {
             Some(photo.id.as_str())
         );
         assert_eq!(
-            projects[0].photos[0].adjustments.as_ref().unwrap()["exposure"],
+            projects[0].photos[0].editor_state.as_ref().unwrap()["values"]["light"]["exposure"],
             0.5
         );
         assert_eq!(
@@ -903,5 +969,189 @@ mod tests {
         );
         save_workspace(&library.0, vec![]).unwrap();
         assert!(load_workspace(&library.0).unwrap().unwrap().is_empty());
+    }
+
+    fn component_document(asset: &str, exposure: f64) -> PhotoEditDocument {
+        let groups: serde_json::Map<String, serde_json::Value> = [
+            "light",
+            "color",
+            "effects",
+            "curves",
+            "mixer",
+            "grading",
+            "details",
+            "optics",
+            "lensBlur",
+            "calibration",
+        ]
+        .into_iter()
+        .map(|key| (key.into(), serde_json::json!({})))
+        .collect();
+        let mut state = serde_json::json!({
+            "schemaVersion": 2, "source": {"assetKey": asset, "initialized": true},
+            "defaults": groups, "values": groups,
+        });
+        state["defaults"]["light"] = serde_json::json!({"exposure": 0});
+        state["values"]["light"] = serde_json::json!({"exposure": exposure});
+        state["values"]["color"] =
+            serde_json::json!({"whiteBalance": "custom", "temperature": 4800, "tint": 12});
+        state["values"]["calibration"] = serde_json::json!({"enabled": false, "blueHue": -70});
+        PhotoEditDocument {
+            version: 1,
+            editor_state: state,
+        }
+    }
+
+    fn project_for(photo: &StoredPhoto, document: &PhotoEditDocument) -> Vec<CatalogProject> {
+        vec![CatalogProject {
+            id: "project".into(),
+            name: "test".into(),
+            created_at: "now".into(),
+            updated_at: "now".into(),
+            photos: vec![CatalogPhoto {
+                id: photo.id.clone(),
+                name: photo.name.clone(),
+                asset_id: Some(photo.id.clone()),
+                adjustments: None,
+                editor_state: Some(document.editor_state.clone()),
+            }],
+        }]
+    }
+
+    #[test]
+    fn component_sidecar_owns_latest_edits_and_the_catalog_only_links_the_original() {
+        let library = TestLibrary::new();
+        let original = dng_fixture();
+        let photo = import_photo(&library.0, "照片.DNG", &original).unwrap();
+        let document = component_document(&photo.id, 0.7);
+        save_workspace(&library.0, project_for(&photo, &document)).unwrap();
+        let path = photo_edits::sidecar_path(Path::new(&photo.original_path));
+        assert_eq!(path.file_name().unwrap().to_str().unwrap(), "照片.xmp");
+        let stored = serde_json::to_value(
+            photo_edits::load(Path::new(&photo.original_path), &photo.id)
+                .unwrap()
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            stored["editorState"]["values"].as_object().unwrap().len(),
+            10
+        );
+        assert!(stored.get("adjustments").is_none());
+        let catalog: serde_json::Value =
+            serde_json::from_slice(&fs::read(library.0.join("workspace.json")).unwrap()).unwrap();
+        assert_eq!(catalog["version"], 3);
+        assert!(
+            catalog["projects"][0]["photos"][0]
+                .get("editorState")
+                .is_none()
+        );
+        assert!(
+            catalog["projects"][0]["photos"][0]
+                .get("adjustments")
+                .is_none()
+        );
+        let latest = component_document(&photo.id, -0.4);
+        save_photo_edits(&library.0, &photo.id, &latest).unwrap();
+        assert_eq!(
+            load_workspace(&library.0).unwrap().unwrap()[0].photos[0]
+                .editor_state
+                .as_ref(),
+            Some(&latest.editor_state)
+        );
+        let reopened = reopen_photo(&library.0, &photo.name, &original).unwrap();
+        assert_eq!(reopened.id, photo.id);
+        assert_eq!(reopened.edit_document, Some(latest));
+        assert_eq!(fs::read(&photo.original_path).unwrap(), original);
+        let before = fs::read(
+            library
+                .0
+                .join("assets")
+                .join(&photo.id)
+                .join("metadata.json"),
+        )
+        .unwrap();
+        save_photo_edits(&library.0, &photo.id, &document).unwrap();
+        assert_eq!(
+            fs::read(
+                library
+                    .0
+                    .join("assets")
+                    .join(&photo.id)
+                    .join("metadata.json")
+            )
+            .unwrap(),
+            before
+        );
+    }
+
+    #[test]
+    fn json_index_never_overrides_existing_xmp_edits() {
+        let library = TestLibrary::new();
+        let photo = import_photo(&library.0, "photo.DNG", &dng_fixture()).unwrap();
+        let current = component_document(&photo.id, 0.7);
+        save_photo_edits(&library.0, &photo.id, &current).unwrap();
+        let stale = component_document(&photo.id, -2.0);
+        write_json(
+            &library.0.join("workspace.json"),
+            &Catalog {
+                version: 2,
+                projects: project_for(&photo, &stale),
+            },
+        )
+        .unwrap();
+        let loaded = load_workspace(&library.0).unwrap().unwrap();
+        assert_eq!(
+            loaded[0].photos[0].editor_state.as_ref(),
+            Some(&current.editor_state)
+        );
+        assert!(loaded[0].photos[0].adjustments.is_none());
+        assert_eq!(
+            load_photo(&library.0, &photo.id).unwrap().edit_document,
+            Some(current)
+        );
+    }
+
+    #[test]
+    fn invalid_sidecars_are_reported_without_overwriting_them_or_the_original() {
+        let library = TestLibrary::new();
+        let original = dng_fixture();
+        let photo = import_photo(&library.0, "bad.DNG", &original).unwrap();
+        let document = component_document(&photo.id, 0.7);
+        save_workspace(&library.0, project_for(&photo, &document)).unwrap();
+        let path = photo_edits::sidecar_path(Path::new(&photo.original_path));
+        for bytes in [
+            b"{broken".as_slice(),
+            br#"<x:xmpmeta xmlns:x="adobe:ns:meta/"><broken></x:xmpmeta>"#.as_slice(),
+        ] {
+            fs::write(&path, bytes).unwrap();
+            assert!(load_workspace(&library.0).is_err());
+            assert!(save_workspace(&library.0, project_for(&photo, &document)).is_err());
+            assert_eq!(fs::read(&path).unwrap(), bytes);
+            assert_eq!(fs::read(&photo.original_path).unwrap(), original);
+        }
+        let mut missing = document.clone();
+        missing.editor_state["values"]
+            .as_object_mut()
+            .unwrap()
+            .remove("color");
+        assert!(missing.validate(&photo.id).is_err());
+        assert!(document.validate("another-photo").is_err());
+    }
+
+    #[test]
+    fn local_reopening_does_not_reuse_an_unrelated_image_with_the_same_name() {
+        let library = TestLibrary::new();
+        let bytes = dng_fixture();
+        let first = reopen_photo(&library.0, "same.DNG", &bytes).unwrap();
+        let mut changed = bytes.clone();
+        *changed.last_mut().unwrap() ^= 1;
+        let second = reopen_photo(&library.0, "same.DNG", &changed).unwrap();
+        assert_ne!(first.id, second.id);
+        assert!(second.edit_document.is_none());
+        assert_eq!(
+            reopen_photo(&library.0, "same.DNG", &bytes).unwrap().id,
+            first.id
+        );
     }
 }

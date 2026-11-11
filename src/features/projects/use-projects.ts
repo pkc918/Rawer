@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { LatestSaveQueue } from "@/features/editor/latest-save-queue";
 import { demoProjects } from "./demo-projects";
 import type { PhotoAdjustments, Project, ProjectPhoto } from "./types";
 import { loadProjects, rawExtensions, saveProjects, storeImportedPhoto } from "./photo-storage";
@@ -52,7 +53,17 @@ export function useProjects() {
   const [storageError, setStorageError] = useState("");
   const [importProgress, setImportProgress] = useState<{ completed: number; total: number }>();
   const loaded = useRef(false);
-  const saveQueue = useRef(Promise.resolve());
+  const [saveQueue] = useState(
+    () =>
+      new LatestSaveQueue<Project[]>(
+        async (value) => {
+          await saveProjects(value);
+          setStorageError("");
+        },
+        250,
+        () => setStorageError("照片库保存失败，请检查可用存储空间后重试"),
+      ),
+  );
   const importing = useRef(false);
   const projectsRef = useRef(projects);
   projectsRef.current = projects;
@@ -98,16 +109,24 @@ export function useProjects() {
 
   useEffect(() => {
     if (!ready || !loaded.current) return;
-    saveQueue.current = saveQueue.current
-      .catch(() => undefined)
-      .then(() => saveProjects(projects))
-      .then(() => {
-        setStorageError("");
-      })
-      .catch(() => {
-        setStorageError("照片库保存失败，请检查可用存储空间后重试");
-      });
-  }, [projects, ready]);
+    saveQueue.schedule(projects);
+  }, [projects, ready, saveQueue]);
+
+  useEffect(() => {
+    const flush = () => {
+      void saveQueue.flush().catch(() => {});
+    };
+    const hide = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", hide);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", hide);
+      flush();
+    };
+  }, [saveQueue]);
 
   function createProject(name: string, photos: ProjectPhoto[] = []) {
     const now = new Date().toISOString();

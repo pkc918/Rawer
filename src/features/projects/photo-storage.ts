@@ -3,6 +3,11 @@ import { readPhotoMetadata, type PhotoMetadata } from "@/features/editor/photo-m
 import { demoDefinitions, demoProjects } from "./demo-projects";
 import type { Project, ProjectPhoto } from "./types";
 import { attachPhotoEditorState } from "@/features/editor/editor-parameters";
+import {
+  createPhotoEditDocument,
+  readPhotoEditDocument,
+  type PhotoEditDocument,
+} from "@/features/editor/photo-edit-document";
 
 export const rawExtensions = [
   "3fr",
@@ -50,10 +55,14 @@ type StoredPhoto = {
   metadata: PhotoMetadata;
   metadataStatus: "ready" | "unavailable";
   isRaw: boolean;
+  editDocument?: PhotoEditDocument | null;
 };
 
 type BrowserAsset = Omit<StoredPhoto, "originalPath" | "previewPath"> & { file: File };
 let database: Promise<IDBDatabase> | undefined;
+// Compare project snapshots to their own last saved state. A local edit of the
+// same asset must not be overwritten by an unrelated project/catalog save.
+let savedProjectEdits = new Map<string, string>();
 
 function openDatabase() {
   database ??= new Promise<IDBDatabase>((resolve, reject) => {
@@ -105,7 +114,7 @@ async function writeValue(store: string, value: unknown, key?: IDBValidKey) {
 }
 
 function hydrateNative(asset: StoredPhoto): ProjectPhoto {
-  return attachPhotoEditorState({
+  const photo: ProjectPhoto = {
     id: asset.id,
     assetId: asset.id,
     name: asset.name,
@@ -117,7 +126,9 @@ function hydrateNative(asset: StoredPhoto): ProjectPhoto {
     metadata: asset.metadata,
     metadataStatus: asset.metadataStatus,
     isRaw: asset.isRaw,
-  });
+  };
+  if (asset.editDocument) photo.editorState = readPhotoEditDocument(photo, asset.editDocument);
+  return attachPhotoEditorState(photo);
 }
 
 function hydrateBrowser(asset: BrowserAsset): ProjectPhoto {
@@ -146,7 +157,10 @@ export async function storeImportedPhoto(
       "import_photo",
       new Uint8Array(await file.arrayBuffer()),
       {
-        headers: { "x-file-name": encodeURIComponent(file.name) },
+        headers: {
+          "x-file-name": encodeURIComponent(file.name),
+          ...(!persist ? { "x-reuse-existing": "true" } : {}),
+        },
       },
     );
     return hydrateNative(asset);
@@ -173,19 +187,42 @@ export async function storeImportedPhoto(
 export function workspaceSnapshot(projects: Project[]): CatalogProject[] {
   return projects.map(({ photos, ...project }) => ({
     ...project,
-    photos: photos.map(({ id, name, assetId, adjustments, editorState }) => ({
-      id,
-      name,
-      assetId,
-      ...(editorState ? { editorState } : { adjustments }),
+    photos: photos.map((photo) => ({
+      id: photo.id,
+      name: photo.name,
+      assetId: photo.assetId,
+      editorState: createPhotoEditDocument(photo).editorState,
     })),
   }));
 }
 
 export async function saveProjects(projects: Project[]) {
   const snapshot = workspaceSnapshot(projects);
-  if (isTauri()) await invoke("save_workspace", { projects: snapshot });
-  else await writeValue("workspace", { version: 2, projects: snapshot }, "current");
+  if (isTauri()) {
+    const changed = new Map<string, string>();
+    for (const project of snapshot)
+      for (const photo of project.photos) {
+        if (!photo.assetId || !photo.editorState) continue;
+        const serialized = JSON.stringify(photo.editorState);
+        if (savedProjectEdits.get(photo.assetId) === serialized) delete photo.editorState;
+        else changed.set(photo.assetId, serialized);
+      }
+    await invoke("save_workspace", { projects: snapshot });
+    changed.forEach((value, id) => savedProjectEdits.set(id, value));
+  } else await writeValue("workspace", { version: 2, projects: snapshot }, "current");
+}
+
+/** Local editor sessions have sidecars even when they do not belong to a project. */
+export async function savePhotoEdits(photos: ProjectPhoto[]) {
+  if (!isTauri()) return;
+  await invoke("save_photo_edits", {
+    photos: photos
+      .filter((photo) => photo.assetId)
+      .map((photo) => ({
+        assetId: photo.assetId!,
+        document: createPhotoEditDocument(photo),
+      })),
+  });
 }
 
 // React StrictMode may load the library twice. Share pending imports so a RAW
@@ -220,6 +257,7 @@ export async function loadProjects(): Promise<Project[] | undefined> {
   // An empty saved library stays empty; only a missing catalog seeds the demos.
   catalog ??= demoProjects;
   const result: Project[] = [];
+  const loadedDocuments = new Map<string, string>();
   for (const project of catalog) {
     const demo = demoDefinitions.find((item) => item.projectId === project.id);
     const photos: ProjectPhoto[] = [];
@@ -227,27 +265,44 @@ export async function loadProjects(): Promise<Project[] | undefined> {
       if (!photo.assetId) {
         // Replacing a JPEG fixture changes the actual photo: its edits must
         // not carry over to the new RAW. Existing RAW assets load their own edits.
-        photos.push(demo?.photoId === photo.id ? await importDemoPhoto(demo) : { ...photo });
+        photos.push(
+          demo?.photoId === photo.id
+            ? await importDemoPhoto(demo)
+            : {
+                ...photo,
+                ...(isTauri() ? { editorState: undefined, adjustments: undefined } : {}),
+              },
+        );
         continue;
       }
       try {
-        const asset = isTauri()
-          ? hydrateNative(await invoke<StoredPhoto>("load_photo", { id: photo.assetId }))
+        const nativeAsset = isTauri()
+          ? await invoke<StoredPhoto>("load_photo", { id: photo.assetId })
+          : undefined;
+        const asset = nativeAsset
+          ? hydrateNative(nativeAsset)
           : await readValue<BrowserAsset>("assets", photo.assetId).then((value) => {
               if (!value) throw new Error("原始图片不存在");
               return hydrateBrowser(value);
             });
+        if (nativeAsset?.editDocument)
+          loadedDocuments.set(photo.assetId, JSON.stringify(nativeAsset.editDocument.editorState));
         photos.push(
           attachPhotoEditorState({
             ...asset,
             ...photo,
-            // The catalog owns editor state; the asset's empty initial state must
-            // not override legacy edits during migration.
-            editorState: photo.editorState,
+            // Native photo edits come exclusively from XMP, never the JSON index.
+            editorState: nativeAsset ? asset.editorState : photo.editorState,
           }),
         );
       } catch {
-        photos.push({ ...photo, metadata: {}, metadataStatus: "unavailable", previewKind: "none" });
+        photos.push({
+          ...photo,
+          ...(isTauri() ? { editorState: undefined, adjustments: undefined } : {}),
+          metadata: {},
+          metadataStatus: "unavailable",
+          previewKind: "none",
+        });
       }
     }
     result.push({
@@ -256,5 +311,6 @@ export async function loadProjects(): Promise<Project[] | undefined> {
       photos,
     });
   }
+  if (isTauri()) savedProjectEdits = loadedDocuments;
   return result;
 }

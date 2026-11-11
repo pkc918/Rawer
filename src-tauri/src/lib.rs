@@ -1,7 +1,10 @@
 mod agent;
+mod atomic_file;
+mod photo_edits;
 mod photo_library;
 mod raw_render;
 mod window;
+mod xmp_edits;
 
 use agent::AgentProcess;
 use std::sync::Mutex;
@@ -33,9 +36,19 @@ async fn import_photo(
         return Err("缺少图片数据".into());
     };
     let bytes = bytes.clone();
-    tauri::async_runtime::spawn_blocking(move || photo_library::import_photo(&root, &name, &bytes))
-        .await
-        .map_err(|e| e.to_string())?
+    let reuse = request
+        .headers()
+        .get("x-reuse-existing")
+        .is_some_and(|v| v == "true");
+    tauri::async_runtime::spawn_blocking(move || {
+        if reuse {
+            photo_library::reopen_photo(&root, &name, &bytes)
+        } else {
+            photo_library::import_photo(&root, &name, &bytes)
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -68,6 +81,26 @@ async fn save_workspace(
     tauri::async_runtime::spawn_blocking(move || photo_library::save_workspace(&root, projects))
         .await
         .map_err(|e| e.to_string())?
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PhotoEditSave {
+    asset_id: String,
+    document: photo_edits::PhotoEditDocument,
+}
+
+#[tauri::command]
+async fn save_photo_edits(app: tauri::AppHandle, photos: Vec<PhotoEditSave>) -> Result<(), String> {
+    let root = library_root(&app)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        for photo in photos {
+            photo_library::save_photo_edits(&root, &photo.asset_id, &photo.document)?;
+        }
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -115,6 +148,7 @@ pub fn run() {
             load_photo,
             load_workspace,
             save_workspace,
+            save_photo_edits,
             send_to_agent,
             raw_render::prepare_raw_photo,
             raw_render::load_raw_preview_pixels,

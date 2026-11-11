@@ -6,6 +6,7 @@ import { LightPanel } from "./LightPanel";
 import { EffectsPanel } from "./EffectsPanel";
 import { ColorPanel } from "./ColorPanel";
 import { createPhotoEditorState } from "@/features/editor/editor-parameters";
+import { TooltipProvider } from "@/components/ui/tooltip";
 
 const controls = vi.hoisted(() => [] as ComponentProps<typeof AdjustmentSlider>[]);
 vi.mock("./AdjustmentSlider", () => ({
@@ -15,7 +16,11 @@ vi.mock("./AdjustmentSlider", () => ({
   },
 }));
 vi.mock("./AdjustmentSection", () => ({
-  AdjustmentSection: ({ children }: { children: ReactNode }) => <section>{children}</section>,
+  AdjustmentSection: ({ children }: { children: ReactNode }) => (
+    <TooltipProvider>
+      <section>{children}</section>
+    </TooltipProvider>
+  ),
 }));
 
 beforeEach(() => controls.splice(0));

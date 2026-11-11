@@ -15,6 +15,17 @@ import "@/App.css";
 
 const width = 640,
   height = 400;
+const sourceMetadata = new URLSearchParams(location.search).has("sony")
+  ? ((await fetch("/tests/fixtures/sony-white-balance.json").then((r) => r.json())) as {
+      whiteBalance: import("@/features/editor/white-balance").RawWhiteBalanceCalibration;
+      rawParameters: import("@/features/editor/raw-parameters").RawParameters;
+    })
+  : undefined;
+const sourceCoordinates =
+  sourceMetadata?.whiteBalance.asShot ??
+  (new URLSearchParams(location.search).has("coordinates")
+    ? { temperature: 6504, tint: 9.77 }
+    : undefined);
 const clearOnAttach = new URLSearchParams(location.search).has("clearOnAttach");
 let disposed = false;
 const originalAppend = Node.prototype.appendChild;
@@ -118,7 +129,9 @@ mockIPC(async (command, payload) => {
       camera: "fixture",
       warnings: [],
       fragmentShader: shader,
+      rawParameters: sourceMetadata?.rawParameters,
       whiteBalance: {
+        asShot: sourceCoordinates,
         cameraToWorking: [
           [1, 0, 0],
           [0, 1, 0],
@@ -130,6 +143,7 @@ mockIPC(async (command, payload) => {
           [0, 0, 1],
         ],
         asShotGains: [1, 1, 1],
+        ...sourceMetadata?.whiteBalance,
       },
     };
   }
@@ -330,12 +344,13 @@ void (async () => {
       ["色温", "temperature"],
       ["色调", "tint"],
     ] as const) {
+      const baseline = sourceCoordinates?.[key] ?? null;
       const control = slider(label);
       control
         .querySelector<HTMLElement>('[role="slider"]')!
         .dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
       await wait(
-        () => current!.projects[0].photos[0].editorState!.values.color[key] !== null,
+        () => current!.projects[0].photos[0].editorState!.values.color[key] !== baseline,
         `${label} did not accept a manual edit`,
       );
       await tick();
@@ -343,7 +358,7 @@ void (async () => {
       check(hash() !== initialHash, `${label} did not affect the displayed pixels`);
       control.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
       await wait(
-        () => current!.projects[0].photos[0].editorState!.values.color[key] === null,
+        () => current!.projects[0].photos[0].editorState!.values.color[key] === baseline,
         `${label} did not reset to as-shot`,
       );
       await tick();
@@ -353,6 +368,25 @@ void (async () => {
     check(
       current!.projects[0].photos[0].editorState!.values.color.whiteBalance === "as-shot",
       "Resetting both RAW coordinates did not restore as-shot mode",
+    );
+    check(
+      !Array.from(document.querySelectorAll("button")).some(
+        (button) => button.textContent === "原照设置" || button.textContent === "自定义",
+      ),
+      "White balance still requires a mode switch",
+    );
+    for (const label of ["色温", "色调"])
+      slider(label)
+        .querySelector<HTMLElement>('[role="slider"]')!
+        .dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
+    await tick();
+    document.querySelector<HTMLButtonElement>('button[aria-label="重置白平衡"]')!.click();
+    await tick();
+    await tick();
+    await tick();
+    check(
+      hash() === initialHash,
+      "The white balance reset button did not restore the developed pixels",
     );
     const state = structuredClone(createPhotoEditorState(current!.projects[0].photos[0]));
     state.values.light.exposure = 1.3;
@@ -421,8 +455,10 @@ void (async () => {
     document.querySelector("#result")!.textContent = JSON.stringify({
       passed: true,
       developedFirst: true,
+      sourceCoordinates: sourceCoordinates ?? null,
       whiteBalanceControlsAffectPixels: true,
       doubleClickRestoresAsShotPixels: true,
+      whiteBalanceResetButton: true,
       restoredExposure: reopened.adjustments?.exposure,
       exactReopenedPixels: true,
       componentGroups: editorComponentKeys,

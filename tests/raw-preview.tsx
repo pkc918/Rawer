@@ -106,7 +106,9 @@ try {
   // Vite intentionally ignores src-tauri watches. Fetch the current native
   // fixture so regenerated shaders/calibration never remain in its module cache.
   const reference = (await fetch(
-    `/src-tauri/crates/rawer-engine/tests/fixtures/gpu-reference.json?t=${Date.now()}`,
+    new URLSearchParams(location.search).has("coordinates")
+      ? "/src-tauri/crates/rawer-engine/tests/fixtures/white-balance-reference.json"
+      : `/src-tauri/crates/rawer-engine/tests/fixtures/gpu-reference.json?t=${Date.now()}`,
   ).then((r) => r.json())) as typeof referenceFixture;
   const fragmentShader = reference.fragmentShader;
   const pixels = new Float32Array(reference.pixels.flat());
@@ -483,15 +485,18 @@ try {
         metrics.undoDepth = history?.past.length ?? 0;
         metrics.redoDepth = history?.future.length ?? 0;
         metrics.frameHashes = Array.from(document.querySelectorAll("canvas")).map((canvas) => {
-          const data = canvas
-            .getContext("2d")!
-            .getImageData(0, 0, canvas.width, canvas.height).data;
+          const snapshot = document.createElement("canvas");
+          snapshot.width = canvas.width;
+          snapshot.height = canvas.height;
+          const context = snapshot.getContext("2d")!;
+          context.drawImage(canvas, 0, 0);
+          const data = context.getImageData(0, 0, canvas.width, canvas.height).data;
           let hash = 2166136261;
           for (const value of data) hash = Math.imul(hash ^ value, 16777619);
           return hash >>> 0;
         });
         const preview = document.querySelector<HTMLCanvasElement>(
-          'canvas[aria-label="当前编辑照片"]',
+          '[aria-label="当前编辑照片"] canvas, canvas[aria-label="当前编辑照片"]',
         );
         if (activePhotoId === "raster" && preview?.width === raster.width) {
           const expectedCanvas = document.createElement("canvas");

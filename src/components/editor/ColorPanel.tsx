@@ -1,12 +1,9 @@
 import type { ColorParameters } from "@/features/editor/editor-parameters";
 import { AdjustmentSection } from "@/components/editor/AdjustmentSection";
 import { AdjustmentSlider } from "@/components/editor/AdjustmentSlider";
-import { AdjustmentChoices } from "@/components/editor/AdjustmentChoices";
-
-const whiteBalanceOptions = [
-  { value: "as-shot", label: "原照设置" },
-  { value: "custom", label: "自定义" },
-] as const;
+import { RotateCcw } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { IconTooltip } from "@/components/ui/icon-tooltip";
 
 const colorControls = [
   {
@@ -44,27 +41,25 @@ export function ColorPanel({
     <AdjustmentSection title="颜色">
       <div className="mb-4 flex items-center gap-2">
         <span className="shrink-0 text-[11px] text-foreground/85">白平衡</span>
-        <div className="ml-auto w-32 min-w-0">
-          <AdjustmentChoices
-            compact
-            label="白平衡"
-            options={whiteBalanceOptions}
-            value={values.whiteBalance}
+        <IconTooltip label="恢复原照白平衡">
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="重置白平衡"
             disabled={disabled}
-            onChange={(value) => {
-              onChange(
-                value === "as-shot"
-                  ? {
-                      whiteBalance: "as-shot",
-                      temperature: defaults.temperature,
-                      tint: defaults.tint,
-                      legacyWhiteBalance: undefined,
-                    }
-                  : { whiteBalance: "custom" },
-              );
-            }}
-          />
-        </div>
+            className="ml-auto size-6 rounded-md text-muted-foreground"
+            onClick={() =>
+              onChange({
+                whiteBalance: defaults.whiteBalance,
+                temperature: defaults.temperature,
+                tint: defaults.tint,
+                legacyWhiteBalance: undefined,
+              })
+            }
+          >
+            <RotateCcw aria-hidden="true" className="size-3.5" />
+          </Button>
+        </IconTooltip>
       </div>
       {colorControls.map(({ key, ...control }) => (
         <AdjustmentSlider

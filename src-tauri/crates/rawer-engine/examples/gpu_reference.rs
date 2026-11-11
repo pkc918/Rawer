@@ -8,6 +8,15 @@ use std::{fs, path::Path};
 
 fn main() -> Result<(), String> {
     let args: Vec<_> = std::env::args().skip(1).collect();
+    let converted = args == ["--white-balance"];
+    if args.len() == 2 && args[0] == "--white-balance-info" {
+        let decoded = decode_raw(Path::new(&args[1]))?;
+        println!(
+            "{}",
+            json!({"camera":decoded.camera,"whiteBalance":decoded.image.white_balance,"rawParameters":decoded.image.raw_parameters})
+        );
+        return Ok(());
+    }
     if args.len() == 3 && args[0] == "--detail" {
         let decoded = decode_raw(Path::new(&args[1]))?;
         let (image, x, y) = decoded.image.region(0.5, 0.5, 512, 512)?;
@@ -60,7 +69,7 @@ fn main() -> Result<(), String> {
         .map_err(|e| e.to_string())?;
         return Ok(());
     }
-    if !args.is_empty() {
+    if !args.is_empty() && !converted {
         return Err("Usage: gpu_reference [INPUT.RAW OUTPUT.bin]".into());
     }
     let mut image = LinearImage::new(
@@ -89,7 +98,20 @@ fn main() -> Result<(), String> {
         xyz_to_camera: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
         camera_to_working: [[1.1, -0.1, 0.0], [-0.05, 1.1, -0.05], [0.0, -0.1, 1.1]],
         as_shot_gains: [1.0 / 0.95047, 1.0, 1.0 / 1.08883],
+        as_shot: None,
+        calibrations: vec![],
     });
+    if converted {
+        let wb = image.white_balance.as_mut().unwrap();
+        wb.as_shot = Some(rawer_engine::WhiteBalanceCoordinates {
+            temperature: 4500.0,
+            tint: 15.0,
+        });
+        wb.calibrations = serde_json::from_value(json!([
+            {"temperature":2856,"xyzToCamera":[[0.8,0.1,0],[0,1,0],[0,0.1,0.7]],"cameraCalibration":[[1.1,0,0],[0,1,0],[0,0,0.9]],"analogBalance":[1.1,1,0.9]},
+            {"temperature":6504,"xyzToCamera":[[0.9,0,0],[0.1,0.9,0],[0,0,1.1]],"cameraCalibration":[[0.9,0,0],[0,1,0],[0,0,1.1]],"analogBalance":[1.1,1,0.9]}
+        ])).unwrap();
+    }
     let mut settings = vec![Adjustments::default()];
     for key in [
         "exposure",

@@ -1,0 +1,172 @@
+[
+  {
+    "make": "SONY",
+    "models": ["ILCE-6400", "ILCE-6400A"],
+    "calibrations": [
+      {
+        "temperature": 2856,
+        "xyzToCamera": [
+          [0.921, -0.4777, 0.0345],
+          [-0.4492, 1.3117, 0.1471],
+          [-0.0345, 0.0879, 0.6708]
+        ],
+        "cameraCalibration": [
+          [1, 0, 0],
+          [0, 1, 0],
+          [0, 0, 1]
+        ],
+        "analogBalance": [1, 1, 1]
+      },
+      {
+        "temperature": 6504,
+        "xyzToCamera": [
+          [0.7657, -0.2847, -0.0607],
+          [-0.4083, 1.1966, 0.2389],
+          [-0.0684, 0.1418, 0.5844]
+        ],
+        "cameraCalibration": [
+          [1, 0, 0],
+          [0, 1, 0],
+          [0, 0, 1]
+        ],
+        "analogBalance": [1, 1, 1]
+      }
+    ]
+  },
+  {
+    "make": "SONY",
+    "models": ["ILCE-7S"],
+    "calibrations": [
+      {
+        "temperature": 2856,
+        "xyzToCamera": [
+          [0.6263, -0.1964, 0.0102],
+          [-0.4375, 1.2428, 0.2171],
+          [-0.066, 0.1559, 0.7146]
+        ],
+        "cameraCalibration": [
+          [1, 0, 0],
+          [0, 1, 0],
+          [0, 0, 1]
+        ],
+        "analogBalance": [1, 1, 1]
+      },
+      {
+        "temperature": 6504,
+        "xyzToCamera": [
+          [0.5838, -0.143, -0.0246],
+          [-0.3497, 1.1477, 0.2297],
+          [-0.0748, 0.1885, 0.5778]
+        ],
+        "cameraCalibration": [
+          [1, 0, 0],
+          [0, 1, 0],
+          [0, 0, 1]
+        ],
+        "analogBalance": [1, 1, 1]
+      }
+    ]
+  },
+  {
+    "make": "Canon",
+    "models": ["Canon EOS R6"],
+    "calibrations": [
+      {
+        "temperature": 2856,
+        "xyzToCamera": [
+          [1.0492, -0.481, 0.0274],
+          [-0.3519, 1.0911, 0.3009],
+          [-0.0143, 0.1025, 0.6822]
+        ],
+        "cameraCalibration": [
+          [1, 0, 0],
+          [0, 1, 0],
+          [0, 0, 1]
+        ],
+        "analogBalance": [1, 1, 1]
+      },
+      {
+        "temperature": 6504,
+        "xyzToCamera": [
+          [0.8293, -0.1611, -0.1132],
+          [-0.4759, 1.2711, 0.2275],
+          [-0.1013, 0.2415, 0.5509]
+        ],
+        "cameraCalibration": [
+          [1, 0, 0],
+          [0, 1, 0],
+          [0, 0, 1]
+        ],
+        "analogBalance": [1, 1, 1]
+      }
+    ]
+  },
+  {
+    "make": "Canon",
+    "models": ["Canon EOS 5D"],
+    "calibrations": [
+      {
+        "temperature": 2856,
+        "xyzToCamera": [
+          [0.7284, -0.1569, -0.0425],
+          [-0.6726, 1.4016, 0.2993],
+          [-0.0926, 0.1258, 0.7774]
+        ],
+        "cameraCalibration": [
+          [1, 0, 0],
+          [0, 1, 0],
+          [0, 0, 1]
+        ],
+        "analogBalance": [1, 1, 1]
+      },
+      {
+        "temperature": 6504,
+        "xyzToCamera": [
+          [0.6347, -0.0479, -0.0972],
+          [-0.8297, 1.5954, 0.248],
+          [-0.1967, 0.2132, 0.7649]
+        ],
+        "cameraCalibration": [
+          [1, 0, 0],
+          [0, 1, 0],
+          [0, 0, 1]
+        ],
+        "analogBalance": [1, 1, 1]
+      }
+    ]
+  },
+  {
+    "make": "NIKON CORPORATION",
+    "models": ["NIKON D70"],
+    "calibrations": [
+      {
+        "temperature": 2856,
+        "xyzToCamera": [
+          [0.9505, -0.4311, 0.022],
+          [-0.6712, 1.4078, 0.2902],
+          [-0.0318, 0.042, 0.7267]
+        ],
+        "cameraCalibration": [
+          [1, 0, 0],
+          [0, 1, 0],
+          [0, 0, 1]
+        ],
+        "analogBalance": [1, 1, 1]
+      },
+      {
+        "temperature": 6504,
+        "xyzToCamera": [
+          [0.7732, -0.2421, -0.0789],
+          [-0.8238, 1.5883, 0.2498],
+          [-0.0859, 0.0783, 0.733]
+        ],
+        "cameraCalibration": [
+          [1, 0, 0],
+          [0, 1, 0],
+          [0, 0, 1]
+        ],
+        "analogBalance": [1, 1, 1]
+      }
+    ]
+  }
+]

@@ -357,22 +357,27 @@ mod tests {
 
     #[test]
     fn gpu_reference_vectors_match_the_current_cpu_pipeline_and_shader() {
-        let reference: serde_json::Value =
-            serde_json::from_str(include_str!("../tests/fixtures/gpu-reference.json")).unwrap();
-        assert_eq!(reference["fragmentShader"], crate::PREVIEW_FRAGMENT_SHADER);
-        let pixels = serde_json::from_value(reference["pixels"].clone()).unwrap();
-        let mut image = LinearImage::new(4, 4, pixels).unwrap();
-        image.white_balance = serde_json::from_value(reference["whiteBalance"].clone()).unwrap();
-        for case in reference["cases"].as_array().unwrap() {
-            let settings = serde_json::from_value(case["settings"].clone()).unwrap();
-            let expected: Vec<u8> = serde_json::from_value(case["expected"].clone()).unwrap();
-            let png = render_png(&image, &settings, OutputDepth::Eight).unwrap();
-            let mut reader = png::Decoder::new(std::io::Cursor::new(png))
-                .read_info()
-                .unwrap();
-            let mut data = vec![0; reader.output_buffer_size().unwrap()];
-            let frame = reader.next_frame(&mut data).unwrap();
-            assert_eq!(&data[..frame.buffer_size()], expected, "{settings:?}");
+        for text in [
+            include_str!("../tests/fixtures/gpu-reference.json"),
+            include_str!("../tests/fixtures/white-balance-reference.json"),
+        ] {
+            let reference: serde_json::Value = serde_json::from_str(text).unwrap();
+            assert_eq!(reference["fragmentShader"], crate::PREVIEW_FRAGMENT_SHADER);
+            let pixels = serde_json::from_value(reference["pixels"].clone()).unwrap();
+            let mut image = LinearImage::new(4, 4, pixels).unwrap();
+            image.white_balance =
+                serde_json::from_value(reference["whiteBalance"].clone()).unwrap();
+            for case in reference["cases"].as_array().unwrap() {
+                let settings = serde_json::from_value(case["settings"].clone()).unwrap();
+                let expected: Vec<u8> = serde_json::from_value(case["expected"].clone()).unwrap();
+                let png = render_png(&image, &settings, OutputDepth::Eight).unwrap();
+                let mut reader = png::Decoder::new(std::io::Cursor::new(png))
+                    .read_info()
+                    .unwrap();
+                let mut data = vec![0; reader.output_buffer_size().unwrap()];
+                let frame = reader.next_frame(&mut data).unwrap();
+                assert_eq!(&data[..frame.buffer_size()], expected, "{settings:?}");
+            }
         }
     }
 
@@ -559,6 +564,8 @@ mod tests {
             camera_to_working: crate::white_balance::IDENTITY,
             xyz_to_camera: crate::white_balance::IDENTITY,
             as_shot_gains: [1.0; 3],
+            as_shot: None,
+            calibrations: vec![],
         });
         let baseline = render_png(&image, &Adjustments::default(), OutputDepth::Eight).unwrap();
         for settings in [

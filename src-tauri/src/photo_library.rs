@@ -480,6 +480,50 @@ mod tests {
         dng_fixture_size(8, 8)
     }
 
+    #[test]
+    fn converted_dng_coordinates_preserve_as_shot_pixels_and_original_bytes() {
+        use rawer_engine::{Adjustments, OutputDepth, decode_raw, render_png};
+        let library = TestLibrary::new();
+        let mut bytes = dng_fixture();
+        let ifd = u32::from_le_bytes(bytes[4..8].try_into().unwrap()) as usize;
+        let count = u16::from_le_bytes(bytes[ifd..ifd + 2].try_into().unwrap()) as usize;
+        let entry = (0..count)
+            .map(|i| ifd + 2 + i * 12)
+            .find(|&p| u16::from_le_bytes(bytes[p..p + 2].try_into().unwrap()) == 50728)
+            .unwrap();
+        let offset = u32::from_le_bytes(bytes[entry + 8..entry + 12].try_into().unwrap()) as usize;
+        for (i, n) in [95047u32, 100000, 108883].into_iter().enumerate() {
+            bytes[offset + i * 8..offset + i * 8 + 4].copy_from_slice(&n.to_le_bytes());
+            bytes[offset + i * 8 + 4..offset + i * 8 + 8].copy_from_slice(&100000u32.to_le_bytes());
+        }
+        let photo = import_photo(&library.0, "coordinates.DNG", &bytes).unwrap();
+        let decoded = decode_raw(Path::new(&photo.original_path)).unwrap();
+        let wb = decoded.image.white_balance.as_ref().unwrap();
+        let coordinates = wb.as_shot.unwrap();
+        assert!((coordinates.temperature - 6504.0).abs() < 5.0);
+        assert!((coordinates.tint - 9.77).abs() < 0.1);
+        let restored = Adjustments {
+            temperature_kelvin: Some(coordinates.temperature as f32),
+            tint_absolute: Some(coordinates.tint as f32),
+            ..Default::default()
+        };
+        for depth in [OutputDepth::Eight, OutputDepth::Sixteen] {
+            assert_eq!(
+                render_png(&decoded.image, &Adjustments::default(), depth).unwrap(),
+                render_png(&decoded.image, &restored, depth).unwrap()
+            );
+        }
+        let edited = Adjustments {
+            temperature_kelvin: Some(5000.0),
+            ..restored
+        };
+        assert_ne!(
+            render_png(&decoded.image, &Adjustments::default(), OutputDepth::Eight).unwrap(),
+            render_png(&decoded.image, &edited, OutputDepth::Eight).unwrap()
+        );
+        assert_eq!(fs::read(&photo.original_path).unwrap(), bytes);
+    }
+
     fn dng_fixture_size(width: u32, height: u32) -> Vec<u8> {
         fn shorts(values: &[u16]) -> Vec<u8> {
             values.iter().flat_map(|v| v.to_le_bytes()).collect()

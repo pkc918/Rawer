@@ -14,12 +14,38 @@ fn sony_base_development_keeps_source_and_user_adjustments_separate() {
     assert_eq!(source.white_balance_coefficients, sensor.camera_wb);
     assert_eq!(source.baseline_exposure, sensor.baseline_exposure);
     assert!(decoded.image.base_developed);
+    let coordinates = decoded
+        .image
+        .white_balance
+        .as_ref()
+        .unwrap()
+        .as_shot
+        .expect("bundled Sony camera must have numeric white balance coordinates");
+    println!(
+        "Sony a6400 as-shot: {:.2} K, tint {:.4}",
+        coordinates.temperature, coordinates.tint
+    );
+    assert!((2000.0..=50000.0).contains(&coordinates.temperature));
+    assert!(coordinates.tint.abs() <= 150.0);
     assert_eq!(
         decoded.image.pixels.len(),
         decoded.image.width as usize * decoded.image.height as usize
     );
     let preview = decoded.image.preview(600).unwrap();
     let baseline = render_png(&preview, &Default::default(), OutputDepth::Eight).unwrap();
+    assert_eq!(
+        baseline,
+        render_png(
+            &preview,
+            &Adjustments {
+                temperature_kelvin: Some(coordinates.temperature as f32),
+                tint_absolute: Some(coordinates.tint as f32),
+                ..Default::default()
+            },
+            OutputDepth::Eight
+        )
+        .unwrap()
+    );
     for edit in [
         Adjustments {
             exposure: 1.0,

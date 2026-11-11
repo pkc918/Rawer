@@ -3,6 +3,7 @@
 mod apple_raw;
 mod base_develop;
 mod calibration;
+mod camera_white_balance;
 mod color;
 mod curves;
 mod decode;
@@ -14,6 +15,7 @@ mod lens_blur;
 mod mixer;
 mod optics;
 mod params;
+mod temperature;
 mod user_adjustments;
 mod white_balance;
 #[cfg(all(target_os = "macos", feature = "apple-raw-reference"))]
@@ -30,6 +32,7 @@ pub use lens_blur::{DepthMap, DepthPoint, DepthStroke, LensBlurSettings};
 pub use mixer::{ColorMix, MixerSettings};
 pub use optics::{LensProfile, OpticsSettings};
 pub use params::{Adjustments, ENGINE_VERSION};
+pub use temperature::{WhiteBalanceCalibration, WhiteBalanceCoordinates};
 pub use user_adjustments::{OutputDepth, render_png, write_png, write_source_png};
 pub use white_balance::WhiteBalanceInput;
 

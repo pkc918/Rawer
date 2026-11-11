@@ -182,10 +182,49 @@ pub(crate) fn develop(source: crate::decode::DecodedSensor) -> Result<DecodedRaw
             let inverse = color::inverse(balanced).unwrap_or(crate::white_balance::IDENTITY);
             std::array::from_fn(|i| inverse[i].map(|v| v / developed.info.wb_multipliers[i] as f32))
         });
+    let analog = source.sensor.color.analog_balance.unwrap_or([1.0; 3]);
+    let mut calibrations = source
+        .sensor
+        .color
+        .calibrations
+        .iter()
+        .map(|c| crate::WhiteBalanceCalibration {
+            temperature: c.temperature,
+            xyz_to_camera: c.color_matrix.map(|row| row.map(|v| v as f32)),
+            camera_calibration: c.camera_calibration.map(|row| row.map(|v| v as f32)),
+            analog_balance: analog.map(|v| v as f32),
+        })
+        .collect::<Vec<_>>();
+    // Apply fallback calibration only after base pixels and the camera look
+    // have been developed. This data must never change the initial appearance.
+    if calibrations.is_empty() && !source.sensor.is_monochrome() {
+        calibrations = crate::camera_white_balance::lookup(
+            source.sensor.make.as_deref(),
+            source.sensor.model.as_deref(),
+        );
+    }
+    let as_shot = if source.sensor.is_monochrome() {
+        None
+    } else {
+        crate::temperature::coordinates_for_neutral(&calibrations, neutral.map(|v| v as f32))
+            .or_else(|| {
+                source
+                    .sensor
+                    .color
+                    .as_shot_white_xy
+                    .and_then(crate::WhiteBalanceCoordinates::from_xy)
+            })
+            .filter(|p| (2000.0..=50000.0).contains(&p.temperature) && p.tint.abs() <= 150.0)
+    };
+    if as_shot.is_none() && !source.sensor.is_monochrome() {
+        warnings.push("缺少有效的拍摄白点或相机标定，无法转换原照色温与色调".into());
+    }
     image.white_balance = Some(crate::WhiteBalanceInput {
         camera_to_working,
         xyz_to_camera,
         as_shot_gains: developed.info.wb_multipliers.map(|v| v as f32),
+        as_shot,
+        calibrations,
     });
     image.raw_parameters = Some(source.raw_parameters);
     image.base_developed = true;

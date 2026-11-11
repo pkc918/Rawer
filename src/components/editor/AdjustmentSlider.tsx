@@ -58,6 +58,14 @@ export function AdjustmentSlider({
   }, [onCancel]);
   // An unset source coordinate must still accept an explicit user edit.
   const unavailable = disabled;
+  const reset = onReset
+    ? () => {
+        if (unavailable) return;
+        setDraft(null);
+        dragging.current = false;
+        onReset();
+      }
+    : undefined;
   const commitInput = () => {
     const parsed = draft?.trim() ? Number(draft) : NaN;
     if (Number.isFinite(parsed)) {
@@ -72,8 +80,8 @@ export function AdjustmentSlider({
       <div className={cn("flex items-center justify-between", compact ? "gap-1" : "gap-3")}>
         <label
           htmlFor={inputId}
-          onDoubleClick={() => !unavailable && onReset?.()}
-          title={onReset ? "双击归零" : undefined}
+          onDoubleClick={reset}
+          title={onReset ? "双击恢复默认值" : undefined}
           className={cn("text-foreground/85", compact ? "shrink-0 text-[10px]" : "text-[11px]")}
         >
           {label}
@@ -121,6 +129,7 @@ export function AdjustmentSlider({
         )}
         <Slider
           aria-label={ariaLabel}
+          onReset={reset}
           disabled={unavailable}
           min={kelvinScale ? 0 : min}
           max={kelvinScale ? 1000 : max}

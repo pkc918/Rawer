@@ -41,10 +41,14 @@ function Slider({
   max = 100,
   thumbLabels,
   thumbTooltips,
+  onReset,
+  onDoubleClick,
+  disabled,
   ...props
 }: React.ComponentProps<typeof SliderPrimitive.Root> & {
   thumbLabels?: string[];
   thumbTooltips?: string[];
+  onReset?: () => void;
 }) {
   const _values = React.useMemo(
     () => (Array.isArray(value) ? value : Array.isArray(defaultValue) ? defaultValue : [min, max]),
@@ -58,6 +62,13 @@ function Slider({
       value={value}
       min={min}
       max={max}
+      disabled={disabled}
+      onDoubleClick={(event) => {
+        onDoubleClick?.(event);
+        if (event.defaultPrevented || disabled || !onReset) return;
+        event.preventDefault();
+        onReset();
+      }}
       className={cn(
         "relative flex w-full touch-none items-center select-none data-[disabled]:opacity-50 data-[orientation=vertical]:h-full data-[orientation=vertical]:min-h-44 data-[orientation=vertical]:w-auto data-[orientation=vertical]:flex-col",
         className,

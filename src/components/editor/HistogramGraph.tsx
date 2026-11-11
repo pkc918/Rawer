@@ -16,6 +16,7 @@ export type HistogramGraphProps = {
   values?: PhotoAdjustments;
   disabled?: boolean;
   loading?: boolean;
+  loadingText?: string;
   warnings?: ClippingWarnings;
   rgb?: readonly [number, number, number];
   onWarningsChange?: (warnings: ClippingWarnings) => void;
@@ -29,6 +30,7 @@ export function HistogramGraph({
   values,
   disabled = false,
   loading = false,
+  loadingText,
   warnings = { shadows: false, highlights: false },
   rgb,
   onWarningsChange,
@@ -296,9 +298,9 @@ export function HistogramGraph({
             R {rgb[0]}　G {rgb[1]}　B {rgb[2]}
           </span>
         ) : (
-          <span>
+          <span role={loading ? "status" : undefined}>
             {loading
-              ? "正在加载原尺寸图像…"
+              ? (loadingText ?? "正在加载原尺寸图像…")
               : disabled
                 ? "当前照片暂不可调"
                 : "左右拖动调节 · 双击重置"}

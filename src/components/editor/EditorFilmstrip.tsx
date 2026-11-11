@@ -1,5 +1,5 @@
 import { hasActiveOptics } from "@/features/editor/optics";
-import { useEffect, useId, useRef, useLayoutEffect } from "react";
+import { useEffect, useId, useRef } from "react";
 import { FileImage, PanelBottomClose, PanelBottomOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
@@ -8,7 +8,8 @@ import { cn } from "@/lib/utils";
 import { defaultAdjustments, previewFilter } from "@/features/editor/editor-state";
 import { EditorToolbar, type EditorToolbarProps } from "@/components/editor/EditorToolbar";
 import type { RawPreviewFrame } from "@/features/editor/raw-preview-renderer";
-import { PreviewImage } from "@/components/editor/PreviewImage";
+import { ThumbnailPreview } from "@/components/editor/ThumbnailPreview";
+import { useThumbnailFrames } from "@/features/editor/use-thumbnail-frames";
 import { useBitmapPreview } from "@/features/editor/use-bitmap-preview";
 import { hasEffects } from "@/features/editor/bitmap-effects";
 import { hasCurves } from "@/features/editor/curves";
@@ -17,6 +18,16 @@ const zoomFormatter = new Intl.NumberFormat("zh-CN", {
   style: "percent",
   maximumFractionDigits: 1,
 });
+
+function photoKey(photo: ProjectPhoto) {
+  return `${photo.id}:${photo.assetId ?? photo.previewUrl ?? ""}`;
+}
+function thumbnailAspect(photo: ProjectPhoto) {
+  const { width, height, orientation } = photo.metadata ?? {};
+  if (!width || !height || width <= 0 || height <= 0 || !Number.isFinite(width / height))
+    return 4 / 3;
+  return orientation && orientation >= 5 && orientation <= 8 ? height / width : width / height;
+}
 
 export function EditorFilmstrip({
   photos,
@@ -44,19 +55,11 @@ export function EditorFilmstrip({
   const photosId = useId();
   const active = useRef<HTMLButtonElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
-  const developed = useRef(new Map<string, RawPreviewFrame>());
-  useLayoutEffect(() => {
-    if (!activeFrame) return;
-    const scale = Math.min(1, 320 / Math.max(activeFrame.canvas.width, activeFrame.canvas.height));
-    const canvas = developed.current.get(activePhotoId)?.canvas ?? document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(activeFrame.canvas.width * scale));
-    canvas.height = Math.max(1, Math.round(activeFrame.canvas.height * scale));
-    canvas.getContext("2d")?.drawImage(activeFrame.canvas, 0, 0, canvas.width, canvas.height);
-    developed.current.delete(activePhotoId);
-    developed.current.set(activePhotoId, { canvas, revision: activeFrame.revision });
-    while (developed.current.size > 64)
-      developed.current.delete(developed.current.keys().next().value!);
-  }, [activeFrame, activePhotoId]);
+  const activePhoto = photos.find((photo) => photo.id === activePhotoId);
+  const developed = useThumbnailFrames(
+    activePhoto ? photoKey(activePhoto) : activePhotoId,
+    activeFrame,
+  );
   useEffect(() => {
     if (!filmstripOpen) return;
     const revealActive = () =>
@@ -90,10 +93,7 @@ export function EditorFilmstrip({
         >
           <div className="flex w-max min-w-full gap-2 p-1.5">
             {photos.map((photo) => {
-              const thumbnailFrame =
-                photo.id === activePhotoId && activeFrame
-                  ? activeFrame
-                  : developed.current.get(photo.id);
+              const thumbnailFrame = developed.get(photoKey(photo));
               return (
                 <Button
                   key={photo.id}
@@ -102,11 +102,10 @@ export function EditorFilmstrip({
                   onClick={() => onSelect(photo.id)}
                   aria-label={`编辑照片：${photo.name}`}
                   aria-pressed={photo.id === activePhotoId}
+                  style={{ aspectRatio: thumbnailAspect(photo) }}
                   className={cn(
                     "group/thumbnail relative h-[calc(var(--editor-filmstrip-size)-4.25rem)] w-auto shrink-0 overflow-hidden rounded-lg bg-transparent p-0 hover:bg-transparent dark:hover:bg-transparent",
-                    !(photo.thumbnailUrl ?? photo.previewUrl) &&
-                      !thumbnailFrame &&
-                      "aspect-4/3 bg-muted/40",
+                    !(photo.thumbnailUrl ?? photo.previewUrl) && !thumbnailFrame && "bg-muted/40",
                     photo.id === activePhotoId &&
                       "ring-2 ring-foreground/70 ring-offset-2 ring-offset-background",
                   )}
@@ -195,19 +194,14 @@ function FilmstripImage({ photo, frame }: { photo: ProjectPhoto; frame?: RawPrev
   );
   const bitmapFrame = useBitmapPreview(!frame && needsProcessing ? photo : undefined, false, 320);
   return (
-    <PreviewImage
+    <ThumbnailPreview
       frame={frame ?? bitmapFrame}
       src={photo.thumbnailUrl ?? photo.previewUrl}
-      maxDimension={320}
-      loading="lazy"
-      alt=""
-      className="block h-full w-auto max-w-none rounded-lg object-contain"
-      style={{
-        filter:
-          frame || bitmapFrame || photo.isRaw
-            ? undefined
-            : previewFilter(photo.adjustments ?? defaultAdjustments),
-      }}
+      filter={
+        frame || bitmapFrame || photo.isRaw
+          ? undefined
+          : previewFilter(photo.adjustments ?? defaultAdjustments)
+      }
     />
   );
 }

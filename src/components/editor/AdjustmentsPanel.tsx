@@ -280,7 +280,11 @@ export function AdjustmentsPanel({
           </IconTooltip>
         </div>
         {tools.map(({ value }) => (
-          <TabsContent key={value} value={value} className="min-h-0 min-w-0 overflow-y-auto">
+          <TabsContent
+            key={value}
+            value={value}
+            className="min-h-0 min-w-0 overflow-y-auto [scrollbar-gutter:stable]"
+          >
             {value === "adjust" && (
               <div className="space-y-2.5 p-2.5">
                 {previewNotice && (

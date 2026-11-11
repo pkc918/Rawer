@@ -846,9 +846,7 @@ export function EditorPage({
                   text: rawPreview.error ?? "请在桌面版中打开 RAW 照片进行调色",
                   error: Boolean(rawPreview.error),
                 }
-              : rawPreview.loadingMessage
-                ? { text: rawPreview.loadingMessage, error: false }
-                : undefined
+              : undefined
           }
           whiteBalance={rawPreview.whiteBalance}
           cameraLook={rawPreview.info?.cameraLook}
@@ -1072,6 +1070,7 @@ export function EditorPage({
             analysis,
             warnings,
             loading: rawPreview.busy && !rawPreview.ready,
+            loadingText: rawPreview.loadingMessage,
             rgb,
             onWarningsChange: (next) => setWarningState({ photoId: active.id, warnings: next }),
             onWarningPreview: (warning) =>

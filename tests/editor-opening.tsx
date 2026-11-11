@@ -318,6 +318,42 @@ void (async () => {
         .visibility === "hidden",
       "The old preview must not show through transparent edited pixels",
     );
+    // Exercise the real RAW controls and GPU pixels, including unset as-shot
+    // coordinates. A reset must remove the explicit adjustment, not invent one.
+    Array.from(document.querySelectorAll("button"))
+      .find((button) => button.textContent === "颜色")!
+      .click();
+    await tick();
+    const slider = (label: string) =>
+      document.querySelector<HTMLElement>(`[data-slot="slider"][aria-label="${label}"]`)!;
+    for (const [label, key] of [
+      ["色温", "temperature"],
+      ["色调", "tint"],
+    ] as const) {
+      const control = slider(label);
+      control
+        .querySelector<HTMLElement>('[role="slider"]')!
+        .dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true }));
+      await wait(
+        () => current!.projects[0].photos[0].editorState!.values.color[key] !== null,
+        `${label} did not accept a manual edit`,
+      );
+      await tick();
+      await tick();
+      check(hash() !== initialHash, `${label} did not affect the displayed pixels`);
+      control.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+      await wait(
+        () => current!.projects[0].photos[0].editorState!.values.color[key] === null,
+        `${label} did not reset to as-shot`,
+      );
+      await tick();
+      await tick();
+      check(hash() === initialHash, `${label} reset did not restore the original developed pixels`);
+    }
+    check(
+      current!.projects[0].photos[0].editorState!.values.color.whiteBalance === "as-shot",
+      "Resetting both RAW coordinates did not restore as-shot mode",
+    );
     const state = structuredClone(createPhotoEditorState(current!.projects[0].photos[0]));
     state.values.light.exposure = 1.3;
     state.values.color = {
@@ -385,6 +421,8 @@ void (async () => {
     document.querySelector("#result")!.textContent = JSON.stringify({
       passed: true,
       developedFirst: true,
+      whiteBalanceControlsAffectPixels: true,
+      doubleClickRestoresAsShotPixels: true,
       restoredExposure: reopened.adjustments?.exposure,
       exactReopenedPixels: true,
       componentGroups: editorComponentKeys,

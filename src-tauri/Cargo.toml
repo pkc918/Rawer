@@ -73,6 +73,8 @@ strip = true
 # Keep pixel processing usable while the Tauri shell remains debuggable.
 [profile.dev.package.rawer-engine]
 opt-level = 3
+# Avoid stale private LLVM symbols in optimized incremental macOS builds.
+incremental = false
 
 [profile.dev.package.rawer-raw]
 opt-level = 2

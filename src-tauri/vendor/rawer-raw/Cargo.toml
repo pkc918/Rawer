@@ -1,0 +1,44 @@
+[package]
+name = "rawer-raw"
+description = "Clean-room, pure-Rust camera raw decoder and developer (DNG, CR2, TIFF/EP raws)"
+version = "0.20.1"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+rust-version = "1.95"
+
+[features]
+default = []
+# Synthetic raw-file generators (DNG / CR2 / TIFF-EP writers and a lossless-JPEG
+# encoder) for tests and fuzz seeds.
+testgen = ["dep:image"]
+# Real-file corpus tests (opt-in; `cargo xtask test-corpus`). Fail when the corpus is missing.
+corpus = []
+
+[dependencies]
+# Adobe DNG compression 8: zlib (RFC 1950) with the TIFF predictor (pure-Rust backend).
+flate2 = { version = "1.1.10", default-features = false, features = [
+  "zlib-rs",
+  "runtime_detection",
+] }
+# Adobe DNG compression 34892: baseline JPEG tiles (lossy), decoded by zune-jpeg.
+zune-jpeg = "0.5"
+# Encodes the lossy-JPEG tiles of the testgen fixtures (feature `testgen`).
+image = { version = "0.25", default-features = false, features = ["jpeg"], optional = true }
+zune-core = "0.5"
+
+# Parallel bands on native; wasm builds stay single-threaded.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+rayon = "1"
+# JPEG XL-compressed DNG (DNG 1.7, e.g. Samsung Expert RAW). Pure Rust, MIT OR Apache-2.0. Pinned
+# exactly: it parses untrusted files; moving the pin is a reviewed change (re-run the raw fuzz target).
+# Native only: it added 0.88 MB to the browser build's wasm, which has a hard size cap
+# (packaging/web/package.sh); there JPEG XL DNG is reported as unsupported (src/jxl.rs).
+jxl-oxide = { version = "=0.12.6", default-features = false, features = ["rayon"] }
+
+[dev-dependencies]
+rawer-raw = { path = ".", features = ["testgen"] }
+# Writes sRGB PNG previews in the `rawinfo` example.
+png = "0.18"
+# Lossless JPEG XL encoder for the JPEG XL DNG tests (tests only).
+zune-jpegxl = { version = "=0.5.2", default-features = false, features = ["std"] }
+zune-core = "0.5"

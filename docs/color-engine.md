@@ -31,13 +31,13 @@ PhotoCraft 输出 16 位 ProPhoto RGB、D50、gamma 1.8。适配层解码 gamma�
 
 ## 默认值与用户调参
 
-`source.rawParameters` 保存源参数。用户 `defaults` / `values` 单独保存，初始化不反推或填入拍摄 Kelvin、Tint。曝光、对比度等初始为中性值；RAW 色温、色调保持空值，已有用户编辑保留。
+`source.rawParameters` 保存原始解析参数。用户 `defaults` / `values` 单独保存；有有效拍摄白点或相机标定时，初始化为转换得到的原照 Kelvin、Tint。曝光、对比度等初始为中性值；缺少可靠白点和标定时 RAW 色温、色调保持空值，已有用户编辑保留。
 
-默认曝光为 0 表示额外曝光为零，基础曝光已经进入基础显影。默认白平衡使用拍摄系数，控件没有额外白平衡输入时保持它。
+默认曝光为 0 表示额外曝光为零，基础曝光已经进入基础显影。默认白平衡使用拍摄系数；有有效白点或相机标定时，控件显示转换后的原照色温与色调，原照模式仍不附加白平衡变换。
 
 用户调参沿用现有 Rawer CPU/GPU 数学模型，并非复制 PhotoCraft 全部 Camera Raw UI。Kelvin/Tint 通过单独的白平衡适配器作用于基础画面，属于显影后的色彩调整；曲线存在时，它不等同于重新从传感器执行白平衡。预览、细节预览和导出均读取同一份不可变基础画面，重置恢复到基础显影。
 
-GPU 着色器位于 `preview.frag`，CPU 与 PNG 导出位于 `user_adjustments.rs`。原先用于直接显示 JPEG 和绕过调参的诊断开关已清理。颜色区撤掉此前功能接入时新增的配置文件行和影调预览，恢复原有色调量程；色温、色调为空时仍可手动输入，不会自动填入推算值。
+GPU 着色器位于 `preview.frag`，CPU 与 PNG 导出位于 `user_adjustments.rs`。原先用于直接显示 JPEG 和绕过调参的诊断开关已清理。颜色区撤掉此前功能接入时新增的配置文件行和影调预览，恢复原有色调量程；缺少可靠白点和标定时，色温、色调保持为空但仍可手动输入；有标定时初始化为转换坐标。
 
 ## 格式与输出边界
 
@@ -81,3 +81,17 @@ XMP 是桌面版唯一的调色配置来源。不读取、迁移或归档旧 `.r
 浏览器回归页 `tests/editor-opening.html` 使用真实的编辑组件、渲染器和项目 Hook，并模拟原生存储/像素 IPC，检查解码期间主画布不显示中间预览、实际显示像素、配置优先级、组件开关/深度笔触保存和重新打开后的像素一致性。`?clearOnAttach&contextLoss` 额外模拟画布挂载时丢失缓冲，并触发实际 GPU 上下文丢失，验证重绘及原生预览恢复。Rust 测试覆盖 XMP 往返、嵌套数组/空值/Unicode、命名空间别名、第三方元数据保留、忽略旧 JSON/索引调色、原图不变及损坏文件保护。
 
 解析状态复用直方图下方固定高度的提示行，不在正常加载期间添加或移除侧栏消息卡片；侧栏同时预留滚动条空间。缩略图按照片尺寸与方向预留图框，保留初始图片节点，等完整快照画好后再显示并淡入；不会先换成空白画布，也不会因显影尺寸变化挤动其他缩略图。独立的 `use-thumbnail-frames.ts` 最多每秒生成 10 次、长边 320 像素的快照，LRU 上限为 64 张。`?layout&differentAspect` 回归会逐帧测量侧栏与缩略图几何尺寸、统计空白帧，并确认调色仍能更新缩略图。
+
+## 原照色温与色调坐标
+
+`temperature.rs` 参考 Adobe DNG SDK `dng_temperature::Set_xy_coord` / `Get_xy_coord` 的 Robertson 等温线方法独立实现白点 xy 与 Temperature/Tint 的转换；共享数据表位于 `temperature-table.json`，GPU 和原生导出使用同一张表。算法参考：[Adobe SDK 源码公开覆盖报告](https://storage.googleapis.com/oss-fuzz-coverage/dng_sdk/reports/20260920/linux/src/dng_sdk/source/dng_temperature.cpp.html)。项目没有打包 Adobe SDK 源码或二进制。
+
+来源白点使用拍摄白平衡系数与相机标定求解，考虑 ColorMatrix、CameraCalibration、AnalogBalance 和双光源倒色温插值；有效 AsShotWhiteXY 也可直接转换。结果通过 `whiteBalance.asShot` 返回，并以 `editorState.source.whiteBalanceCoordinates` 保存在 XMP 中。原始解析字段仍保留在 `rawParameters`，不把标定光源温度当作拍摄色温，也不使用 JPEG 外观拟合矩阵猜测拍摄光源。缺少有效白点和标定、矩阵不可逆、转换不收敛或坐标超出支持范围时，返回不可用状态并保留原照显影。
+
+控件的原照数值是显示与重置基准；`as-shot` 模式不把它们再次应用到画面。自定义白平衡按目标坐标相对于原照基准计算增益，使首次微调连续，并保证恢复原照坐标得到单位变换。旧 XMP 的额外调色保留，有标定结果时只补齐未修改的基准值；没有新解析结果时使用已保存的来源坐标。RAW 的绝对色温、色调与 JPEG 的相对调节仍分别处理。坐标与 Adobe Camera Raw 的最终数值一致性还取决于使用的相机配置，采用同一转换方法不代表复制 Adobe 的相机配置。
+
+原生测试验证标准白点、双光源插值、DNG 实际解码及 8/16 位原照像素不变；`white-balance-reference.json` 保存原生生成的白平衡像素参考，可用 `gpu_reference --white-balance` 重新生成候选数据。`tests/raw-preview.html?coordinates` 验证这些参考与 GPU 的一致性；`tests/editor-opening.html?coordinates&layout&clearOnAttach&contextLoss` 验证数值初始化、调色、重置、XMP 重开和画布恢复。
+
+颜色组件直接显示色温、色调，并提供单个“重置白平衡”按钮；不再显示“原照设置／自定义”模式切换。数值调整立即生效，按钮同时恢复两项原照值，双击各滑块只恢复该项。内部白平衡状态仍用于兼容已有 XMP 和防止原照系数被重复应用。
+
+对于文件未携带颜色标定的机型，`camera_white_balance.rs` 按 Make/Model 精确匹配独立的白平衡标定表。目前覆盖项目内的 Sony ILCE-6400（含 6400A）、ILCE-7S、Canon EOS R6、EOS 5D 和 Nikon D70；不匹配未知型号或近似名称。数据及其 LGPL-2.1 来源说明见 `src-tauri/vendor/camera-white-balance/UPSTREAM.md`。仅保留标定数字，不引入 rawler 解码依赖或显影代码。该表在基础像素生成后才参与白平衡坐标和用户调节，原片解码、PhotoCraft 基础显影及 JPEG 外观拟合不读取此表；文件自身的标定优先。

@@ -313,7 +313,6 @@ export function AdjustmentsPanel({
                   defaults={state.defaults.color}
                   onChange={(changes) => changeComponent("color", changes)}
                   raw={photo.isRaw}
-                  cameraLook={cameraLook}
                   disabled={!editingEnabled}
                 />
                 <EffectsPanel

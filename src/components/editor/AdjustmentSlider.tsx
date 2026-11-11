@@ -56,7 +56,8 @@ export function AdjustmentSlider({
     window.addEventListener("blur", cancel);
     return () => window.removeEventListener("blur", cancel);
   }, [onCancel]);
-  const unavailable = disabled || value === undefined;
+  // An unset source coordinate must still accept an explicit user edit.
+  const unavailable = disabled;
   const commitInput = () => {
     const parsed = draft?.trim() ? Number(draft) : NaN;
     if (Number.isFinite(parsed)) {
@@ -83,7 +84,8 @@ export function AdjustmentSlider({
             aria-label={`${ariaLabel}数值`}
             disabled={unavailable}
             inputMode="decimal"
-            value={draft ?? value?.toFixed(decimals) ?? "—"}
+            value={draft ?? value?.toFixed(decimals) ?? ""}
+            placeholder="—"
             onChange={(event) => setDraft(event.target.value)}
             onBlur={commitInput}
             onKeyDown={(event) => {

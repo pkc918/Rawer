@@ -1,16 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { previewFilter, defaultAdjustments } from "./editor-state";
-import { calculateHistogram, histogramPaths, pixelClipping } from "./histogram";
+import { analyzePixels, type PhotoAnalysis } from "./photo-analysis";
 import type { RawPreviewFrame } from "./raw-preview-renderer";
 import type { ProjectPhoto } from "@/features/projects/types";
+export type { PhotoAnalysis } from "./photo-analysis";
 
-export type PhotoAnalysis = {
-  pixels: ImageData;
-  paths: ReturnType<typeof histogramPaths>;
-  clipped: { shadows: boolean; highlights: boolean };
-};
-
-/** Share one bounded, filtered preview between the histogram, warnings and readout. */
+/** Bounded background analysis; one job in flight, at most ten captures per second. */
 export function usePhotoAnalysis(
   photo?: ProjectPhoto,
   frame?: RawPreviewFrame,
@@ -19,79 +14,164 @@ export function usePhotoAnalysis(
 ) {
   const source = photo?.previewUrl;
   const photoId = photo?.id;
+  const key = `${photoId}:${photo?.assetId}:${source}`;
   const filter =
     frame || original || photo?.isRaw
       ? "none"
       : previewFilter(photo?.adjustments ?? defaultAdjustments);
-  const [result, setResult] = useState<{
-    photoId?: string;
-    analysis: PhotoAnalysis;
-  }>();
-  const [bitmap, setBitmap] = useState<{
-    photoId?: string;
-    source: string;
-    image: HTMLImageElement;
-  }>();
-  const analysisCanvas = useRef<HTMLCanvasElement | null>(null);
+  const [result, setResult] = useState<{ key: string; analysis: PhotoAnalysis }>();
+  const [bitmap, setBitmap] = useState<{ key: string; image: HTMLImageElement }>();
+  const latest = useRef({ key, frame, bitmap, filter, paused });
+  latest.current = { key, frame, bitmap, filter, paused };
+  const state = useRef({
+    busy: false,
+    dirty: false,
+    disposed: false,
+    last: 0,
+    failedWorker: false,
+    epoch: 0,
+  });
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const worker = useRef<Worker>(undefined);
+  const canvas = useRef<HTMLCanvasElement>(undefined);
+  const run = useRef<() => void>(() => {});
+  const schedule = () => {
+    const s = state.current;
+    if (s.disposed || s.busy || timer.current !== undefined || latest.current.paused) return;
+    timer.current = setTimeout(
+      () => {
+        timer.current = undefined;
+        run.current();
+      },
+      Math.max(0, 100 - (performance.now() - s.last)),
+    );
+  };
+  run.current = () => {
+    const job = latest.current;
+    const image = job.frame?.canvas ?? (job.bitmap?.key === job.key ? job.bitmap.image : undefined);
+    const s = state.current;
+    const epoch = s.epoch;
+    if (!image || job.paused || s.disposed) return;
+    const width = image instanceof HTMLImageElement ? image.naturalWidth : image.width;
+    const height = image instanceof HTMLImageElement ? image.naturalHeight : image.height;
+    if (!width || !height) return;
+    const scale = Math.min(1, 512 / Math.max(width, height));
+    const w = Math.max(1, Math.round(width * scale)),
+      h = Math.max(1, Math.round(height * scale));
+    s.dirty = false;
+    s.busy = true;
+    s.last = performance.now();
+    const fallback = () => {
+      const c = (canvas.current ??= document.createElement("canvas"));
+      if (c.width !== w) c.width = w;
+      if (c.height !== h) c.height = h;
+      const context = c.getContext("2d", { willReadFrequently: true })!;
+      context.clearRect(0, 0, w, h);
+      context.filter = job.filter;
+      context.drawImage(image, 0, 0, w, h);
+      return analyzePixels(context.getImageData(0, 0, w, h));
+    };
+    void (async () => {
+      try {
+        let analysis: PhotoAnalysis;
+        if (
+          !s.failedWorker &&
+          typeof Worker !== "undefined" &&
+          typeof OffscreenCanvas !== "undefined" &&
+          typeof createImageBitmap !== "undefined"
+        ) {
+          try {
+            const imageBitmap = await createImageBitmap(image, {
+              resizeWidth: w,
+              resizeHeight: h,
+              resizeQuality: "low",
+            });
+            if (s.disposed || s.epoch !== epoch || latest.current.key !== job.key) {
+              imageBitmap.close();
+              return;
+            }
+            try {
+              worker.current ??= new Worker(
+                new URL("./photo-analysis.worker.ts", import.meta.url),
+                { type: "module" },
+              );
+            } catch (error) {
+              imageBitmap.close();
+              throw error;
+            }
+            analysis = await new Promise<PhotoAnalysis>((resolve, reject) => {
+              const current = worker.current!;
+              current.onmessage = ({
+                data,
+              }: MessageEvent<{ result?: PhotoAnalysis; error?: string }>) =>
+                data.result ? resolve(data.result) : reject(new Error(data.error));
+              current.onerror = () => reject(new Error("Analysis worker failed"));
+              current.onmessageerror = () =>
+                reject(new Error("Analysis result could not be transferred"));
+              try {
+                current.postMessage({ bitmap: imageBitmap, filter: job.filter }, [imageBitmap]);
+              } catch (error) {
+                imageBitmap.close();
+                reject(error);
+              }
+            });
+          } catch {
+            if (s.disposed || s.epoch !== epoch) return;
+            worker.current?.terminate();
+            worker.current = undefined;
+            s.failedWorker = true;
+            if (s.disposed || s.epoch !== epoch || latest.current.key !== job.key) return;
+            analysis = fallback();
+          }
+        } else analysis = fallback();
+        if (
+          !s.disposed &&
+          s.epoch === epoch &&
+          latest.current.key === job.key &&
+          !latest.current.paused
+        )
+          setResult({ key: job.key, analysis });
+      } catch {
+        /* Retain the previous graph while a source is temporarily unreadable. */
+      } finally {
+        if (s.epoch === epoch) {
+          s.busy = false;
+          if (s.dirty) schedule();
+        }
+      }
+    })();
+  };
+  useEffect(() => {
+    const s = state.current;
+    s.disposed = false;
+    return () => {
+      s.disposed = true;
+      s.epoch++;
+      s.busy = false;
+      clearTimeout(timer.current);
+      timer.current = undefined;
+      worker.current?.terminate();
+      worker.current = undefined;
+    };
+  }, []);
   const bitmapSource = frame ? undefined : source;
-
-  // Decode only when the image changes, never for each slider/drag update.
   useEffect(() => {
     if (!bitmapSource) return;
     let cancelled = false;
     const image = new Image();
     image.crossOrigin = "anonymous";
     image.onload = () => {
-      if (!cancelled) setBitmap({ photoId, source: bitmapSource, image });
+      if (!cancelled) setBitmap({ key, image });
     };
     image.src = bitmapSource;
     return () => {
       cancelled = true;
       image.onload = null;
     };
-  }, [photoId, bitmapSource]);
-
-  // Analyze the current frame before paint. The previous graph remains visible
-  // until a replacement is ready, including when the native fallback decodes.
-  useLayoutEffect(() => {
-    if (paused) return;
-    const image =
-      frame?.canvas ??
-      (bitmap && bitmap.photoId === photoId && bitmap.source === source ? bitmap.image : undefined);
-    if (!image) return;
-    const width = image instanceof HTMLImageElement ? image.naturalWidth : image.width;
-    const height = image instanceof HTMLImageElement ? image.naturalHeight : image.height;
-    if (!width || !height) return;
-    try {
-      const canvas = (analysisCanvas.current ??= document.createElement("canvas"));
-      const scale = Math.min(1, 512 / Math.max(width, height));
-      const scaledWidth = Math.max(1, Math.round(width * scale));
-      const scaledHeight = Math.max(1, Math.round(height * scale));
-      if (canvas.width !== scaledWidth) canvas.width = scaledWidth;
-      if (canvas.height !== scaledHeight) canvas.height = scaledHeight;
-      const context = canvas.getContext("2d", { willReadFrequently: true });
-      if (!context) return;
-      context.clearRect(0, 0, canvas.width, canvas.height);
-      context.filter = filter;
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
-      const clipped = { shadows: false, highlights: false };
-      for (let i = 0; i < pixels.data.length; i += 4) {
-        if (!pixels.data[i + 3]) continue;
-        const pixel = pixelClipping(pixels.data[i], pixels.data[i + 1], pixels.data[i + 2]);
-        clipped.shadows ||= pixel.shadows;
-        clipped.highlights ||= pixel.highlights;
-      }
-      setResult({
-        photoId,
-        analysis: { pixels, paths: histogramPaths(calculateHistogram(pixels.data)), clipped },
-      });
-    } catch {
-      // Keep the last valid graph if a preview is temporarily unreadable.
-    }
-  }, [photoId, source, frame, filter, bitmap, paused]);
-
-  return {
-    analysis: (source || frame) && result?.photoId === photoId ? result?.analysis : undefined,
-  };
+  }, [key, bitmapSource]);
+  useEffect(() => {
+    state.current.dirty = true;
+    schedule();
+  }, [key, frame, filter, bitmap, paused]);
+  return { analysis: (source || frame) && result?.key === key ? result.analysis : undefined };
 }

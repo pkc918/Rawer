@@ -4,8 +4,13 @@ export class PreviewFrameQueue {
   private pending?: () => void;
   constructor(
     private request: (callback: FrameRequestCallback) => number = (callback) =>
-      requestAnimationFrame(callback),
-    private cancelRequest: (id: number) => void = (id) => cancelAnimationFrame(id),
+      typeof requestAnimationFrame === "function"
+        ? requestAnimationFrame(callback)
+        : (setTimeout(() => callback(0), 0) as unknown as number),
+    private cancelRequest: (id: number) => void = (id) => {
+      if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(id);
+      else clearTimeout(id);
+    },
   ) {}
   schedule(callback: () => void) {
     this.pending = callback;

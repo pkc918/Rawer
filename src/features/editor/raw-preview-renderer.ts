@@ -23,6 +23,8 @@ export type RawPreviewFrame = {
   canvas: HTMLCanvasElement;
   revision: number;
   aberration?: [number, number];
+  /** The display surface calls this after the GPU canvas enters the document. */
+  onAttach?: () => void;
 };
 
 /** RWR1 transports unbounded scene-linear Rec.2020, never an already toned JPEG. */
@@ -79,6 +81,10 @@ export class RawPreviewRenderer {
   private curveKey?: string;
   private inputSource: RawPreviewPixels | HTMLCanvasElement;
   private autoAberration?: [number, number];
+
+  invalidate() {
+    this.baseRenderKey = undefined;
+  }
 
   constructor(
     source: RawPreviewPixels | HTMLCanvasElement,

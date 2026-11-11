@@ -1,4 +1,5 @@
 import { PreviewFrameQueue } from "@/features/editor/preview-frame-queue";
+import { useSliderEdit } from "@/features/editor/use-slider-edit";
 import type { CalibrationSettings } from "@/features/editor/calibration";
 import {
   focusLensBlur,
@@ -77,9 +78,9 @@ export function EditorPage({
   editorActions,
   onSelect,
   onBack,
-  onAdjustmentsChange,
+  onAdjustmentsChange: commitAdjustmentsChange,
   onInitializePhoto,
-  onParametersChange,
+  onParametersChange: commitParametersChange,
 }: {
   mode?: EditorMode;
   photos: ProjectPhoto[];
@@ -207,6 +208,10 @@ export function EditorPage({
   // Reset each mode's default without remounting the animated filmstrip.
   if (filmstrip.mode !== mode) setFilmstrip({ mode, open: mode === "manual" });
   const selected = photos.find((photo) => photo.id === activePhotoId) ?? photos[0];
+  const sliderEdit = useSliderEdit(selected, commitAdjustmentsChange, commitParametersChange);
+  const onAdjustmentsChange = sliderEdit.adjustments;
+  const onParametersChange = sliderEdit.parameters;
+  const editedPhoto = sliderEdit.photo;
   useEffect(() => {
     curveGesture.current = undefined;
     setCurveTool(undefined);
@@ -246,28 +251,33 @@ export function EditorPage({
   }, [showPanel, original]);
   const active = useMemo(
     () =>
-      selected && {
-        ...selected,
+      editedPhoto && {
+        ...editedPhoto,
         adjustments:
           previewEdit?.photoId === selected.id
             ? previewEdit.adjustments
-            : resolveAdjustments(selected.adjustments),
+            : resolveAdjustments(editedPhoto.adjustments),
       },
-    [selected, previewEdit],
+    [editedPhoto, previewEdit],
   );
   const lensPainting = Boolean(previewEdit?.photoId === selected?.id && previewEdit?.lensPainting);
-  const rawPreview = useRawPreview(active, original, lensPainting);
+  const rawPreview = useRawPreview(active, original, lensPainting || sliderEdit.interactive);
   const parameters = useMemo(() => {
     if (!selected) return undefined;
-    const state = createPhotoEditorState(selected, rawPreview.info);
+    const state = createPhotoEditorState(editedPhoto ?? selected, rawPreview.info);
     return previewEdit?.photoId === selected.id
       ? updatePhotoEditorState(state, previewEdit.adjustments)
       : state;
-  }, [selected, rawPreview.info, previewEdit]);
+  }, [selected, editedPhoto, rawPreview.info, previewEdit]);
   useEffect(() => {
     if (selected && rawPreview.info) onInitializePhoto?.(selected.id, rawPreview.info);
   }, [selected?.id, rawPreview.info, onInitializePhoto]);
-  const bitmapFrame = useBitmapPreview(active, original, Infinity, lensPainting);
+  const bitmapFrame = useBitmapPreview(
+    active,
+    original,
+    Infinity,
+    lensPainting || sliderEdit.interactive,
+  );
   const frame = rawPreview.frame ?? bitmapFrame;
   const displayed = rawPreview.photo ?? active;
   const { analysis } = usePhotoAnalysis(displayed, frame, original, lensPainting);
@@ -722,7 +732,7 @@ export function EditorPage({
     detailInspecting,
   ]);
 
-  if (!active)
+  if (!active || !displayed)
     return (
       <PageLayout>
         <div className="flex min-h-80 flex-col items-center justify-center gap-4 text-muted-foreground">
@@ -738,6 +748,7 @@ export function EditorPage({
   return (
     <div
       aria-label="照片编辑器"
+      onPointerDownCapture={sliderEdit.begin}
       className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden [--editor-filmstrip-size:9.5rem] [--editor-panel-size:20rem] lg:[--editor-filmstrip-size:10.5rem] lg:[--editor-panel-size:22rem]"
     >
       <div className="relative isolate flex min-h-0 min-w-0 flex-1 overflow-hidden bg-editor-canvas">
@@ -824,9 +835,7 @@ export function EditorPage({
           open={showPanel}
           photo={displayed}
           parameters={parameters}
-          onParametersChange={
-            onParametersChange ? (state) => onParametersChange(active.id, state) : undefined
-          }
+          onParametersChange={(state) => onParametersChange(active.id, state)}
           original={original}
           onToggleOriginal={() => setOriginal((show) => !show)}
           editorActions={actions}

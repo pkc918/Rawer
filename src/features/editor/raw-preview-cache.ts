@@ -1,4 +1,5 @@
 import type { PhotoAdjustments } from "@/features/projects/types";
+import { PreviewFrameQueue } from "./preview-frame-queue";
 import { engineAdjustments } from "./adjustments";
 import {
   rawEngine,
@@ -20,11 +21,15 @@ type Renderer = {
   ) => RawPreviewFrame;
   dispose: () => void;
   readonly estimatedBytes?: number;
+  readonly canvas?: HTMLCanvasElement;
+  invalidate?: () => void;
 };
 type Dependencies = {
   prepare: typeof rawEngine.prepare;
   pixels: typeof rawEngine.pixels;
   createRenderer: (bytes: ArrayBuffer, info: RawPreviewInfo) => Renderer;
+  requestFrame?: (callback: FrameRequestCallback) => number;
+  cancelFrame?: (id: number) => void;
 };
 const dependencies: Dependencies = {
   ...rawEngine,
@@ -49,12 +54,16 @@ export class RawPreviewResource {
   private system?: SystemRawPreviewSession;
   private values = engineAdjustments();
   private interactive = false;
+  private pendingRender = false;
+  private frames: PreviewFrameQueue;
+  private detachContextListener?: () => void;
   constructor(
     readonly assetId: string,
     private deps: Dependencies = dependencies,
     private memoryChanged = () => {},
   ) {
     this.state = { assetId, busy: true, stage: "decode" };
+    this.frames = new PreviewFrameQueue(deps.requestFrame, deps.cancelFrame);
   }
   get snapshot() {
     return this.state;
@@ -70,6 +79,7 @@ export class RawPreviewResource {
     listener(this.state);
     return () => {
       this.listeners.delete(listener);
+      if (!this.listeners.size) this.frames.cancel();
     };
   }
   private publish = (patch: Partial<RawPreviewState>) => {
@@ -81,6 +91,7 @@ export class RawPreviewResource {
   request(values?: PhotoAdjustments, interactive = false) {
     if (this.disposed) return;
     const previous = JSON.stringify(this.values);
+    const wasInteractive = this.interactive;
     try {
       this.values = engineAdjustments(values);
     } catch (error) {
@@ -88,26 +99,59 @@ export class RawPreviewResource {
       return;
     }
     this.interactive = interactive;
+    if (
+      previous === JSON.stringify(this.values) &&
+      wasInteractive === interactive &&
+      !this.pendingRender &&
+      this.state.frame &&
+      !this.state.error
+    )
+      return;
     if (this.system) this.system.request(this.values, interactive);
     else if (this.fallback) {
       if (previous !== JSON.stringify(this.values) || !this.state.url || this.state.error)
         this.fallback.request(this.values);
-    } else if (this.renderer) this.present();
+    } else if (this.renderer) {
+      this.pendingRender = true;
+      this.frames.schedule(() => this.present());
+    }
   }
   private present() {
     if (!this.renderer || this.disposed) return;
     try {
-      const frame = this.renderer.render(this.values, {
+      const rendered = this.renderer.render(this.values, {
         scale: 1,
         lensBlurInteractive: this.interactive,
       });
+      const frame = { ...rendered, onAttach: this.attach };
+      this.pendingRender = false;
       this.publish({ frame, busy: false, error: undefined });
       this.memoryChanged();
     } catch {
       this.useFallback();
     }
   }
+  private attach = () => {
+    if (!this.renderer || this.disposed) return;
+    // Reparenting a previously detached WebGL canvas may discard its drawable.
+    // Redraw after DOM/layout attachment even when the parameters are unchanged.
+    this.renderer.invalidate?.();
+    this.pendingRender = true;
+    this.frames.schedule(() => this.present());
+  };
+  private listenForContextLoss() {
+    const canvas = this.renderer?.canvas;
+    if (!canvas) return;
+    const lost = () => {
+      if (!this.disposed && this.renderer) this.useFallback();
+    };
+    canvas.addEventListener("webglcontextlost", lost);
+    this.detachContextListener = () => canvas.removeEventListener("webglcontextlost", lost);
+  }
   private useFallback() {
+    this.frames.cancel();
+    this.detachContextListener?.();
+    this.detachContextListener = undefined;
     this.renderer?.dispose();
     this.renderer = undefined;
     this.publish({ frame: undefined, url: undefined, busy: true, stage: "render" });
@@ -132,6 +176,7 @@ export class RawPreviewResource {
         if (this.disposed) return;
         this.publish({ stage: "render" });
         this.renderer = this.deps.createRenderer(bytes, info);
+        this.listenForContextLoss();
         this.present();
       } catch {
         if (!this.disposed) this.useFallback();
@@ -142,6 +187,9 @@ export class RawPreviewResource {
   }
   dispose() {
     this.disposed = true;
+    this.frames.cancel();
+    this.detachContextListener?.();
+    this.detachContextListener = undefined;
     this.listeners.clear();
     this.renderer?.dispose();
     this.renderer = undefined;

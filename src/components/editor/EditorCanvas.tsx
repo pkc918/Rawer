@@ -620,6 +620,7 @@ export function EditorCanvas({
           }}
         >
           <PreviewImage
+            direct
             frame={frame}
             src={photo.previewUrl}
             alt="当前编辑照片"

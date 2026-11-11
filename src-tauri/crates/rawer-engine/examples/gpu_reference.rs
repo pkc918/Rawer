@@ -1,7 +1,7 @@
 //! Browser GPU parity fixture (stdout), or a real RAW linear preview (INPUT OUTPUT.bin).
 use rawer_engine::{
-    Adjustments, LinearImage, OutputDepth, PREVIEW_FRAGMENT_SHADER, WhiteBalanceCalibration,
-    decode_raw, render_png,
+    Adjustments, LinearImage, OutputDepth, PREVIEW_FRAGMENT_SHADER, WhiteBalanceInput, decode_raw,
+    render_png,
 };
 use serde_json::json;
 use std::{fs, path::Path};
@@ -54,18 +54,10 @@ fn main() -> Result<(), String> {
         .map_err(|e| e.to_string())?;
         fs::write(
             format!("{}.json", args[1]),
-            json!({"whiteBalance": image.white_balance, "cameraLook": image.camera_look})
+            json!({"whiteBalance": image.white_balance, "rawParameters": image.raw_parameters})
                 .to_string(),
         )
         .map_err(|e| e.to_string())?;
-        eprintln!(
-            "{}: as-shot {:?} K",
-            decoded.camera,
-            image
-                .white_balance
-                .as_ref()
-                .map(|c| c.as_shot_temperature_kelvin)
-        );
         return Ok(());
     }
     if !args.is_empty() {
@@ -93,11 +85,11 @@ fn main() -> Result<(), String> {
             [-0.5, -0.2, -0.1],
         ],
     )?;
-    image.white_balance = Some(WhiteBalanceCalibration::new(
-        [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
-        [[1.1, -0.1, 0.0], [-0.05, 1.1, -0.05], [0.0, -0.1, 1.1]],
-        [1.0 / 0.95047, 1.0, 1.0 / 1.08883],
-    )?);
+    image.white_balance = Some(WhiteBalanceInput {
+        xyz_to_camera: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+        camera_to_working: [[1.1, -0.1, 0.0], [-0.05, 1.1, -0.05], [0.0, -0.1, 1.1]],
+        as_shot_gains: [1.0 / 0.95047, 1.0, 1.0 / 1.08883],
+    });
     let mut settings = vec![Adjustments::default()];
     for key in [
         "exposure",
@@ -151,18 +143,7 @@ fn main() -> Result<(), String> {
         highlights: -9.0,
         ..Default::default()
     });
-    for kelvin in [
-        2000.0,
-        2850.0,
-        5000.0,
-        10000.0,
-        50000.0,
-        image
-            .white_balance
-            .as_ref()
-            .unwrap()
-            .as_shot_temperature_kelvin,
-    ] {
+    for kelvin in [2000.0, 2850.0, 5000.0, 10000.0, 50000.0, 6500.0] {
         settings.push(Adjustments {
             temperature_kelvin: Some(kelvin),
             ..Default::default()

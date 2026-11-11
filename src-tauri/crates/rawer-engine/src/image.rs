@@ -9,9 +9,9 @@ pub struct LinearImage {
     pub width: u32,
     pub height: u32,
     pub pixels: Vec<[f32; 3]>,
-    pub white_balance: Option<crate::WhiteBalanceCalibration>,
-    /// View transform inferred from the camera preview; pixels remain scene-linear.
-    pub camera_look: Option<crate::CameraLook>,
+    /// Source values copied from rawler before normalization.
+    pub raw_parameters: Option<crate::RawParameters>,
+    pub white_balance: Option<crate::WhiteBalanceInput>,
     /// The system RAW view has already been applied. Primary adjustments must
     /// be re-rendered from the sensor-backed session, not applied a second time.
     pub system_rendered: bool,
@@ -44,7 +44,7 @@ impl LinearImage {
             height,
             pixels,
             white_balance: None,
-            camera_look: None,
+            raw_parameters: None,
             system_rendered: false,
         })
     }
@@ -79,7 +79,7 @@ impl LinearImage {
         }
         let mut preview = Self::new(w, h, out)?;
         preview.white_balance = self.white_balance.clone();
-        preview.camera_look = self.camera_look.clone();
+        preview.raw_parameters = self.raw_parameters.clone();
         preview.system_rendered = self.system_rendered;
         Ok(preview)
     }
@@ -118,7 +118,7 @@ impl LinearImage {
         }
         let mut image = Self::new(w, h, pixels)?;
         image.white_balance = self.white_balance.clone();
-        image.camera_look = self.camera_look.clone();
+        image.raw_parameters = self.raw_parameters.clone();
         image.system_rendered = self.system_rendered;
         Ok((image, x, y))
     }
@@ -148,7 +148,7 @@ impl LinearImage {
         }
         let mut oriented = Self::new(ow, oh, out)?;
         oriented.white_balance = self.white_balance;
-        oriented.camera_look = self.camera_look;
+        oriented.raw_parameters = self.raw_parameters;
         oriented.system_rendered = self.system_rendered;
         Ok(oriented)
     }

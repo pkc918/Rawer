@@ -13,10 +13,63 @@ use rawler::{
     rawimage::{RawImageData, RawPhotometricInterpretation},
     rawsource::RawSource,
 };
+use serde::{Deserialize, Serialize};
 use std::{
     panic::{AssertUnwindSafe, catch_unwind},
     path::Path,
 };
+
+/// Values returned by rawler, before normalization, cropping or display conversion.
+/// They may originate in the file or rawler's camera database; no Kelvin/tint is inferred.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RawParameters {
+    pub decoder: String,
+    pub raw_width: usize,
+    pub raw_height: usize,
+    pub bit_depth: usize,
+    pub white_balance_coefficients: Vec<Option<f32>>,
+    pub black_levels: rawler::rawimage::BlackLevel,
+    pub white_levels: rawler::rawimage::WhiteLevel,
+    pub color_matrices: Vec<RawColorMatrix>,
+    pub active_area: Option<rawler::imgop::Rect>,
+    pub crop_area: Option<rawler::imgop::Rect>,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RawColorMatrix {
+    pub illuminant: u16,
+    pub matrix: Vec<f32>,
+}
+impl RawParameters {
+    pub fn from_raw(raw: &RawImage) -> Self {
+        let mut color_matrices: Vec<_> = raw
+            .color_matrix
+            .iter()
+            .map(|(illuminant, matrix)| RawColorMatrix {
+                illuminant: u16::from(*illuminant),
+                matrix: matrix.clone(),
+            })
+            .collect();
+        color_matrices.sort_by_key(|m| m.illuminant);
+        Self {
+            decoder: "rawler".into(),
+            raw_width: raw.width,
+            raw_height: raw.height,
+            bit_depth: raw.bps,
+            white_balance_coefficients: raw
+                .wb_coeffs
+                .iter()
+                .map(|v| v.is_finite().then_some(*v))
+                .collect(),
+            black_levels: raw.blacklevel.clone(),
+            white_levels: raw.whitelevel.clone(),
+            color_matrices,
+            active_area: raw.active_area,
+            crop_area: raw.crop_area,
+        }
+    }
+}
 
 pub struct DecodedRaw {
     pub image: LinearImage,
@@ -81,6 +134,7 @@ fn decode(path: &Path) -> Result<DecodedRaw> {
         }
         wb.map(|v| v / wb[1])
     };
+    let raw_parameters = RawParameters::from_raw(&raw);
     normalize_sensor(&mut raw)?;
     let mut steps = vec![
         ProcessingStep::Demosaic,
@@ -112,48 +166,18 @@ fn decode(path: &Path) -> Result<DecodedRaw> {
         _ => return Err("此 RAW 的 CFA 或颜色通道暂不支持".into()),
     };
     let mut image = LinearImage::new(w as u32, h as u32, pixels)?;
-    image.white_balance = matrix.and_then(|(working, xyz_to_camera)| {
-        let mut profiles = Vec::new();
-        for (illuminant, matrix) in &raw.color_matrix {
-            let temperature = match illuminant {
-                Illuminant::A | Illuminant::Tungsten => 2856.0,
-                Illuminant::D50 => 5003.0,
-                Illuminant::D55 => 5503.0,
-                Illuminant::D65 => 6504.0,
-                Illuminant::D75 => 7504.0,
-                _ => continue,
-            };
-            if matrix.len() == 9 && matrix.iter().all(|v| v.is_finite()) {
-                profiles.push((
-                    temperature,
-                    std::array::from_fn(|i| std::array::from_fn(|j| matrix[i * 3 + j])),
-                ));
-            }
-        }
-        if profiles.is_empty() {
-            profiles.push((6504.0, xyz_to_camera));
-        }
-        match crate::WhiteBalanceCalibration::with_profiles(profiles, working, wb) {
-            Ok(calibration) => Some(calibration),
-            Err(error) => {
-                warnings.push(error);
-                None
-            }
-        }
-    });
-    let mut image = image.orient(orientation)?;
-    let reference = catch_unwind(AssertUnwindSafe(|| {
-        decoder
-            .preview_image(&source, &params)
-            .ok()
-            .flatten()
-            .or_else(|| decoder.full_image(&source, &params).ok().flatten())
-    }))
-    .ok()
-    .flatten();
-    image.camera_look = reference
-        .as_ref()
-        .and_then(|reference| crate::CameraLook::from_preview(&image, reference));
+    image.raw_parameters = Some(raw_parameters);
+    // These matrices are the same transforms used for sensor rendering, not
+    // inferred source temperature/tint or sampled initialization defaults.
+    image.white_balance =
+        matrix.map(
+            |(camera_to_working, xyz_to_camera)| crate::WhiteBalanceInput {
+                camera_to_working,
+                xyz_to_camera,
+                as_shot_gains: wb,
+            },
+        );
+    let image = image.orient(orientation)?;
     Ok(DecodedRaw {
         image,
         camera,

@@ -1,5 +1,6 @@
 import type { PhotoAdjustments, ProjectPhoto } from "@/features/projects/types";
 import type { RawPreviewInfo } from "./raw-engine";
+import type { RawParameters } from "./raw-parameters";
 import { engineAdjustments } from "./adjustments";
 import { rawTemperatureKelvin, rawTint } from "./white-balance";
 import { resolveCurves, type CurveSettings } from "./curves";
@@ -26,7 +27,12 @@ export type ColorParameters = {
   saturation: number;
   vibrance: number;
   /** Preserve old relative RAW edits until the user changes white balance. */
-  legacyWhiteBalance?: { temperature: number; tint: number; temperatureKelvin?: number };
+  legacyWhiteBalance?: {
+    temperature: number;
+    tint: number;
+    temperatureKelvin?: number;
+    tintAbsolute?: number;
+  };
 };
 export type EffectsParameters = {
   texture: number;
@@ -52,18 +58,19 @@ export type EditorParameters = {
   calibration: CalibrationSettings;
 };
 export type PhotoEditorState = {
-  schemaVersion: 1;
+  schemaVersion: 1 | 2;
   source: {
     assetKey: string;
     initialized: boolean;
-    whiteBalance: "camera-calibration" | "relative" | "unavailable";
+    whiteBalance: "camera-calibration" | "rawler-coefficients" | "relative" | "unavailable";
+    rawParameters?: RawParameters;
     profile: "camera-matched" | "basic" | "pending";
   };
   defaults: EditorParameters;
   values: EditorParameters;
 };
 type PhotoSource = Pick<ProjectPhoto, "id" | "assetId" | "isRaw" | "adjustments" | "editorState">;
-type Parsed = Pick<RawPreviewInfo, "whiteBalance" | "cameraLook">;
+type Parsed = Pick<RawPreviewInfo, "whiteBalance" | "cameraLook" | "rawParameters">;
 
 function groups(values?: PhotoAdjustments): EditorParameters {
   const p = engineAdjustments(values);
@@ -103,7 +110,7 @@ function groups(values?: PhotoAdjustments): EditorParameters {
   };
 }
 
-function legacyValues(photo: PhotoSource, defaults: EditorParameters, parsed?: Parsed) {
+function legacyValues(photo: PhotoSource, defaults: EditorParameters) {
   const p = engineAdjustments(photo.adjustments);
   const values = groups(p);
   const custom =
@@ -115,9 +122,8 @@ function legacyValues(photo: PhotoSource, defaults: EditorParameters, parsed?: P
   if (custom) {
     values.color.whiteBalance = "custom";
     if (photo.isRaw) {
-      values.color.temperature =
-        rawTemperatureKelvin(p, parsed?.whiteBalance) ?? p.temperatureKelvin ?? null;
-      values.color.tint = rawTint(p, parsed?.whiteBalance) ?? p.tintAbsolute ?? null;
+      values.color.temperature = rawTemperatureKelvin(p) ?? p.temperatureKelvin ?? null;
+      values.color.tint = rawTint(p) ?? p.tintAbsolute ?? null;
       if (p.tintAbsolute === undefined)
         values.color.legacyWhiteBalance = {
           temperature: p.temperature,
@@ -164,48 +170,50 @@ function rebase(oldDefaults: unknown, oldValues: unknown, nextDefaults: unknown)
 export function createPhotoEditorState(photo: PhotoSource, parsed?: Parsed): PhotoEditorState {
   const assetKey = photo.assetId ?? photo.id;
   const previous = photo.editorState;
-  if (previous && previous.schemaVersion !== 1) throw new Error("照片的编辑参数结构版本暂不支持");
+  if (previous && ![1, 2].includes(previous.schemaVersion))
+    throw new Error("照片的编辑参数结构版本暂不支持");
   if (previous && previous.source.assetKey !== assetKey)
     throw new Error("照片的编辑参数与原片不匹配");
-  if (previous && !parsed) return previous;
+  const inferred =
+    previous?.source.whiteBalance === "camera-calibration" ||
+    previous?.source.profile === "camera-matched" ||
+    (previous && String(previous.defaults.color.temperatureScale) === "unavailable");
+  if (previous?.schemaVersion === 2 && !inferred && !parsed) return previous;
   const defaults = groups();
   if (photo.isRaw)
     defaults.color = {
       ...defaults.color,
       temperatureScale: "kelvin",
-      temperature: parsed?.whiteBalance?.asShotTemperatureKelvin ?? null,
-      tint: rawTint({ exposure: 0, contrast: 0, saturation: 0 }, parsed?.whiteBalance) ?? null,
+      // rawler supplies channel coefficients, not Kelvin/Tint coordinates.
+      temperature: null,
+      tint: null,
     };
+  const rawParameters = parsed?.rawParameters ?? previous?.source.rawParameters;
   const state: PhotoEditorState = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     source: {
       assetKey,
-      initialized: !photo.isRaw || Boolean(parsed),
+      initialized: !photo.isRaw || Boolean(rawParameters),
+      rawParameters,
       whiteBalance: photo.isRaw
-        ? parsed?.whiteBalance
-          ? "camera-calibration"
+        ? rawParameters
+          ? "rawler-coefficients"
           : "unavailable"
         : "relative",
-      profile: photo.isRaw
-        ? parsed
-          ? parsed.cameraLook
-            ? "camera-matched"
-            : "basic"
-          : "pending"
-        : "basic",
+      profile: "basic",
     },
     defaults,
+    // Remove old computed defaults while preserving actual user differences.
     values: previous
       ? (rebase(previous.defaults, previous.values, defaults) as EditorParameters)
-      : legacyValues(photo, defaults, parsed),
+      : legacyValues(photo, defaults),
   };
-  // Old relative records retain their exact render semantics, but their display
-  // coordinates can now be calculated from this photo's calibration.
-  if (state.values.color.legacyWhiteBalance && parsed) {
-    const legacy = state.values.color.legacyWhiteBalance;
-    const p = { exposure: 0, contrast: 0, saturation: 0, ...legacy };
-    state.values.color.temperature = rawTemperatureKelvin(p, parsed.whiteBalance) ?? null;
-    state.values.color.tint = rawTint(p, parsed.whiteBalance) ?? null;
+  if (photo.isRaw) state.values.color.temperatureScale = "kelvin";
+  const legacy = state.values.color.legacyWhiteBalance;
+  if (legacy) {
+    // Only explicit saved inputs may populate the controls; never infer source values.
+    state.values.color.temperature = legacy.temperatureKelvin ?? null;
+    state.values.color.tint = legacy.tintAbsolute ?? null;
   }
   return state;
 }

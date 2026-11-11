@@ -13,18 +13,15 @@ import reference from "../../../src-tauri/crates/rawer-engine/tests/fixtures/gpu
 const defaults = { exposure: 0, contrast: 0, saturation: 0 };
 const calibration = reference.whiteBalance;
 
-describe("native-calibrated Kelvin white balance", () => {
+describe("manual white balance without inferred initialization", () => {
   it("displays as-shot calibrated tint while keeping legacy and new edits distinct", () => {
-    expect(rawTint(defaults, calibration)).toBe(calibration.asShotTint);
-    expect(rawTint({ ...defaults, tintAbsolute: 35 }, calibration)).toBe(35);
     expect(rawTint(defaults)).toBeUndefined();
-    expect([
-      ...rawWhiteBalanceMatrix(
-        calibration,
-        calibration.asShotTemperatureKelvin,
-        calibration.asShotTint,
-      ),
-    ]).toEqual([1, 0, 0, 0, 1, 0, 0, 0, 1]);
+    expect(rawTint({ ...defaults, tintAbsolute: 35 })).toBe(35);
+    expect(rawTint(defaults)).toBeUndefined();
+    expect([...rawWhiteBalanceMatrix(calibration)]).toEqual([1, 0, 0, 0, 1, 0, 0, 0, 1]);
+    expect([...rawWhiteBalanceMatrix(calibration, undefined, 30)]).not.toEqual([
+      1, 0, 0, 0, 1, 0, 0, 0, 1,
+    ]);
     for (const tintAbsolute of [-150, 0, 150])
       expect(engineAdjustments({ ...defaults, tintAbsolute }).tintAbsolute).toBe(tintAbsolute);
     for (const tintAbsolute of [-151, 151, NaN])
@@ -45,13 +42,13 @@ describe("native-calibrated Kelvin white balance", () => {
     for (const kelvin of [2000, 3200, 5000, 6500, 10000, 50000])
       expect(sliderToKelvin(kelvinToSlider(kelvin))).toBe(kelvin);
   });
-  it("reads each photo's as-shot value and displays old edits without rewriting them", () => {
-    expect(rawTemperatureKelvin(defaults, calibration)).toBe(calibration.asShotTemperatureKelvin);
+  it("leaves unavailable source coordinates empty and preserves explicit edits", () => {
+    expect(rawTemperatureKelvin(defaults)).toBeUndefined();
     const legacy = { ...defaults, temperature: 35 };
-    expect(rawTemperatureKelvin(legacy, calibration)).toBe(calibration.legacyTemperatures[135]);
+    expect(rawTemperatureKelvin(legacy)).toBeUndefined();
     expect(legacy.temperature).toBe(35);
     expect(rawTemperatureKelvin(defaults)).toBeUndefined();
-    expect(rawTemperatureKelvin({ ...defaults, temperatureKelvin: 5000 }, calibration)).toBe(5000);
+    expect(rawTemperatureKelvin({ ...defaults, temperatureKelvin: 5000 })).toBe(5000);
   });
 
   it("validates the Camera Raw Kelvin range independently of relative temperature", () => {
@@ -65,12 +62,10 @@ describe("native-calibrated Kelvin white balance", () => {
   });
 
   it("keeps as-shot pixels unchanged and computes finite GPU matrices at both ends", () => {
-    expect([...rawWhiteBalanceMatrix(calibration, calibration.asShotTemperatureKelvin)]).toEqual([
-      1, 0, 0, 0, 1, 0, 0, 0, 1,
-    ]);
+    expect([...rawWhiteBalanceMatrix(calibration)]).toEqual([1, 0, 0, 0, 1, 0, 0, 0, 1]);
     for (const kelvin of [2000, 2850, 5000, 5300, 10000, 50000])
       expect([...rawWhiteBalanceMatrix(calibration, kelvin)].every(Number.isFinite)).toBe(true);
-    expect(() => rawWhiteBalanceMatrix(undefined, 5000)).toThrow(/校准/);
+    expect(() => rawWhiteBalanceMatrix(undefined, 5000)).toThrow(/渲染参数/);
     expect(() => rawWhiteBalanceMatrix(calibration, 1000)).toThrow(/色温/);
   });
 

@@ -11,43 +11,35 @@ Apple 系统显影仅作为显式启用的对照工具，默认 feature 列表�
 cargo run --manifest-path src-tauri/Cargo.toml --offline -p rawer-engine \
   --features apple-raw-reference --example system_develop -- INPUT.ARW OUTPUT.png
 
-# 显式验证对照渲染服务；此路由仅在单元测试中编译
-cargo test --manifest-path src-tauri/Cargo.toml --offline \
-  --features apple-raw-reference \
-  sony_system_raw_keeps_default_look_through_edits_reset_and_export -- --ignored --nocapture
 ```
 
 对照接口保留系统默认曝光基准、白平衡和影调。该 Sony α6400 样片经系统初始化后读到 `exposure = 0`、`baselineExposure = 0.4`；这是系统返回值，不能据此断言 ARW 直接存有同名标签，也不能单独解释与 Rawer 的全部外观差异。
 
 ## 默认外观与原照白平衡
 
-RAW 的默认外观采用原照相机预览的全局影调匹配。显影后仅用不超过 512px 的分析副本和内嵌预览估计亮度分布，通过分位数建立 4096 点单调曲线，黑白端点固定。曲线作为这张照片的默认视图，不改写曝光／饱和度等用户调整量。主画布和导出始终使用原尺寸场景线性浮点像素，原照预览只提供曲线参考，不充当编辑输入。
+默认值只采用 `rawler` 暴露的源参数。`RawParameters` 在像素归一化前复制：传感器尺寸、位深、拍摄白平衡系数、黑白电平、颜色矩阵、有效区域和裁切范围；数值不经过色温、色调或亮度反推。解码器可能使用文件数据或其相机数据库，这些字段不能一概称为原片标签。
 
-有效参考必须具有足够尺寸、相近宽高比和可分析的动态范围；没有参考时使用基础显影并如实显示配置名称。当前匹配针对全局影调，不宣称复现厂家局部处理、全部创作风格或 Adobe 输出。相同思路也用于 [RawTherapee 的 Auto-Matched Curve](https://rawpedia.rawtherapee.com/The_Image_Editor_Tab)。
+已删除 Robertson 色温／色调反算、白平衡采样校准表、相机 JPEG 分位数影调拟合，以及默认 SDR 肩部／灰轴色度压缩。`cameraLook` 和推算的 Kelvin／Tint 不再进入 IPC 或持久化源参数。没有直接读取的 Kelvin／Tint 时，默认值保持 `null`。现有组件、控件与交互保持不变。
 
-曲线在默认 SDR 视图后、用户曲线和其他后处理前应用。CPU 与 GPU 使用相同浮点 LUT 和线性插值，细节、光学等多阶段处理不会重复应用默认视图。重置仅移除用户调整，仍保留原照匹配曲线。
+默认用户调整不参与计算，直接使用解码后的线性像素；显示只执行必要的色彩空间转换及标准 sRGB 编码。黑白电平归一化、去马赛克、颜色矩阵转换和方向处理仍是显示 RAW 必需的步骤。用户主动设置的曝光等调整量独立保留，不冒充解析数据。
 
-RAW 色温与色调都依据原照白平衡增益和相机矩阵计算。色温为 Robertson CCT；色调采用沿 CIE 1960 uv 等温线的有符号距离，使用 DNG 温度／色调的 -3000 标度。数值属于该相机标定下的坐标，不是把 Apple 或 MakerNote 的数字直接搬到 Rawer。[DNG SDK 温度／色调定义](https://android.googlesource.com/platform/external/dng_sdk/+/refs/heads/android14-prebuilt-test/source/dng_temperature.cpp)。
-
-新增可选参数 `tintAbsolute`（-150～150）。它与 `temperatureKelvin` 共同计算相机空间白平衡矩阵；原照坐标对应单位矩阵，避免重复白平衡。旧 `tint` 继续按相对偏移渲染，旧记录不被重写；改用新色调控件后写入绝对参数并清除旧偏移。“原照设置”清除用户白平衡参数，显示原照换算的色温、色调。远端色温无法对应有效相机颜色时只拒绝该组合，不丢弃有效的原照标定。
-
-Sony α6400 固定样片计算出的原照坐标约 4786 K、色调 +50.2。专项测试独立对照相机内嵌 JPEG：900px 分析图平均 RGB 差异从约 0.069 降至 0.014（0～1 标度），同时检查 6000×4000 源尺寸、浮点高光余量、原照坐标不重复白平衡、修改与重置、原片字节不变。这是该样片的对照结果，不是所有机型的精度承诺。
+专项测试将原尺寸 Sony 解码结果中的 `rawParameters` 与直接调用 `rawler` 的结果逐字段比较，并检查没有推算字段、源尺寸和浮点高光余量、修改与重置、16 位输出及原片字节不变。此测试验证来源与数据保留，不声称外观匹配相机或 Adobe。
 
 ```sh
 cargo test --manifest-path src-tauri/Cargo.toml --offline -p rawer-engine \
-  sony_defaults_match_camera_tones_and_keep_sensor_headroom -- --ignored --nocapture
+  sony_defaults_use_only_decoder_source_parameters -- --ignored --nocapture
 ```
 
 ## 原照数据与用户调整的现状
 
-| 内容                     | 当前读取／处理                                                 | 仍需完善                                                         |
-| ------------------------ | -------------------------------------------------------------- | ---------------------------------------------------------------- |
-| 原照白平衡               | 解码拍摄白平衡通道增益并用于显影；色温由原照增益和相机矩阵估算 | 色温和色调为相机标定坐标；旧 `tint` 仅用于兼容相对偏移           |
-| 黑白电平、有效区域、方向 | 从 RAW 解码结果读取并应用                                      | 按机型与模式持续验证                                             |
-| 相机色彩                 | 使用 RAW 或解码器相机数据库中的颜色矩阵                        | 已匹配原照全局影调；完整相机风格和厂家局部处理仍未支持           |
-| 曝光补偿 EXIF            | 作为拍摄信息保存                                               | 不能直接再加到后期曝光，否则可能重复补偿                         |
-| XMP 中的既有调整         | 尚未导入                                                       | 需要识别来源与处理版本，兼容后再映射；不能原样套用其他引擎的数值 |
-| 饱和度、曝光等用户滑块   | 当前为相对默认显影的调整量；0 表示不追加调整                   | 原照影调由默认视图承载；不能将图像的统计饱和度填入调整量         |
+| 内容                     | 当前读取／处理                               | 仍需完善                                                         |
+| ------------------------ | -------------------------------------------- | ---------------------------------------------------------------- |
+| 原照白平衡               | 保留并使用解码器返回的拍摄白平衡系数         | 不再反推色温或色调；缺失坐标显示“—”                              |
+| 黑白电平、有效区域、方向 | 从 RAW 解码结果读取并应用                    | 按机型与模式持续验证                                             |
+| 相机色彩                 | 使用 RAW 或解码器相机数据库中的颜色矩阵      | 无相机影调拟合；完整相机风格和厂家局部处理仍未支持               |
+| 曝光补偿 EXIF            | 作为拍摄信息保存                             | 不能直接再加到后期曝光，否则可能重复补偿                         |
+| XMP 中的既有调整         | 尚未导入                                     | 需要识别来源与处理版本，兼容后再映射；不能原样套用其他引擎的数值 |
+| 饱和度、曝光等用户滑块   | 当前为相对默认显影的调整量；0 表示不追加调整 | 不能将图像统计结果填入调整量；默认不添加自动调色                 |
 
 控件默认值不能一律归零，也不能一律假定 RAW 存有对应值。原照参数、相机配置和用户调整必须分别保存来源；缺失或无法兼容的参数不能用伪造数值冒充解析结果。RAW 的通道归一化与界面的调整量为 0 是不同概念。
 
@@ -80,7 +72,7 @@ cargo test --manifest-path src-tauri/Cargo.toml --offline -p rawer-engine \
 | 工作空间                                        | **线性 Rec.2020 RGB、D65 白点、32 位浮点**。原色来自 ITU-R BT.2020；没有使用 BT.2020 视频编码曲线                    |
 | 输出空间                                        | **sRGB、D65**，使用标准分段 sRGB 传递函数；PNG 写入 sRGB 色彩标记                                                    |
 | 曝光单位                                        | EV；在线性工作空间乘以 `2^exposure`                                                                                  |
-| 明暗、对比度、相对色温、饱和度、视图映射        | **Rawer v1 的产品定义**，公式见下文；相同数字不对应 ACR／Lightroom 的同名滑块                                        |
+| 明暗、对比度、相对色温、饱和度用户调整          | **Rawer v1 的产品定义**，公式见下文；相同数字不对应 ACR／Lightroom 的同名滑块                                        |
 
 资料：
 
@@ -98,11 +90,10 @@ cargo test --manifest-path src-tauri/Cargo.toml --offline -p rawer-engine \
 → 相机拍摄白平衡（以绿色通道为基准归一化增益）
 → 相机 RGB → 线性 Rec.2020 D65
 → EXIF 方向变换
-→ 可选的相机空间 Kelvin 白平衡（或旧相对色温）／色调 → 曝光
+→ 用户主动设置的白平衡／相对色温、色调与曝光（默认跳过）
 → 基于亮度的阴影／高光／黑色／白色调整 → 对比度
 → 饱和度／自然饱和度
 → Rec.2020 → XYZ D65 → 线性 sRGB
-→ Rawer SDR v1 亮部肩部曲线、沿灰轴的色度压缩
 → 标准 sRGB 编码 → PNG
 ```
 
@@ -112,7 +103,6 @@ cargo test --manifest-path src-tauri/Cargo.toml --offline -p rawer-engine \
 
 相机矩阵选择顺序是 D65、D50、D55、D75、A、B、C、Daylight、Flash。
 既有基线显影仍选择单个矩阵，适配到 D65，与 Rec.2020→XYZ 矩阵相乘，每行按 D65 中性白归一化，再求逆。
-新增的 Kelvin 白平衡独立使用可用的 A／D50／D55／D65／D75 标定矩阵，按倒色温插值。
 这是 dcraw 风格的基础矩阵标定。矩阵缺失、非有限或不可逆时返回错误，不使用单位矩阵假装正确显影。
 颜色 RAW 缺失有效拍摄白平衡时也返回错误；单色传感器不需要彩色白平衡和颜色矩阵。
 
@@ -140,33 +130,20 @@ cargo test --manifest-path src-tauri/Cargo.toml --offline -p rawer-engine \
 | ------------------- | ------------- | ---------------------------------------------------------------- |
 | `engineVersion`     | 仅 1          | 包含解码适配、调色、视图映射的版本；未来改变视觉语义必须新增版本 |
 | `exposure`          | -5～5 EV      | 0；+1 在线性数据上乘 2                                           |
-| `temperatureKelvin` | 2000～50000 K | 可选；绝对 RAW 白平衡色温，缺省保持原照或旧相对编辑              |
+| `temperatureKelvin` | 2000～50000 K | 可选；用户手动输入的目标色温，不反推原照坐标                     |
 | 其他调色参数        | -100～100     | 0；Rawer 相对单位                                                |
 
 兼容旧项目缺少的字段：缺少 `engineVersion` 按 1 读取，其余缺失控件按 0。
 新 RAW 编辑会写入版本 1。已有三个参数的旧 RAW 记录会进入新显影流程，不能保证与旧 CSS 预览相同。
 变更过的引擎算法不应在未来继续复用版本 1 来悄悄改变已保存图片的效果。
 
-### RAW 开尔文白平衡
+### RAW 白平衡来源
 
-RAW 色温控件显示 `色温` 和 `K` 单位，范围 2000～50000 K，与 Camera Raw 的 RAW 控件范围一致。
-普通 JPEG／PNG 仍显示 -100～100 的相对色温，不将已烘焙白平衡伪装成绝对色温。
+`source.rawParameters` 只保存 rawler 返回的原始参数，默认色温、色调保持 `null`，不反算原照坐标。已有操作组件保持不变。
 
-- 从拍摄白平衡通道增益得到 camera neutral，通过相机 ColorMatrix 反推白点。
-- 在 CIE 1960 uv 空间使用 Robertson 等色温线换算 CCT；有双光源矩阵时以倒色温插值并迭代求解。
-- 保留原照白点相对普朗克轨迹的偏移；从目标 K 白点和插值后的相机矩阵求目标 camera RGB 增益。
-- 用目标增益与拍摄增益的比值调整相机通道，转换成工作空间矩阵；系统端将该矩阵应用于场景线性像素。
-- 原生接口一次返回每张照片的原照 K、工作空间变换和倒色温采样增益表；GPU 与 CPU 使用同一份数据插值。
-  拖动仍只更新 uniforms，没有新增逐次 IPC。
-- 参数新增可选 `temperatureKelvin`，显式 K 设置优先于旧 `temperature`。旧项目不自动重写，继续使用 v1 相对渲染。
-  旧相对温度的 K 读数只用于显示近似对应值，首次编辑 K 后切换到相机空间的绝对白平衡模型。
-- `原照设置` 清除绝对 K 与相对冷暖偏移、将色调偏移归零；其余颜色和明暗参数不变。
-- 没有可用校准数据时显示 `— K` 并禁用 RAW 色温输入，继续保留原照显影，不伪造 5000K 等默认值。
+用户手动设置 Kelvin 后，才从目标光源正向计算相机增益；目标 Tint 沿该色温的等温线调整。只设置 Tint 时，它是相对解码器拍摄白平衡的通道偏移，不估计一个原照 Tint 作为基准。`whiteBalance` IPC 字段只传递传感器显影已经使用的矩阵及通道增益，供手动调整复用，没有源 Kelvin／Tint、采样校准表或相机影调。
 
-采用 Rawer 的相机数据库、基础矩阵模型和白点换算，不保证原照 K 数字或同 K 的像素与 Adobe 私有配置完全一致。
-
-参考：[Camera Raw 白平衡单位与范围](https://helpx.adobe.com/camera-raw/desktop/using/make-color-tonal-adjustments-camera.html)、
-[Robertson 等色温线数据与方法](https://colour.readthedocs.io/en/latest/_modules/colour/temperature/robertson1968.html)。
+旧版推算的默认值被清除，明确保存的用户调整继续生效。预览与导出采用相同公式。
 
 ### 旧相对色温、色调和曝光
 
@@ -178,8 +155,8 @@ g = g / dot(Rec2020_luminance_weights, g)
 RGB = RGB * g * 2^exposure
 ```
 
-因此 UI 明确写“相对色温”。亮度归一化只让中性输入的亮度保持一致，不保证所有颜色的亮度不变。
-旧相对公式保持兼容；新 RAW 白平衡工具改用上述 Kelvin 校准。没有新增肤色识别或自动光源估计。
+亮度归一化只让中性输入的亮度保持一致，不保证所有颜色的亮度不变。
+旧相对公式继续兼容已有用户调整；新的 RAW 不反推初始化 Kelvin 或 Tint。没有新增肤色识别或自动光源估计。
 
 ### 明暗与对比度
 
@@ -295,16 +272,7 @@ applyAdjustmentCommand(photo.adjustments, {
 
 ### SDR 视图与输出
 
-将像素转换到线性 sRGB 后计算亮度 Y：
-
-```text
-Y <= 0.75: targetY = Y
-Y >  0.75: targetY = 0.75 + 0.25*(1-exp(-(Y-0.75)/0.25))
-```
-
-按 `targetY/Y` 缩放 RGB，再沿目标亮度的灰轴缩小色度，直到所有通道位于 sRGB 的 0～1 范围。
-最后执行标准 sRGB 分段编码。`0.75`、`0.25` 是 Rawer v1 的肩部设计常数，**不是色彩标准规定的调色强度**。
-这是基础 SDR 色调映射；尚无 HDR 输出、感知均匀的高级色域映射或 ACES 视图变换。
+默认只做线性 Rec.2020 → 线性 sRGB 的标准转换，输出时限制到 SDR 范围并进行标准 sRGB 分段编码。不执行自动曝光、直方图拟合、亮部肩部或默认饱和度修正。源浮点像素不裁切、不缩小，降低用户曝光时仍可读取源高光数据。
 
 ## 预览、导出与资源生命周期
 
@@ -336,7 +304,7 @@ Y >  0.75: targetY = 0.75 + 0.25*(1-exp(-(Y-0.75)/0.25))
 - 当前仅接受不超过 256 MiB、8000 万像素的文件，1／3 样本通道；四颜色 CFA、Foveon 和浮点 RAW 暂不支持。
 - rawler 的某些 dummy 模式仍会解码，尺寸预检并不是对恶意文件的完整隔离。真实文件初次处理仍可能有较高内存占用。
 - 支持基础 Bayer／X-Trans 及 rawler 支持的特殊传感器路径；X-Trans 的双线性质量需要继续改进。
-- 已有 ColorMatrix 倒色温插值；尚无完整 ForwardMatrix／CameraCalibration／AnalogBalance、DCP 创作配置、
+- 不再进行 ColorMatrix 倒色温插值；尚无完整 ForwardMatrix／CameraCalibration／AnalogBalance、DCP 创作配置、
   基线曝光补偿和镜头／Opcode 校正流程，不承诺完整 DNG 颜色规范兼容。
 - 没有 Camera Raw 的同参数像素兼容性，不保证与 Canon Picture Style 或相机内嵌 JPEG 一致。
 - 镜头校正、镜头模糊及校准等尚未接入显影计算；RAW 侧栏保留全部面板组件，未接通的控件仍作为界面交互。
@@ -384,7 +352,7 @@ cargo run --manifest-path src-tauri/Cargo.toml -p rawer-engine --example develop
 ### GPU 预览与 CPU 导出一致性
 
 `tests/raw-preview.html` 是浏览器专用验证页，不是应用入口。它加载 Rust 生成的参考数据，
-对 30 组默认、单参数极值、Kelvin 端点和组合参数逐通道比较 GPU 输出（含负值、HDR 和二维方向检查）。
+对 30 组默认、单参数极值、相对用户调整和组合参数逐通道比较 GPU 输出（含负值、HDR 和二维方向检查）。
 随后挂载实际 `EditorPage`，模拟原生像素传输，记录 IPC 次数、调参到呈现耗时、主图与缩略图校验值。
 验证页中的读取和统计仅用于测试，不进入正式编辑器。
 
@@ -601,8 +569,8 @@ Rawer 使用自行定义的**线性 sRGB 创意校准**：基础明暗／白平�
 
 ```ts
 {
-  schemaVersion: 1,
-  source: { assetKey, initialized, whiteBalance, profile },
+  schemaVersion: 2,
+  source: { assetKey, initialized, whiteBalance, profile, rawParameters },
   defaults: { light, color, effects, curves, mixer, grading, details, optics, lensBlur, calibration },
   values: { light, color, effects, curves, mixer, grading, details, optics, lensBlur, calibration }
 }
@@ -613,15 +581,9 @@ Rawer 使用自行定义的**线性 sRGB 创意校准**：基础明暗／白平�
 撤销／重做同样保存组件对象。平铺的 `PhotoAdjustments` 只作为渲染和旧命令的适配层，
 新工作区不会同时持久化两份编辑数据。原片仍独立保存，不根据上一次输出重新编辑。
 
-RAW 解码结果提供原照白平衡、相机校准以及原照影调曲线；界面色温／色调来自各张照片
-的校准结果，默认 `as-shot` 不再重复施加白平衡。尚未解析或缺失的 RAW 白平衡为 `null`，
-显示“—”并禁用输入。JPEG 等显示图像使用相对调整。曝光、饱和度、曲线等软件编辑参数
-若没有可映射的原片数据，采用组件的中性默认值；EXIF 拍摄曝光补偿并不是编辑曝光，
-相机私有风格也不能直接当成 Rawer 同名滑块数值。相机影调保留在显影配置中。
-原照影调匹配目前只匹配亮度，未实现完整 DCP／ICC 色彩配置，不能据此宣称颜色与相机直出一致。
+RAW 解码结果保留解码器源参数，色温／色调未解析时为 `null`，不补猜测值；操作组件和用户手动输入保持不变。JPEG 等显示图像继续使用相对用户调整。曝光、饱和度、曲线等编辑参数使用中性调整量，EXIF 拍摄曝光补偿不重复施加到画面。
 
-工作区目录版本 2 保存上述文档，同时继续读取版本 1 的平铺编辑记录。迁移保留旧编辑
-的渲染含义；后续解析出默认值时只更新未被用户修改的字段，不新建撤销记录。
+工作区目录版本 2 继续读取旧记录；每张照片的组件文档版本由 1 迁移到 2，清除推算的源坐标和拟合配置。保留其他用户编辑和明确保存的绝对／相对白平衡调整。后续解析出源参数不会新增撤销记录。
 照片的 `assetKey` 阻止把另一张原片的默认值写入当前照片。
 
 缩略图地址 `thumbnailUrl` 与主画布的显影状态独立。主画布第一次解码时不会清空列表

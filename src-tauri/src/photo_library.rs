@@ -675,95 +675,6 @@ mod tests {
         }
     }
 
-    #[cfg(all(target_os = "macos", feature = "apple-raw-reference"))]
-    #[test]
-    #[ignore = "requires macOS system graphics services and the full-resolution Sony demo"]
-    fn sony_system_raw_keeps_default_look_through_edits_reset_and_export() {
-        use rawer_engine::{Adjustments, OutputDepth, render_png};
-        let library = TestLibrary::new();
-        let input = Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/assets/demo/sony-a6400.ARW");
-        let bytes = fs::read(input).unwrap();
-        let photo = import_photo(&library.0, "sony-a6400.ARW", &bytes).unwrap();
-        let mut service = crate::raw_render::RawRenderService::default();
-        let (baseline, info) = service.prepare(&library.0, &photo.id).unwrap();
-        let info = serde_json::to_value(info).unwrap();
-        assert_eq!(info["systemRendered"], true);
-        assert_eq!(info["whiteBalance"]["source"], "system");
-        assert_eq!((baseline.width, baseline.height), (6000, 4000));
-        assert!(baseline.system_rendered);
-        let original_samples: Vec<_> = baseline.pixels.iter().step_by(997).copied().collect();
-        drop(baseline);
-        for values in [
-            Adjustments {
-                exposure: 1.0,
-                ..Default::default()
-            },
-            Adjustments {
-                shadows: 50.0,
-                highlights: -50.0,
-                ..Default::default()
-            },
-            Adjustments {
-                temperature_kelvin: Some(6500.0),
-                tint: 20.0,
-                ..Default::default()
-            },
-        ] {
-            let edited = service
-                .working_image(&library.0, &photo.id, &values)
-                .unwrap();
-            assert!(
-                edited
-                    .pixels
-                    .iter()
-                    .step_by(997)
-                    .zip(&original_samples)
-                    .any(|(a, b)| a.iter().zip(b).any(|(x, y)| (x - y).abs() > 1e-3))
-            );
-        }
-        let reset = service
-            .working_image(&library.0, &photo.id, &Adjustments::default())
-            .unwrap();
-        let max_reset_error = reset
-            .pixels
-            .iter()
-            .step_by(997)
-            .zip(&original_samples)
-            .flat_map(|(a, b)| a.iter().zip(b).map(|(x, y)| (x - y).abs()))
-            .fold(0.0_f32, f32::max);
-        assert!(
-            max_reset_error < 1e-5,
-            "reset changed the system baseline: {max_reset_error}"
-        );
-        let baseline = image::load_from_memory(
-            &render_png(&reset, &Adjustments::default(), OutputDepth::Eight).unwrap(),
-        )
-        .unwrap()
-        .to_rgb8();
-        drop(reset);
-        let output = crate::raw_render::export_to(
-            &library.0,
-            &photo.id,
-            &Adjustments::default(),
-            &library.0.join("exports"),
-        )
-        .unwrap();
-        let exported = image::open(output).unwrap().to_rgb16();
-        assert_eq!(exported.dimensions(), (6000, 4000));
-        let error = baseline
-            .as_raw()
-            .iter()
-            .step_by(997)
-            .zip(exported.as_raw().iter().step_by(997))
-            .map(|(a, b)| (*a as f32 / 255.0 - *b as f32 / 65535.0).abs())
-            .fold(0.0_f32, f32::max);
-        assert!(error <= 2.0 / 255.0, "preview/export mismatch: {error}");
-        assert_eq!(fs::read(photo.original_path).unwrap(), bytes);
-        eprintln!(
-            "Sony system RAW: original size retained; reset error {max_reset_error}; preview/export error {error}"
-        );
-    }
-
     #[test]
     fn sensor_development_preview_cache_and_full_depth_export_share_one_engine() {
         use rawer_engine::{Adjustments, OutputDepth, render_png};
@@ -781,6 +692,18 @@ mod tests {
         assert_eq!(info["previewWidth"], 1608);
         assert_eq!(info["previewHeight"], 8);
         assert_eq!(info["systemRendered"], false);
+        assert_eq!(info["rawParameters"]["decoder"], "rawler");
+        assert_eq!(info["rawParameters"]["rawWidth"], 1608);
+        assert!(info.get("cameraLook").is_none());
+        for removed in [
+            "asShotTemperatureKelvin",
+            "asShotTint",
+            "samples",
+            "legacyTemperatures",
+            "legacyTints",
+        ] {
+            assert!(info["whiteBalance"].get(removed).is_none());
+        }
         // Preparing GPU editing must not encode or write a full-size PNG first.
         assert!(info.get("baselinePath").is_none());
         assert!(

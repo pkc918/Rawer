@@ -1,6 +1,7 @@
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import type { PhotoAdjustments, ProjectPhoto } from "@/features/projects/types";
 import { engineAdjustments } from "./adjustments";
+import type { RawParameters } from "./raw-parameters";
 import type { RawWhiteBalanceCalibration } from "./white-balance";
 import type { RawPreviewFrame } from "./raw-preview-renderer";
 import type { RawCameraLook } from "./camera-look";
@@ -14,6 +15,7 @@ export type RawPreviewInfo = {
   camera: string;
   warnings: string[];
   fragmentShader: string;
+  rawParameters?: RawParameters | null;
   whiteBalance?: RawWhiteBalanceCalibration | null;
   systemRendered?: boolean;
   cameraLook?: RawCameraLook | null;

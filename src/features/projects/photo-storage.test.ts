@@ -40,6 +40,46 @@ function rawAsset(id: string, name: string) {
 }
 
 describe("persisted photo library", () => {
+  it("keeps native previews when reopening saved editor state from either version", async () => {
+    const original = attachPhotoEditorState({
+      id: "photo",
+      assetId: "photo",
+      name: "photo.ARW",
+      isRaw: true,
+    });
+    for (const schemaVersion of [1, 2] as const) {
+      const state = structuredClone(original.editorState!);
+      state.schemaVersion = schemaVersion;
+      state.source.whiteBalance = "camera-calibration";
+      state.source.profile = "camera-matched";
+      for (const color of [state.defaults.color, state.values.color]) {
+        color.temperature = 4786;
+        color.tint = 50.2;
+      }
+      native.invoke.mockImplementation(async (command) => {
+        if (command === "load_workspace")
+          return [
+            {
+              id: "project",
+              name: "Test",
+              createdAt: "now",
+              updatedAt: "now",
+              photos: [{ ...original, editorState: state }],
+            },
+          ];
+        if (command === "load_photo") return rawAsset("photo", "photo.ARW");
+        throw new Error(`Unexpected command: ${command}`);
+      });
+      const projects = await loadProjects();
+      expect(projects?.[0].photos[0]).toMatchObject({
+        originalPath: "/library/photo/original.raw",
+        previewUrl: "asset:/library/photo/preview.jpg",
+        thumbnailUrl: "asset:/library/photo/preview.jpg",
+        metadataStatus: "ready",
+        editorState: { schemaVersion: 2, defaults: { color: { temperature: null, tint: null } } },
+      });
+    }
+  });
   it("saves and reopens structured edits per photo including disabled calibration", async () => {
     let catalog: ReturnType<typeof workspaceSnapshot> = [];
     native.invoke.mockImplementation(async (command, args) => {

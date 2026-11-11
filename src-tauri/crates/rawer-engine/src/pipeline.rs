@@ -37,6 +37,20 @@ fn process_with(
     contrast: f32,
     white_balance: color::Matrix,
 ) -> [f32; 3] {
+    if p.exposure == 0.0
+        && p.temperature == 0.0
+        && p.tint == 0.0
+        && p.contrast == 0.0
+        && p.highlights == 0.0
+        && p.shadows == 0.0
+        && p.whites == 0.0
+        && p.blacks == 0.0
+        && p.saturation == 0.0
+        && p.vibrance == 0.0
+        && white_balance == crate::white_balance::IDENTITY
+    {
+        return c;
+    }
     c = color::apply(white_balance, c);
     c = std::array::from_fn(|i| c[i] * gains[i]);
     let y = color::luminance(c);
@@ -60,32 +74,9 @@ fn process_with(
     c
 }
 
-/// Rawer SDR view v1: identity below Y=.75, exponential shoulder above; then
-/// neutral-axis chroma compression into sRGB. This is a versioned creative view,
-/// not the BT.2020 transfer function or an ACES Output Transform.
+/// Required display conversion only. No automatic look is applied.
 pub(crate) fn display_with(c: [f32; 3], matrix: color::Matrix) -> [f32; 3] {
-    let rgb = color::apply(matrix, c);
-    let y = (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2]).max(0.0);
-    if y <= 1e-10 {
-        return [0.0; 3];
-    }
-    let target = if y <= 0.75 {
-        y
-    } else {
-        0.75 + 0.25 * (1.0 - (-(y - 0.75) / 0.25).exp())
-    };
-    let scaled = rgb.map(|v| v * target / y);
-    let mut chroma_scale = 1.0f32;
-    for v in scaled {
-        let delta = v - target;
-        if delta > 0.0 {
-            chroma_scale = chroma_scale.min((1.0 - target) / delta);
-        }
-        if delta < 0.0 {
-            chroma_scale = chroma_scale.min(-target / delta);
-        }
-    }
-    scaled.map(|v| color::encode_srgb((target + (v - target) * chroma_scale).clamp(0.0, 1.0)))
+    color::apply(matrix, c).map(|v| color::encode_srgb(v.clamp(0.0, 1.0)))
 }
 
 pub fn render_png(image: &LinearImage, p: &Adjustments, depth: OutputDepth) -> Result<Vec<u8>> {
@@ -103,21 +94,16 @@ pub fn write_png(
     out: impl Write,
 ) -> Result<()> {
     p.validate()?;
-    let kelvin = p.temperature_kelvin.or_else(|| {
-        p.tint_absolute.and_then(|_| {
-            image
-                .white_balance
-                .as_ref()
-                .map(|c| c.as_shot_temperature_kelvin)
-        })
-    });
-    let white_balance = match kelvin.filter(|_| !image.system_rendered) {
-        Some(kelvin) => image
+    let white_balance = if !image.system_rendered
+        && (p.temperature_kelvin.is_some() || p.tint_absolute.is_some())
+    {
+        image
             .white_balance
             .as_ref()
-            .ok_or("此 RAW 缺少可用的开尔文白平衡校准")?
-            .matrix_with_tint(kelvin, p.tint_absolute)?,
-        None => crate::white_balance::IDENTITY,
+            .ok_or("此 RAW 缺少白平衡渲染参数")?
+            .matrix(p.temperature_kelvin, p.tint_absolute)?
+    } else {
+        crate::white_balance::IDENTITY
     };
     let gain = gains(p);
     let contrast = (p.contrast / 100.0).exp2();
@@ -155,7 +141,6 @@ pub fn write_png(
                 output_matrix,
             )
         };
-        let c = image.camera_look.as_ref().map_or(c, |look| look.apply(c));
         let c = optics.as_ref().map_or(c, |o| o.p.defringe(c, edge));
         let c = calibration.as_ref().map_or(c, |p| p.apply(c));
         let c = p
@@ -531,36 +516,35 @@ mod tests {
     }
 
     #[test]
-    fn kelvin_requires_camera_calibration_and_survives_preview_scaling() {
+    fn source_defaults_are_untouched_and_manual_white_balance_remains_available() {
+        for pixel in [[0.18; 3], [-0.2, 0.5, 4.0], [3.0, 2.0, 0.4]] {
+            assert_eq!(process(pixel, &Adjustments::default()), pixel);
+        }
         let mut image = LinearImage::new(2, 1, vec![[0.18; 3]; 2]).unwrap();
-        let settings = Adjustments {
-            temperature_kelvin: Some(5000.0),
-            ..Default::default()
-        };
-        assert!(render_png(&image, &settings, OutputDepth::Eight).is_err());
-        image.white_balance = Some(
-            crate::WhiteBalanceCalibration::new(
-                color::inverse(color::REC2020_TO_XYZ).unwrap(),
-                crate::white_balance::IDENTITY,
-                [1.0; 3],
-            )
-            .unwrap(),
-        );
-        let preview = image.preview(1).unwrap();
-        let full = render_png(&image, &settings, OutputDepth::Eight).unwrap();
-        let small = render_png(&preview, &settings, OutputDepth::Eight).unwrap();
-        assert!(!full.is_empty() && !small.is_empty());
+        image.white_balance = Some(crate::WhiteBalanceInput {
+            camera_to_working: crate::white_balance::IDENTITY,
+            xyz_to_camera: crate::white_balance::IDENTITY,
+            as_shot_gains: [1.0; 3],
+        });
+        let baseline = render_png(&image, &Adjustments::default(), OutputDepth::Eight).unwrap();
+        for settings in [
+            Adjustments {
+                temperature_kelvin: Some(5300.0),
+                ..Default::default()
+            },
+            Adjustments {
+                tint_absolute: Some(30.0),
+                ..Default::default()
+            },
+        ] {
+            assert_ne!(
+                baseline,
+                render_png(&image, &settings, OutputDepth::Eight).unwrap()
+            );
+        }
         assert_eq!(
-            preview
-                .white_balance
-                .as_ref()
-                .unwrap()
-                .as_shot_temperature_kelvin,
-            image
-                .white_balance
-                .as_ref()
-                .unwrap()
-                .as_shot_temperature_kelvin
+            baseline,
+            render_png(&image, &Adjustments::default(), OutputDepth::Eight).unwrap()
         );
     }
 }

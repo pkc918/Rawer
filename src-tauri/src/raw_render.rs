@@ -2,8 +2,6 @@
 //! Color mathematics and RAW decoding live in the independent rawer-engine crate.
 use crate::{library_root, photo_library};
 use rawer_engine::{Adjustments, LinearImage, OutputDepth, decode_raw, render_png, write_png};
-#[cfg(all(test, target_os = "macos", feature = "apple-raw-reference"))]
-use rawer_engine::{SystemRawControls, SystemRawSession};
 use serde::Serialize;
 use std::{
     collections::VecDeque,
@@ -30,9 +28,9 @@ pub struct RawPreviewInfo {
     camera: String,
     warnings: Vec<String>,
     fragment_shader: &'static str,
-    white_balance: Option<serde_json::Value>,
     system_rendered: bool,
-    camera_look: Option<rawer_engine::CameraLook>,
+    raw_parameters: Option<rawer_engine::RawParameters>,
+    white_balance: Option<rawer_engine::WhiteBalanceInput>,
 }
 
 struct CachedPreview {
@@ -47,8 +45,6 @@ pub struct RawRenderService {
     detail: Option<(String, Vec<u8>)>,
     // Shares the current photo's full-resolution editing source, without a copy.
     detail_source: Option<(String, Arc<LinearImage>)>,
-    #[cfg(all(test, target_os = "macos", feature = "apple-raw-reference"))]
-    system: Option<(String, SystemRawSession, SystemRawControls)>,
 }
 
 impl RawRenderService {
@@ -76,52 +72,8 @@ impl RawRenderService {
         if !asset.is_raw {
             return Err("此显影入口仅支持相机 RAW 文件".into());
         }
-        #[cfg(all(test, target_os = "macos", feature = "apple-raw-reference"))]
-        let system_image = {
-            self.cache.clear();
-            self.system = None;
-            match SystemRawSession::open(Path::new(&asset.original_path)) {
-                Ok(mut session) => {
-                    let image = session.render(&Adjustments::default())?;
-                    let temperature = session.info.temperature;
-                    let balance = serde_json::json!({
-                        "source": "system",
-                        "asShotTemperatureKelvin": temperature,
-                        "legacyTemperatures": (-100..=100).map(|v|
-                            (temperature * 2.0_f32.powf(v as f32 / 200.0)).clamp(2000.0, 50000.0)
-                        ).collect::<Vec<_>>()
-                    });
-                    self.system = Some((id.to_owned(), session, SystemRawControls::default()));
-                    Some((image, balance))
-                }
-                Err(_) => None,
-            }
-        };
-        #[cfg(not(all(test, target_os = "macos", feature = "apple-raw-reference")))]
-        let system_image: Option<(LinearImage, serde_json::Value)> = None;
-        let (image, camera, warnings, white_balance) = if let Some((image, balance)) = system_image
-        {
-            (
-                image,
-                format!(
-                    "{} {}",
-                    asset.metadata.make.as_deref().unwrap_or(""),
-                    asset.metadata.model.as_deref().unwrap_or("")
-                ),
-                Vec::new(),
-                Some(balance),
-            )
-        } else {
-            let decoded = decode_raw(Path::new(&asset.original_path))?;
-            let balance = decoded
-                .image
-                .white_balance
-                .as_ref()
-                .map(serde_json::to_value)
-                .transpose()
-                .map_err(|e| e.to_string())?;
-            (decoded.image, decoded.camera, decoded.warnings, balance)
-        };
+        let decoded = decode_raw(Path::new(&asset.original_path))?;
+        let (image, camera, warnings) = (decoded.image, decoded.camera, decoded.warnings);
         let preview = Arc::new(image);
         let info = RawPreviewInfo {
             engine_version: rawer_engine::ENGINE_VERSION,
@@ -132,9 +84,9 @@ impl RawRenderService {
             camera,
             warnings,
             fragment_shader: rawer_engine::PREVIEW_FRAGMENT_SHADER,
-            white_balance,
             system_rendered: preview.system_rendered,
-            camera_look: preview.camera_look.clone(),
+            raw_parameters: preview.raw_parameters.clone(),
+            white_balance: preview.white_balance.clone(),
         };
         self.detail_source = Some((id.to_owned(), preview.clone()));
         self.cache.push_back(CachedPreview {
@@ -164,20 +116,6 @@ impl RawRenderService {
     ) -> Result<Arc<LinearImage>, String> {
         adjustments.validate()?;
         let (image, _) = self.prepare(root, id)?;
-        #[cfg(all(test, target_os = "macos", feature = "apple-raw-reference"))]
-        if let Some((cached_id, session, previous)) = &mut self.system {
-            let controls = SystemRawControls::from(adjustments);
-            if cached_id == id && *previous != controls {
-                let image = Arc::new(session.render(adjustments)?);
-                *previous = controls;
-                if let Some(cached) = self.cache.iter_mut().find(|entry| entry.id == id) {
-                    cached.image = image.clone();
-                }
-                self.detail_source = Some((id.to_owned(), image.clone()));
-                self.detail = None;
-                return Ok(image);
-            }
-        }
         Ok(image)
     }
 
@@ -192,12 +130,6 @@ impl RawRenderService {
         adjustments: &Adjustments,
     ) -> Result<Vec<u8>, String> {
         adjustments.validate()?;
-        #[cfg(all(test, target_os = "macos", feature = "apple-raw-reference"))]
-        if self.system.as_ref().is_some_and(|(id, _, previous)| {
-            id == asset_id && *previous != SystemRawControls::from(adjustments)
-        }) {
-            self.working_image(root, asset_id, adjustments)?;
-        }
         let key = format!("{asset_id}:{center_x}:{center_y}:{width}:{height}");
         if let Some((cached, bytes)) = &self.detail
             && cached == &key
@@ -396,12 +328,6 @@ pub(crate) fn export_to(
     if !asset.is_raw {
         return Err("此显影入口仅支持相机 RAW 文件".into());
     }
-    #[cfg(all(test, target_os = "macos", feature = "apple-raw-reference"))]
-    let image = match SystemRawSession::open(Path::new(&asset.original_path)) {
-        Ok(mut session) => session.render(adjustments)?,
-        Err(_) => decode_raw(Path::new(&asset.original_path))?.image,
-    };
-    #[cfg(not(all(test, target_os = "macos", feature = "apple-raw-reference")))]
     let image = decode_raw(Path::new(&asset.original_path))?.image;
     fs::create_dir_all(output).map_err(|e| e.to_string())?;
     let name = Path::new(&asset.name)

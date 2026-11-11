@@ -10,11 +10,20 @@ import {
 } from "./editor-parameters";
 import { sameAdjustments } from "./adjustments";
 import reference from "../../../src-tauri/crates/rawer-engine/tests/fixtures/gpu-reference.json";
+import type { RawParameters } from "./raw-parameters";
 import type { ProjectPhoto } from "@/features/projects/types";
 import { workspaceSnapshot } from "@/features/projects/photo-storage";
-const parsed = {
-  whiteBalance: { ...reference.whiteBalance, asShotTemperatureKelvin: 4786, asShotTint: 50.2 },
+const rawParameters: RawParameters = {
+  decoder: "rawler",
+  rawWidth: 6048,
+  rawHeight: 4024,
+  bitDepth: 16,
+  whiteBalanceCoefficients: [2.67578125, 1, 2.16796875, null],
+  blackLevels: { width: 1, height: 1, cpp: 1, levels: [{ n: 512, d: 1 }] },
+  whiteLevels: [15360],
+  colorMatrices: [],
 };
+const parsed = { whiteBalance: reference.whiteBalance, rawParameters };
 const raw: ProjectPhoto = {
   id: "sony",
   assetId: "sony-original",
@@ -23,7 +32,30 @@ const raw: ProjectPhoto = {
 };
 
 describe("component-based photo editor state", () => {
-  it("initializes distinct per-photo defaults and never invents missing RAW white balance", () => {
+  it("loads old computed defaults and v2 records without losing the photo or explicit edits", () => {
+    const saved = createPhotoEditorState(raw, parsed);
+    saved.schemaVersion = 1;
+    saved.source.whiteBalance = "camera-calibration";
+    saved.source.profile = "camera-matched";
+    for (const color of [saved.defaults.color, saved.values.color]) {
+      color.temperature = 4786;
+      color.tint = 50.2;
+    }
+    expect(createPhotoEditorState({ ...raw, editorState: saved }).values.color).toMatchObject({
+      temperature: null,
+      tint: null,
+    });
+    saved.values.color.whiteBalance = "custom";
+    saved.values.color.temperature = 5300;
+    saved.values.color.tint = 30;
+    for (const schemaVersion of [1, 2] as const) {
+      saved.schemaVersion = schemaVersion;
+      const restored = attachPhotoEditorState({ ...raw, editorState: saved });
+      expect(restored.adjustments).toMatchObject({ temperatureKelvin: 5300, tintAbsolute: 30 });
+      expect(restored.editorState?.defaults.color).toMatchObject({ temperature: null, tint: null });
+    }
+  });
+  it("retains rawler source values without inferring default Kelvin or Tint", () => {
     const pending = createPhotoEditorState(raw);
     expect(pending.defaults.color).toMatchObject({
       temperature: null,
@@ -33,14 +65,20 @@ describe("component-based photo editor state", () => {
     const a = createPhotoEditorState(raw, parsed);
     const b = createPhotoEditorState(
       { ...raw, id: "nikon", assetId: "nikon-original" },
-      { whiteBalance: { ...parsed.whiteBalance, asShotTemperatureKelvin: 6200, asShotTint: -8 } },
+      {
+        ...parsed,
+        rawParameters: { ...rawParameters, whiteBalanceCoefficients: [1.7, 1, 2.8, null] },
+      },
     );
     expect(a.values.color).toMatchObject({
       whiteBalance: "as-shot",
-      temperature: 4786,
-      tint: 50.2,
+      temperature: null,
+      tint: null,
     });
-    expect(b.values.color).toMatchObject({ temperature: 6200, tint: -8 });
+    expect(b.values.color).toMatchObject({ temperature: null, tint: null });
+    expect(a.source.rawParameters).toEqual(rawParameters);
+    expect(b.source.rawParameters?.whiteBalanceCoefficients).toEqual([1.7, 1, 2.8, null]);
+    expect(a.source.profile).toBe("basic");
     expect(Object.keys(a.values)).toEqual([
       "light",
       "color",
@@ -70,10 +108,10 @@ describe("component-based photo editor state", () => {
       type: "parameters",
       state: edited,
     })!;
-    expect(applied.photo.editorState.defaults.color.tint).toBe(50.2);
+    expect(applied.photo.editorState.defaults.color.tint).toBeNull();
     expect(applied.photo.adjustments.tintAbsolute).toBe(25);
     const undone = applyPhotoParameterEdit(applied.photo, applied.history, { type: "undo" })!;
-    expect(undone.photo.editorState.values.color.tint).toBe(50.2);
+    expect(undone.photo.editorState.values.color.tint).toBeNull();
     const redone = applyPhotoParameterEdit(undone.photo, undone.history, { type: "redo" })!;
     expect(redone.photo.editorState.values.color.tint).toBe(25);
     const reset = applyPhotoParameterEdit(redone.photo, redone.history, { type: "reset" })!;
@@ -85,7 +123,7 @@ describe("component-based photo editor state", () => {
     const migrated = attachPhotoEditorState({ ...raw, adjustments });
     expect(sameAdjustments(migrated.adjustments!, adjustments)).toBe(true);
     const initialized = initializePhotoEditor(migrated, parsed)!;
-    expect(initialized.photo.editorState.defaults.color.tint).toBe(50.2);
+    expect(initialized.photo.editorState.defaults.color.tint).toBeNull();
     expect(sameAdjustments(initialized.photo.adjustments, adjustments)).toBe(true);
     expect(initialized.photo.editorState.values.light.exposure).toBe(0.7);
     const again = initializePhotoEditor(initialized.photo, parsed);

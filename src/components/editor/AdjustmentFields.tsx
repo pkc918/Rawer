@@ -32,12 +32,13 @@ export function AdjustmentFields({
 }) {
   return (
     <div className="space-y-3">
-      {controls.map(({ key, defaultValue: _defaultValue, ...control }) => (
+      {controls.map(({ key, defaultValue = 0, ...control }) => (
         <AdjustmentSlider
           key={key}
           {...control}
           value={values[key]}
           onChange={(value) => onChange(key, value)}
+          onReset={() => onChange(key, defaultValue)}
           disabled={disabled}
         />
       ))}

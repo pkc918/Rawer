@@ -372,6 +372,10 @@ export function CurvesPanel({
             minStepsBetweenThumbs={1}
             disabled={disabled}
             value={curves.parametric.splits}
+            onReset={() => {
+              onChange({ parametric: { splits: resolveCurves().parametric.splits } });
+              onPreview();
+            }}
             onValueChange={(splits) => {
               const next = resolveCurves(curves);
               next.parametric.splits = splits as [number, number, number];
@@ -413,6 +417,7 @@ export function CurvesPanel({
                 max={100}
                 step={1}
                 value={[curves.parametric[key]]}
+                onReset={() => parametricChange(key, resolveCurves().parametric[key], true)}
                 onValueChange={([value]) => parametricChange(key, value, false)}
                 onValueCommit={([value]) => parametricChange(key, value, true)}
                 onPointerCancel={() => onPreview()}
@@ -453,6 +458,10 @@ export function CurvesPanel({
             min={0}
             max={100}
             value={[curves.refineSaturation]}
+            onReset={() => {
+              onChange({ refineSaturation: resolveCurves().refineSaturation });
+              onPreview();
+            }}
             onValueChange={([value]) => onPreview({ ...curves, refineSaturation: value })}
             onValueCommit={([value]) => {
               onChange({ refineSaturation: value });

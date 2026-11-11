@@ -431,6 +431,9 @@ export function LensBlurPanel({
             thumbLabels={["近端焦点", "远端焦点"]}
             disabled={inactive}
             value={[p.focusNear, p.focusFar]}
+            onReset={() =>
+              commit({ focusNear: lensBlurDefaults.focusNear, focusFar: lensBlurDefaults.focusFar })
+            }
             min={0}
             max={100}
             minStepsBetweenThumbs={1}
@@ -555,6 +558,7 @@ export function LensBlurPanel({
               disabled={inactive}
               unit="%"
               onChange={(size) => onWorkspaceChange({ size })}
+              onReset={() => onWorkspaceChange({ size: 12 })}
             />
             <AdjustmentSlider
               label="画笔羽化"
@@ -563,6 +567,7 @@ export function LensBlurPanel({
               value={workspace.feather}
               disabled={inactive}
               onChange={(feather) => onWorkspaceChange({ feather })}
+              onReset={() => onWorkspaceChange({ feather: 70 })}
             />
           </>
         )}

@@ -75,6 +75,21 @@ export function ColorPanel({
             : {})}
           value={values[key] ?? undefined}
           disabled={disabled}
+          onReset={() => {
+            if (key === "temperature" || key === "tint") {
+              const temperature = key === "temperature" ? defaults.temperature : values.temperature;
+              const tint = key === "tint" ? defaults.tint : values.tint;
+              onChange({
+                temperature,
+                tint,
+                whiteBalance:
+                  temperature === defaults.temperature && tint === defaults.tint
+                    ? defaults.whiteBalance
+                    : "custom",
+                legacyWhiteBalance: undefined,
+              });
+            } else onChange({ [key]: defaults[key] });
+          }}
           onChange={(value) =>
             onChange(
               key === "temperature" || key === "tint"

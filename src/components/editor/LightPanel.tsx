@@ -30,6 +30,7 @@ export function LightPanel({
           value={values[key] ?? 0}
           disabled={disabled}
           onChange={(value) => onChange({ [key]: value })}
+          onReset={() => onChange({ [key]: 0 })}
         />
       ))}
     </AdjustmentSection>

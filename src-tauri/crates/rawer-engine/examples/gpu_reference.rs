@@ -54,7 +54,7 @@ fn main() -> Result<(), String> {
         .map_err(|e| e.to_string())?;
         fs::write(
             format!("{}.json", args[1]),
-            json!({"whiteBalance": image.white_balance, "rawParameters": image.raw_parameters})
+            json!({"whiteBalance": image.white_balance, "rawParameters": image.raw_parameters, "baseDeveloped": image.base_developed, "warnings": decoded.warnings})
                 .to_string(),
         )
         .map_err(|e| e.to_string())?;

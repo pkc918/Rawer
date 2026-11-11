@@ -6,7 +6,6 @@ use std::{
 };
 
 use exif::{In, Reader, Tag, Value};
-use rawler::{decoders::RawDecodeParams, rawsource::RawSource};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -104,7 +103,14 @@ fn nonempty(value: &str) -> Option<String> {
 }
 
 fn exif_number(exif: &exif::Exif, tag: Tag) -> Option<f64> {
-    match &exif.get_field(tag, In::PRIMARY)?.value {
+    match &exif
+        .get_field(tag, In::PRIMARY)
+        .or_else(|| {
+            exif.fields()
+                .find(|field| field.tag.number() == tag.number())
+        })?
+        .value
+    {
         Value::Rational(values) => values.first().map(|v| v.to_f64()),
         Value::SRational(values) => values.first().map(|v| v.to_f64()),
         value => value.get_uint(0).map(f64::from),
@@ -112,7 +118,14 @@ fn exif_number(exif: &exif::Exif, tag: Tag) -> Option<f64> {
 }
 
 fn exif_text(exif: &exif::Exif, tag: Tag) -> Option<String> {
-    match &exif.get_field(tag, In::PRIMARY)?.value {
+    match &exif
+        .get_field(tag, In::PRIMARY)
+        .or_else(|| {
+            exif.fields()
+                .find(|field| field.tag.number() == tag.number())
+        })?
+        .value
+    {
         Value::Ascii(values) => values
             .first()
             .and_then(|v| nonempty(&String::from_utf8_lossy(v))),
@@ -136,6 +149,7 @@ fn read_standard_metadata(bytes: &[u8]) -> PhotoMetadata {
         metadata.lens_model = exif_text(&exif, Tag::LensModel);
         metadata.captured_at = exif_text(&exif, Tag::DateTimeOriginal);
         metadata.orientation = exif_number(&exif, Tag::Orientation).map(|v| v as u16);
+        metadata.bit_depth = exif_number(&exif, Tag::BitsPerSample).map(|v| v as usize);
         metadata.width = exif_number(&exif, Tag::PixelXDimension).map(|v| v as u32);
         metadata.height = exif_number(&exif, Tag::PixelYDimension).map(|v| v as u32);
         if let Some(field) = exif.get_field(Tag::LensSpecification, In::PRIMARY)
@@ -158,19 +172,9 @@ fn lens_range(min: f64, max: f64) -> Option<[f64; 2]> {
     (positive(min).is_some() && positive(max).is_some() && min <= max).then_some([min, max])
 }
 
-fn capture_details(mut raw: rawler::decoders::RawMetadata) -> Result<serde_json::Value, String> {
-    // CR3 carries a 128-bit image ID. JSON numbers cannot preserve it; store
-    // it losslessly as hexadecimal instead of letting json! panic on overflow.
-    let unique_image_id = raw.unique_image_id.take();
-    let mut capture = serde_json::to_value(raw).map_err(|e| e.to_string())?;
-    if let Some(id) = unique_image_id {
-        capture["unique_image_id"] = serde_json::Value::String(format!("{id:032x}"));
-    }
-    Ok(capture)
-}
-
 fn read_raw_metadata(
-    path: &Path,
+    _path: &Path,
+    bytes: &[u8],
 ) -> Result<
     (
         PhotoMetadata,
@@ -179,86 +183,52 @@ fn read_raw_metadata(
     ),
     String,
 > {
-    let source = RawSource::new(path).map_err(|e| e.to_string())?;
-    let decoder = rawler::get_decoder(&source).map_err(|e| e.to_string())?;
-    let params = RawDecodeParams::default();
-    let raw = decoder
-        .raw_metadata(&source, &params)
-        .map_err(|e| e.to_string())?;
-    let exif = &raw.exif;
-    let mut metadata = PhotoMetadata {
-        iso: exif
-            .iso_speed
-            .map(f64::from)
-            .and_then(positive)
-            .or_else(|| exif.iso_speed_ratings.map(f64::from).and_then(positive)),
-        aperture: exif
-            .fnumber
-            .as_ref()
-            .and_then(|v| positive(v.n as f64 / v.d as f64)),
-        exposure_time: exif
-            .exposure_time
-            .as_ref()
-            .and_then(|v| positive(v.n as f64 / v.d as f64)),
-        focal_length: exif
-            .focal_length
-            .as_ref()
-            .and_then(|v| positive(v.n as f64 / v.d as f64)),
-        exposure_bias: exif
-            .exposure_bias
-            .as_ref()
-            .map(|v| v.n as f64 / v.d as f64)
-            .filter(|v| v.is_finite()),
-        lens_range: exif
-            .lens_spec
-            .as_ref()
-            .and_then(|v| lens_range(v[0].n as f64 / v[0].d as f64, v[1].n as f64 / v[1].d as f64)),
-        make: nonempty(&raw.make),
-        model: nonempty(&raw.model),
-        lens_model: exif.lens_model.clone(),
-        captured_at: exif.date_time_original.clone(),
-        orientation: exif.orientation,
-        ..PhotoMetadata::default()
+    let mut metadata = read_standard_metadata(bytes);
+    let preview = rawer_engine::embedded_preview(bytes).ok();
+    let sensor = match rawer_engine::decode_sensor_data(
+        bytes,
+        &rawer_raw::Limits {
+            max_width: 32_768,
+            max_height: 32_768,
+            max_pixels: 80_000_000,
+            max_alloc: 768 * 1024 * 1024,
+        },
+    ) {
+        Ok(sensor) => sensor,
+        Err(error) => {
+            if preview.is_none() {
+                return Err(error.to_string());
+            }
+            return Ok((
+                metadata,
+                serde_json::json!({"decoder": "rawer-raw", "sensorDecodeError": error.to_string(), "previewOnly": true}),
+                preview,
+            ));
+        }
     };
-    let mut details = serde_json::json!({ "capture": capture_details(raw)? });
-    // Request image properties in dummy mode. Some formats still decompress pixels.
-    if let Ok(Ok(image)) = catch_unwind(AssertUnwindSafe(|| {
-        decoder.raw_image(&source, &params, true)
-    })) {
-        metadata.width = u32::try_from(image.width).ok();
-        metadata.height = u32::try_from(image.height).ok();
-        metadata.bit_depth = Some(image.bps);
-        metadata.orientation = metadata.orientation.or_else(|| {
-            let value = image.orientation.to_u16();
-            (value > 0).then_some(value)
-        });
-        metadata.white_balance_coefficients = image
-            .wb_coeffs
-            .iter()
-            .take(3)
-            .all(|v| v.is_finite() && *v > 0.0)
-            .then(|| image.wb_coeffs.iter().take(3).copied().collect());
-        details["rawParameters"] =
-            serde_json::to_value(rawler::analyze::RawParams::from(&image)).unwrap_or_default();
-    }
-    let preview = catch_unwind(AssertUnwindSafe(|| decoder.preview_image(&source, &params)))
-        .ok()
-        .and_then(Result::ok)
-        .flatten()
-        .or_else(|| {
-            catch_unwind(AssertUnwindSafe(|| decoder.full_image(&source, &params)))
-                .ok()
-                .and_then(Result::ok)
-                .flatten()
-        })
-        .or_else(|| {
-            catch_unwind(AssertUnwindSafe(|| {
-                decoder.thumbnail_image(&source, &params)
-            }))
-            .ok()
-            .and_then(Result::ok)
-            .flatten()
-        });
+    metadata.width = u32::try_from(sensor.width).ok();
+    metadata.height = u32::try_from(sensor.height).ok();
+    metadata.make = metadata.make.or_else(|| sensor.make.clone());
+    metadata.model = metadata.model.or_else(|| sensor.model.clone());
+    metadata.orientation = metadata.orientation.or(Some(sensor.orientation));
+    metadata.white_balance_coefficients = sensor
+        .camera_wb
+        .or_else(|| sensor.color.as_shot_neutral.map(|v| v.map(|v| 1.0 / v)))
+        .map(|v| v.map(|v| v as f32).to_vec());
+    let details = serde_json::json!({
+        "capture": { "make": metadata.make, "model": metadata.model },
+        "decoder": if sensor.format == rawer_raw::RawFormat::Cr3 { "rawer-cr3" } else { "rawer-raw" },
+        "format": sensor.format.name(),
+        "rawParameters": {
+            "rawWidth": sensor.width, "rawHeight": sensor.height,
+            "whiteBalanceCoefficients": sensor.camera_wb,
+            "blackLevels": sensor.black.values, "whiteLevels": sensor.white,
+            "activeArea": [sensor.active.x, sensor.active.y, sensor.active.width, sensor.active.height],
+            "cropArea": [sensor.crop.x, sensor.crop.y, sensor.crop.width, sensor.crop.height],
+            "baselineExposure": sensor.baseline_exposure,
+            "cameraCalibrations": sensor.color.calibrations.iter().map(|c| c.color_matrix).collect::<Vec<_>>()
+        }
+    });
     Ok((metadata, details, preview))
 }
 
@@ -304,9 +274,9 @@ pub fn import_photo(root: &Path, name: &str, bytes: &[u8]) -> Result<StoredPhoto
     };
     if is_raw {
         // A malformed/unsupported file must not discard its imported original.
-        if let Ok(Ok((metadata, details, preview))) =
-            catch_unwind(AssertUnwindSafe(|| read_raw_metadata(&original_path)))
-        {
+        if let Ok(Ok((metadata, details, preview))) = catch_unwind(AssertUnwindSafe(|| {
+            read_raw_metadata(&original_path, bytes)
+        })) {
             record.metadata = metadata;
             record.raw_details = Some(details);
             record.metadata_status = "ready".into();
@@ -429,7 +399,7 @@ mod tests {
     }
 
     // An uncompressed 8×8 DNG with real TIFF/EXIF tags and a neutral camera matrix.
-    // This exercises rawler's decoder rather than substituting mocked metadata.
+    // This exercises rawer-raw's decoder rather than substituting mocked metadata.
     fn dng_fixture() -> Vec<u8> {
         dng_fixture_size(8, 8)
     }
@@ -526,7 +496,7 @@ mod tests {
     }
 
     #[test]
-    fn rawler_metadata_and_original_survive_reopening_the_library() {
+    fn rawer_raw_metadata_and_original_survive_reopening_the_library() {
         let library = TestLibrary::new();
         let bytes = dng_fixture();
         let photo = import_photo(&library.0, "测试照片.DNG", &bytes).unwrap();
@@ -563,22 +533,6 @@ mod tests {
     }
 
     #[test]
-    fn raw_capture_details_preserve_128_bit_image_ids_without_overflow() {
-        let details = capture_details(rawler::decoders::RawMetadata {
-            make: "Canon".into(),
-            model: "EOS R6".into(),
-            unique_image_id: Some(u128::MAX),
-            ..Default::default()
-        })
-        .unwrap();
-        assert_eq!(details["make"], "Canon");
-        assert_eq!(
-            details["unique_image_id"],
-            "ffffffffffffffffffffffffffffffff"
-        );
-    }
-
-    #[test]
     #[ignore = "full-resolution bundled RAW smoke test; run explicitly when changing demo assets"]
     fn bundled_raw_demos_import_develop_adjust_and_export() {
         use rawer_engine::{Adjustments, OutputDepth, render_png};
@@ -602,13 +556,16 @@ mod tests {
                 false,
                 "{name}: normal app builds must use the cross-platform engine"
             );
-            if let (Some(width), Some(height)) = (
-                sample["developedWidth"].as_u64(),
-                sample["developedHeight"].as_u64(),
-            ) {
+            let sensor = rawer_engine::decode_sensor_data(&bytes, &Default::default()).unwrap();
+            let (width, height) = if sensor.orientation >= 5 {
+                (sensor.crop.height, sensor.crop.width)
+            } else {
+                (sensor.crop.width, sensor.crop.height)
+            };
+            {
                 assert_eq!(
                     (preview.width as u64, preview.height as u64),
-                    (width, height),
+                    (width as u64, height as u64),
                     "{name}: original-resolution editing"
                 );
             }
@@ -692,7 +649,7 @@ mod tests {
         assert_eq!(info["previewWidth"], 1608);
         assert_eq!(info["previewHeight"], 8);
         assert_eq!(info["systemRendered"], false);
-        assert_eq!(info["rawParameters"]["decoder"], "rawler");
+        assert_eq!(info["rawParameters"]["decoder"], "rawer-raw");
         assert_eq!(info["rawParameters"]["rawWidth"], 1608);
         assert!(info.get("cameraLook").is_none());
         for removed in [
@@ -725,6 +682,7 @@ mod tests {
             shadows: 30.0,
             ..Default::default()
         };
+        // Preview and export apply the same user edits to the immutable base development.
         let small = render_png(&preview, &settings, OutputDepth::Eight).unwrap();
         let full = crate::raw_render::export_to(
             &library.0,

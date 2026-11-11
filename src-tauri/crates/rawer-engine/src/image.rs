@@ -9,9 +9,11 @@ pub struct LinearImage {
     pub width: u32,
     pub height: u32,
     pub pixels: Vec<[f32; 3]>,
-    /// Source values copied from rawler before normalization.
+    /// Source values copied from rawer-raw before development.
     pub raw_parameters: Option<crate::RawParameters>,
     pub white_balance: Option<crate::WhiteBalanceInput>,
+    /// The source-level PhotoCraft rendering (white balance, baseline EV and camera look) is baked in.
+    pub base_developed: bool,
     /// The system RAW view has already been applied. Primary adjustments must
     /// be re-rendered from the sensor-backed session, not applied a second time.
     pub system_rendered: bool,
@@ -46,6 +48,7 @@ impl LinearImage {
             white_balance: None,
             raw_parameters: None,
             system_rendered: false,
+            base_developed: false,
         })
     }
 
@@ -81,6 +84,7 @@ impl LinearImage {
         preview.white_balance = self.white_balance.clone();
         preview.raw_parameters = self.raw_parameters.clone();
         preview.system_rendered = self.system_rendered;
+        preview.base_developed = self.base_developed;
         Ok(preview)
     }
 
@@ -120,9 +124,11 @@ impl LinearImage {
         image.white_balance = self.white_balance.clone();
         image.raw_parameters = self.raw_parameters.clone();
         image.system_rendered = self.system_rendered;
+        image.base_developed = self.base_developed;
         Ok((image, x, y))
     }
 
+    #[cfg(any(test, all(target_os = "macos", feature = "apple-raw-reference")))]
     pub(crate) fn orient(self, orientation: u16) -> Result<Self> {
         if !(2..=8).contains(&orientation) {
             return Ok(self);
@@ -150,6 +156,7 @@ impl LinearImage {
         oriented.white_balance = self.white_balance;
         oriented.raw_parameters = self.raw_parameters;
         oriented.system_rendered = self.system_rendered;
+        oriented.base_developed = self.base_developed;
         Ok(oriented)
     }
 }

@@ -1,7 +1,9 @@
 //! Application adapter: asset lookup, bounded preview cache, IPC and export I/O.
 //! Color mathematics and RAW decoding live in the independent rawer-engine crate.
 use crate::{library_root, photo_library};
-use rawer_engine::{Adjustments, LinearImage, OutputDepth, decode_raw, render_png, write_png};
+#[cfg(test)]
+use rawer_engine::write_source_png;
+use rawer_engine::{Adjustments, LinearImage, OutputDepth, decode_raw, write_png};
 use serde::Serialize;
 use std::{
     collections::VecDeque,
@@ -17,6 +19,15 @@ use tauri::Manager;
 const CACHE_ENTRIES: usize = 2;
 const CACHE_BYTES: usize = 768 * 1024 * 1024;
 
+fn write_current_view(
+    image: &LinearImage,
+    adjustments: &Adjustments,
+    depth: OutputDepth,
+    out: impl Write,
+) -> Result<(), String> {
+    write_png(image, adjustments, depth, out)
+}
+
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RawPreviewInfo {
@@ -29,6 +40,7 @@ pub struct RawPreviewInfo {
     warnings: Vec<String>,
     fragment_shader: &'static str,
     system_rendered: bool,
+    base_developed: bool,
     raw_parameters: Option<rawer_engine::RawParameters>,
     white_balance: Option<rawer_engine::WhiteBalanceInput>,
 }
@@ -85,6 +97,7 @@ impl RawRenderService {
             warnings,
             fragment_shader: rawer_engine::PREVIEW_FRAGMENT_SHADER,
             system_rendered: preview.system_rendered,
+            base_developed: preview.base_developed,
             raw_parameters: preview.raw_parameters.clone(),
             white_balance: preview.white_balance.clone(),
         };
@@ -226,6 +239,43 @@ mod tests {
     use super::*;
 
     #[test]
+    fn user_adjustments_change_output_without_mutating_source() {
+        let image =
+            LinearImage::new(3, 1, vec![[0.18; 3], [-0.1, 0.4, 2.0], [0.2, 0.1, 0.3]]).unwrap();
+        let source = image.pixels.clone();
+        let settings = Adjustments {
+            exposure: 3.0,
+            contrast: 90.0,
+            saturation: -100.0,
+            texture: 80.0,
+            clarity: 80.0,
+            grain: 100.0,
+            details: Some(rawer_engine::DetailSettings {
+                sharpening: 100.0,
+                luminance_noise: 70.0,
+                ..Default::default()
+            }),
+            optics: Some(rawer_engine::OpticsSettings {
+                vignette: 80.0,
+                ..Default::default()
+            }),
+            lens_blur: Some(rawer_engine::LensBlurSettings {
+                enabled: true,
+                amount: 100.0,
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let mut baseline = Vec::new();
+        write_source_png(&image, OutputDepth::Sixteen, &mut baseline).unwrap();
+        let mut edited = Vec::new();
+        write_current_view(&image, &settings, OutputDepth::Sixteen, &mut edited).unwrap();
+        assert_ne!(baseline, edited);
+        assert_eq!(image.pixels, source);
+        assert_eq!(settings.exposure, 3.0);
+    }
+
+    #[test]
     fn detail_moves_reuse_one_decoded_original_without_reopening_the_asset() {
         let original =
             Arc::new(LinearImage::new(8, 4, (0..32).map(|i| [i as f32; 3]).collect()).unwrap());
@@ -286,7 +336,8 @@ pub async fn render_raw_preview(
             .lock()
             .map_err(|_| "显影服务不可用")?
             .working_image(&root, &asset_id, &adjustments)?;
-        let bytes = render_png(&image, &adjustments, OutputDepth::Sixteen)?;
+        let mut bytes = Vec::new();
+        write_current_view(&image, &adjustments, OutputDepth::Sixteen, &mut bytes)?;
         on_pixels
             .send(tauri::ipc::Response::new(bytes))
             .map_err(|e| e.to_string())
@@ -350,7 +401,7 @@ pub(crate) fn export_to(
         .open(&path)
         .map_err(|e| e.to_string())?;
     let mut out = BufWriter::new(file);
-    let result = write_png(&image, adjustments, OutputDepth::Sixteen, &mut out)
+    let result = write_current_view(&image, adjustments, OutputDepth::Sixteen, &mut out)
         .and_then(|()| out.flush().map_err(|e| e.to_string()));
     drop(out);
     if let Err(e) = result {

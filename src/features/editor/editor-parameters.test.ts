@@ -14,14 +14,17 @@ import type { RawParameters } from "./raw-parameters";
 import type { ProjectPhoto } from "@/features/projects/types";
 import { workspaceSnapshot } from "@/features/projects/photo-storage";
 const rawParameters: RawParameters = {
-  decoder: "rawler",
+  decoder: "rawer-raw",
   rawWidth: 6048,
   rawHeight: 4024,
   bitDepth: 16,
   whiteBalanceCoefficients: [2.67578125, 1, 2.16796875, null],
-  blackLevels: { width: 1, height: 1, cpp: 1, levels: [{ n: 512, d: 1 }] },
+  blackLevels: [512],
   whiteLevels: [15360],
-  colorMatrices: [],
+  activeArea: [0, 0, 4000, 6000],
+  cropArea: [0, 0, 4000, 6000],
+  baselineExposure: 0,
+  cameraCalibrations: [],
 };
 const parsed = { whiteBalance: reference.whiteBalance, rawParameters };
 const raw: ProjectPhoto = {

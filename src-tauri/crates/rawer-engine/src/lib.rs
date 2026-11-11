@@ -1,6 +1,7 @@
 //! Tauri-independent RAW development. See docs/color-engine.md for the v1 contract.
 #[cfg(all(target_os = "macos", feature = "apple-raw-reference"))]
 mod apple_raw;
+mod base_develop;
 mod calibration;
 mod color;
 mod curves;
@@ -13,14 +14,15 @@ mod lens_blur;
 mod mixer;
 mod optics;
 mod params;
-mod pipeline;
+mod user_adjustments;
 mod white_balance;
 #[cfg(all(target_os = "macos", feature = "apple-raw-reference"))]
 pub use apple_raw::{SystemRawControls, SystemRawInfo, SystemRawSession};
 
+pub use base_develop::{DecodedRaw, decode_raw, embedded_preview};
 pub use calibration::CalibrationSettings;
 pub use curves::{CurvePoint, CurveSettings, ParametricCurve};
-pub use decode::{DecodedRaw, RawParameters, decode_raw};
+pub use decode::{RawParameters, decode_sensor_data};
 pub use details::DetailSettings;
 pub use grading::{ColorGrade, GradingSettings};
 pub use image::LinearImage;
@@ -28,7 +30,7 @@ pub use lens_blur::{DepthMap, DepthPoint, DepthStroke, LensBlurSettings};
 pub use mixer::{ColorMix, MixerSettings};
 pub use optics::{LensProfile, OpticsSettings};
 pub use params::{Adjustments, ENGINE_VERSION};
-pub use pipeline::{OutputDepth, render_png, write_png};
+pub use user_adjustments::{OutputDepth, render_png, write_png, write_source_png};
 pub use white_balance::WhiteBalanceInput;
 
 /// GPU implementation of the v1 preview pipeline. Kept with its CPU/export

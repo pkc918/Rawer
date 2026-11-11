@@ -85,6 +85,40 @@ pub fn render_png(image: &LinearImage, p: &Adjustments, depth: OutputDepth) -> R
     Ok(bytes)
 }
 
+/// Diagnostic source view: no editor parameters or adjustment stages are read.
+/// Sensor WB and camera conversion are already included in LinearImage.
+pub fn write_source_png(image: &LinearImage, depth: OutputDepth, out: impl Write) -> Result<()> {
+    let matrix = color::multiply(color::XYZ_TO_SRGB, color::REC2020_TO_XYZ);
+    let mut encoder = png::Encoder::new(out, image.width, image.height);
+    encoder.set_color(png::ColorType::Rgb);
+    encoder.set_depth(match depth {
+        OutputDepth::Eight => png::BitDepth::Eight,
+        OutputDepth::Sixteen => png::BitDepth::Sixteen,
+    });
+    encoder.set_source_srgb(png::SrgbRenderingIntent::RelativeColorimetric);
+    encoder.set_compression(png::Compression::Fast);
+    let mut writer = encoder.write_header().map_err(|e| e.to_string())?;
+    {
+        let mut stream = writer.stream_writer().map_err(|e| e.to_string())?;
+        let mut row = Vec::with_capacity(image.width as usize * 6);
+        for pixels in image.pixels.chunks_exact(image.width as usize) {
+            row.clear();
+            for pixel in pixels {
+                for channel in display_with(*pixel, matrix) {
+                    match depth {
+                        OutputDepth::Eight => row.push((channel * 255.0).round() as u8),
+                        OutputDepth::Sixteen => row
+                            .extend_from_slice(&((channel * 65535.0).round() as u16).to_be_bytes()),
+                    }
+                }
+            }
+            stream.write_all(&row).map_err(|e| e.to_string())?;
+        }
+        stream.finish().map_err(|e| e.to_string())?;
+    }
+    writer.finish().map_err(|e| e.to_string())
+}
+
 /// Preview and full-resolution export share this exact pixel pipeline. PNG
 /// includes an sRGB chunk; 16-bit samples are written in network byte order.
 pub fn write_png(

@@ -1,18 +1,15 @@
-/** Values copied directly from rawler, before normalization or display conversion. */
+/** Values copied from the source decoder before PhotoCraft base development. */
 export type RawParameters = {
-  decoder: "rawler";
+  /** The PhotoCraft identifier is accepted for older saved source records. */
+  decoder: "rawer-raw" | "rawer-cr3" | "photocraft-raw";
   rawWidth: number;
   rawHeight: number;
-  bitDepth: number;
-  whiteBalanceCoefficients: readonly (number | null)[];
-  blackLevels: {
-    width: number;
-    height: number;
-    cpp: number;
-    levels: readonly { n: number; d: number }[];
-  };
+  bitDepth: number | null;
+  whiteBalanceCoefficients: readonly (number | null)[] | null;
+  blackLevels: readonly number[];
   whiteLevels: readonly number[];
-  colorMatrices: readonly { illuminant: number; matrix: readonly number[] }[];
-  activeArea?: unknown;
-  cropArea?: unknown;
+  activeArea: readonly number[];
+  cropArea: readonly number[];
+  baselineExposure: number;
+  cameraCalibrations: readonly (readonly (readonly number[])[])[];
 };

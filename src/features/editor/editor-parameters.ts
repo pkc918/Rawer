@@ -62,7 +62,12 @@ export type PhotoEditorState = {
   source: {
     assetKey: string;
     initialized: boolean;
-    whiteBalance: "camera-calibration" | "rawler-coefficients" | "relative" | "unavailable";
+    whiteBalance:
+      | "camera-calibration"
+      | "rawler-coefficients"
+      | "photocraft-coefficients"
+      | "relative"
+      | "unavailable";
     rawParameters?: RawParameters;
     profile: "camera-matched" | "basic" | "pending";
   };
@@ -184,7 +189,7 @@ export function createPhotoEditorState(photo: PhotoSource, parsed?: Parsed): Pho
     defaults.color = {
       ...defaults.color,
       temperatureScale: "kelvin",
-      // rawler supplies channel coefficients, not Kelvin/Tint coordinates.
+      // PhotoCraft supplies channel coefficients, not Kelvin/Tint control coordinates.
       temperature: null,
       tint: null,
     };
@@ -197,7 +202,7 @@ export function createPhotoEditorState(photo: PhotoSource, parsed?: Parsed): Pho
       rawParameters,
       whiteBalance: photo.isRaw
         ? rawParameters
-          ? "rawler-coefficients"
+          ? "photocraft-coefficients"
           : "unavailable"
         : "relative",
       profile: "basic",

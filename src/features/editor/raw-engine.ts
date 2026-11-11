@@ -18,6 +18,7 @@ export type RawPreviewInfo = {
   rawParameters?: RawParameters | null;
   whiteBalance?: RawWhiteBalanceCalibration | null;
   systemRendered?: boolean;
+  baseDeveloped?: boolean;
   cameraLook?: RawCameraLook | null;
 };
 

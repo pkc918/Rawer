@@ -2,7 +2,7 @@ import type { PhotoAdjustments, ProjectPhoto } from "@/features/projects/types";
 import type { RawPreviewInfo } from "./raw-engine";
 import type { RawParameters } from "./raw-parameters";
 import { engineAdjustments } from "./adjustments";
-import { rawTemperatureKelvin, rawTint } from "./white-balance";
+import { rawTemperatureKelvin, rawTint, type WhiteBalanceCoordinates } from "./white-balance";
 import { resolveCurves, type CurveSettings } from "./curves";
 import { resolveMixer, type MixerSettings } from "./color-mixer";
 import { resolveGrading, type GradingSettings } from "./color-grading";
@@ -69,6 +69,7 @@ export type PhotoEditorState = {
       | "relative"
       | "unavailable";
     rawParameters?: RawParameters;
+    whiteBalanceCoordinates?: WhiteBalanceCoordinates;
     profile: "camera-matched" | "basic" | "pending";
   };
   defaults: EditorParameters;
@@ -185,23 +186,26 @@ export function createPhotoEditorState(photo: PhotoSource, parsed?: Parsed): Pho
     (previous && String(previous.defaults.color.temperatureScale) === "unavailable");
   if (previous?.schemaVersion === 2 && !inferred && !parsed) return previous;
   const defaults = groups();
+  const coordinates = parsed
+    ? (parsed.whiteBalance?.asShot ?? undefined)
+    : previous?.source.whiteBalanceCoordinates;
   if (photo.isRaw)
     defaults.color = {
       ...defaults.color,
       temperatureScale: "kelvin",
-      // PhotoCraft supplies channel coefficients, not Kelvin/Tint control coordinates.
-      temperature: null,
-      tint: null,
+      temperature: coordinates?.temperature ?? null,
+      tint: coordinates?.tint ?? null,
     };
   const rawParameters = parsed?.rawParameters ?? previous?.source.rawParameters;
   const state: PhotoEditorState = {
     schemaVersion: 2,
     source: {
       assetKey,
-      initialized: !photo.isRaw || Boolean(rawParameters),
+      initialized: !photo.isRaw || Boolean(rawParameters) || Boolean(coordinates),
       rawParameters,
+      ...(photo.isRaw && coordinates ? { whiteBalanceCoordinates: coordinates } : {}),
       whiteBalance: photo.isRaw
-        ? rawParameters
+        ? rawParameters || coordinates
           ? "photocraft-coefficients"
           : "unavailable"
         : "relative",

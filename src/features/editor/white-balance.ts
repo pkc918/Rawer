@@ -1,10 +1,20 @@
+import table from "../../../src-tauri/crates/rawer-engine/src/temperature-table.json";
 import type { PhotoAdjustments } from "@/features/projects/types";
 
-/** Sensor rendering inputs, with no inferred source temperature/tint or LUT. */
+export type WhiteBalanceCoordinates = { temperature: number; tint: number };
+
+/** Source calibration shared by the GPU and native adjustment pipelines. */
 export type RawWhiteBalanceCalibration = {
   cameraToWorking: readonly (readonly number[])[];
   xyzToCamera: readonly (readonly number[])[];
   asShotGains: readonly number[];
+  asShot?: WhiteBalanceCoordinates | null;
+  calibrations?: readonly {
+    temperature: number;
+    xyzToCamera: readonly (readonly number[])[];
+    cameraCalibration: readonly (readonly number[])[];
+    analogBalance: readonly number[];
+  }[];
 };
 
 export const kelvinToSlider = (kelvin: number) =>
@@ -23,38 +33,40 @@ export function rawTint(values: PhotoAdjustments) {
   return values.tintAbsolute;
 }
 
-const locus: readonly (readonly number[])[] = [
-  [20.0, 0.18133, 0.26846],
-  [30.0, 0.18208, 0.27119],
-  [40.0, 0.18293, 0.27407],
-  [50.0, 0.18388, 0.27709],
-  [60.0, 0.18494, 0.28021],
-  [70.0, 0.18611, 0.28342],
-  [80.0, 0.1874, 0.28668],
-  [90.0, 0.1888, 0.28997],
-  [100.0, 0.19032, 0.29326],
-  [125.0, 0.19462, 0.30141],
-  [150.0, 0.19962, 0.30921],
-  [175.0, 0.20525, 0.31647],
-  [200.0, 0.21142, 0.32312],
-  [225.0, 0.21807, 0.32909],
-  [250.0, 0.22511, 0.33439],
-  [275.0, 0.23247, 0.33904],
-  [300.0, 0.2401, 0.34308],
-  [325.0, 0.24792, 0.34655],
-  [350.0, 0.25591, 0.34951],
-  [375.0, 0.264, 0.352],
-  [400.0, 0.27218, 0.35407],
-  [425.0, 0.28039, 0.35577],
-  [450.0, 0.28863, 0.35714],
-  [475.0, 0.29685, 0.35823],
-  [500.0, 0.30505, 0.35907],
-];
-const slopes: readonly number[] = [
-  -0.26876, -0.28539, -0.3047, -0.32675, -0.35156, -0.37915, -0.40955, -0.44278, -0.47888, -0.58204,
-  -0.70471, -0.84901, -1.0182, -1.2168, -1.4512, -1.7298, -2.0637, -2.4681, -2.9641, -3.5814,
-  -4.3633, -5.3762, -6.7262, -8.5955, -11.324,
-];
+/** Robertson inverse coordinates, using the same scientific table as Rust. */
+export function whiteBalanceXyz(temperature: number, tint: number) {
+  const mired = 1e6 / temperature;
+  const index = table.findIndex((_, i) => i + 1 < table.length && mired <= table[i + 1][0]);
+  const a = table[index < 0 ? table.length - 2 : index],
+    b = table[index < 0 ? table.length - 1 : index + 1];
+  const t = (mired - a[0]) / (b[0] - a[0]);
+  const directions = [a, b].map((r) => [1, r[3]].map((v) => v / Math.hypot(1, r[3])));
+  const axis = [0, 1].map((i) => directions[0][i] * (1 - t) + directions[1][i] * t);
+  const length = Math.hypot(...axis);
+  const [u, v] = [0, 1].map(
+    (i) => a[i + 1] * (1 - t) + b[i + 1] * t - ((axis[i] / length) * tint) / 3000,
+  );
+  return [(1.5 * u) / v, 1, (6 - 1.5 * u - 15 * v) / (3 * v)];
+}
+function calibrationAt(input: RawWhiteBalanceCalibration, temperature: number) {
+  const [a, b] = input.calibrations ?? [];
+  if (!a) return input.xyzToCamera;
+  const right = b ?? a;
+  const span = 1 / right.temperature - 1 / a.temperature;
+  const weight =
+    Math.abs(span) < 1e-12
+      ? 0
+      : Math.max(0, Math.min(1, (1 / temperature - 1 / a.temperature) / span));
+  const cm = a.xyzToCamera.map((row, r) =>
+    row.map((v, c) => v * (1 - weight) + right.xyzToCamera[r][c] * weight),
+  );
+  const cc = a.cameraCalibration.map((row, r) =>
+    row.map((v, c) => v * (1 - weight) + right.cameraCalibration[r][c] * weight),
+  );
+  return cc.map((row, r) =>
+    [0, 1, 2].map((c) => row.reduce((sum, v, k) => sum + v * cm[k][c], 0) * a.analogBalance[r]),
+  );
+}
 
 function inverse(m: readonly (readonly number[])[]) {
   const [[a, b, c], [d, e, f], [g, h, i]] = m;
@@ -82,20 +94,27 @@ export function rawWhiteBalanceMatrix(
   if (tint !== undefined && (!Number.isFinite(tint) || Math.abs(tint) > 150))
     throw new Error("色调必须在 -150 到 150 之间");
   let gains: number[];
-  if (kelvin !== undefined) {
-    const mired = 1_000_000 / kelvin;
-    const index = locus.findIndex((_, i) => i + 1 < locus.length && mired <= locus[i + 1][0]);
-    const left = locus[index],
-      right = locus[index + 1];
-    const t = (mired - left[0]) / (right[0] - left[0]);
-    const uv = [1, 2].map((i) => left[i] + t * (right[i] - left[i]));
-    const vectors = [index, index + 1].map((i) =>
-      [1, slopes[i]].map((v) => v / Math.hypot(1, slopes[i])),
-    );
-    const direction = [0, 1].map((i) => vectors[0][i] + t * (vectors[1][i] - vectors[0][i]));
-    const length = Math.hypot(...direction);
-    for (let i = 0; i < 2; i++) uv[i] += ((direction[i] / length) * (tint ?? 0)) / -3000;
-    const xyz = [(1.5 * uv[0]) / uv[1], 1, (6 - 1.5 * uv[0] - 15 * uv[1]) / (3 * uv[1])];
+  if (input.asShot) {
+    const source = input.asShot;
+    const target = { temperature: kelvin ?? source.temperature, tint: tint ?? source.tint };
+    if (
+      Math.abs(target.temperature - source.temperature) < 0.01 &&
+      Math.abs(target.tint - source.tint) < 0.001
+    )
+      return identity;
+    const response = (point: WhiteBalanceCoordinates) => {
+      const xyz = whiteBalanceXyz(point.temperature, point.tint);
+      return calibrationAt(input, point.temperature).map((row) =>
+        row.reduce((sum, v, i) => sum + v * xyz[i], 0),
+      );
+    };
+    const base = response(source),
+      next = response(target);
+    if ([...base, ...next].some((v) => !Number.isFinite(v) || v <= 0))
+      throw new Error("此色温与色调组合超出相机的可标定范围");
+    gains = next.map((v, i) => next[1] / v / (base[1] / base[i]));
+  } else if (kelvin !== undefined) {
+    const xyz = whiteBalanceXyz(kelvin, tint ?? 0);
     const camera = input.xyzToCamera.map((row) => row.reduce((sum, v, i) => sum + v * xyz[i], 0));
     if ([...camera, ...input.asShotGains].some((v) => !Number.isFinite(v) || v <= 0))
       throw new Error("此色温与色调组合超出相机的可标定范围");

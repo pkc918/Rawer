@@ -6,6 +6,7 @@ import {
   kelvinToSlider,
   sliderToKelvin,
   rawTint,
+  whiteBalanceXyz,
 } from "./white-balance";
 import { createPhotoEditHistory, photoEditHistoryReducer } from "./photo-edit-history";
 import reference from "../../../src-tauri/crates/rawer-engine/tests/fixtures/gpu-reference.json";
@@ -14,6 +15,18 @@ const defaults = { exposure: 0, contrast: 0, saturation: 0 };
 const calibration = reference.whiteBalance;
 
 describe("manual white balance without inferred initialization", () => {
+  it("anchors absolute coordinates at as-shot and changes continuously from that point", () => {
+    const input = { ...calibration, asShot: { temperature: 6504, tint: 9.77 } };
+    expect([...rawWhiteBalanceMatrix(input, 6504, 9.77)]).toEqual([1, 0, 0, 0, 1, 0, 0, 0, 1]);
+    const near = rawWhiteBalanceMatrix(input, 6505, 9.77);
+    const identity = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+    expect(Math.max(...near.map((v, i) => Math.abs(v - identity[i])))).toBeLessThan(0.002);
+    expect([...rawWhiteBalanceMatrix(input, 6504, 20)]).not.toEqual(identity);
+    const xyz = whiteBalanceXyz(6504, 9.77);
+    const sum = xyz.reduce((a, b) => a + b, 0);
+    expect(xyz[0] / sum).toBeCloseTo(0.3127, 3);
+    expect(xyz[1] / sum).toBeCloseTo(0.329, 3);
+  });
   it("displays as-shot calibrated tint while keeping legacy and new edits distinct", () => {
     expect(rawTint(defaults)).toBeUndefined();
     expect(rawTint({ ...defaults, tintAbsolute: 35 })).toBe(35);

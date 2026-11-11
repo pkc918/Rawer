@@ -35,6 +35,28 @@ const raw: ProjectPhoto = {
 };
 
 describe("component-based photo editor state", () => {
+  it("initializes converted as-shot coordinates without applying white balance twice", () => {
+    const coordinates = { temperature: 6503.7, tint: 9.77 };
+    const converted = { ...parsed, whiteBalance: { ...parsed.whiteBalance, asShot: coordinates } };
+    const initialized = initializePhotoEditor(attachPhotoEditorState(raw), converted)!;
+    expect(initialized.photo.editorState.defaults.color).toMatchObject(coordinates);
+    expect(initialized.photo.editorState.values.color).toMatchObject({
+      ...coordinates,
+      whiteBalance: "as-shot",
+    });
+    expect(initialized.photo.adjustments.temperatureKelvin).toBeUndefined();
+    expect(initialized.photo.adjustments.tintAbsolute).toBeUndefined();
+    const reopened = attachPhotoEditorState(initialized.photo);
+    expect(reopened.editorState!.defaults.color).toMatchObject(coordinates);
+    expect(initializePhotoEditor(reopened, converted)).toBeUndefined();
+    const edited = updateEditorComponent(initialized.photo.editorState, "color", {
+      ...initialized.photo.editorState.values.color,
+      whiteBalance: "custom",
+      temperature: 5300,
+    });
+    const reparsed = createPhotoEditorState({ ...raw, editorState: edited }, converted);
+    expect(reparsed.values.color).toMatchObject({ temperature: 5300, tint: coordinates.tint });
+  });
   it("loads old computed defaults and v2 records without losing the photo or explicit edits", () => {
     const saved = createPhotoEditorState(raw, parsed);
     saved.schemaVersion = 1;

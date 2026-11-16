@@ -773,7 +773,12 @@ export function EditorPage({
           photo={displayed}
           cropTool={
             cropping && editingEnabled && parameters
-              ? { value: parameters.values.crop, grid: cropGrid }
+              ? {
+                  value: parameters.values.crop,
+                  grid: cropGrid,
+                  onChange: (crop) =>
+                    onParametersChange(active.id, updateEditorComponent(parameters, "crop", crop)),
+                }
               : undefined
           }
           className={

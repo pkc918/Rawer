@@ -49,7 +49,7 @@ export function EditorCanvas({
   lensBlurTool,
   lensBlurDepth = false,
 }: {
-  cropTool?: { value: CropSettings; grid: boolean };
+  cropTool?: { value: CropSettings; grid: boolean; onChange: (value: CropSettings) => void };
   photo: ProjectPhoto;
   loadingMessage?: string;
   errorMessage?: string;
@@ -486,10 +486,15 @@ export function EditorCanvas({
       onPointerCancel={pointerEnd}
       onLostPointerCapture={pointerEnd}
       onDoubleClick={() => {
-        if (!targetAdjustment && !detailSelection && !lensBlurTool) fit();
+        if (!cropTool && !targetAdjustment && !detailSelection && !lensBlurTool) fit();
       }}
       onKeyDown={(event) => {
         if (!hasPreview) return;
+        if (cropTool && event.key === " ") {
+          event.preventDefault();
+          setSpaceHeld(true);
+          return;
+        }
         if (lensBlurTool) {
           if (event.key === "Escape" && lensDrag.current !== undefined) {
             event.preventDefault();
@@ -641,7 +646,13 @@ export function EditorCanvas({
           />
           {cropTool && (
             <div className="pointer-events-none absolute inset-0 overflow-hidden">
-              <CropOverlay value={cropTool.value} grid={cropTool.grid} scale={view.scale} />
+              <CropOverlay
+                value={cropTool.value}
+                grid={cropTool.grid}
+                scale={view.scale}
+                onChange={cropTool.onChange}
+                panning={spaceHeld}
+              />
             </div>
           )}
           {lensBlurDepth && adjustments.lensBlur && (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { defaultCrop, hasCrop, validateCrop } from "./crop";
+import { defaultCrop, hasCrop, validateCrop, dragCrop } from "./crop";
 import {
   applyPhotoParameterEdit,
   attachPhotoEditorState,
@@ -48,5 +48,18 @@ describe("non-destructive crop parameters", () => {
     const state = readPhotoEditDocument(photo, doc);
     expect(state.values.crop).toEqual(defaultCrop);
     expect(state.values.light.exposure).toBe(1);
+  });
+});
+
+describe("crop gestures", () => {
+  it("clamps movement and every handle without inverting the rectangle", () => {
+    const base = { ...defaultCrop, x: 0.2, y: 0.2, width: 0.6, height: 0.6 };
+    expect(dragCrop(base, "move", 2, -2)).toMatchObject({ x: 0.4, y: 0 });
+    for (const handle of ["n", "s", "e", "w", "nw", "ne", "sw", "se"] as const) {
+      for (const delta of [-2, 2]) validateCrop(dragCrop(base, handle, delta, delta));
+    }
+    const resized = dragCrop(base, "nw", 0.1, 0.1);
+    expect(resized.x + resized.width).toBeCloseTo(0.8);
+    expect(resized.y + resized.height).toBeCloseTo(0.8);
   });
 });

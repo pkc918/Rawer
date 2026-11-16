@@ -26,7 +26,7 @@ export class BitmapPreviewRenderer {
     const scale = Math.min(1, maxDimension / Math.max(image.naturalWidth, image.naturalHeight));
     const width = Math.max(1, Math.round(image.naturalWidth * scale)),
       height = Math.max(1, Math.round(image.naturalHeight * scale));
-    const key = JSON.stringify({ ...values, lensBlur: undefined });
+    const key = JSON.stringify({ ...values, lensBlur: undefined, crop: undefined });
     if (
       this.source !== image ||
       this.base.width !== width ||

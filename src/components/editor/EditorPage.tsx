@@ -100,6 +100,7 @@ export function EditorPage({
     width: number;
     height: number;
   }>();
+  const [straightening, setStraightening] = useState(false);
   const [cropGrid, setCropGrid] = useState(true);
   const [panelOpen, setPanelOpen] = useState(true);
   const [aiPanelOpen, setAiPanelOpen] = useState(true);
@@ -222,6 +223,7 @@ export function EditorPage({
   const onParametersChange = sliderEdit.parameters;
   const editedPhoto = sliderEdit.photo;
   useEffect(() => {
+    setStraightening(false);
     curveGesture.current = undefined;
     setCurveTool(undefined);
     setCurveTargetPoint(undefined);
@@ -790,6 +792,8 @@ export function EditorPage({
               ? {
                   value: parameters.values.crop,
                   grid: cropGrid,
+                  straighten: straightening,
+                  onStraightenDone: () => setStraightening(false),
                   onChange: (crop) =>
                     onParametersChange(active.id, updateEditorComponent(parameters, "crop", crop)),
                 }
@@ -879,6 +883,7 @@ export function EditorPage({
           tool={tool}
           onToolChange={(next) => {
             setTool(next);
+            setStraightening(false);
             setOriginal(false);
             setCurveTool(undefined);
             setMixerTool(undefined);
@@ -893,6 +898,8 @@ export function EditorPage({
           cropAspect={
             cropImageSize?.photoId === active.id ? cropImageSize.width / cropImageSize.height : 1
           }
+          straightening={straightening}
+          onStraighteningChange={setStraightening}
           cropGrid={cropGrid}
           onCropGridChange={setCropGrid}
           onCropChange={(crop: CropSettings) => {

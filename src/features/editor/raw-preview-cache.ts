@@ -93,7 +93,8 @@ export class RawPreviewResource {
     const previous = JSON.stringify(this.values);
     const wasInteractive = this.interactive;
     try {
-      this.values = engineAdjustments(values);
+      // Framing is applied by the canvas/output layer, never by the pixel renderer.
+      this.values = { ...engineAdjustments(values), crop: undefined };
     } catch (error) {
       this.publish({ error: String(error), busy: false });
       return;

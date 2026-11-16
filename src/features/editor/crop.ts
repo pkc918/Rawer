@@ -28,8 +28,7 @@ export function validateCrop(value: CropSettings) {
     value.y + value.height > 1 + 1e-7 ||
     Math.abs(value.angle) > 45 ||
     typeof value.locked !== "boolean" ||
-    (value.aspect !== null &&
-      (!Number.isFinite(value.aspect) || value.aspect <= 0 || value.aspect > 100))
+    (value.aspect !== null && (!Number.isFinite(value.aspect) || value.aspect <= 0))
   )
     throw new Error("裁剪参数无效");
 }
@@ -46,7 +45,7 @@ export function hasCrop(value?: CropSettings) {
 export type CropHandle = "move" | "n" | "s" | "e" | "w" | "nw" | "ne" | "sw" | "se";
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 /** Delta is measured against the gesture's initial rectangle, never cumulatively. */
-export function dragCrop(
+function dragCropRect(
   base: CropSettings,
   handle: CropHandle,
   dx: number,
@@ -118,17 +117,21 @@ export function setCropAspect(
 ): CropSettings {
   if (aspect === null) return { ...base, aspect: null, locked: false };
   const ratio = aspect / imageAspect;
-  const width = Math.min(base.width, base.height * ratio),
+  const width = Math.sqrt(base.width * base.height * ratio),
     height = width / ratio;
-  return {
-    ...base,
-    x: base.x + (base.width - width) / 2,
-    y: base.y + (base.height - height) / 2,
-    width,
-    height,
-    aspect,
-    locked: true,
-  };
+  return fitCropRotation(
+    {
+      ...base,
+      x: base.x + (base.width - width) / 2,
+      y: base.y + (base.height - height) / 2,
+      width,
+      height,
+      aspect,
+      locked: true,
+    },
+    base.angle,
+    imageAspect,
+  );
 }
 
 /** Apply framing last, after all full-image adjustments. The source is immutable. */
@@ -141,16 +144,95 @@ export function cropCanvas(source: HTMLCanvasElement, value?: CropSettings): HTM
   output.height = Math.max(1, Math.round(source.height * crop.height));
   const context = output.getContext("2d");
   if (!context) throw new Error("无法生成裁剪图片");
-  context.drawImage(
-    source,
-    source.width * crop.x,
-    source.height * crop.y,
-    source.width * crop.width,
-    source.height * crop.height,
-    0,
-    0,
-    output.width,
-    output.height,
+  context.scale(
+    output.width / (source.width * crop.width),
+    output.height / (source.height * crop.height),
   );
+  context.translate(-source.width * crop.x, -source.height * crop.y);
+  context.translate(source.width / 2, source.height / 2);
+  context.rotate((crop.angle * Math.PI) / 180);
+  context.drawImage(source, -source.width / 2, -source.height / 2);
   return output;
+}
+
+export function rotateCropPoint(
+  point: { x: number; y: number },
+  angle: number,
+  imageAspect: number,
+) {
+  const rad = (angle * Math.PI) / 180,
+    c = Math.cos(rad),
+    s = Math.sin(rad);
+  const x = (point.x - 0.5) * imageAspect,
+    y = point.y - 0.5;
+  return { x: 0.5 + (c * x - s * y) / imageAspect, y: 0.5 + s * x + c * y };
+}
+export function cropFitsImage(value: CropSettings, imageAspect: number) {
+  return [value.x, value.x + value.width].every((x) =>
+    [value.y, value.y + value.height].every((y) => {
+      const p = rotateCropPoint({ x, y }, -value.angle, imageAspect);
+      return p.x >= -1e-8 && p.x <= 1 + 1e-8 && p.y >= -1e-8 && p.y <= 1 + 1e-8;
+    }),
+  );
+}
+/** Uniformly contract about the image center until every output corner has source pixels. */
+export function fitCropRotation(
+  base: CropSettings,
+  angle: number,
+  imageAspect: number,
+): CropSettings {
+  const next = { ...base, angle: clamp(angle, -45, 45) };
+  let factor = 1;
+  for (const x of [next.x, next.x + next.width])
+    for (const y of [next.y, next.y + next.height]) {
+      const p = rotateCropPoint({ x, y }, -next.angle, imageAspect);
+      factor = Math.min(
+        factor,
+        0.5 / Math.max(1e-20, Math.abs(x - 0.5)),
+        0.5 / Math.max(1e-20, Math.abs(y - 0.5)),
+        0.5 / Math.max(1e-20, Math.abs(p.x - 0.5)),
+        0.5 / Math.max(1e-20, Math.abs(p.y - 0.5)),
+      );
+    }
+  return {
+    ...next,
+    x: 0.5 + (next.x - 0.5) * factor,
+    y: 0.5 + (next.y - 0.5) * factor,
+    width: next.width * factor,
+    height: next.height * factor,
+  };
+}
+export function dragCrop(
+  base: CropSettings,
+  handle: CropHandle,
+  dx: number,
+  dy: number,
+  imageAspect = 1,
+): CropSettings {
+  const candidate = dragCropRect(base, handle, dx, dy, imageAspect);
+  if (cropFitsImage(candidate, imageAspect)) return candidate;
+  let lo = 0,
+    hi = 1;
+  const interpolate = (t: number) => ({
+    ...base,
+    x: base.x + (candidate.x - base.x) * t,
+    y: base.y + (candidate.y - base.y) * t,
+    width: base.width + (candidate.width - base.width) * t,
+    height: base.height + (candidate.height - base.height) * t,
+  });
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2;
+    if (cropFitsImage(interpolate(mid), imageAspect)) lo = mid;
+    else hi = mid;
+  }
+  return interpolate(lo);
+}
+/** Choose the nearest horizontal/vertical direction so a vertical line also works. */
+export function straightenAngle(
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+  imageAspect: number,
+) {
+  const direction = (Math.atan2(to.y - from.y, (to.x - from.x) * imageAspect) * 180) / Math.PI;
+  return -(((((direction + 225) % 90) + 90) % 90) - 45);
 }

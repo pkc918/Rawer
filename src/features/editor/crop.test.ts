@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vite-plus/test";
-import { defaultCrop, hasCrop, validateCrop, dragCrop, setCropAspect } from "./crop";
+import {
+  defaultCrop,
+  hasCrop,
+  validateCrop,
+  dragCrop,
+  setCropAspect,
+  fitCropRotation,
+  cropFitsImage,
+  rotateCropPoint,
+  straightenAngle,
+} from "./crop";
 import {
   applyPhotoParameterEdit,
   attachPhotoEditorState,
@@ -65,6 +75,14 @@ describe("crop gestures", () => {
 });
 
 describe("pixel aspect ratios", () => {
+  it("switches landscape and portrait without repeatedly shrinking a bounded crop", () => {
+    const base = { ...defaultCrop, x: 0.3, y: 0.2, width: 0.4, height: 0.6 };
+    const landscape = setCropAspect(base, 1.5, 1.5);
+    const portrait = setCropAspect(landscape, 1 / 1.5, 1.5);
+    const restored = setCropAspect(portrait, 1.5, 1.5);
+    expect(restored.width).toBeCloseTo(landscape.width);
+    expect(restored.height).toBeCloseTo(landscape.height);
+  });
   it("accounts for source aspect and preserves the opposite corner during constrained resize", () => {
     const square = setCropAspect({ ...defaultCrop }, 1, 1.5);
     expect((square.width * 1.5) / square.height).toBeCloseTo(1);
@@ -79,5 +97,41 @@ describe("pixel aspect ratios", () => {
     expect(next.x + next.width).toBeCloseTo(square.x + square.width);
     expect(next.y + next.height).toBeCloseTo(square.y + square.height);
     expect(setCropAspect(square, null, 1.5).locked).toBe(false);
+  });
+});
+
+describe("rotation and straightening", () => {
+  it("constrains every crop corner and every drag after rotation on landscape and portrait sources", () => {
+    for (const imageAspect of [2 / 3, 1, 1.5, 3])
+      for (const angle of [-45, -20, 0, 20, 45]) {
+        const base = fitCropRotation(
+          setCropAspect({ ...defaultCrop }, 1, imageAspect),
+          angle,
+          imageAspect,
+        );
+        validateCrop(base);
+        expect(cropFitsImage(base, imageAspect)).toBe(true);
+        for (const handle of ["move", "n", "s", "e", "w", "nw", "ne", "sw", "se"] as const)
+          for (const dx of [-1, 0.1, 1]) {
+            const next = dragCrop(base, handle, dx, -dx, imageAspect);
+            validateCrop(next);
+            expect(cropFitsImage(next, imageAspect)).toBe(true);
+            expect((next.width * imageAspect) / next.height).toBeCloseTo(1);
+          }
+      }
+  });
+  it("maps points to and from the rotated canvas and straightens the closest axis", () => {
+    const point = { x: 0.2, y: 0.6 };
+    const rotated = rotateCropPoint(point, 30, 1.5);
+    const restored = rotateCropPoint(rotated, -30, 1.5);
+    expect(restored.x).toBeCloseTo(point.x);
+    expect(restored.y).toBeCloseTo(point.y);
+    expect(straightenAngle({ x: 0, y: 0 }, { x: 1, y: 0.15 }, 1.5)).toBeCloseTo(
+      (-Math.atan(0.1) * 180) / Math.PI,
+    );
+    expect(straightenAngle({ x: 0.5, y: 0 }, { x: 0.5, y: 1 }, 1.5)).toBeCloseTo(0);
+    expect(straightenAngle({ x: 1, y: 0.15 }, { x: 0, y: 0 }, 1.5)).toBeCloseTo(
+      (-Math.atan(0.1) * 180) / Math.PI,
+    );
   });
 });

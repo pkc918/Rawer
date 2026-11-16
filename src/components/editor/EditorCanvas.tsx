@@ -1,5 +1,10 @@
 import { CropOverlay } from "./CropOverlay";
-import { defaultCrop, resolveCrop, type CropSettings } from "@/features/editor/crop";
+import {
+  defaultCrop,
+  resolveCrop,
+  rotateCropPoint,
+  type CropSettings,
+} from "@/features/editor/crop";
 import { LensBlurOverlay } from "./LensBlurOverlay";
 import {
   clampDetailPoint,
@@ -51,7 +56,13 @@ export function EditorCanvas({
   lensBlurDepth = false,
 }: {
   onImageSize?: (size: { width: number; height: number }) => void;
-  cropTool?: { value: CropSettings; grid: boolean; onChange: (value: CropSettings) => void };
+  cropTool?: {
+    value: CropSettings;
+    grid: boolean;
+    onChange: (value: CropSettings) => void;
+    straighten?: boolean;
+    onStraightenDone?: () => void;
+  };
   photo: ProjectPhoto;
   loadingMessage?: string;
   errorMessage?: string;
@@ -84,6 +95,7 @@ export function EditorCanvas({
   };
 }) {
   const crop = cropTool || original ? defaultCrop : resolveCrop(adjustments.crop);
+  const angle = original ? 0 : (cropTool?.value.angle ?? crop.angle);
   const cropBox = useRef(crop);
   cropBox.current = crop;
   const [failedSource, setFailedSource] = useState<string>();
@@ -158,8 +170,14 @@ export function EditorCanvas({
   function photoPoint(clientX: number, clientY: number, clamp = false): PhotoSample | undefined {
     const bounds = imageSurface.current?.getBoundingClientRect();
     if (!bounds?.width || !bounds.height) return;
-    const x = crop.x + ((clientX - bounds.left) / bounds.width) * crop.width,
-      y = crop.y + ((clientY - bounds.top) / bounds.height) * crop.height;
+    const u = (clientX - bounds.left) / bounds.width,
+      v = (clientY - bounds.top) / bounds.height;
+    if (!clamp && (u < 0 || u > 1 || v < 0 || v > 1)) return;
+    const { x, y } = rotateCropPoint(
+      { x: crop.x + u * crop.width, y: crop.y + v * crop.height },
+      -angle,
+      size.width / size.height,
+    );
     return clamp
       ? { x: Math.max(0, Math.min(1, x)), y: Math.max(0, Math.min(1, y)) }
       : x >= 0 && x < 1 && y >= 0 && y < 1
@@ -173,7 +191,11 @@ export function EditorCanvas({
     if (!detailSelection?.onAnchorChange) return;
     const bounds = imageSurface.current?.getBoundingClientRect();
     if (!bounds?.width || !bounds.height) return;
-    const point = clampDetailPoint(detailSelection.point, detailSelection.viewport);
+    const point = rotateCropPoint(
+      clampDetailPoint(detailSelection.point, detailSelection.viewport),
+      angle,
+      size.width / size.height,
+    );
     detailSelection.onAnchorChange({
       x: bounds.left + ((point.x - crop.x) / crop.width) * bounds.width,
       y: bounds.top + ((point.y - crop.y) / crop.height) * bounds.height,
@@ -181,6 +203,11 @@ export function EditorCanvas({
   }, [
     view,
     size,
+    angle,
+    crop.x,
+    crop.y,
+    crop.width,
+    crop.height,
     detailSelection?.point.x,
     detailSelection?.point.y,
     detailSelection?.viewport.width,
@@ -656,6 +683,8 @@ export function EditorCanvas({
                 height: size.height,
                 left: -crop.x * size.width,
                 top: -crop.y * size.height,
+                transform: `rotate(${angle}deg)`,
+                transformOrigin: "center",
               }}
             >
               <PreviewImage
@@ -674,17 +703,6 @@ export function EditorCanvas({
                   imageRendering: view.scale >= 1 ? "pixelated" : "auto",
                 }}
               />
-              {cropTool && (
-                <div className="pointer-events-none absolute inset-0 overflow-hidden">
-                  <CropOverlay
-                    value={cropTool.value}
-                    grid={cropTool.grid}
-                    scale={view.scale}
-                    onChange={cropTool.onChange}
-                    panning={spaceHeld}
-                  />
-                </div>
-              )}
               {lensBlurDepth && adjustments.lensBlur && (
                 <LensBlurOverlay
                   settings={adjustments.lensBlur}
@@ -744,6 +762,20 @@ export function EditorCanvas({
                   );
                 })()}
             </div>
+            {cropTool && (
+              <div className="pointer-events-none absolute inset-0 overflow-hidden">
+                <CropOverlay
+                  value={cropTool.value}
+                  grid={cropTool.grid}
+                  scale={view.scale}
+                  onChange={cropTool.onChange}
+                  panning={spaceHeld}
+                  imageAspect={size.width / size.height}
+                  straighten={cropTool.straighten}
+                  onStraightenDone={cropTool.onStraightenDone}
+                />
+              </div>
+            )}
           </div>
         </div>
       ) : (

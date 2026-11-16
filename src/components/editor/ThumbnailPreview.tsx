@@ -54,6 +54,7 @@ export const ThumbnailPreview = memo(function ThumbnailPreview({
         )}
         style={{
           filter,
+          transform: `rotate(${box.angle}deg)`,
           visibility: visible ? "hidden" : "visible",
           width: `${100 / box.width}%`,
           height: `${100 / box.height}%`,

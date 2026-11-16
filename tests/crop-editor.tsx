@@ -36,6 +36,7 @@ const initial = attachPhotoEditorState({
 function App() {
   const [photo, setPhoto] = useState(initial);
   const [history, setHistory] = useState<ParameterHistory>();
+  const [pngCheck, setPngCheck] = useState("");
   const [edits, setEdits] = useState(0);
   function apply(action: ParameterAction) {
     const result = applyPhotoParameterEdit(photo, history, action);
@@ -53,6 +54,28 @@ function App() {
             编辑次数 {edits} · 导出尺寸 {cropped.width} × {cropped.height} · 历史{" "}
             {history?.past.length ?? 0}
           </output>
+          <output aria-label="PNG导出校验">{pngCheck}</output>
+          <button
+            onClick={async () => {
+              const blob = await new Promise<Blob>((resolve) =>
+                cropped.toBlob((blob) => resolve(blob!), "image/png"),
+              );
+              const bitmap = await createImageBitmap(blob);
+              const output = document.createElement("canvas");
+              output.width = bitmap.width;
+              output.height = bitmap.height;
+              const context = output.getContext("2d")!;
+              context.drawImage(bitmap, 0, 0);
+              const rgba = context.getImageData(0, 0, output.width, output.height).data;
+              const opaque = rgba.every((v, i) => i % 4 !== 3 || v === 255);
+              bitmap.close();
+              setPngCheck(
+                `PNG ${output.width} × ${output.height} · ${opaque ? "无透明边缘" : "存在透明边缘"}`,
+              );
+            }}
+          >
+            验证PNG像素
+          </button>
           <button
             onClick={() => {
               const document = createPhotoEditDocument(photo);

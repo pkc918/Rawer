@@ -1,3 +1,5 @@
+import { useRef } from "react";
+import { AdjustmentSlider } from "./AdjustmentSlider";
 import {
   Select,
   SelectContent,
@@ -5,11 +7,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Check, RotateCcw, Lock, Unlock, ArrowLeftRight } from "lucide-react";
+import { Check, RotateCcw, Lock, Unlock, ArrowLeftRight, Ruler } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { defaultCrop, setCropAspect, type CropSettings } from "@/features/editor/crop";
+import {
+  defaultCrop,
+  setCropAspect,
+  fitCropRotation,
+  type CropSettings,
+} from "@/features/editor/crop";
 
 export function CropPanel({
+  straightening = false,
+  onStraighteningChange,
   imageAspect = 1,
   values,
   disabled,
@@ -18,6 +27,8 @@ export function CropPanel({
   grid,
   onGridChange,
 }: {
+  straightening?: boolean;
+  onStraighteningChange?: (value: boolean) => void;
   imageAspect?: number;
   values: CropSettings;
   disabled: boolean;
@@ -26,6 +37,9 @@ export function CropPanel({
   grid: boolean;
   onGridChange: (value: boolean) => void;
 }) {
+  const angleBase = useRef<CropSettings>(undefined);
+  const changeAngle = (angle: number) =>
+    onChange(fitCropRotation(angleBase.current ?? values, angle, imageAspect));
   const presets = [
     ["original", "原始比例", imageAspect],
     ["1", "1:1", 1],
@@ -47,7 +61,11 @@ export function CropPanel({
           size="icon-sm"
           aria-label="重置裁剪"
           disabled={disabled}
-          onClick={() => onChange({ ...defaultCrop })}
+          onClick={() => {
+            angleBase.current = undefined;
+            onStraighteningChange?.(false);
+            onChange({ ...defaultCrop });
+          }}
         >
           <RotateCcw className="size-4" />
         </Button>
@@ -95,7 +113,7 @@ export function CropPanel({
               onChange({
                 ...values,
                 locked: !values.locked,
-                aspect: values.aspect ?? (values.width * imageAspect) / values.height,
+                aspect: values.locked ? null : (values.width * imageAspect) / values.height,
               })
             }
           >
@@ -119,6 +137,49 @@ export function CropPanel({
             <ArrowLeftRight className="size-4" />
           </Button>
         </div>
+      </div>
+      <div
+        className="space-y-3"
+        onPointerDownCapture={() => {
+          angleBase.current = values;
+        }}
+      >
+        <AdjustmentSlider
+          label="角度"
+          ariaLabel="裁剪角度"
+          value={values.angle}
+          min={-45}
+          max={45}
+          step={0.1}
+          decimals={1}
+          unit="°"
+          centered
+          disabled={disabled}
+          onChange={changeAngle}
+          onCommit={(angle) => {
+            changeAngle(angle);
+            angleBase.current = undefined;
+          }}
+          onCancel={() => {
+            angleBase.current = undefined;
+          }}
+          onReset={() => changeAngle(0)}
+        />
+        <Button
+          variant="outline"
+          className="w-full text-xs"
+          disabled={disabled}
+          aria-pressed={straightening}
+          onClick={() => onStraighteningChange?.(!straightening)}
+        >
+          <Ruler className="size-4" />
+          {straightening ? "取消拉直" : "拉直工具"}
+        </Button>
+        {straightening && (
+          <p role="status" className="text-[11px] leading-5 text-muted-foreground">
+            沿照片中的水平线或垂直线拖动，松开后自动拉直。
+          </p>
+        )}
       </div>
       <div className="rounded-lg bg-foreground/3 p-3 text-xs leading-6 text-muted-foreground">
         保留区域：{Math.round(values.width * 100)}% × {Math.round(values.height * 100)}%

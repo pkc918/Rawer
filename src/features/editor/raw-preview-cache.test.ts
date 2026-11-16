@@ -1,3 +1,4 @@
+import { defaultCrop } from "./crop";
 import { describe, it, expect, vi } from "vite-plus/test";
 import { RawPreviewPool } from "./raw-preview-cache";
 import type { RawPreviewInfo } from "./raw-engine";
@@ -31,6 +32,22 @@ function fixture() {
   return { deps, render, invalidate, dispose, canvas };
 }
 describe("bounded original-resolution RAW resources", () => {
+  it("does not redevelop original pixels when only framing changes", async () => {
+    const f = fixture();
+    const requestFrame = vi.fn(() => 1);
+    const pool = new RawPreviewPool({ ...f.deps, requestFrame, cancelFrame: () => {} });
+    const entry = pool.acquire("crop");
+    await entry.start();
+    entry.request({
+      exposure: 0,
+      contrast: 0,
+      saturation: 0,
+      crop: { ...defaultCrop, x: 0.1, width: 0.8 },
+    });
+    expect(f.render).toHaveBeenCalledTimes(1);
+    expect(requestFrame).not.toHaveBeenCalled();
+    pool.dispose();
+  });
   it("invalidates a cached frame after DOM attachment and redraws with the newest parameters", async () => {
     const f = fixture();
     let draw: FrameRequestCallback | undefined;

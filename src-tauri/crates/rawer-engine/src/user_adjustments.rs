@@ -255,24 +255,36 @@ fn write_image_png(
         }
         crate::lens_blur::LensBlur::new(source, width, image.height as usize, settings)
     });
-    let (left, top, width, height) = if let Some(crop) = p.crop.as_ref().filter(|_| crop_output) {
-        let left = (crop.x * image.width as f64)
-            .round()
-            .min(image.width.saturating_sub(1) as f64) as u32;
-        let top = (crop.y * image.height as f64)
-            .round()
-            .min(image.height.saturating_sub(1) as f64) as u32;
-        let width = (crop.width * image.width as f64)
-            .round()
-            .max(1.0)
-            .min((image.width - left) as f64) as u32;
-        let height = (crop.height * image.height as f64)
-            .round()
-            .max(1.0)
-            .min((image.height - top) as f64) as u32;
-        (left, top, width, height)
+    let crop = p.crop.as_ref().filter(|_| crop_output);
+    if let Some(crop) = crop {
+        crop.validate_bounds(image.width, image.height)?;
+    }
+    let (left, top, width, height) = if let Some(crop) = crop {
+        (
+            (crop.x * image.width as f64).round() as u32,
+            (crop.y * image.height as f64).round() as u32,
+            (crop.width * image.width as f64).round().max(1.0) as u32,
+            (crop.height * image.height as f64).round().max(1.0) as u32,
+        )
     } else {
         (0, 0, image.width, image.height)
+    };
+    let resample = crop.is_some_and(|p| {
+        p.angle != 0.0
+            || [
+                p.x * image.width as f64,
+                p.y * image.height as f64,
+                p.width * image.width as f64,
+                p.height * image.height as f64,
+            ]
+            .iter()
+            .any(|v| (v - v.round()).abs() > 1e-7)
+    });
+    // Only transformed exports allocate a display buffer; ordinary crop streams stripes.
+    let mut developed = if resample {
+        vec![[0u16; 3]; image.pixels.len()]
+    } else {
+        Vec::new()
     };
     let mut encoder = png::Encoder::new(out, width, height);
     encoder.set_color(png::ColorType::Rgb);
@@ -287,13 +299,23 @@ fn write_image_png(
         let mut stream = writer.stream_writer().map_err(|e| e.to_string())?;
         let mut row = Vec::with_capacity(image.width as usize * 6);
         let mut stripe = Vec::new();
-        for y in top as usize..(top + height) as usize {
+        let y_range = if resample {
+            0..image.height as usize
+        } else {
+            top as usize..(top + height) as usize
+        };
+        for y in y_range {
             if details.is_some() && (stripe.is_empty() || y % 64 == 0) {
                 let start = y / 64 * 64;
                 stripe = detail_rows(start, (start + 64).min(image.height as usize));
             }
             row.clear();
-            for x in left as usize..(left + width) as usize {
+            let x_range = if resample {
+                0..image.width as usize
+            } else {
+                left as usize..(left + width) as usize
+            };
+            for x in x_range {
                 let c = if details.is_some() {
                     stripe[(y % 64) * image.width as usize + x]
                 } else {
@@ -304,6 +326,11 @@ fn write_image_png(
                 if result.iter().any(|v| !v.is_finite()) {
                     return Err("调色结果超出可计算范围".into());
                 }
+                if resample {
+                    developed[y * image.width as usize + x] =
+                        result.map(|v| (v.clamp(0.0, 1.0) * 65535.0).round() as u16);
+                    continue;
+                }
                 for channel in result {
                     match depth {
                         OutputDepth::Eight => row.push((channel * 255.0).round() as u8),
@@ -312,7 +339,28 @@ fn write_image_png(
                     }
                 }
             }
-            stream.write_all(&row).map_err(|e| e.to_string())?;
+            if !resample {
+                stream.write_all(&row).map_err(|e| e.to_string())?;
+            }
+        }
+        if resample {
+            let crop = crop.unwrap();
+            for y in 0..height {
+                row.clear();
+                for x in 0..width {
+                    for channel in
+                        crop.sample(&developed, image.width, image.height, x, y, width, height)
+                    {
+                        match depth {
+                            OutputDepth::Eight => row.push((channel * 255.0).round() as u8),
+                            OutputDepth::Sixteen => row.extend_from_slice(
+                                &((channel * 65535.0).round() as u16).to_be_bytes(),
+                            ),
+                        }
+                    }
+                }
+                stream.write_all(&row).map_err(|e| e.to_string())?;
+            }
         }
         stream.finish().map_err(|e| e.to_string())?;
     }
@@ -323,6 +371,48 @@ fn write_image_png(
 mod tests {
     use super::*;
 
+    #[test]
+    fn rotated_export_is_opaque_full_precision_and_keeps_the_center_pixel() {
+        let image =
+            LinearImage::new(9, 9, (0..81).map(|i| [0.1 + i as f32 / 200.0; 3]).collect()).unwrap();
+        let mut p = Adjustments::default();
+        let decode = |bytes| {
+            let mut reader = png::Decoder::new(std::io::Cursor::new(bytes))
+                .read_info()
+                .unwrap();
+            let mut out = vec![0; reader.output_buffer_size().unwrap()];
+            let info = reader.next_frame(&mut out).unwrap();
+            (info, out)
+        };
+        let (_, full) = decode(render_png(&image, &p, OutputDepth::Sixteen).unwrap());
+        p.crop = Some(crate::CropSettings {
+            x: 2.0 / 9.0,
+            y: 2.0 / 9.0,
+            width: 5.0 / 9.0,
+            height: 5.0 / 9.0,
+            angle: 30.0,
+            aspect: Some(1.0),
+            locked: true,
+        });
+        let mut bytes = Vec::new();
+        write_export_png(&image, &p, OutputDepth::Sixteen, &mut bytes).unwrap();
+        let (info, rotated) = decode(bytes);
+        assert_eq!(
+            (info.width, info.height, info.bit_depth),
+            (5, 5, png::BitDepth::Sixteen)
+        );
+        assert_eq!(
+            &full[(4 * 9 + 4) * 6..(4 * 9 + 5) * 6],
+            &rotated[(2 * 5 + 2) * 6..(2 * 5 + 3) * 6]
+        );
+        assert!(
+            rotated
+                .chunks_exact(2)
+                .all(|p| u16::from_be_bytes([p[0], p[1]]) > 0)
+        );
+        p.crop.as_mut().unwrap().width = 1.0;
+        assert!(write_export_png(&image, &p, OutputDepth::Sixteen, &mut Vec::new()).is_err());
+    }
     #[test]
     fn crop_export_preserves_depth_and_matches_full_image_adjustments() {
         let image = LinearImage::new(

@@ -73,56 +73,64 @@ export function HistogramGraph({
   return (
     <>
       <h3 className="mb-1 text-xs leading-5 font-semibold">直方图</h3>
-      <div aria-label="直方图溢出警告" className="mb-1 flex items-center justify-between">
-        <TooltipProvider delayDuration={0}>
-          {(
-            [
-              ["shadows", "暗部", "text-blue-400"],
-              ["highlights", "高光", "text-red-400"],
-            ] as const
-          ).map(([key, label, color]) => (
-            <Tooltip key={key}>
-              <TooltipTrigger asChild>
-                <span className="inline-flex shrink-0">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label={`${label}溢出警告`}
-                    aria-pressed={warnings[key]}
-                    disabled={!analysis || !onWarningsChange}
-                    onPointerEnter={() => onWarningPreview?.(key)}
-                    onPointerLeave={() => onWarningPreview?.()}
-                    onFocus={() => onWarningPreview?.(key)}
-                    onBlur={() => onWarningPreview?.()}
-                    onClick={() => onWarningsChange?.({ ...warnings, [key]: !warnings[key] })}
-                    className={cn(
-                      "size-6",
-                      warnings[key] && "bg-foreground/10 ring-1 ring-foreground/20",
-                      analysis?.clipped[key] ? color : "text-muted-foreground/40",
-                    )}
-                  >
-                    <Triangle
-                      aria-hidden="true"
-                      className={cn("size-3", analysis?.clipped[key] && "fill-current")}
-                    />
-                  </Button>
-                </span>
-              </TooltipTrigger>
-              <TooltipContent side="bottom" sideOffset={6} className="max-w-56 space-y-1 text-left">
-                <p className="font-medium">{label}溢出警告</p>
-                <p>
-                  {key === "shadows"
-                    ? "在照片上用蓝色标出纯黑区域。"
-                    : "在照片上用红色标出颜色通道溢出的高光区域。"}
-                </p>
-                <p className="opacity-75">悬停预览，点击保持；J 切换全部。</p>
-              </TooltipContent>
-            </Tooltip>
-          ))}
-        </TooltipProvider>
-      </div>
-      <div className="relative overflow-hidden rounded-lg bg-zinc-900 ring-1 ring-white/5 ring-inset">
+      <div className="relative overflow-hidden rounded-lg bg-zinc-900 pt-8 ring-1 ring-white/5 ring-inset">
+        <div
+          aria-label="直方图溢出警告"
+          className="pointer-events-none absolute inset-x-1 top-1 z-10 flex items-center justify-between"
+        >
+          <TooltipProvider delayDuration={0}>
+            {(
+              [
+                ["shadows", "暗部", "text-blue-400"],
+                ["highlights", "高光", "text-red-400"],
+              ] as const
+            ).map(([key, label, color]) => (
+              <Tooltip key={key}>
+                <TooltipTrigger asChild>
+                  <span className="pointer-events-auto inline-flex shrink-0">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      aria-label={`${label}溢出警告`}
+                      aria-pressed={warnings[key]}
+                      disabled={!analysis || !onWarningsChange}
+                      onPointerEnter={() => onWarningPreview?.(key)}
+                      onPointerLeave={() => onWarningPreview?.()}
+                      onFocus={() => onWarningPreview?.(key)}
+                      onBlur={() => onWarningPreview?.()}
+                      onClick={() => onWarningsChange?.({ ...warnings, [key]: !warnings[key] })}
+                      className={cn(
+                        "size-6",
+                        warnings[key] && "bg-foreground/10 ring-1 ring-foreground/20",
+                        analysis?.clipped[key] ? color : "text-zinc-400",
+                      )}
+                    >
+                      <Triangle
+                        aria-hidden="true"
+                        strokeWidth={2.5}
+                        className={cn("size-3.5", analysis?.clipped[key] && "fill-current")}
+                      />
+                    </Button>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent
+                  side="bottom"
+                  sideOffset={6}
+                  className="max-w-56 space-y-1 text-left"
+                >
+                  <p className="font-medium">{label}溢出警告</p>
+                  <p>
+                    {key === "shadows"
+                      ? "在照片上用蓝色标出纯黑区域。"
+                      : "在照片上用红色标出颜色通道溢出的高光区域。"}
+                  </p>
+                  <p className="opacity-75">悬停预览，点击保持；J 切换全部。</p>
+                </TooltipContent>
+              </Tooltip>
+            ))}
+          </TooltipProvider>
+        </div>
         <svg
           viewBox="0 0 255 100"
           preserveAspectRatio="none"
@@ -281,7 +289,7 @@ export function HistogramGraph({
         {region && (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute top-2 left-1/2 flex -translate-x-1/2 items-center gap-3 rounded-md bg-black/80 px-2.5 py-1.5 text-xs whitespace-nowrap text-white shadow-sm ring-1 ring-white/15 tabular-nums"
+            className="pointer-events-none absolute top-10 left-1/2 flex -translate-x-1/2 items-center gap-3 rounded-md bg-black/80 px-2.5 py-1.5 text-xs whitespace-nowrap text-white shadow-sm ring-1 ring-white/15 tabular-nums"
           >
             <span className="text-white/75">{region.label}</span>
             <span className="font-medium">

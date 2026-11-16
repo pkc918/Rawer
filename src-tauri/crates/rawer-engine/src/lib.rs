@@ -5,6 +5,7 @@ mod base_develop;
 mod calibration;
 mod camera_white_balance;
 mod color;
+mod crop;
 mod curves;
 mod decode;
 mod details;
@@ -23,6 +24,7 @@ pub use apple_raw::{SystemRawControls, SystemRawInfo, SystemRawSession};
 
 pub use base_develop::{DecodedRaw, decode_raw, embedded_preview};
 pub use calibration::CalibrationSettings;
+pub use crop::CropSettings;
 pub use curves::{CurvePoint, CurveSettings, ParametricCurve};
 pub use decode::{RawParameters, decode_sensor_data};
 pub use details::DetailSettings;

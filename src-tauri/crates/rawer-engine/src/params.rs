@@ -8,6 +8,8 @@ pub const ENGINE_VERSION: u32 = 1;
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub struct Adjustments {
     pub engine_version: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub crop: Option<crate::CropSettings>,
     pub exposure: f32,
     pub contrast: f32,
     pub highlights: f32,
@@ -49,6 +51,7 @@ impl Default for Adjustments {
     fn default() -> Self {
         Self {
             engine_version: ENGINE_VERSION,
+            crop: None,
             exposure: 0.0,
             contrast: 0.0,
             highlights: 0.0,
@@ -81,6 +84,9 @@ impl Default for Adjustments {
 
 impl Adjustments {
     pub fn validate(&self) -> crate::Result<()> {
+        if let Some(crop) = &self.crop {
+            crop.validate()?;
+        }
         if let Some(blur) = &self.lens_blur {
             blur.validate()?;
         }

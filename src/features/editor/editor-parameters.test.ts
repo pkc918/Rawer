@@ -115,6 +115,7 @@ describe("component-based photo editor state", () => {
       "optics",
       "lensBlur",
       "calibration",
+      "crop",
     ]);
     expect(a.defaults.details.radius).toBe(1);
     expect(a.defaults.effects.grainSize).toBe(25);

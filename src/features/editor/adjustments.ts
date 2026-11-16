@@ -1,3 +1,4 @@
+import { validateCrop, sameCrop, hasCrop } from "./crop";
 import { hasCalibrationEdits, sameCalibration, validateCalibration } from "./calibration";
 import { validateLensBlur, sameLensBlur, hasLensBlurEdits } from "./lens-blur";
 import { validateOptics, sameOptics, hasOpticsEdits } from "./optics";
@@ -42,6 +43,7 @@ export function resolveAdjustments(values?: Partial<PhotoAdjustments>) {
 export function engineAdjustments(values?: PhotoAdjustments) {
   const result = resolveAdjustments(values);
   if (result.engineVersion !== 1) throw new Error("照片使用了暂不支持的调色引擎版本");
+  if (result.crop !== undefined) validateCrop(result.crop);
   if (result.lensBlur !== undefined) validateLensBlur(result.lensBlur);
   if (result.optics !== undefined) validateOptics(result.optics);
   if (result.details !== undefined) validateDetails(result.details);
@@ -76,6 +78,7 @@ export function sameAdjustments(a: PhotoAdjustments, b: PhotoAdjustments): boole
     (a.engineVersion ?? 1) === (b.engineVersion ?? 1) &&
     a.temperatureKelvin === b.temperatureKelvin &&
     a.tintAbsolute === b.tintAbsolute &&
+    sameCrop(a.crop, b.crop) &&
     sameCurves(a.curves, b.curves) &&
     sameMixer(a.mixer, b.mixer) &&
     sameGrading(a.grading, b.grading) &&
@@ -93,6 +96,7 @@ export function hasAdjustments(values?: PhotoAdjustments): boolean {
   return (
     values?.temperatureKelvin !== undefined ||
     values?.tintAbsolute !== undefined ||
+    hasCrop(values?.crop) ||
     hasCurves(values?.curves) ||
     hasMixerEdits(values?.mixer) ||
     hasGradingEdits(values?.grading) ||

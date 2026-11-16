@@ -1,3 +1,4 @@
+import { resolveCrop, type CropSettings } from "./crop";
 import type { PhotoAdjustments, ProjectPhoto } from "@/features/projects/types";
 import type { RawPreviewInfo } from "./raw-engine";
 import type { RawParameters } from "./raw-parameters";
@@ -56,6 +57,7 @@ export type EditorParameters = {
   optics: OpticsSettings;
   lensBlur: LensBlurSettings;
   calibration: CalibrationSettings;
+  crop: CropSettings;
 };
 export type PhotoEditorState = {
   schemaVersion: 1 | 2;
@@ -113,6 +115,7 @@ function groups(values?: PhotoAdjustments): EditorParameters {
     optics: resolveOptics(p.optics),
     lensBlur: resolveLensBlur(p.lensBlur),
     calibration: resolveCalibration(p.calibration),
+    crop: resolveCrop(p.crop),
   };
 }
 
@@ -184,7 +187,14 @@ export function createPhotoEditorState(photo: PhotoSource, parsed?: Parsed): Pho
     previous?.source.whiteBalance === "camera-calibration" ||
     previous?.source.profile === "camera-matched" ||
     (previous && String(previous.defaults.color.temperatureScale) === "unavailable");
-  if (previous?.schemaVersion === 2 && !inferred && !parsed) return previous;
+  if (
+    previous?.schemaVersion === 2 &&
+    !inferred &&
+    !parsed &&
+    previous.values.crop &&
+    previous.defaults.crop
+  )
+    return previous;
   const defaults = groups();
   const coordinates = parsed
     ? (parsed.whiteBalance?.asShot ?? undefined)
@@ -254,6 +264,7 @@ export function editorParametersToAdjustments(values: EditorParameters): PhotoAd
     optics: values.optics,
     lensBlur: values.lensBlur,
     calibration: values.calibration,
+    crop: resolveCrop(values.crop),
   });
 }
 

@@ -12,6 +12,7 @@ export const editorComponentKeys = [
   "optics",
   "lensBlur",
   "calibration",
+  "crop",
 ] as const;
 
 /** One sidecar per original. Component values never share a flat parameter bag. */
@@ -34,18 +35,21 @@ export function readPhotoEditDocument(
     !state?.source ||
     !editorComponentKeys.every(
       (key) =>
-        state.values?.[key] &&
-        typeof state.values[key] === "object" &&
-        !Array.isArray(state.values[key]) &&
-        state.defaults?.[key] &&
-        typeof state.defaults[key] === "object" &&
-        !Array.isArray(state.defaults[key]),
+        (key === "crop" && !state.values?.crop && !state.defaults?.crop) ||
+        (state.values?.[key] &&
+          typeof state.values[key] === "object" &&
+          !Array.isArray(state.values[key]) &&
+          state.defaults?.[key] &&
+          typeof state.defaults[key] === "object" &&
+          !Array.isArray(state.defaults[key])),
     )
   )
     throw new Error("照片配置文件缺少组件参数");
   if (
-    [state.defaults, state.values].some(
-      (groups) => Object.keys(groups).length !== editorComponentKeys.length,
+    [state.defaults, state.values].some((groups) =>
+      Object.keys(groups).some(
+        (key) => !editorComponentKeys.includes(key as (typeof editorComponentKeys)[number]),
+      ),
     )
   )
     throw new Error("照片配置文件包含未知组件参数");

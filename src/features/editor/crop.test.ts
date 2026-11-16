@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vite-plus/test";
+import { defaultCrop, hasCrop, validateCrop } from "./crop";
+import {
+  applyPhotoParameterEdit,
+  attachPhotoEditorState,
+  updateEditorComponent,
+} from "./editor-parameters";
+import { createPhotoEditDocument, readPhotoEditDocument } from "./photo-edit-document";
+
+describe("non-destructive crop parameters", () => {
+  it("rejects invalid and out-of-bounds coordinates", () => {
+    for (const patch of [
+      { x: -0.1 },
+      { width: 0 },
+      { height: NaN },
+      { x: 0.5 },
+      { angle: 46 },
+      { aspect: Infinity },
+    ])
+      expect(() => validateCrop({ ...defaultCrop, ...patch })).toThrow("裁剪");
+    expect(hasCrop()).toBe(false);
+  });
+  it("persists crop independently and supports undo, redo and reset", () => {
+    const photo = attachPhotoEditorState({ id: "jpg", name: "photo.jpg" });
+    const crop = { ...defaultCrop, x: 0.2, width: 0.6 };
+    const state = updateEditorComponent(photo.editorState!, "crop", crop);
+    const edit = applyPhotoParameterEdit(photo, undefined, { type: "parameters", state })!;
+    const reopened = readPhotoEditDocument(
+      photo,
+      JSON.parse(JSON.stringify(createPhotoEditDocument(edit.photo))),
+    );
+    expect(reopened.values.crop).toEqual(crop);
+    expect(reopened.defaults.crop).toEqual(defaultCrop);
+    const undo = applyPhotoParameterEdit(edit.photo, edit.history, { type: "undo" })!;
+    expect(undo.photo.adjustments.crop).toEqual(defaultCrop);
+    const redo = applyPhotoParameterEdit(undo.photo, undo.history, { type: "redo" })!;
+    expect(redo.photo.adjustments.crop).toEqual(crop);
+    expect(
+      applyPhotoParameterEdit(redo.photo, redo.history, { type: "reset" })!.photo.adjustments.crop,
+    ).toEqual(defaultCrop);
+  });
+  it("migrates existing structured sidecars without losing other edits", () => {
+    const photo = { id: "legacy", name: "old.jpg" };
+    const doc = JSON.parse(JSON.stringify(createPhotoEditDocument(photo)));
+    delete doc.editorState.defaults.crop;
+    delete doc.editorState.values.crop;
+    doc.editorState.values.light.exposure = 1;
+    const state = readPhotoEditDocument(photo, doc);
+    expect(state.values.crop).toEqual(defaultCrop);
+    expect(state.values.light.exposure).toBe(1);
+  });
+});

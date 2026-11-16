@@ -1,3 +1,5 @@
+import { CropPanel } from "./CropPanel";
+import type { CropSettings } from "@/features/editor/crop";
 import type { CalibrationSettings } from "@/features/editor/calibration";
 import type { LensBlurSettings } from "@/features/editor/lens-blur";
 import type { LensBlurWorkspace } from "./LensBlurPanel";
@@ -69,6 +71,11 @@ const tools = [
 ] as const;
 
 export function AdjustmentsPanel({
+  tool,
+  onToolChange,
+  cropGrid = true,
+  onCropGridChange,
+  onCropChange,
   id,
   open,
   photo,
@@ -129,6 +136,11 @@ export function AdjustmentsPanel({
   opticsSampleTarget,
   onOpticsSampleTargetChange,
 }: {
+  tool?: string;
+  onToolChange?: (tool: string) => void;
+  cropGrid?: boolean;
+  onCropGridChange?: (grid: boolean) => void;
+  onCropChange?: (value: CropSettings) => void;
   id: string;
   open: boolean;
   photo: ProjectPhoto;
@@ -215,7 +227,13 @@ export function AdjustmentsPanel({
           : "pointer-events-none translate-x-[calc(100%+0.5rem)] opacity-0",
       )}
     >
-      <Tabs defaultValue={tools[0].value} orientation="vertical" className="h-full min-h-0 gap-0">
+      <Tabs
+        value={tool}
+        onValueChange={onToolChange}
+        defaultValue={tools[0].value}
+        orientation="vertical"
+        className="h-full min-h-0 gap-0"
+      >
         <div className="order-last flex min-h-0 w-15 shrink-0 flex-col items-center bg-foreground/[0.025] px-2.5 pt-16 pb-2.5 dark:bg-white/[0.025]">
           <div className="flex min-h-0 w-10 flex-1 touch-pan-y flex-col items-center gap-1.5 overflow-x-hidden overflow-y-auto overscroll-contain py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <TabsList
@@ -285,6 +303,18 @@ export function AdjustmentsPanel({
             value={value}
             className="min-h-0 min-w-0 overflow-y-auto [scrollbar-gutter:stable]"
           >
+            {value === "crop" && (
+              <CropPanel
+                values={values.crop}
+                disabled={!editingEnabled}
+                onChange={(value) =>
+                  onCropChange ? onCropChange(value) : changeComponent("crop", value)
+                }
+                onDone={() => onToolChange?.("adjust")}
+                grid={cropGrid}
+                onGridChange={(value) => onCropGridChange?.(value)}
+              />
+            )}
             {value === "adjust" && (
               <div className="space-y-2.5 p-2.5">
                 {previewNotice && (

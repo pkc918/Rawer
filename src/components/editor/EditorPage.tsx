@@ -1,3 +1,5 @@
+import { updateEditorComponent } from "@/features/editor/editor-parameters";
+import type { CropSettings } from "@/features/editor/crop";
 import { PreviewFrameQueue } from "@/features/editor/preview-frame-queue";
 import { useSliderEdit } from "@/features/editor/use-slider-edit";
 import type { CalibrationSettings } from "@/features/editor/calibration";
@@ -92,6 +94,8 @@ export function EditorPage({
   onInitializePhoto?: (photoId: string, info: RawPreviewInfo) => void;
   onParametersChange?: (photoId: string, state: PhotoEditorState) => void;
 }) {
+  const [tool, setTool] = useState("adjust");
+  const [cropGrid, setCropGrid] = useState(true);
   const [panelOpen, setPanelOpen] = useState(true);
   const [aiPanelOpen, setAiPanelOpen] = useState(true);
   const [filmstrip, setFilmstrip] = useState({ mode, open: mode === "manual" });
@@ -260,6 +264,7 @@ export function EditorPage({
       },
     [editedPhoto, previewEdit],
   );
+  const cropping = mode === "manual" && tool === "crop" && !original;
   const lensPainting = Boolean(previewEdit?.photoId === selected?.id && previewEdit?.lensPainting);
   const rawPreview = useRawPreview(active, original, lensPainting || sliderEdit.interactive);
   const parameters = useMemo(() => {
@@ -630,6 +635,16 @@ export function EditorPage({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
+      if (
+        cropping &&
+        (event.key === "Escape" ||
+          (event.key === "Enter" &&
+            !(event.target instanceof HTMLElement && event.target.closest("input, button"))))
+      ) {
+        event.preventDefault();
+        setTool("adjust");
+        return;
+      }
       if (event.key === "Escape" && lensWorkspace.tool) {
         event.preventDefault();
         lensUpdates.cancel();
@@ -719,6 +734,7 @@ export function EditorPage({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [
+    cropping,
     photos,
     index,
     onSelect,
@@ -755,6 +771,16 @@ export function EditorPage({
         <EditorCanvas
           key={active.id}
           photo={displayed}
+          cropTool={
+            cropping && editingEnabled && parameters
+              ? { value: parameters.values.crop, grid: cropGrid }
+              : undefined
+          }
+          className={
+            cropping
+              ? `${sidebarOpen ? "mr-[calc(var(--editor-panel-size)+0.5rem)]" : ""} ${filmstrip.open ? "mb-(--editor-filmstrip-size)" : "mb-14"}`
+              : undefined
+          }
           frame={frame}
           adjustments={active.adjustments ?? defaultAdjustments}
           original={original}
@@ -831,6 +857,26 @@ export function EditorPage({
           editorActions={actions}
         />
         <AdjustmentsPanel
+          tool={tool}
+          onToolChange={(next) => {
+            setTool(next);
+            setOriginal(false);
+            setCurveTool(undefined);
+            setMixerTool(undefined);
+            setOpticsSampleTarget(undefined);
+            setOpticsGrid(false);
+            closeDetailInspection();
+            lensUpdates.cancel();
+            lensGesture.current = undefined;
+            setLensWorkspace((current) => ({ ...current, tool: undefined, depth: false }));
+            setPreviewEdit(undefined);
+          }}
+          cropGrid={cropGrid}
+          onCropGridChange={setCropGrid}
+          onCropChange={(crop: CropSettings) => {
+            if (parameters)
+              onParametersChange(active.id, updateEditorComponent(parameters, "crop", crop));
+          }}
           id={panelId}
           open={showPanel}
           photo={displayed}

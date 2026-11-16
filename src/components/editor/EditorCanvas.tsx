@@ -1,3 +1,5 @@
+import { CropOverlay } from "./CropOverlay";
+import type { CropSettings } from "@/features/editor/crop";
 import { LensBlurOverlay } from "./LensBlurOverlay";
 import {
   clampDetailPoint,
@@ -29,6 +31,7 @@ import {
 } from "@/features/editor/canvas-viewport";
 
 export function EditorCanvas({
+  cropTool,
   photo,
   frame,
   adjustments,
@@ -46,6 +49,7 @@ export function EditorCanvas({
   lensBlurTool,
   lensBlurDepth = false,
 }: {
+  cropTool?: { value: CropSettings; grid: boolean };
   photo: ProjectPhoto;
   loadingMessage?: string;
   errorMessage?: string;
@@ -635,6 +639,11 @@ export function EditorCanvas({
               imageRendering: view.scale >= 1 ? "pixelated" : "auto",
             }}
           />
+          {cropTool && (
+            <div className="pointer-events-none absolute inset-0 overflow-hidden">
+              <CropOverlay value={cropTool.value} grid={cropTool.grid} scale={view.scale} />
+            </div>
+          )}
           {lensBlurDepth && adjustments.lensBlur && (
             <LensBlurOverlay settings={adjustments.lensBlur} aspect={size.width / size.height} />
           )}

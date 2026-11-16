@@ -130,3 +130,27 @@ export function setCropAspect(
     locked: true,
   };
 }
+
+/** Apply framing last, after all full-image adjustments. The source is immutable. */
+export function cropCanvas(source: HTMLCanvasElement, value?: CropSettings): HTMLCanvasElement {
+  if (!hasCrop(value)) return source;
+  const crop = resolveCrop(value);
+  validateCrop(crop);
+  const output = document.createElement("canvas");
+  output.width = Math.max(1, Math.round(source.width * crop.width));
+  output.height = Math.max(1, Math.round(source.height * crop.height));
+  const context = output.getContext("2d");
+  if (!context) throw new Error("无法生成裁剪图片");
+  context.drawImage(
+    source,
+    source.width * crop.x,
+    source.height * crop.y,
+    source.width * crop.width,
+    source.height * crop.height,
+    0,
+    0,
+    output.width,
+    output.height,
+  );
+  return output;
+}

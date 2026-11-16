@@ -19,6 +19,7 @@ const COMPONENTS: &[&str] = &[
     "optics",
     "lensBlur",
     "calibration",
+    "crop",
 ];
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
@@ -44,10 +45,14 @@ impl PhotoEditDocument {
             let groups = state[section]
                 .as_object()
                 .ok_or("照片配置文件缺少组件参数")?;
-            if groups.len() != COMPONENTS.len()
-                || COMPONENTS
-                    .iter()
-                    .any(|key| !groups.get(*key).is_some_and(Value::is_object))
+            if groups.keys().any(|key| !COMPONENTS.contains(&key.as_str()))
+                || COMPONENTS.iter().any(|key| {
+                    // Older sidecars predate the crop component.
+                    if *key == "crop" && !groups.contains_key("crop") {
+                        return false;
+                    }
+                    !groups.get(*key).is_some_and(Value::is_object)
+                })
             {
                 return Err("照片配置文件的组件参数不完整或包含未知组件".into());
             }
@@ -138,6 +143,24 @@ mod tests {
             version: 1,
             editor_state: state,
         }
+    }
+    #[test]
+    fn accepts_old_sidecars_and_roundtrips_new_crop_component() {
+        let directory = Directory::new();
+        let original = directory.original();
+        let mut old = document(0.7);
+        for section in ["defaults", "values"] {
+            old.editor_state[section]
+                .as_object_mut()
+                .unwrap()
+                .remove("crop");
+        }
+        save(&original, "asset", &old).unwrap();
+        assert_eq!(load(&original, "asset").unwrap(), Some(old));
+        let mut cropped = document(0.7);
+        cropped.editor_state["values"]["crop"] = serde_json::json!({"x":0.1,"y":0.2,"width":0.6,"height":0.5,"angle":0,"aspect":null,"locked":false});
+        save(&original, "asset", &cropped).unwrap();
+        assert_eq!(load(&original, "asset").unwrap(), Some(cropped));
     }
     #[test]
     fn ignores_json_without_migrating_archiving_or_resurrecting_it() {

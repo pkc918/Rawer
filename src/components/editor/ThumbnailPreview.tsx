@@ -1,3 +1,4 @@
+import { cropCanvas, resolveCrop, type CropSettings } from "@/features/editor/crop";
 import { memo, useLayoutEffect, useRef, useState } from "react";
 import type { RawPreviewFrame } from "@/features/editor/raw-preview-renderer";
 import { cn } from "@/lib/utils";
@@ -7,10 +8,12 @@ export const ThumbnailPreview = memo(function ThumbnailPreview({
   src,
   frame,
   filter,
+  crop,
 }: {
   src?: string;
   frame?: RawPreviewFrame;
   filter?: string;
+  crop?: CropSettings;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [painted, setPainted] = useState<{ src: string | undefined }>();
@@ -25,16 +28,18 @@ export const ThumbnailPreview = memo(function ThumbnailPreview({
     const context = target.getContext("2d");
     if (!context) return;
     try {
-      if (target.width !== frame.canvas.width) target.width = frame.canvas.width;
-      if (target.height !== frame.canvas.height) target.height = frame.canvas.height;
+      const source = cropCanvas(frame.canvas, crop);
+      if (target.width !== source.width) target.width = source.width;
+      if (target.height !== source.height) target.height = source.height;
       context.globalCompositeOperation = "copy";
-      context.drawImage(frame.canvas, 0, 0);
+      context.drawImage(source, 0, 0);
       setPainted((current) => (current && current.src === src ? current : { src }));
     } catch {
       // The original thumbnail remains underneath if a source is temporarily unreadable.
       setPainted(undefined);
     }
-  }, [src, frame]);
+  }, [src, frame, crop]);
+  const box = resolveCrop(crop);
   const visible = Boolean(frame && painted && painted.src === src);
   return (
     <div className="relative block size-full overflow-hidden rounded-lg">
@@ -47,7 +52,14 @@ export const ThumbnailPreview = memo(function ThumbnailPreview({
           "absolute inset-0 size-full object-contain",
           visible && "motion-safe:transition-[visibility] motion-safe:duration-100",
         )}
-        style={{ filter, visibility: visible ? "hidden" : "visible" }}
+        style={{
+          filter,
+          visibility: visible ? "hidden" : "visible",
+          width: `${100 / box.width}%`,
+          height: `${100 / box.height}%`,
+          left: `${(-box.x / box.width) * 100}%`,
+          top: `${(-box.y / box.height) * 100}%`,
+        }}
       />
       <canvas
         ref={canvas}

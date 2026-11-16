@@ -1,3 +1,4 @@
+import { resolveCrop } from "@/features/editor/crop";
 import { hasActiveOptics } from "@/features/editor/optics";
 import { useEffect, useId, useRef } from "react";
 import { FileImage, PanelBottomClose, PanelBottomOpen } from "lucide-react";
@@ -26,7 +27,12 @@ function thumbnailAspect(photo: ProjectPhoto) {
   const { width, height, orientation } = photo.metadata ?? {};
   if (!width || !height || width <= 0 || height <= 0 || !Number.isFinite(width / height))
     return 4 / 3;
-  return orientation && orientation >= 5 && orientation <= 8 ? height / width : width / height;
+  const crop = resolveCrop(photo.adjustments?.crop);
+  return (
+    ((orientation && orientation >= 5 && orientation <= 8 ? height / width : width / height) *
+      crop.width) /
+    crop.height
+  );
 }
 
 export function EditorFilmstrip({
@@ -195,6 +201,7 @@ function FilmstripImage({ photo, frame }: { photo: ProjectPhoto; frame?: RawPrev
   const bitmapFrame = useBitmapPreview(!frame && needsProcessing ? photo : undefined, false, 320);
   return (
     <ThumbnailPreview
+      crop={photo.adjustments?.crop}
       frame={frame ?? bitmapFrame}
       src={photo.thumbnailUrl ?? photo.previewUrl}
       filter={

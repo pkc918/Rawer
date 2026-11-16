@@ -127,6 +127,26 @@ pub fn write_png(
     depth: OutputDepth,
     out: impl Write,
 ) -> Result<()> {
+    write_image_png(image, p, depth, out, false)
+}
+
+/// Crop is an output transform; preview/detail buffers remain in full-image coordinates.
+pub fn write_export_png(
+    image: &LinearImage,
+    p: &Adjustments,
+    depth: OutputDepth,
+    out: impl Write,
+) -> Result<()> {
+    write_image_png(image, p, depth, out, true)
+}
+
+fn write_image_png(
+    image: &LinearImage,
+    p: &Adjustments,
+    depth: OutputDepth,
+    out: impl Write,
+    crop_output: bool,
+) -> Result<()> {
     p.validate()?;
     let white_balance = if !image.system_rendered
         && (p.temperature_kelvin.is_some() || p.tint_absolute.is_some())
@@ -235,7 +255,26 @@ pub fn write_png(
         }
         crate::lens_blur::LensBlur::new(source, width, image.height as usize, settings)
     });
-    let mut encoder = png::Encoder::new(out, image.width, image.height);
+    let (left, top, width, height) = if let Some(crop) = p.crop.as_ref().filter(|_| crop_output) {
+        let left = (crop.x * image.width as f64)
+            .round()
+            .min(image.width.saturating_sub(1) as f64) as u32;
+        let top = (crop.y * image.height as f64)
+            .round()
+            .min(image.height.saturating_sub(1) as f64) as u32;
+        let width = (crop.width * image.width as f64)
+            .round()
+            .max(1.0)
+            .min((image.width - left) as f64) as u32;
+        let height = (crop.height * image.height as f64)
+            .round()
+            .max(1.0)
+            .min((image.height - top) as f64) as u32;
+        (left, top, width, height)
+    } else {
+        (0, 0, image.width, image.height)
+    };
+    let mut encoder = png::Encoder::new(out, width, height);
     encoder.set_color(png::ColorType::Rgb);
     encoder.set_depth(match depth {
         OutputDepth::Eight => png::BitDepth::Eight,
@@ -248,12 +287,13 @@ pub fn write_png(
         let mut stream = writer.stream_writer().map_err(|e| e.to_string())?;
         let mut row = Vec::with_capacity(image.width as usize * 6);
         let mut stripe = Vec::new();
-        for (y, source) in image.pixels.chunks_exact(image.width as usize).enumerate() {
-            if details.is_some() && y % 64 == 0 {
-                stripe = detail_rows(y, (y + 64).min(image.height as usize));
+        for y in top as usize..(top + height) as usize {
+            if details.is_some() && (stripe.is_empty() || y % 64 == 0) {
+                let start = y / 64 * 64;
+                stripe = detail_rows(start, (start + 64).min(image.height as usize));
             }
             row.clear();
-            for (x, _) in source.iter().enumerate() {
+            for x in left as usize..(left + width) as usize {
                 let c = if details.is_some() {
                     stripe[(y % 64) * image.width as usize + x]
                 } else {
@@ -283,6 +323,58 @@ pub fn write_png(
 mod tests {
     use super::*;
 
+    #[test]
+    fn crop_export_preserves_depth_and_matches_full_image_adjustments() {
+        let image = LinearImage::new(
+            9,
+            7,
+            (0..63).map(|i| [0.02 + i as f32 / 200.0; 3]).collect(),
+        )
+        .unwrap();
+        let mut p = Adjustments {
+            exposure: 0.4,
+            vignette: -20.0,
+            details: Some(crate::DetailSettings {
+                sharpening: 35.0,
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let read = |bytes| {
+            let mut reader = png::Decoder::new(std::io::Cursor::new(bytes))
+                .read_info()
+                .unwrap();
+            assert!(reader.info().srgb.is_some());
+            let mut data = vec![0; reader.output_buffer_size().unwrap()];
+            let info = reader.next_frame(&mut data).unwrap();
+            (info, data)
+        };
+        for (depth, bytes_per_pixel) in [(OutputDepth::Eight, 3), (OutputDepth::Sixteen, 6)] {
+            let (_, full) = read(render_png(&image, &p, depth).unwrap());
+            p.crop = Some(crate::CropSettings {
+                x: 2.0 / 9.0,
+                y: 1.0 / 7.0,
+                width: 5.0 / 9.0,
+                height: 4.0 / 7.0,
+                angle: 0.0,
+                aspect: None,
+                locked: false,
+            });
+            let mut bytes = Vec::new();
+            write_export_png(&image, &p, depth, &mut bytes).unwrap();
+            let (info, cropped) = read(bytes);
+            assert_eq!((info.width, info.height), (5, 4));
+            for y in 0..4 {
+                assert_eq!(
+                    &cropped[y * 5 * bytes_per_pixel..(y + 1) * 5 * bytes_per_pixel],
+                    &full[((y + 1) * 9 + 2) * bytes_per_pixel..((y + 1) * 9 + 7) * bytes_per_pixel]
+                );
+            }
+            // Entering crop again requires a full preview, independent of export bounds.
+            let (preview, _) = read(render_png(&image, &p, depth).unwrap());
+            assert_eq!((preview.width, preview.height), (9, 7));
+        }
+    }
     #[test]
     fn lens_blur_survives_native_preview_and_sixteen_bit_export() {
         let pixels = (0..81 * 61)

@@ -3,7 +3,9 @@
 use crate::{library_root, photo_library};
 #[cfg(test)]
 use rawer_engine::write_source_png;
-use rawer_engine::{Adjustments, LinearImage, OutputDepth, decode_raw, write_png};
+use rawer_engine::{
+    Adjustments, LinearImage, OutputDepth, decode_raw, write_export_png, write_png,
+};
 use serde::Serialize;
 use std::{
     collections::VecDeque,
@@ -401,7 +403,7 @@ pub(crate) fn export_to(
         .open(&path)
         .map_err(|e| e.to_string())?;
     let mut out = BufWriter::new(file);
-    let result = write_current_view(&image, adjustments, OutputDepth::Sixteen, &mut out)
+    let result = write_export_png(&image, adjustments, OutputDepth::Sixteen, &mut out)
         .and_then(|()| out.flush().map_err(|e| e.to_string()));
     drop(out);
     if let Err(e) = result {

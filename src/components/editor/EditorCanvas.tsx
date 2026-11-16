@@ -1,5 +1,5 @@
 import { CropOverlay } from "./CropOverlay";
-import type { CropSettings } from "@/features/editor/crop";
+import { defaultCrop, resolveCrop, type CropSettings } from "@/features/editor/crop";
 import { LensBlurOverlay } from "./LensBlurOverlay";
 import {
   clampDetailPoint,
@@ -83,6 +83,9 @@ export function EditorCanvas({
     onEnd: (cancel: boolean) => void;
   };
 }) {
+  const crop = cropTool || original ? defaultCrop : resolveCrop(adjustments.crop);
+  const cropBox = useRef(crop);
+  cropBox.current = crop;
   const [failedSource, setFailedSource] = useState<string>();
   const failed = Boolean(photo.previewUrl && failedSource === photo.previewUrl);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -155,8 +158,8 @@ export function EditorCanvas({
   function photoPoint(clientX: number, clientY: number, clamp = false): PhotoSample | undefined {
     const bounds = imageSurface.current?.getBoundingClientRect();
     if (!bounds?.width || !bounds.height) return;
-    const x = (clientX - bounds.left) / bounds.width,
-      y = (clientY - bounds.top) / bounds.height;
+    const x = crop.x + ((clientX - bounds.left) / bounds.width) * crop.width,
+      y = crop.y + ((clientY - bounds.top) / bounds.height) * crop.height;
     return clamp
       ? { x: Math.max(0, Math.min(1, x)), y: Math.max(0, Math.min(1, y)) }
       : x >= 0 && x < 1 && y >= 0 && y < 1
@@ -172,8 +175,8 @@ export function EditorCanvas({
     if (!bounds?.width || !bounds.height) return;
     const point = clampDetailPoint(detailSelection.point, detailSelection.viewport);
     detailSelection.onAnchorChange({
-      x: bounds.left + point.x * bounds.width,
-      y: bounds.top + point.y * bounds.height,
+      x: bounds.left + ((point.x - crop.x) / crop.width) * bounds.width,
+      y: bounds.top + ((point.y - crop.y) / crop.height) * bounds.height,
     });
   }, [
     view,
@@ -212,8 +215,20 @@ export function EditorCanvas({
     const bounds = viewport.current?.getBoundingClientRect();
     if (!bounds) return;
     fitted.current = true;
-    updateView(fitCanvas(imageSize.current, bounds));
+    updateView(
+      fitCanvas(
+        {
+          width: imageSize.current.width * cropBox.current.width,
+          height: imageSize.current.height * cropBox.current.height,
+        },
+        bounds,
+      ),
+    );
   }, [updateView]);
+
+  useLayoutEffect(() => {
+    fit();
+  }, [crop.x, crop.y, crop.width, crop.height, fit]);
 
   const updateSize = useCallback(
     (width: number, height: number) => {
@@ -410,9 +425,7 @@ export function EditorCanvas({
     if (!previous) {
       const bounds = imageSurface.current?.getBoundingClientRect();
       if (event.pointerType === "touch" || !bounds?.width || !bounds.height) return;
-      const x = (event.clientX - bounds.left) / bounds.width;
-      const y = (event.clientY - bounds.top) / bounds.height;
-      lastSample.current = x >= 0 && x < 1 && y >= 0 && y < 1 ? { x, y } : undefined;
+      lastSample.current = photoPoint(event.clientX, event.clientY);
       onSample?.(lastSample.current);
       return;
     }
@@ -629,94 +642,109 @@ export function EditorCanvas({
           ref={imageSurface}
           className="absolute top-1/2 left-1/2 origin-top-left will-change-transform"
           style={{
-            width: size.width,
-            height: size.height,
+            width: size.width * crop.width,
+            height: size.height * crop.height,
             opacity: size.width ? 1 : 0,
             transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale}) translate(-50%, -50%)`,
           }}
         >
-          <PreviewImage
-            direct
-            frame={frame}
-            src={photo.previewUrl}
-            alt="当前编辑照片"
-            draggable={false}
-            onError={() => setFailedSource(photo.previewUrl)}
-            onLoad={(event) => {
-              updateSize(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight);
-            }}
-            className="pointer-events-none block size-full max-w-none"
-            style={{
-              filter: frame || original || photo.isRaw ? undefined : previewFilter(adjustments),
-              imageRendering: view.scale >= 1 ? "pixelated" : "auto",
-            }}
-          />
-          {cropTool && (
-            <div className="pointer-events-none absolute inset-0 overflow-hidden">
-              <CropOverlay
-                value={cropTool.value}
-                grid={cropTool.grid}
-                scale={view.scale}
-                onChange={cropTool.onChange}
-                panning={spaceHeld}
-              />
-            </div>
-          )}
-          {lensBlurDepth && adjustments.lensBlur && (
-            <LensBlurOverlay settings={adjustments.lensBlur} aspect={size.width / size.height} />
-          )}
-          <ClippingOverlay analysis={analysis} warnings={warnings} />
-          {lensBlurTool?.size && (
+          <div className="absolute inset-0 overflow-hidden">
             <div
-              ref={brushCursor}
-              aria-hidden="true"
-              data-brush-cursor
-              className="pointer-events-none invisible absolute top-0 left-0 rounded-full border-white shadow-[0_0_0_1px_rgb(0_0_0/0.65)] will-change-transform"
+              className="absolute"
               style={{
-                width: `${lensBlurTool.size * Math.min(1, size.height / size.width)}%`,
-                height: `${lensBlurTool.size * Math.min(1, size.width / size.height)}%`,
-                borderWidth: 1 / view.scale,
+                width: size.width,
+                height: size.height,
+                left: -crop.x * size.width,
+                top: -crop.y * size.height,
               }}
-            />
-          )}
-          {opticsGrid && (
-            <svg
-              aria-label="光学畸变参考网格"
-              className="pointer-events-none absolute inset-0 size-full"
-              viewBox="0 0 100 100"
-              preserveAspectRatio="none"
             >
-              {[10, 20, 30, 40, 50, 60, 70, 80, 90].map((n) => (
-                <path
-                  key={n}
-                  d={`M ${n} 0 V 100 M 0 ${n} H 100`}
-                  fill="none"
-                  stroke="white"
-                  strokeOpacity="0.7"
-                  strokeWidth="1"
-                  vectorEffect="non-scaling-stroke"
-                  style={{ filter: "drop-shadow(0 0 1px black)" }}
+              <PreviewImage
+                direct
+                frame={frame}
+                src={photo.previewUrl}
+                alt="当前编辑照片"
+                draggable={false}
+                onError={() => setFailedSource(photo.previewUrl)}
+                onLoad={(event) => {
+                  updateSize(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight);
+                }}
+                className="pointer-events-none block size-full max-w-none"
+                style={{
+                  filter: frame || original || photo.isRaw ? undefined : previewFilter(adjustments),
+                  imageRendering: view.scale >= 1 ? "pixelated" : "auto",
+                }}
+              />
+              {cropTool && (
+                <div className="pointer-events-none absolute inset-0 overflow-hidden">
+                  <CropOverlay
+                    value={cropTool.value}
+                    grid={cropTool.grid}
+                    scale={view.scale}
+                    onChange={cropTool.onChange}
+                    panning={spaceHeld}
+                  />
+                </div>
+              )}
+              {lensBlurDepth && adjustments.lensBlur && (
+                <LensBlurOverlay
+                  settings={adjustments.lensBlur}
+                  aspect={size.width / size.height}
                 />
-              ))}
-            </svg>
-          )}
-          {detailSelection &&
-            (() => {
-              const rect = detailSelectionRect(detailSelection.point, detailSelection.viewport);
-              return (
+              )}
+              <ClippingOverlay analysis={analysis} warnings={warnings} />
+              {lensBlurTool?.size && (
                 <div
-                  aria-label="细节取样区域"
-                  className="pointer-events-none absolute border-solid border-white shadow-[0_0_0_1px_rgb(0_0_0/0.7)]"
+                  ref={brushCursor}
+                  aria-hidden="true"
+                  data-brush-cursor
+                  className="pointer-events-none invisible absolute top-0 left-0 rounded-full border-white shadow-[0_0_0_1px_rgb(0_0_0/0.65)] will-change-transform"
                   style={{
-                    left: `${rect.x * 100}%`,
-                    top: `${rect.y * 100}%`,
-                    width: `${rect.width * 100}%`,
-                    height: `${rect.height * 100}%`,
-                    borderWidth: 2 / view.scale,
+                    width: `${lensBlurTool.size * Math.min(1, size.height / size.width)}%`,
+                    height: `${lensBlurTool.size * Math.min(1, size.width / size.height)}%`,
+                    borderWidth: 1 / view.scale,
                   }}
                 />
-              );
-            })()}
+              )}
+              {opticsGrid && (
+                <svg
+                  aria-label="光学畸变参考网格"
+                  className="pointer-events-none absolute inset-0 size-full"
+                  viewBox="0 0 100 100"
+                  preserveAspectRatio="none"
+                >
+                  {[10, 20, 30, 40, 50, 60, 70, 80, 90].map((n) => (
+                    <path
+                      key={n}
+                      d={`M ${n} 0 V 100 M 0 ${n} H 100`}
+                      fill="none"
+                      stroke="white"
+                      strokeOpacity="0.7"
+                      strokeWidth="1"
+                      vectorEffect="non-scaling-stroke"
+                      style={{ filter: "drop-shadow(0 0 1px black)" }}
+                    />
+                  ))}
+                </svg>
+              )}
+              {detailSelection &&
+                (() => {
+                  const rect = detailSelectionRect(detailSelection.point, detailSelection.viewport);
+                  return (
+                    <div
+                      aria-label="细节取样区域"
+                      className="pointer-events-none absolute border-solid border-white shadow-[0_0_0_1px_rgb(0_0_0/0.7)]"
+                      style={{
+                        left: `${rect.x * 100}%`,
+                        top: `${rect.y * 100}%`,
+                        width: `${rect.width * 100}%`,
+                        height: `${rect.height * 100}%`,
+                        borderWidth: 2 / view.scale,
+                      }}
+                    />
+                  );
+                })()}
+            </div>
+          </div>
         </div>
       ) : (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-muted-foreground">

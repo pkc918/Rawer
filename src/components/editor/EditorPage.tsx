@@ -95,6 +95,11 @@ export function EditorPage({
   onParametersChange?: (photoId: string, state: PhotoEditorState) => void;
 }) {
   const [tool, setTool] = useState("adjust");
+  const [cropImageSize, setCropImageSize] = useState<{
+    photoId: string;
+    width: number;
+    height: number;
+  }>();
   const [cropGrid, setCropGrid] = useState(true);
   const [panelOpen, setPanelOpen] = useState(true);
   const [aiPanelOpen, setAiPanelOpen] = useState(true);
@@ -771,6 +776,15 @@ export function EditorPage({
         <EditorCanvas
           key={active.id}
           photo={displayed}
+          onImageSize={(size) =>
+            setCropImageSize((current) =>
+              current?.photoId === active.id &&
+              current.width === size.width &&
+              current.height === size.height
+                ? current
+                : { photoId: active.id, ...size },
+            )
+          }
           cropTool={
             cropping && editingEnabled && parameters
               ? {
@@ -876,6 +890,9 @@ export function EditorPage({
             setLensWorkspace((current) => ({ ...current, tool: undefined, depth: false }));
             setPreviewEdit(undefined);
           }}
+          cropAspect={
+            cropImageSize?.photoId === active.id ? cropImageSize.width / cropImageSize.height : 1
+          }
           cropGrid={cropGrid}
           onCropGridChange={setCropGrid}
           onCropChange={(crop: CropSettings) => {

@@ -51,6 +51,7 @@ export function dragCrop(
   handle: CropHandle,
   dx: number,
   dy: number,
+  imageAspect = 1,
 ): CropSettings {
   if (handle === "move")
     return {
@@ -58,6 +59,45 @@ export function dragCrop(
       x: clamp(base.x + dx, 0, 1 - base.width),
       y: clamp(base.y + dy, 0, 1 - base.height),
     };
+  if (base.locked) {
+    const ratio = base.aspect ? base.aspect / imageAspect : base.width / base.height;
+    const horizontal = handle.includes("e") || handle.includes("w");
+    const vertical = handle.includes("n") || handle.includes("s");
+    const dw = handle.includes("w") ? -dx : dx;
+    const dh = handle.includes("n") ? -dy : dy;
+    const cx = base.x + base.width / 2,
+      cy = base.y + base.height / 2;
+    const maxWidth = handle.includes("w")
+      ? base.x + base.width
+      : handle.includes("e")
+        ? 1 - base.x
+        : 2 * Math.min(cx, 1 - cx);
+    const maxHeight = handle.includes("n")
+      ? base.y + base.height
+      : handle.includes("s")
+        ? 1 - base.y
+        : 2 * Math.min(cy, 1 - cy);
+    const delta =
+      horizontal && (!vertical || Math.abs(dw) >= Math.abs(dh * ratio)) ? dw : dh * ratio;
+    const limit = Math.min(maxWidth, maxHeight * ratio);
+    const width = clamp(base.width + delta, Math.min(0.005, limit), limit),
+      height = width / ratio;
+    return {
+      ...base,
+      width,
+      height,
+      x: handle.includes("w")
+        ? base.x + base.width - width
+        : handle.includes("e")
+          ? base.x
+          : cx - width / 2,
+      y: handle.includes("n")
+        ? base.y + base.height - height
+        : handle.includes("s")
+          ? base.y
+          : cy - height / 2,
+    };
+  }
   let left = base.x,
     top = base.y,
     right = base.x + base.width,
@@ -68,4 +108,25 @@ export function dragCrop(
   if (handle.includes("n")) top = clamp(top + dy, 0, bottom - Math.min(min, base.height));
   if (handle.includes("s")) bottom = clamp(bottom + dy, top + Math.min(min, base.height), 1);
   return { ...base, x: left, y: top, width: right - left, height: bottom - top };
+}
+
+/** A preset is a pixel aspect ratio, so normalization must include source aspect. */
+export function setCropAspect(
+  base: CropSettings,
+  aspect: number | null,
+  imageAspect: number,
+): CropSettings {
+  if (aspect === null) return { ...base, aspect: null, locked: false };
+  const ratio = aspect / imageAspect;
+  const width = Math.min(base.width, base.height * ratio),
+    height = width / ratio;
+  return {
+    ...base,
+    x: base.x + (base.width - width) / 2,
+    y: base.y + (base.height - height) / 2,
+    width,
+    height,
+    aspect,
+    locked: true,
+  };
 }

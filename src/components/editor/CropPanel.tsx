@@ -1,8 +1,16 @@
-import { Check, RotateCcw } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Check, RotateCcw, Lock, Unlock, ArrowLeftRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { defaultCrop, type CropSettings } from "@/features/editor/crop";
+import { defaultCrop, setCropAspect, type CropSettings } from "@/features/editor/crop";
 
 export function CropPanel({
+  imageAspect = 1,
   values,
   disabled,
   onChange,
@@ -10,6 +18,7 @@ export function CropPanel({
   grid,
   onGridChange,
 }: {
+  imageAspect?: number;
   values: CropSettings;
   disabled: boolean;
   onChange: (values: CropSettings) => void;
@@ -17,6 +26,18 @@ export function CropPanel({
   grid: boolean;
   onGridChange: (value: boolean) => void;
 }) {
+  const presets = [
+    ["original", "原始比例", imageAspect],
+    ["1", "1:1", 1],
+    ["1.3333333333333333", "4:3", 4 / 3],
+    ["1.5", "3:2", 3 / 2],
+    ["1.25", "5:4", 5 / 4],
+    ["1.7777777777777777", "16:9", 16 / 9],
+  ] as const;
+  const preset =
+    values.aspect === null
+      ? "free"
+      : (presets.find(([, , ratio]) => Math.abs(ratio - values.aspect!) < 1e-6)?.[0] ?? "custom");
   return (
     <section aria-label="裁剪设置" className="space-y-5 p-4 pt-16">
       <div className="flex items-center justify-between">
@@ -30,6 +51,74 @@ export function CropPanel({
         >
           <RotateCcw className="size-4" />
         </Button>
+      </div>
+      <div className="space-y-2">
+        <p className="text-[11px] text-muted-foreground">宽高比</p>
+        <div className="flex items-center gap-1">
+          <Select
+            value={preset}
+            disabled={disabled}
+            onValueChange={(key) =>
+              onChange(
+                setCropAspect(
+                  values,
+                  key === "free" ? null : key === "original" ? imageAspect : Number(key),
+                  imageAspect,
+                ),
+              )
+            }
+          >
+            <SelectTrigger aria-label="裁剪宽高比" className="min-w-0 flex-1 text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="free">自由比例</SelectItem>
+              {presets.map(([key, label]) => (
+                <SelectItem key={key} value={key}>
+                  {label}
+                </SelectItem>
+              ))}
+              {preset === "custom" && (
+                <SelectItem value="custom" disabled>
+                  自定义比例
+                </SelectItem>
+              )}
+            </SelectContent>
+          </Select>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="锁定裁剪比例"
+            aria-pressed={values.locked}
+            disabled={disabled}
+            onClick={() =>
+              onChange({
+                ...values,
+                locked: !values.locked,
+                aspect: values.aspect ?? (values.width * imageAspect) / values.height,
+              })
+            }
+          >
+            {values.locked ? <Lock className="size-4" /> : <Unlock className="size-4" />}
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="切换横竖比例"
+            disabled={disabled}
+            onClick={() =>
+              onChange(
+                setCropAspect(
+                  values,
+                  1 / (values.aspect ?? (values.width * imageAspect) / values.height),
+                  imageAspect,
+                ),
+              )
+            }
+          >
+            <ArrowLeftRight className="size-4" />
+          </Button>
+        </div>
       </div>
       <div className="rounded-lg bg-foreground/3 p-3 text-xs leading-6 text-muted-foreground">
         保留区域：{Math.round(values.width * 100)}% × {Math.round(values.height * 100)}%

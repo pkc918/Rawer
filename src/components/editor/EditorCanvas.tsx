@@ -31,6 +31,7 @@ import {
 } from "@/features/editor/canvas-viewport";
 
 export function EditorCanvas({
+  onImageSize,
   cropTool,
   photo,
   frame,
@@ -49,6 +50,7 @@ export function EditorCanvas({
   lensBlurTool,
   lensBlurDepth = false,
 }: {
+  onImageSize?: (size: { width: number; height: number }) => void;
   cropTool?: { value: CropSettings; grid: boolean; onChange: (value: CropSettings) => void };
   photo: ProjectPhoto;
   loadingMessage?: string;
@@ -84,6 +86,11 @@ export function EditorCanvas({
   const [failedSource, setFailedSource] = useState<string>();
   const failed = Boolean(photo.previewUrl && failedSource === photo.previewUrl);
   const [size, setSize] = useState({ width: 0, height: 0 });
+  const sizeCallback = useRef(onImageSize);
+  sizeCallback.current = onImageSize;
+  useEffect(() => {
+    if (size.width && size.height) sizeCallback.current?.(size);
+  }, [size]);
   const [view, setView] = useState<CanvasView>({ x: 0, y: 0, scale: 1 });
   const [dragging, setDragging] = useState(false);
   const [spaceHeld, setSpaceHeld] = useState(false);

@@ -73,6 +73,7 @@ const tools = [
 export function AdjustmentsPanel({
   tool,
   onToolChange,
+  cropAspect = 1,
   cropGrid = true,
   onCropGridChange,
   onCropChange,
@@ -138,6 +139,7 @@ export function AdjustmentsPanel({
 }: {
   tool?: string;
   onToolChange?: (tool: string) => void;
+  cropAspect?: number;
   cropGrid?: boolean;
   onCropGridChange?: (grid: boolean) => void;
   onCropChange?: (value: CropSettings) => void;
@@ -305,6 +307,7 @@ export function AdjustmentsPanel({
           >
             {value === "crop" && (
               <CropPanel
+                imageAspect={cropAspect}
                 values={values.crop}
                 disabled={!editingEnabled}
                 onChange={(value) =>

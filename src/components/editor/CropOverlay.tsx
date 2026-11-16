@@ -16,12 +16,14 @@ export function CropOverlay({
   scale,
   onChange,
   panning = false,
+  imageAspect = 1,
 }: {
   value: CropSettings;
   grid: boolean;
   scale: number;
   onChange: (value: CropSettings) => void;
   panning?: boolean;
+  imageAspect?: number;
 }) {
   const surface = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState<CropSettings>();
@@ -69,6 +71,7 @@ export function CropOverlay({
       edit.handle,
       (event.clientX - edit.startX) / edit.width,
       (event.clientY - edit.startY) / edit.height,
+      imageAspect,
     );
     setDraft(edit.last);
   }

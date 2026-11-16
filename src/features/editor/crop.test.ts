@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { defaultCrop, hasCrop, validateCrop, dragCrop } from "./crop";
+import { defaultCrop, hasCrop, validateCrop, dragCrop, setCropAspect } from "./crop";
 import {
   applyPhotoParameterEdit,
   attachPhotoEditorState,
@@ -61,5 +61,23 @@ describe("crop gestures", () => {
     const resized = dragCrop(base, "nw", 0.1, 0.1);
     expect(resized.x + resized.width).toBeCloseTo(0.8);
     expect(resized.y + resized.height).toBeCloseTo(0.8);
+  });
+});
+
+describe("pixel aspect ratios", () => {
+  it("accounts for source aspect and preserves the opposite corner during constrained resize", () => {
+    const square = setCropAspect({ ...defaultCrop }, 1, 1.5);
+    expect((square.width * 1.5) / square.height).toBeCloseTo(1);
+    for (const handle of ["n", "s", "e", "w", "nw", "ne", "sw", "se"] as const) {
+      for (const delta of [-2, 0.1, 2]) {
+        const next = dragCrop(square, handle, delta, delta, 1.5);
+        validateCrop(next);
+        expect((next.width * 1.5) / next.height).toBeCloseTo(1);
+      }
+    }
+    const next = dragCrop(square, "nw", 0.1, 0.2, 1.5);
+    expect(next.x + next.width).toBeCloseTo(square.x + square.width);
+    expect(next.y + next.height).toBeCloseTo(square.y + square.height);
+    expect(setCropAspect(square, null, 1.5).locked).toBe(false);
   });
 });

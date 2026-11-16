@@ -115,4 +115,6 @@ function App() {
     </TooltipProvider>
   );
 }
-createRoot(document.querySelector("#root")!).render(<App />);
+const root = createRoot(document.querySelector("#root")!);
+root.render(<App />);
+if (import.meta.hot) import.meta.hot.dispose(() => root.unmount());

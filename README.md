@@ -25,6 +25,25 @@ Rawer is an Agent focused on photo editing. Describe the look you want in natura
 - **High-quality export** — Export full-resolution PNG images, with 8-bit and 16-bit PNG options for developed RAW photos.
 - **AI editing and teaching** — Describe the result you want and let the Agent use Rawer's editing tools to make adjustments. Enable teaching mode for explanations of the editing choices and how each parameter affects your photo.
 
+## Supported formats
+
+The desktop RAW engine supports the formats below. Compatibility depends on the camera model, shooting mode, and compression method.
+
+| Brand / type        | RAW formats    | Current support                                                                                                                                           |
+| ------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Canon               | `.cr2`         | Full-resolution lossless JPEG RAW, plus sRAW / mRAW.                                                                                                      |
+| Canon               | `.cr3`         | Single-image, four-plane RGGB CRX files; sequences and other sensor layouts are unsupported.                                                              |
+| Sony                | `.arw`         | Uncompressed, lossless JPEG, and cRAW (ARW 2). Compressed RAW 2 and reduced-size M / S lossless files are unsupported.                                    |
+| Nikon               | `.nef`, `.nrw` | Uncompressed and lossless JPEG data; NEF also supports 12 / 14-bit lossless and lossy compression. High Efficiency / High Efficiency* NEF is unsupported. |
+| Fujifilm            | `.raf`         | Bayer and X-Trans data, including uncompressed, lossless, and lossy compression.                                                                          |
+| Panasonic / Leica   | `.rw2`         | RawFormat 3 / 4 compressed and RawFormat 5 packed data; RawFormat 6 and later are unsupported.                                                            |
+| Olympus / OM System | `.orf`         | Uncompressed 16-bit data; compressed ORF is unsupported.                                                                                                  |
+| Pentax / Ricoh      | `.pef`         | Uncompressed and lossless JPEG data; proprietary compressed PEF is unsupported.                                                                           |
+| Hasselblad          | `.3fr`, `.fff` | Uncompressed 16-bit decoding only; compressed files are unsupported. X2D II 100C originals exceed the engine's current 80 MP limit.                       |
+| DNG                 | `.dng`         | Uncompressed, Deflate, lossless JPEG, lossy JPEG, and JPEG XL; Bayer CFA and LinearRaw. Some DNG features remain unsupported.                             |
+
+RAW processing is limited to 80 million sensor pixels and 256 MiB per file and requires the desktop app. See the [decoder support matrix](src-tauri/vendor/rawer-raw/README.md#support-matrix) and [Rawer's CR3 integration](docs/color-engine.md) for details.
+
 ## Contributors
 
 Thank you to everyone who contributes to Rawer.

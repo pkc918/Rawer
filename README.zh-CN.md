@@ -25,6 +25,25 @@ Rawer 是一个专注于照片编辑的 Agent。你可以用自然语言描述�
 - **高质量导出** — 支持全分辨率 PNG 导出，RAW 照片可导出为 8 位或 16 位 PNG。
 - **AI 修图与教学** — 用自然语言描述想要的效果，由 Agent 调用 Rawer 的编辑能力完成调整。开启教学模式，了解调整思路与参数对画面的影响。
 
+## 支持格式
+
+桌面版 RAW 引擎支持以下格式，具体兼容性取决于相机型号、拍摄模式与压缩方式。
+
+| 品牌 / 类型                                 | RAW 格式       | 当前支持范围                                                                                                 |
+| ------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------ |
+| Canon（佳能）                               | `.cr2`         | 全尺寸无损 JPEG RAW，以及 sRAW / mRAW。                                                                      |
+| Canon（佳能）                               | `.cr3`         | 单张、四平面 RGGB 的 CRX 文件；不支持序列及其他传感器布局。                                                  |
+| Sony（索尼）                                | `.arw`         | 未压缩、无损 JPEG 及 cRAW（ARW 2）；不支持 Compressed RAW 2 和 M / S 尺寸无损文件。                          |
+| Nikon（尼康）                               | `.nef`、`.nrw` | 未压缩及无损 JPEG 数据；NEF 另支持 12 / 14 位无损与有损压缩。不支持 High Efficiency / High Efficiency* NEF。 |
+| Fujifilm（富士）                            | `.raf`         | Bayer 与 X-Trans 数据，支持未压缩、无损压缩及有损压缩。                                                      |
+| Panasonic / Leica（松下 / 徕卡）            | `.rw2`         | RawFormat 3 / 4 压缩及 RawFormat 5 打包数据；不支持 RawFormat 6 及更新版本。                                 |
+| Olympus / OM System（奥林巴斯 / OM System） | `.orf`         | 未压缩 16 位数据；不支持压缩 ORF。                                                                           |
+| Pentax / Ricoh（宾得 / 理光）               | `.pef`         | 未压缩及无损 JPEG 数据；不支持专有压缩 PEF。                                                                 |
+| Hasselblad（哈苏）                          | `.3fr`、`.fff` | 仅接入未压缩 16 位解码，不支持压缩文件；X2D II 100C 原片超出引擎当前的 8000 万像素上限。                     |
+| DNG                                         | `.dng`         | 未压缩、Deflate、无损 JPEG、有损 JPEG 及 JPEG XL；支持 Bayer CFA 与 LinearRaw。部分 DNG 特性尚不支持。       |
+
+RAW 处理限桌面版，单张文件不超过 256 MiB，传感器最多 8000 万像素。详细限制见[解码器支持矩阵](src-tauri/vendor/rawer-raw/README.md#support-matrix)与 [Rawer CR3 接入说明](docs/color-engine.md)。
+
 ## 贡献者
 
 感谢每一位参与 Rawer 的贡献者。

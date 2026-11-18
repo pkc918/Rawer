@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent, type PointerEvent } from "react";
+import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -68,8 +68,19 @@ function CropAngleDial({
   onChange: (value: number) => void;
 }) {
   const pointerId = useRef<number | undefined>(undefined);
+  const lastPointerAngle = useRef(value);
+  const [direction, setDirection] = useState<"cw" | "ccw">(value > 180 ? "ccw" : "cw");
   const knob = dialPoint(value);
-  const activePath = value < 0.05 ? undefined : arcPath(0, value);
+  const sweep = direction === "cw" ? value : value - 360;
+  const activePath = value < 0.05 || value > 359.95 ? undefined : arcPath(0, sweep);
+
+  function moveDirection(from: number, to: number) {
+    let delta = to - from;
+    if (delta > 180) delta -= 360;
+    if (delta < -180) delta += 360;
+    if (delta > 0) setDirection("cw");
+    else if (delta < 0) setDirection("ccw");
+  }
 
   function updateFromPointer(event: PointerEvent<SVGSVGElement>) {
     const bounds = event.currentTarget.getBoundingClientRect();
@@ -77,7 +88,10 @@ function CropAngleDial({
     const dy = event.clientY - (bounds.top + bounds.height / 2);
     if (Math.hypot(dx, dy) < bounds.width * 0.08) return;
     const degrees = (Math.atan2(dx, -dy) * 180) / Math.PI;
-    onChange(Math.round(((degrees + 360) % 360) * 10) / 10);
+    const next = Math.round(((degrees + 360) % 360) * 10) / 10;
+    moveDirection(lastPointerAngle.current, next);
+    lastPointerAngle.current = next;
+    onChange(next);
   }
 
   function keyboard(event: KeyboardEvent<SVGSVGElement>) {
@@ -90,7 +104,9 @@ function CropAngleDial({
           : 0;
     if (!delta) return;
     event.preventDefault();
-    onChange(Math.round(((value + delta + 360) % 360) * 10) / 10);
+    const next = Math.round(((value + delta + 360) % 360) * 10) / 10;
+    setDirection(delta > 0 ? "cw" : "ccw");
+    onChange(next);
   }
 
   return (
@@ -104,7 +120,7 @@ function CropAngleDial({
       tabIndex={disabled ? -1 : 0}
       viewBox="0 0 120 120"
       className={cn(
-        "aspect-square w-full cursor-grab touch-none text-foreground outline-none select-none active:cursor-grabbing",
+        "aspect-square w-[72%] max-w-[220px] cursor-grab touch-none text-foreground outline-none select-none active:cursor-grabbing",
         disabled && "pointer-events-none opacity-40",
       )}
       onPointerDown={(event) => {
@@ -112,6 +128,7 @@ function CropAngleDial({
         event.preventDefault();
         event.currentTarget.focus({ preventScroll: true });
         pointerId.current = event.pointerId;
+        lastPointerAngle.current = value;
         event.currentTarget.setPointerCapture(event.pointerId);
         updateFromPointer(event);
       }}
@@ -129,7 +146,11 @@ function CropAngleDial({
       onPointerCancel={() => {
         pointerId.current = undefined;
       }}
-      onDoubleClick={() => !disabled && onChange(0)}
+      onDoubleClick={() => {
+        if (disabled) return;
+        setDirection("cw");
+        onChange(0);
+      }}
       onKeyDown={keyboard}
     >
       <circle
@@ -224,7 +245,7 @@ export function CropPanel({
   };
 
   return (
-    <section aria-label="裁剪设置" className="flex min-h-full flex-col gap-6 px-4 pt-3 pb-0">
+    <section aria-label="裁剪设置" className="flex min-h-full flex-col gap-5 px-4 pt-3 pb-0">
       <header className="flex h-7 items-center justify-between">
         <h2 className="text-[13px] font-semibold tracking-[-0.01em]">裁剪</h2>
         <Button

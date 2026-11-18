@@ -222,6 +222,7 @@ export function dragCrop(
   dy: number,
   imageAspect = 1,
 ): CropSettings {
+  if (handle === "move") return moveCrop(base, dx, dy, imageAspect);
   const candidate = dragCropRect(base, handle, dx, dy, imageAspect);
   if (cropFitsImage(candidate, imageAspect)) return candidate;
   let lo = 0,
@@ -239,6 +240,39 @@ export function dragCrop(
     else hi = mid;
   }
   return interpolate(lo);
+}
+
+function translateCropAxis(
+  base: CropSettings,
+  axis: "x" | "y",
+  delta: number,
+  imageAspect: number,
+) {
+  if (!delta) return base;
+  const candidate = { ...base, [axis]: base[axis] + delta };
+  if (cropFitsImage(candidate, imageAspect)) return candidate;
+  let lo = 0,
+    hi = 1;
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2;
+    const next = { ...base, [axis]: base[axis] + delta * mid };
+    if (cropFitsImage(next, imageAspect)) lo = mid;
+    else hi = mid;
+  }
+  return { ...base, [axis]: base[axis] + delta * lo };
+}
+
+/** Slide along the rotated image bounds instead of shrinking both axes together. */
+function moveCrop(base: CropSettings, dx: number, dy: number, imageAspect: number) {
+  const targetX = clamp(base.x + dx, 0, 1 - base.width);
+  const targetY = clamp(base.y + dy, 0, 1 - base.height);
+  const axes: ("x" | "y")[] = Math.abs(dx) >= Math.abs(dy) ? ["x", "y", "x"] : ["y", "x", "y"];
+  let next = base;
+  for (const axis of axes) {
+    const target = axis === "x" ? targetX : targetY;
+    next = translateCropAxis(next, axis, target - next[axis], imageAspect);
+  }
+  return next;
 }
 /** Choose the nearest horizontal/vertical direction so a vertical line also works. */
 export function straightenAngle(

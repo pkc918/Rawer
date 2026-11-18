@@ -158,6 +158,36 @@ export function CropOverlay({
         event.currentTarget.setPointerCapture(event.pointerId);
       }}
     >
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+        <div
+          className="absolute bg-black/55"
+          style={{ inset: "0 0 auto", height: `${shown.y * 100}%` }}
+        />
+        <div
+          className="absolute bg-black/55"
+          style={{
+            inset: `${(shown.y + shown.height) * 100}% 0 0`,
+          }}
+        />
+        <div
+          className="absolute bg-black/55"
+          style={{
+            left: 0,
+            top: `${shown.y * 100}%`,
+            width: `${shown.x * 100}%`,
+            height: `${shown.height * 100}%`,
+          }}
+        />
+        <div
+          className="absolute bg-black/55"
+          style={{
+            right: 0,
+            top: `${shown.y * 100}%`,
+            left: `${(shown.x + shown.width) * 100}%`,
+            height: `${shown.height * 100}%`,
+          }}
+        />
+      </div>
       <div
         aria-label="裁剪选区"
         className="absolute border-white"
@@ -167,7 +197,6 @@ export function CropOverlay({
           width: `${shown.width * 100}%`,
           height: `${shown.height * 100}%`,
           borderWidth: 1 / scale,
-          boxShadow: "0 0 0 100vmax rgb(0 0 0 / .55)",
         }}
       >
         <button
@@ -205,8 +234,16 @@ export function CropOverlay({
             <path
               d="M 33.333 0 V 100 M 66.667 0 V 100 M 0 33.333 H 100 M 0 66.667 H 100"
               fill="none"
+              stroke="black"
+              strokeOpacity=".4"
+              strokeWidth="2.5"
+              vectorEffect="non-scaling-stroke"
+            />
+            <path
+              d="M 33.333 0 V 100 M 66.667 0 V 100 M 0 33.333 H 100 M 0 66.667 H 100"
+              fill="none"
               stroke="white"
-              strokeOpacity=".65"
+              strokeOpacity=".8"
               strokeWidth="1"
               vectorEffect="non-scaling-stroke"
             />

@@ -127,6 +127,18 @@ describe("rotation and straightening", () => {
       }
     }
   });
+  it("slides movement along rotated bounds without dropping the secondary axis", () => {
+    const base = fitCropRotation(
+      { ...defaultCrop, x: 0.2, y: 0.3, width: 0.4, height: 0.4 },
+      45,
+      1.5,
+    );
+    const moved = dragCrop(base, "move", 0.05, 0.5, 1.5);
+    expect(moved.x - base.x).toBeCloseTo(0.05);
+    expect(moved.y - base.y).toBeGreaterThan(0.1);
+    validateCrop(moved);
+    expect(cropFitsImage(moved, 1.5)).toBe(true);
+  });
   it("constrains every crop corner and every drag after rotation on landscape and portrait sources", () => {
     for (const imageAspect of [2 / 3, 1, 1.5, 3])
       for (const angle of [-45, -20, 0, 20, 45]) {

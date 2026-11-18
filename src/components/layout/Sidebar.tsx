@@ -21,7 +21,7 @@ export function Sidebar({
       aria-label="应用侧栏"
       className="flex min-h-0 w-13 shrink-0 flex-col items-center justify-between overflow-hidden py-2"
     >
-      <nav aria-label="主导航" className="flex flex-col items-center gap-2">
+      <nav aria-label="主导航" className="flex flex-col items-center gap-2 pl-1.5">
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
@@ -78,7 +78,7 @@ export function Sidebar({
         </Tooltip>
       </nav>
 
-      <div aria-label="用户区域" className="flex shrink-0 flex-col items-center">
+      <div aria-label="用户区域" className="flex shrink-0 flex-col items-center pl-1.5">
         <UserMenu />
       </div>
     </aside>

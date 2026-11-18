@@ -1,5 +1,7 @@
 import { useRef, type MouseEvent } from "react";
 import { FolderClosed, SlidersHorizontal, Sparkles } from "lucide-react";
+import { isTauri } from "@tauri-apps/api/core";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { GithubIcon } from "@/components/icons/GithubIcon";
 import { Button } from "@/components/ui/button";
 import { IconTooltip } from "@/components/ui/icon-tooltip";
@@ -8,6 +10,8 @@ import type { EditorMode } from "@/features/editor/editor-state";
 import { toggleWindowZoom } from "@/lib/native-window";
 import { HistoryNavigation, type HistoryNavigationProps } from "./HistoryNavigation";
 import { ThemeToggle } from "./ThemeToggle";
+
+const repositoryUrl = "https://github.com/pkc918/Rawer";
 
 export function Topbar({
   navigation,
@@ -110,6 +114,10 @@ export function Topbar({
             size="icon"
             aria-label="GitHub"
             className="size-7"
+            onClick={() => {
+              if (isTauri()) void openUrl(repositoryUrl);
+              else window.open(repositoryUrl, "_blank", "noopener,noreferrer");
+            }}
           >
             <GithubIcon aria-hidden="true" className="size-4" strokeWidth={1.8} />
           </Button>

@@ -107,6 +107,7 @@ export function EditorPage({
   const [filmstrip, setFilmstrip] = useState({ mode, open: mode === "manual" });
   const [zoom, setZoom] = useState(1);
   const [original, setOriginal] = useState(false);
+  const [comparePosition, setComparePosition] = useState(0.5);
   const [curveTool, setCurveTool] = useState<{ photoId: string; tool: CurveTool }>();
   const [curveTargetPoint, setCurveTargetPoint] = useState<{ index: number }>();
   const [mixerTool, setMixerTool] = useState<{ photoId: string; axis: MixerAxis }>();
@@ -273,7 +274,7 @@ export function EditorPage({
   );
   const cropping = mode === "manual" && tool === "crop" && !original;
   const lensPainting = Boolean(previewEdit?.photoId === selected?.id && previewEdit?.lensPainting);
-  const rawPreview = useRawPreview(active, original, lensPainting || sliderEdit.interactive);
+  const rawPreview = useRawPreview(active, false, lensPainting || sliderEdit.interactive);
   const parameters = useMemo(() => {
     if (!selected) return undefined;
     const state = createPhotoEditorState(editedPhoto ?? selected, rawPreview.info);
@@ -286,13 +287,13 @@ export function EditorPage({
   }, [selected?.id, rawPreview.info, onInitializePhoto]);
   const bitmapFrame = useBitmapPreview(
     active,
-    original,
+    false,
     Infinity,
     lensPainting || sliderEdit.interactive,
   );
   const frame = rawPreview.frame ?? bitmapFrame;
   const displayed = rawPreview.photo ?? active;
-  const { analysis } = usePhotoAnalysis(displayed, frame, original, lensPainting);
+  const { analysis } = usePhotoAnalysis(displayed, frame, false, lensPainting);
   const warnings =
     warningState && warningState.photoId === active?.id
       ? warningState.warnings
@@ -806,7 +807,9 @@ export function EditorPage({
           }
           frame={frame}
           adjustments={active.adjustments ?? defaultAdjustments}
-          original={original}
+          comparison={
+            original ? { position: comparePosition, onChange: setComparePosition } : undefined
+          }
           onZoomChange={setZoom}
           loadingMessage={rawPreview.loadingMessage}
           errorMessage={rawPreview.error}
@@ -912,7 +915,10 @@ export function EditorPage({
           parameters={parameters}
           onParametersChange={(state) => onParametersChange(active.id, state)}
           original={original}
-          onToggleOriginal={() => setOriginal((show) => !show)}
+          onToggleOriginal={() => {
+            if (!original) setComparePosition(0.5);
+            setOriginal((show) => !show);
+          }}
           editorActions={actions}
           editingEnabled={editingEnabled}
           previewNotice={

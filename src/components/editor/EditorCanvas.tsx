@@ -26,6 +26,7 @@ import { previewFilter } from "@/features/editor/editor-state";
 import type { RawPreviewFrame } from "@/features/editor/raw-preview-renderer";
 import { PreviewImage } from "@/components/editor/PreviewImage";
 import { ClippingOverlay } from "@/components/editor/ClippingOverlay";
+import { OriginalCompare } from "@/components/editor/OriginalCompare";
 import type { PhotoAnalysis } from "@/features/editor/use-photo-analysis";
 import type { ClippingWarnings, PhotoSample } from "@/features/editor/histogram";
 import {
@@ -41,7 +42,7 @@ export function EditorCanvas({
   photo,
   frame,
   adjustments,
-  original,
+  comparison,
   loadingMessage,
   errorMessage,
   onZoomChange,
@@ -76,7 +77,10 @@ export function EditorCanvas({
   };
   frame?: RawPreviewFrame;
   adjustments: PhotoAdjustments;
-  original: boolean;
+  comparison?: {
+    position: number;
+    onChange: (position: number) => void;
+  };
   onZoomChange: (scale: number) => void;
   className?: string;
   analysis?: PhotoAnalysis;
@@ -94,8 +98,8 @@ export function EditorCanvas({
     onEnd: (cancel: boolean) => void;
   };
 }) {
-  const crop = cropTool || original ? defaultCrop : resolveCrop(adjustments.crop);
-  const angle = original ? 0 : (cropTool?.value.angle ?? crop.angle);
+  const crop = cropTool ? defaultCrop : resolveCrop(adjustments.crop);
+  const angle = cropTool?.value.angle ?? crop.angle;
   const cropBox = useRef(crop);
   cropBox.current = crop;
   const [failedSource, setFailedSource] = useState<string>();
@@ -699,7 +703,7 @@ export function EditorCanvas({
                 }}
                 className="pointer-events-none block size-full max-w-none"
                 style={{
-                  filter: frame || original || photo.isRaw ? undefined : previewFilter(adjustments),
+                  filter: frame || photo.isRaw ? undefined : previewFilter(adjustments),
                   imageRendering: view.scale >= 1 ? "pixelated" : "auto",
                 }}
               />
@@ -762,6 +766,18 @@ export function EditorCanvas({
                   );
                 })()}
             </div>
+            {comparison && (
+              <OriginalCompare
+                photo={photo}
+                size={size}
+                crop={crop}
+                angle={angle}
+                scale={view.scale}
+                position={comparison.position}
+                onPositionChange={comparison.onChange}
+                surface={imageSurface}
+              />
+            )}
             {cropTool && (
               <div className="pointer-events-none absolute inset-0 overflow-hidden">
                 <CropOverlay

@@ -265,7 +265,7 @@ export function AdjustmentsPanel({
                 </Tooltip>
               ))}
             </TabsList>
-            <IconTooltip label={original ? "查看调整效果" : "查看原图"} side="left">
+            <IconTooltip label={original ? "关闭原图对比" : "原图对比"} side="left">
               <Button
                 type="button"
                 variant="toolbar"
@@ -273,7 +273,7 @@ export function AdjustmentsPanel({
                 aria-label="原图对比"
                 aria-pressed={original}
                 data-state={original ? "open" : "closed"}
-                disabled={!photo.previewUrl}
+                disabled={!editingEnabled}
                 onClick={onToggleOriginal}
                 className="size-9"
               >

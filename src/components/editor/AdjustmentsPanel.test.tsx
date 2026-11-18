@@ -36,4 +36,21 @@ describe("editor adjustment panels", () => {
       expect(markup.match(/aria-expanded="false"/g)).toHaveLength(10);
     }
   });
+  it("keeps original comparison available when a RAW preview has no URL", () => {
+    const markup = renderToString(
+      <TooltipProvider>
+        <AdjustmentsPanel
+          id="adjustments"
+          open
+          photo={{ id: "photo", name: "photo.CR3", isRaw: true }}
+          original={false}
+          onToggleOriginal={() => {}}
+          onAdjustmentsChange={() => {}}
+        />
+      </TooltipProvider>,
+    );
+    const button = markup.match(/<button[^>]*aria-label="原图对比"[^>]*>/)?.[0];
+    expect(button).toBeDefined();
+    expect(button).not.toContain(' disabled=""');
+  });
 });

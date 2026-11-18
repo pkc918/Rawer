@@ -1,8 +1,11 @@
 use std::{
+    collections::{HashMap, HashSet},
     fs,
     io::{BufReader, Cursor},
     panic::{AssertUnwindSafe, catch_unwind},
     path::{Path, PathBuf},
+    sync::{LazyLock, Mutex},
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
 use crate::{
@@ -13,10 +16,23 @@ use exif::{In, Reader, Tag, Value};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+const PROJECTS_DIRECTORY: &str = "projects";
+const LOCAL_PROJECT_DIRECTORY: &str = ".local";
+const META_DIRECTORY: &str = ".rawer";
+const MANIFEST_FILE: &str = "project.json";
+const PREVIEWS_DIRECTORY: &str = "previews";
+const METADATA_DIRECTORY: &str = "metadata";
+const ASSET_CACHE_VERSION: u32 = 3;
+const DEFAULT_PROJECT_NAME: &str = "默认项目";
+
 const RAW_EXTENSIONS: &[&str] = &[
     "3fr", "ari", "arq", "arw", "cr2", "cr3", "crw", "dcs", "dcr", "dng", "erf", "fff", "iiq",
     "kdc", "mef", "mos", "mrw", "nef", "nrw", "orf", "pef", "raf", "raw", "rw2", "rwl", "sr2",
     "srf", "srw", "x3f",
+];
+
+const IMAGE_EXTENSIONS: &[&str] = &[
+    "avif", "bmp", "gif", "heic", "heif", "jpeg", "jpg", "png", "tif", "tiff", "webp",
 ];
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
@@ -55,22 +71,6 @@ pub struct StoredPhoto {
     pub edit_document: Option<PhotoEditDocument>,
 }
 
-#[derive(Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct AssetRecord {
-    id: String,
-    name: String,
-    byte_length: u64,
-    original_file: String,
-    preview_file: Option<String>,
-    preview_kind: String,
-    metadata: PhotoMetadata,
-    metadata_status: String,
-    is_raw: bool,
-    // Preserve the decoder's detailed information independently of UI fields.
-    raw_details: Option<serde_json::Value>,
-}
-
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CatalogPhoto {
@@ -93,10 +93,83 @@ pub struct CatalogProject {
     pub photos: Vec<CatalogPhoto>,
 }
 
-#[derive(Deserialize, Serialize)]
-struct Catalog {
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ProjectManifest {
     version: u32,
-    projects: Vec<CatalogProject>,
+    id: String,
+    created_at: String,
+    #[serde(default)]
+    photos: Vec<PhotoRecord>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PhotoRecord {
+    id: String,
+    file: String,
+    added_at: String,
+}
+
+#[derive(Clone, Debug)]
+struct CachedPhoto {
+    directory: PathBuf,
+    record: PhotoRecord,
+}
+
+// Folder contents stay authoritative, but photo lookups should not rescan every
+// project for each render, thumbnail, or edit save. The index is rebuilt only
+// after a structural operation or an explicit workspace refresh.
+static PHOTO_INDEX: LazyLock<Mutex<HashMap<PathBuf, HashMap<String, CachedPhoto>>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+static PROJECT_INDEX: LazyLock<Mutex<HashMap<PathBuf, HashMap<String, PathBuf>>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AssetCache {
+    #[serde(default)]
+    cache_version: u32,
+    source_file: String,
+    source_size: u64,
+    source_modified: u64,
+    byte_length: u64,
+    preview_kind: String,
+    metadata: PhotoMetadata,
+    metadata_status: String,
+    is_raw: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    raw_details: Option<serde_json::Value>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LegacyCatalog {
+    #[serde(default)]
+    projects: Vec<LegacyCatalogProject>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LegacyCatalogProject {
+    id: String,
+    name: String,
+    created_at: String,
+    #[serde(default)]
+    photos: Vec<LegacyCatalogPhoto>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LegacyCatalogPhoto {
+    name: String,
+    asset_id: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LegacyAssetRecord {
+    original_file: String,
 }
 
 fn positive(value: f64) -> Option<f64> {
@@ -108,6 +181,23 @@ fn nonempty(value: &str) -> Option<String> {
     (!value.is_empty()).then(|| value.to_owned())
 }
 
+fn extension(name: &str) -> String {
+    Path::new(name)
+        .extension()
+        .and_then(|value| value.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase()
+}
+
+fn is_raw_name(name: &str) -> bool {
+    RAW_EXTENSIONS.contains(&extension(name).as_str())
+}
+
+fn is_supported_image(name: &str) -> bool {
+    let extension = extension(name);
+    RAW_EXTENSIONS.contains(&extension.as_str()) || IMAGE_EXTENSIONS.contains(&extension.as_str())
+}
+
 fn exif_number(exif: &exif::Exif, tag: Tag) -> Option<f64> {
     match &exif
         .get_field(tag, In::PRIMARY)
@@ -117,8 +207,8 @@ fn exif_number(exif: &exif::Exif, tag: Tag) -> Option<f64> {
         })?
         .value
     {
-        Value::Rational(values) => values.first().map(|v| v.to_f64()),
-        Value::SRational(values) => values.first().map(|v| v.to_f64()),
+        Value::Rational(values) => values.first().map(|value| value.to_f64()),
+        Value::SRational(values) => values.first().map(|value| value.to_f64()),
         value => value.get_uint(0).map(f64::from),
     }
 }
@@ -134,7 +224,7 @@ fn exif_text(exif: &exif::Exif, tag: Tag) -> Option<String> {
     {
         Value::Ascii(values) => values
             .first()
-            .and_then(|v| nonempty(&String::from_utf8_lossy(v))),
+            .and_then(|value| nonempty(&String::from_utf8_lossy(value))),
         _ => None,
     }
 }
@@ -149,15 +239,19 @@ fn read_standard_metadata(bytes: &[u8]) -> PhotoMetadata {
         metadata.aperture = exif_number(&exif, Tag::FNumber).and_then(positive);
         metadata.exposure_time = exif_number(&exif, Tag::ExposureTime).and_then(positive);
         metadata.exposure_bias =
-            exif_number(&exif, Tag::ExposureBiasValue).filter(|v| v.is_finite());
+            exif_number(&exif, Tag::ExposureBiasValue).filter(|value| value.is_finite());
         metadata.make = exif_text(&exif, Tag::Make);
         metadata.model = exif_text(&exif, Tag::Model);
         metadata.lens_model = exif_text(&exif, Tag::LensModel);
         metadata.captured_at = exif_text(&exif, Tag::DateTimeOriginal);
-        metadata.orientation = exif_number(&exif, Tag::Orientation).map(|v| v as u16);
-        metadata.bit_depth = exif_number(&exif, Tag::BitsPerSample).map(|v| v as usize);
-        metadata.width = exif_number(&exif, Tag::PixelXDimension).map(|v| v as u32);
-        metadata.height = exif_number(&exif, Tag::PixelYDimension).map(|v| v as u32);
+        metadata.orientation = exif_number(&exif, Tag::Orientation).map(|value| value as u16);
+        metadata.bit_depth = exif_number(&exif, Tag::BitsPerSample).map(|value| value as usize);
+        metadata.width = exif_number(&exif, Tag::PixelXDimension)
+            .or_else(|| exif_number(&exif, Tag::ImageWidth))
+            .map(|value| value as u32);
+        metadata.height = exif_number(&exif, Tag::PixelYDimension)
+            .or_else(|| exif_number(&exif, Tag::ImageLength))
+            .map(|value| value as u32);
         if let Some(field) = exif.get_field(Tag::LensSpecification, In::PRIMARY)
             && let Value::Rational(values) = &field.value
             && values.len() >= 2
@@ -178,207 +272,745 @@ fn lens_range(min: f64, max: f64) -> Option<[f64; 2]> {
     (positive(min).is_some() && positive(max).is_some() && min <= max).then_some([min, max])
 }
 
-fn read_raw_metadata(
-    _path: &Path,
-    bytes: &[u8],
-) -> Result<
+fn civil_from_days(days: i64) -> (i64, u32, u32) {
+    let z = days + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let day_of_era = z - era * 146_097;
+    let year_of_era =
+        (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+    let year = year_of_era + era * 400;
+    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    let month_prime = (5 * day_of_year + 2) / 153;
+    let day = day_of_year - (153 * month_prime + 2) / 5 + 1;
+    let month = month_prime + if month_prime < 10 { 3 } else { -9 };
     (
-        PhotoMetadata,
-        serde_json::Value,
-        Option<image::DynamicImage>,
-    ),
-    String,
-> {
-    let mut metadata = read_standard_metadata(bytes);
-    let preview = rawer_engine::embedded_preview(bytes).ok();
-    let sensor = match rawer_engine::decode_sensor_data(
-        bytes,
-        &rawer_raw::Limits {
-            max_width: 32_768,
-            max_height: 32_768,
-            max_pixels: 80_000_000,
-            max_alloc: 768 * 1024 * 1024,
-        },
-    ) {
-        Ok(sensor) => sensor,
-        Err(error) => {
-            if preview.is_none() {
-                return Err(error.to_string());
-            }
-            return Ok((
-                metadata,
-                serde_json::json!({"decoder": "rawer-raw", "sensorDecodeError": error.to_string(), "previewOnly": true}),
-                preview,
-            ));
-        }
-    };
-    metadata.width = u32::try_from(sensor.width).ok();
-    metadata.height = u32::try_from(sensor.height).ok();
-    metadata.make = metadata.make.or_else(|| sensor.make.clone());
-    metadata.model = metadata.model.or_else(|| sensor.model.clone());
-    metadata.orientation = metadata.orientation.or(Some(sensor.orientation));
-    metadata.white_balance_coefficients = sensor
-        .camera_wb
-        .or_else(|| sensor.color.as_shot_neutral.map(|v| v.map(|v| 1.0 / v)))
-        .map(|v| v.map(|v| v as f32).to_vec());
-    let details = serde_json::json!({
-        "capture": { "make": metadata.make, "model": metadata.model },
-        "decoder": if sensor.format == rawer_raw::RawFormat::Cr3 { "rawer-cr3" } else { "rawer-raw" },
-        "format": sensor.format.name(),
-        "rawParameters": {
-            "rawWidth": sensor.width, "rawHeight": sensor.height,
-            "whiteBalanceCoefficients": sensor.camera_wb,
-            "blackLevels": sensor.black.values, "whiteLevels": sensor.white,
-            "activeArea": [sensor.active.x, sensor.active.y, sensor.active.width, sensor.active.height],
-            "cropArea": [sensor.crop.x, sensor.crop.y, sensor.crop.width, sensor.crop.height],
-            "baselineExposure": sensor.baseline_exposure,
-            "cameraCalibrations": sensor.color.calibrations.iter().map(|c| c.color_matrix).collect::<Vec<_>>()
-        }
-    });
-    Ok((metadata, details, preview))
+        year + i64::from(month <= 2),
+        u32::try_from(month).unwrap_or(1),
+        u32::try_from(day).unwrap_or(1),
+    )
 }
 
-pub fn import_photo(root: &Path, name: &str, bytes: &[u8]) -> Result<StoredPhoto, String> {
-    if bytes.is_empty() {
-        return Err("图片文件为空".into());
+fn iso8601(time: SystemTime) -> String {
+    let duration = time.duration_since(UNIX_EPOCH).unwrap_or(Duration::ZERO);
+    let seconds = duration.as_secs() as i64;
+    let days = seconds.div_euclid(86_400);
+    let day_seconds = seconds.rem_euclid(86_400);
+    let (year, month, day) = civil_from_days(days);
+    format!(
+        "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}Z",
+        day_seconds / 3_600,
+        (day_seconds % 3_600) / 60,
+        day_seconds % 60
+    )
+}
+
+fn now_iso() -> String {
+    iso8601(SystemTime::now())
+}
+
+fn modified_millis(path: &Path) -> u64 {
+    fs::metadata(path)
+        .and_then(|metadata| metadata.modified())
+        .ok()
+        .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+        .map(|duration| duration.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+fn created_iso(path: &Path) -> String {
+    fs::metadata(path)
+        .and_then(|metadata| metadata.created().or_else(|_| metadata.modified()))
+        .map(iso8601)
+        .unwrap_or_else(|_| now_iso())
+}
+
+fn projects_root(root: &Path) -> PathBuf {
+    root.join(PROJECTS_DIRECTORY)
+}
+
+fn local_project_root(root: &Path) -> PathBuf {
+    root.join(LOCAL_PROJECT_DIRECTORY)
+}
+
+fn meta_root(project: &Path) -> PathBuf {
+    project.join(META_DIRECTORY)
+}
+
+fn manifest_path(project: &Path) -> PathBuf {
+    meta_root(project).join(MANIFEST_FILE)
+}
+
+fn metadata_cache_path(project: &Path, id: &str) -> PathBuf {
+    meta_root(project)
+        .join(METADATA_DIRECTORY)
+        .join(format!("{id}.json"))
+}
+
+fn preview_cache_path(project: &Path, id: &str) -> PathBuf {
+    meta_root(project)
+        .join(PREVIEWS_DIRECTORY)
+        .join(format!("{id}.jpg"))
+}
+
+fn safe_project_name(name: &str) -> Result<String, String> {
+    let name = name.trim().trim_end_matches(['.', ' ']);
+    if name.is_empty() {
+        return Err("项目名称不能为空".into());
     }
-    let name = Path::new(name)
-        .file_name()
-        .and_then(|v| v.to_str())
-        .ok_or("无效的图片名称")?;
-    let extension = Path::new(name)
-        .extension()
-        .and_then(|v| v.to_str())
-        .unwrap_or("")
-        .to_ascii_lowercase();
-    let is_raw = RAW_EXTENSIONS.contains(&extension.as_str());
-    if !is_raw
-        && ![
-            "avif", "bmp", "gif", "heic", "heif", "jpeg", "jpg", "png", "tif", "tiff", "webp",
-        ]
-        .contains(&extension.as_str())
+    if name
+        .chars()
+        .any(|character| character.is_control() || matches!(character, '/' | '\\' | ':' | '\0'))
     {
-        return Err("暂不支持此图片格式".into());
+        return Err("项目名称不能包含 / \\ : 等路径字符".into());
     }
-    let id = Uuid::new_v4().to_string();
-    let directory = root.join("assets").join(&id);
-    fs::create_dir_all(&directory).map_err(|e| e.to_string())?;
-    let original_file = name.to_owned();
-    let original_path = directory.join(&original_file);
-    fs::write(&original_path, bytes).map_err(|e| e.to_string())?;
-    let mut record = AssetRecord {
-        id,
-        name: name.to_owned(),
-        byte_length: bytes.len() as u64,
-        preview_file: (!is_raw).then(|| original_file.clone()),
-        original_file,
-        preview_kind: if is_raw { "none" } else { "original" }.into(),
-        metadata: PhotoMetadata::default(),
-        metadata_status: "unavailable".into(),
-        is_raw,
-        raw_details: None,
+    if name.starts_with('.') {
+        return Err("项目名称不能以 . 开头".into());
+    }
+    if name.chars().count() > 80 {
+        return Err("项目名称不能超过 80 个字符".into());
+    }
+    Ok(name.to_owned())
+}
+
+fn unique_directory_name(parent: &Path, name: &str) -> String {
+    if !parent.join(name).exists() {
+        return name.to_owned();
+    }
+    for index in 2..10_000 {
+        let candidate = format!("{name} {index}");
+        if !parent.join(&candidate).exists() {
+            return candidate;
+        }
+    }
+    format!("{name} {}", Uuid::new_v4())
+}
+
+fn unique_file_name(directory: &Path, name: &str) -> String {
+    if !directory.join(name).exists() {
+        return name.to_owned();
+    }
+    let path = Path::new(name);
+    let stem = path
+        .file_stem()
+        .and_then(|value| value.to_str())
+        .unwrap_or("photo");
+    let extension = path.extension().and_then(|value| value.to_str());
+    for index in 2..10_000 {
+        let candidate = match extension {
+            Some(extension) => format!("{stem} ({index}).{extension}"),
+            None => format!("{stem} ({index})"),
+        };
+        if !directory.join(&candidate).exists() {
+            return candidate;
+        }
+    }
+    match extension {
+        Some(extension) => format!("{stem} ({}).{extension}", Uuid::new_v4()),
+        None => format!("{stem} ({})", Uuid::new_v4()),
+    }
+}
+
+fn file_name_from(value: &str) -> Result<String, String> {
+    let name = Path::new(value)
+        .file_name()
+        .and_then(|value| value.to_str())
+        .ok_or("无效的图片名称")?;
+    if name.is_empty() || name != value {
+        return Err("无效的图片名称".into());
+    }
+    Ok(name.to_owned())
+}
+
+fn ensure_project_directory(directory: &Path) -> Result<(), String> {
+    fs::create_dir_all(directory).map_err(|error| error.to_string())
+}
+
+fn write_manifest(project: &Path, manifest: &ProjectManifest) -> Result<(), String> {
+    write_json(&manifest_path(project), manifest)
+}
+
+fn read_manifest(project: &Path) -> Result<ProjectManifest, String> {
+    let path = manifest_path(project);
+    if !path.is_file() {
+        let manifest = ProjectManifest {
+            version: 1,
+            id: Uuid::new_v4().to_string(),
+            created_at: created_iso(project),
+            photos: Vec::new(),
+        };
+        write_manifest(project, &manifest)?;
+        return Ok(manifest);
+    }
+    let manifest: ProjectManifest =
+        serde_json::from_slice(&fs::read(path).map_err(|error| error.to_string())?)
+            .map_err(|error| format!("项目目录元数据损坏：{error}"))?;
+    if manifest.version != 1 {
+        return Err("项目目录版本暂不支持".into());
+    }
+    Ok(manifest)
+}
+
+fn project_dirs(root: &Path) -> Result<Vec<(PathBuf, ProjectManifest)>, String> {
+    let directory = projects_root(root);
+    ensure_project_directory(&directory)?;
+    let mut projects = Vec::new();
+    for entry in fs::read_dir(&directory).map_err(|error| error.to_string())? {
+        let entry = entry.map_err(|error| error.to_string())?;
+        if !entry
+            .file_type()
+            .map_err(|error| error.to_string())?
+            .is_dir()
+        {
+            continue;
+        }
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else {
+            continue;
+        };
+        if name.starts_with('.') {
+            continue;
+        }
+        let path = entry.path();
+        projects.push((path.clone(), read_manifest(&path)?));
+    }
+    Ok(projects)
+}
+
+fn managed_dirs(root: &Path) -> Result<Vec<(PathBuf, ProjectManifest)>, String> {
+    let mut projects = project_dirs(root)?;
+    let local = local_project_root(root);
+    if local.is_dir() {
+        projects.push((local.clone(), read_manifest(&local)?));
+    }
+    Ok(projects)
+}
+
+fn invalidate_workspace_index(root: &Path) {
+    if let Ok(mut index) = PHOTO_INDEX.lock() {
+        index.remove(root);
+    }
+    if let Ok(mut index) = PROJECT_INDEX.lock() {
+        index.remove(root);
+    }
+}
+
+fn build_photo_index(root: &Path) -> Result<HashMap<String, CachedPhoto>, String> {
+    let mut index = HashMap::new();
+    for (directory, manifest) in managed_dirs(root)? {
+        for record in manifest.photos {
+            index.entry(record.id.clone()).or_insert(CachedPhoto {
+                directory: directory.clone(),
+                record,
+            });
+        }
+    }
+    Ok(index)
+}
+
+fn ensure_photo_index(root: &Path) -> Result<(), String> {
+    let ready = PHOTO_INDEX
+        .lock()
+        .map_err(|_| "照片索引不可用")?
+        .contains_key(root);
+    if ready {
+        return Ok(());
+    }
+    let built = build_photo_index(root)?;
+    PHOTO_INDEX
+        .lock()
+        .map_err(|_| "照片索引不可用")?
+        .insert(root.to_path_buf(), built);
+    Ok(())
+}
+
+fn photo_location(root: &Path, id: &str) -> Result<Option<CachedPhoto>, String> {
+    ensure_photo_index(root)?;
+    Ok(PHOTO_INDEX
+        .lock()
+        .map_err(|_| "照片索引不可用")?
+        .get(root)
+        .and_then(|index| index.get(id))
+        .cloned())
+}
+
+fn cached_photos(root: &Path) -> Result<Vec<CachedPhoto>, String> {
+    ensure_photo_index(root)?;
+    Ok(PHOTO_INDEX
+        .lock()
+        .map_err(|_| "照片索引不可用")?
+        .get(root)
+        .map(|index| index.values().cloned().collect())
+        .unwrap_or_default())
+}
+
+fn ensure_project_index(root: &Path) -> Result<(), String> {
+    let ready = PROJECT_INDEX
+        .lock()
+        .map_err(|_| "项目索引不可用")?
+        .contains_key(root);
+    if ready {
+        return Ok(());
+    }
+    let mut index = HashMap::new();
+    for (directory, manifest) in project_dirs(root)? {
+        index.insert(manifest.id, directory);
+    }
+    PROJECT_INDEX
+        .lock()
+        .map_err(|_| "项目索引不可用")?
+        .insert(root.to_path_buf(), index);
+    Ok(())
+}
+
+fn cache_photo_entry(root: &Path, directory: &Path, record: &PhotoRecord) {
+    if let Ok(mut index) = PHOTO_INDEX.lock()
+        && let Some(photos) = index.get_mut(root)
+    {
+        photos.insert(
+            record.id.clone(),
+            CachedPhoto {
+                directory: directory.to_path_buf(),
+                record: record.clone(),
+            },
+        );
+    }
+}
+
+fn remove_cached_photo(root: &Path, id: &str) {
+    if let Ok(mut index) = PHOTO_INDEX.lock()
+        && let Some(photos) = index.get_mut(root)
+    {
+        photos.remove(id);
+    }
+}
+
+fn cache_project_entry(root: &Path, id: &str, directory: &Path) {
+    if let Ok(mut index) = PROJECT_INDEX.lock()
+        && let Some(projects) = index.get_mut(root)
+    {
+        projects.insert(id.to_owned(), directory.to_path_buf());
+    }
+}
+
+fn move_cached_project(root: &Path, id: &str, from: &Path, to: &Path) {
+    cache_project_entry(root, id, to);
+    if let Ok(mut index) = PHOTO_INDEX.lock()
+        && let Some(photos) = index.get_mut(root)
+    {
+        for photo in photos.values_mut() {
+            if photo.directory == from {
+                photo.directory = to.to_path_buf();
+            }
+        }
+    }
+}
+
+fn remove_cached_project(root: &Path, id: &str, directory: &Path) {
+    if let Ok(mut index) = PROJECT_INDEX.lock()
+        && let Some(projects) = index.get_mut(root)
+    {
+        projects.remove(id);
+    }
+    if let Ok(mut index) = PHOTO_INDEX.lock()
+        && let Some(photos) = index.get_mut(root)
+    {
+        photos.retain(|_, photo| photo.directory != directory);
+    }
+}
+
+fn find_project_dir(root: &Path, id: &str) -> Result<Option<PathBuf>, String> {
+    ensure_project_index(root)?;
+    Ok(PROJECT_INDEX
+        .lock()
+        .map_err(|_| "项目索引不可用")?
+        .get(root)
+        .and_then(|index| index.get(id))
+        .cloned())
+}
+
+fn find_photo_entry(
+    root: &Path,
+    id: &str,
+) -> Result<Option<(PathBuf, ProjectManifest, PhotoRecord)>, String> {
+    let Some(cached) = photo_location(root, id)? else {
+        return Ok(None);
     };
-    if is_raw {
-        // A malformed/unsupported file must not discard its imported original.
-        if let Ok(Ok((metadata, details, preview))) = catch_unwind(AssertUnwindSafe(|| {
-            read_raw_metadata(&original_path, bytes)
-        })) {
-            record.metadata = metadata;
-            record.raw_details = Some(details);
-            record.metadata_status = "ready".into();
-            if let Some(preview) = preview {
-                let preview = preview.thumbnail(2400, 2400);
-                if preview
-                    .save_with_format(directory.join("preview.jpg"), image::ImageFormat::Jpeg)
-                    .is_ok()
-                {
-                    record.preview_file = Some("preview.jpg".into());
-                    record.preview_kind = "embedded".into();
+    let manifest = read_manifest(&cached.directory)?;
+    Ok(Some((cached.directory, manifest, cached.record)))
+}
+
+fn scan_image_files(directory: &Path) -> Result<Vec<String>, String> {
+    let mut files = Vec::new();
+    for entry in fs::read_dir(directory).map_err(|error| error.to_string())? {
+        let entry = entry.map_err(|error| error.to_string())?;
+        if !entry
+            .file_type()
+            .map_err(|error| error.to_string())?
+            .is_file()
+        {
+            continue;
+        }
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else {
+            continue;
+        };
+        if name.starts_with('.') || !is_supported_image(name) {
+            continue;
+        }
+        files.push(name.to_owned());
+    }
+    files.sort_by_key(|name| name.to_lowercase());
+    Ok(files)
+}
+
+fn sync_project(directory: &Path) -> Result<(ProjectManifest, Vec<PhotoRecord>), String> {
+    let mut manifest = read_manifest(directory)?;
+    let files = scan_image_files(directory)?;
+    let available: HashSet<_> = files.iter().cloned().collect();
+    let before = manifest.photos.len();
+    manifest
+        .photos
+        .retain(|record| available.contains(&record.file));
+    let mut changed = manifest.photos.len() != before;
+    let mut known: HashSet<_> = manifest
+        .photos
+        .iter()
+        .map(|record| record.file.clone())
+        .collect();
+    for file in files {
+        if known.insert(file.clone()) {
+            manifest.photos.push(PhotoRecord {
+                id: Uuid::new_v4().to_string(),
+                file,
+                added_at: now_iso(),
+            });
+            changed = true;
+        }
+    }
+    manifest
+        .photos
+        .sort_by_key(|record| record.file.to_lowercase());
+    let mut unique = HashSet::new();
+    let before_deduplication = manifest.photos.len();
+    manifest
+        .photos
+        .retain(|record| unique.insert(record.id.clone()));
+    if manifest.photos.len() != before_deduplication {
+        changed = true;
+    }
+    if changed {
+        write_manifest(directory, &manifest)?;
+    }
+    let photos = manifest.photos.clone();
+    Ok((manifest, photos))
+}
+
+fn project_updated_at(directory: &Path, manifest: &ProjectManifest) -> String {
+    let mut latest = fs::metadata(manifest_path(directory))
+        .and_then(|metadata| metadata.modified())
+        .ok()
+        .unwrap_or(UNIX_EPOCH);
+    for record in &manifest.photos {
+        let original = directory.join(&record.file);
+        for path in [original.clone(), photo_edits::sidecar_path(&original)] {
+            if let Ok(modified) = fs::metadata(path).and_then(|metadata| metadata.modified()) {
+                latest = latest.max(modified);
+            }
+        }
+    }
+    iso8601(latest)
+}
+
+fn catalog_project(directory: &Path, manifest: &ProjectManifest) -> Result<CatalogProject, String> {
+    let name = directory
+        .file_name()
+        .and_then(|value| value.to_str())
+        .ok_or("无效的项目目录")?
+        .to_owned();
+    let mut photos = Vec::with_capacity(manifest.photos.len());
+    for record in &manifest.photos {
+        photos.push(CatalogPhoto {
+            id: record.id.clone(),
+            name: record.file.clone(),
+            asset_id: Some(record.id.clone()),
+            adjustments: None,
+            // Edits are read lazily from XMP when each photo opens. Loading every
+            // sidecar during the folder scan would duplicate all disk reads.
+            editor_state: None,
+        });
+    }
+    Ok(CatalogProject {
+        id: manifest.id.clone(),
+        name,
+        created_at: manifest.created_at.clone(),
+        updated_at: project_updated_at(directory, manifest),
+        photos,
+    })
+}
+
+fn load_project(directory: &Path) -> Result<CatalogProject, String> {
+    let (manifest, _) = sync_project(directory)?;
+    catalog_project(directory, &manifest)
+}
+
+fn build_cache(directory: &Path, id: &str, record: &PhotoRecord) -> Result<AssetCache, String> {
+    let source = directory.join(&record.file);
+    let bytes = fs::read(&source).map_err(|error| error.to_string())?;
+    let is_raw = is_raw_name(&record.file);
+    let metadata = read_standard_metadata(&bytes);
+    let preview_kind = if is_raw {
+        let path = preview_cache_path(directory, id);
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+        }
+        // The gallery only displays the camera JPEG, and the browser already
+        // decodes lazily off the UI thread. Copying the embedded stream avoids
+        // decoding a full-resolution preview just to shrink it during startup.
+        let orientation = rawer_raw::orientation(&bytes).unwrap_or(1);
+        let color_space = rawer_raw::embedded_preview_color_space(&bytes);
+        let browser_color = matches!(color_space, None | Some(rawer_raw::PreviewColorSpace::Srgb));
+        let copied = orientation == 1
+            && browser_color
+            && rawer_raw::embedded_preview(&bytes)
+                .and_then(|preview| fs::write(&path, preview.jpeg).ok())
+                .is_some();
+        if copied {
+            "embedded"
+        } else {
+            match catch_unwind(AssertUnwindSafe(|| rawer_engine::embedded_preview(&bytes))) {
+                Ok(Ok(preview)) => {
+                    let preview = preview.thumbnail(2400, 2400);
+                    if preview
+                        .save_with_format(&path, image::ImageFormat::Jpeg)
+                        .is_ok()
+                    {
+                        "embedded"
+                    } else {
+                        "none"
+                    }
                 }
+                _ => "none",
             }
         }
     } else {
-        record.metadata = read_standard_metadata(bytes);
-        record.metadata_status = if serde_json::to_value(&record.metadata)
+        "original"
+    };
+    let metadata_status = if is_raw && preview_kind != "none"
+        || serde_json::to_value(&metadata)
             .ok()
-            .and_then(|v| {
-                v.as_object()
+            .and_then(|value| {
+                value
+                    .as_object()
                     .map(|fields| fields.values().any(|value| !value.is_null()))
             })
             .unwrap_or(false)
-        {
-            "ready"
-        } else {
-            "unavailable"
+    {
+        "ready"
+    } else {
+        "unavailable"
+    };
+    let cache = AssetCache {
+        cache_version: ASSET_CACHE_VERSION,
+        source_file: record.file.clone(),
+        source_size: fs::metadata(&source)
+            .map(|metadata| metadata.len())
+            .unwrap_or_default(),
+        source_modified: modified_millis(&source),
+        byte_length: bytes.len() as u64,
+        preview_kind: preview_kind.into(),
+        metadata,
+        metadata_status: metadata_status.into(),
+        is_raw,
+        raw_details: None,
+    };
+    write_json(&metadata_cache_path(directory, id), &cache)?;
+    Ok(cache)
+}
+
+fn asset_cache(directory: &Path, id: &str, record: &PhotoRecord) -> Result<AssetCache, String> {
+    let source = directory.join(&record.file);
+    let cache_path = metadata_cache_path(directory, id);
+    if let Ok(bytes) = fs::read(&cache_path)
+        && let Ok(cache) = serde_json::from_slice::<AssetCache>(&bytes)
+        && cache.cache_version == ASSET_CACHE_VERSION
+        && cache.source_file == record.file
+        && cache.source_size
+            == fs::metadata(&source)
+                .map(|metadata| metadata.len())
+                .unwrap_or_default()
+        && cache.source_modified == modified_millis(&source)
+    {
+        if cache.preview_kind != "embedded" || preview_cache_path(directory, id).is_file() {
+            return Ok(cache);
         }
-        .into();
     }
-    write_json(&directory.join("metadata.json"), &record)?;
-    load_photo(root, &record.id)
+    build_cache(directory, id, record)
 }
 
-fn read_asset(root: &Path, id: &str) -> Result<(PathBuf, AssetRecord), String> {
-    Uuid::parse_str(id).map_err(|_| "无效的照片标识")?;
-    let directory = root.join("assets").join(id);
-    let record: AssetRecord = serde_json::from_slice(
-        &fs::read(directory.join("metadata.json")).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| e.to_string())?;
-    Ok((directory, record))
-}
-
-fn local_file(directory: &Path, name: &str) -> Result<PathBuf, String> {
-    if name.is_empty() || Path::new(name).file_name().and_then(|v| v.to_str()) != Some(name) {
-        return Err("无效的照片存储路径".into());
-    }
-    Ok(directory.join(name))
-}
-
-pub fn load_photo(root: &Path, id: &str) -> Result<StoredPhoto, String> {
-    let (directory, record) = read_asset(root, id)?;
-    let original = local_file(&directory, &record.original_file)?;
+fn stored_photo(directory: &Path, id: &str, record: &PhotoRecord) -> Result<StoredPhoto, String> {
+    let original = directory.join(&record.file);
     if !original.is_file() {
         return Err("原始图片文件不存在".into());
     }
-    let preview = record
-        .preview_file
-        .as_deref()
-        .map(|v| local_file(&directory, v))
-        .transpose()?
-        .filter(|v| v.is_file());
+    let cache = asset_cache(directory, id, record)?;
+    let preview_path = match cache.preview_kind.as_str() {
+        "original" => Some(original.to_string_lossy().into_owned()),
+        "embedded" => {
+            let path = preview_cache_path(directory, id);
+            path.is_file().then(|| path.to_string_lossy().into_owned())
+        }
+        _ => None,
+    };
     let edit_document = photo_edits::load(&original, id)?;
     Ok(StoredPhoto {
-        id: record.id,
-        name: record.name,
-        byte_length: record.byte_length,
+        id: id.to_owned(),
+        name: record.file.clone(),
+        byte_length: cache.byte_length,
         original_path: original.to_string_lossy().into_owned(),
-        preview_path: preview.map(|v| v.to_string_lossy().into_owned()),
-        preview_kind: record.preview_kind,
-        metadata: record.metadata,
-        metadata_status: record.metadata_status,
-        is_raw: record.is_raw,
+        preview_path,
+        preview_kind: cache.preview_kind,
+        metadata: cache.metadata,
+        metadata_status: cache.metadata_status,
+        is_raw: cache.is_raw,
         edit_document,
     })
+}
+
+fn import_into_directory(
+    root: &Path,
+    directory: &Path,
+    name: &str,
+    bytes: &[u8],
+) -> Result<StoredPhoto, String> {
+    if bytes.is_empty() {
+        return Err("图片文件为空".into());
+    }
+    let name = file_name_from(name)?;
+    if !is_supported_image(&name) {
+        return Err("暂不支持此图片格式".into());
+    }
+    ensure_project_directory(directory)?;
+    let mut manifest = read_manifest(directory)?;
+    let file = unique_file_name(directory, &name);
+    let target = directory.join(&file);
+    fs::write(&target, bytes).map_err(|error| error.to_string())?;
+    let id = Uuid::new_v4().to_string();
+    let record = PhotoRecord {
+        id: id.clone(),
+        file,
+        added_at: now_iso(),
+    };
+    manifest.photos.push(record.clone());
+    if let Err(error) = write_manifest(directory, &manifest) {
+        let _ = fs::remove_file(&target);
+        return Err(error);
+    }
+    cache_photo_entry(root, directory, &record);
+    stored_photo(directory, &id, &record)
+}
+
+pub fn create_project(root: &Path, name: &str) -> Result<CatalogProject, String> {
+    let projects = projects_root(root);
+    ensure_project_directory(&projects)?;
+    let name = safe_project_name(name)?;
+    let directory = projects.join(unique_directory_name(&projects, &name));
+    ensure_project_directory(&directory)?;
+    let manifest = ProjectManifest {
+        version: 1,
+        id: Uuid::new_v4().to_string(),
+        created_at: now_iso(),
+        photos: Vec::new(),
+    };
+    write_manifest(&directory, &manifest)?;
+    cache_project_entry(root, &manifest.id, &directory);
+    load_project(&directory)
+}
+
+pub fn rename_project(root: &Path, id: &str, name: &str) -> Result<CatalogProject, String> {
+    let directory = find_project_dir(root, id)?.ok_or("项目不存在")?;
+    let name = safe_project_name(name)?;
+    let parent = directory.parent().ok_or("无效的项目目录")?;
+    let current = directory
+        .file_name()
+        .and_then(|value| value.to_str())
+        .unwrap_or_default();
+    if current == name {
+        return load_project(&directory);
+    }
+    let target = parent.join(&name);
+    if target.exists() {
+        return Err("已存在同名项目".into());
+    }
+    fs::rename(&directory, &target).map_err(|error| format!("无法重命名项目文件夹：{error}"))?;
+    move_cached_project(root, id, &directory, &target);
+    load_project(&target)
+}
+
+pub fn delete_project(root: &Path, id: &str) -> Result<(), String> {
+    let directory = find_project_dir(root, id)?.ok_or("项目不存在")?;
+    fs::remove_dir_all(&directory).map_err(|error| format!("无法删除项目文件夹：{error}"))?;
+    remove_cached_project(root, id, &directory);
+    Ok(())
+}
+
+pub fn delete_photo(root: &Path, id: &str) -> Result<(), String> {
+    let Some((directory, mut manifest, record)) = find_photo_entry(root, id)? else {
+        return Err("照片不存在".into());
+    };
+    let original = directory.join(&record.file);
+    for path in [
+        original.clone(),
+        photo_edits::sidecar_path(&original),
+        metadata_cache_path(&directory, id),
+        preview_cache_path(&directory, id),
+    ] {
+        match fs::remove_file(&path) {
+            Ok(()) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(format!("无法删除 {}：{error}", path.display())),
+        }
+    }
+    manifest.photos.retain(|item| item.id != id);
+    write_manifest(&directory, &manifest)?;
+    remove_cached_photo(root, id);
+    Ok(())
+}
+
+pub fn import_photo(root: &Path, name: &str, bytes: &[u8]) -> Result<StoredPhoto, String> {
+    let directory = local_project_root(root);
+    import_into_directory(root, &directory, name, bytes)
+}
+
+pub fn import_project_photo(
+    root: &Path,
+    project_id: &str,
+    name: &str,
+    bytes: &[u8],
+) -> Result<StoredPhoto, String> {
+    let directory = find_project_dir(root, project_id)?.ok_or("项目不存在")?;
+    import_into_directory(root, &directory, name, bytes)
+}
+
+pub fn load_photo(root: &Path, id: &str) -> Result<StoredPhoto, String> {
+    let Some(cached) = photo_location(root, id)? else {
+        return Err("照片不存在".into());
+    };
+    stored_photo(&cached.directory, id, &cached.record)
 }
 
 /// Local reopening reuses the original and its sidecar, not a fresh asset with empty edits.
 pub fn reopen_photo(root: &Path, name: &str, bytes: &[u8]) -> Result<StoredPhoto, String> {
     let mut candidates = Vec::new();
-    if let Ok(entries) = fs::read_dir(root.join("assets")) {
-        for entry in entries.flatten() {
-            let Some(id) = entry.file_name().to_str().map(str::to_owned) else {
-                continue;
-            };
-            let Ok((directory, record)) = read_asset(root, &id) else {
-                continue;
-            };
-            if record.name != name || record.byte_length != bytes.len() as u64 {
-                continue;
-            }
-            let original = local_file(&directory, &record.original_file)?;
-            let modified = photo_edits::modified_at(&original);
-            candidates.push((modified, id, original));
+    for cached in cached_photos(root)? {
+        if cached.record.file != name {
+            continue;
         }
+        let original = cached.directory.join(&cached.record.file);
+        if fs::metadata(&original).map(|metadata| metadata.len()).ok() != Some(bytes.len() as u64) {
+            continue;
+        }
+        let modified = photo_edits::modified_at(&original).unwrap_or(UNIX_EPOCH);
+        candidates.push((modified, cached.record.id, original));
     }
     candidates.sort_by(|a, b| b.0.cmp(&a.0));
     for (_, id, original) in candidates {
@@ -395,67 +1027,121 @@ pub fn save_photo_edits(root: &Path, id: &str, document: &PhotoEditDocument) -> 
 }
 
 pub fn load_workspace(root: &Path) -> Result<Option<Vec<CatalogProject>>, String> {
-    let path = root.join("workspace.json");
-    if !path.exists() {
-        return Ok(None);
+    migrate_legacy_library(root)?;
+    invalidate_workspace_index(root);
+    let mut directories = project_dirs(root)?;
+    if directories.is_empty() {
+        create_project(root, DEFAULT_PROJECT_NAME)?;
+        directories = project_dirs(root)?;
     }
-    let mut catalog: Catalog = serde_json::from_slice(&fs::read(path).map_err(|e| e.to_string())?)
-        .map_err(|e| e.to_string())?;
-    if ![1, 2, 3].contains(&catalog.version) {
-        return Err("照片库版本暂不支持".into());
+    let mut projects = Vec::new();
+    for (directory, _) in directories {
+        projects.push(load_project(&directory)?);
     }
-    for project in &mut catalog.projects {
-        for photo in &mut project.photos {
-            // JSON is only the project index. Edits come exclusively from XMP.
-            photo.editor_state = None;
-            photo.adjustments = None;
-            let Some(id) = &photo.asset_id else {
-                continue;
-            };
-            if !root.join("assets").join(id).join("metadata.json").is_file() {
-                continue;
-            }
-            let (directory, record) = read_asset(root, id)?;
-            let original = local_file(&directory, &record.original_file)?;
-            if let Some(document) = photo_edits::load(&original, id)? {
-                photo.editor_state = Some(document.editor_state);
-                photo.adjustments = None;
-            }
-        }
-    }
-    Ok(Some(catalog.projects))
+    // Warm the lookup index once so opening/rendering individual photos never
+    // needs to walk every project folder again.
+    ensure_project_index(root)?;
+    ensure_photo_index(root)?;
+    projects.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
+    Ok(Some(projects))
 }
 
-pub fn save_workspace(root: &Path, mut projects: Vec<CatalogProject>) -> Result<(), String> {
-    for project in &mut projects {
-        for photo in &mut project.photos {
-            let state = photo.editor_state.take();
-            photo.adjustments = None;
+/// Keep the old IPC shape, but structure is owned by the project folder commands.
+pub fn save_workspace(root: &Path, projects: Vec<CatalogProject>) -> Result<(), String> {
+    for project in projects {
+        for photo in &project.photos {
             let Some(id) = &photo.asset_id else {
                 continue;
             };
-            if !root.join("assets").join(id).join("metadata.json").is_file() {
+            let Some(state) = &photo.editor_state else {
                 continue;
-            }
-            if let Some(state) = state {
-                save_photo_edits(
-                    root,
+            };
+            if let Ok(Some(cached)) = photo_location(root, id) {
+                let original = cached.directory.join(&cached.record.file);
+                photo_edits::save(
+                    &original,
                     id,
                     &PhotoEditDocument {
                         version: 1,
-                        editor_state: state,
+                        editor_state: state.clone(),
                     },
                 )?;
             }
         }
     }
-    write_json(
-        &root.join("workspace.json"),
-        &Catalog {
-            version: 3,
-            projects,
-        },
-    )
+    Ok(())
+}
+
+fn migrate_legacy_library(root: &Path) -> Result<(), String> {
+    let projects = projects_root(root);
+    let has_projects = projects.is_dir()
+        && fs::read_dir(&projects).ok().is_some_and(|entries| {
+            entries.flatten().any(|entry| {
+                entry.file_type().is_ok_and(|kind| kind.is_dir())
+                    && !entry.file_name().to_string_lossy().starts_with('.')
+            })
+        });
+    if has_projects {
+        return Ok(());
+    }
+    let catalog_path = root.join("workspace.json");
+    if !catalog_path.is_file() {
+        return Ok(());
+    }
+    let catalog: LegacyCatalog =
+        serde_json::from_slice(&fs::read(&catalog_path).map_err(|error| error.to_string())?)
+            .map_err(|error| format!("旧照片库索引损坏：{error}"))?;
+    ensure_project_directory(&projects)?;
+    for project in catalog.projects {
+        if project.id.starts_with("demo-")
+            && !project.photos.iter().any(|photo| photo.asset_id.is_some())
+        {
+            continue;
+        }
+        let project_directory = projects.join(unique_directory_name(
+            &projects,
+            &safe_project_name(&project.name).unwrap_or_else(|_| "未命名项目".into()),
+        ));
+        ensure_project_directory(&project_directory)?;
+        let mut manifest = ProjectManifest {
+            version: 1,
+            id: project.id,
+            created_at: project.created_at,
+            photos: Vec::new(),
+        };
+        for photo in project.photos {
+            let Some(asset_id) = photo.asset_id else {
+                continue;
+            };
+            let asset_directory = root.join("assets").join(&asset_id);
+            let record: LegacyAssetRecord = match fs::read(asset_directory.join("metadata.json"))
+                .ok()
+                .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            {
+                Some(record) => record,
+                None => continue,
+            };
+            let source = asset_directory.join(&record.original_file);
+            if !source.is_file() {
+                continue;
+            }
+            let file = unique_file_name(&project_directory, &photo.name);
+            let target = project_directory.join(&file);
+            fs::copy(&source, &target).map_err(|error| error.to_string())?;
+            let sidecar = photo_edits::sidecar_path(&source);
+            if sidecar.is_file() {
+                fs::copy(sidecar, photo_edits::sidecar_path(&target))
+                    .map_err(|error| error.to_string())?;
+            }
+            manifest.photos.push(PhotoRecord {
+                id: asset_id,
+                file,
+                added_at: now_iso(),
+            });
+        }
+        write_manifest(&project_directory, &manifest)?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -474,67 +1160,231 @@ mod tests {
         }
     }
 
-    // An uncompressed 8×8 DNG with real TIFF/EXIF tags and a neutral camera matrix.
-    // This exercises rawer-raw's decoder rather than substituting mocked metadata.
     fn dng_fixture() -> Vec<u8> {
         dng_fixture_size(8, 8)
     }
 
     #[test]
-    fn converted_dng_coordinates_preserve_as_shot_pixels_and_original_bytes() {
-        use rawer_engine::{Adjustments, OutputDepth, decode_raw, render_png};
+    fn fresh_library_starts_with_one_empty_default_project() {
         let library = TestLibrary::new();
-        let mut bytes = dng_fixture();
-        let ifd = u32::from_le_bytes(bytes[4..8].try_into().unwrap()) as usize;
-        let count = u16::from_le_bytes(bytes[ifd..ifd + 2].try_into().unwrap()) as usize;
-        let entry = (0..count)
-            .map(|i| ifd + 2 + i * 12)
-            .find(|&p| u16::from_le_bytes(bytes[p..p + 2].try_into().unwrap()) == 50728)
-            .unwrap();
-        let offset = u32::from_le_bytes(bytes[entry + 8..entry + 12].try_into().unwrap()) as usize;
-        for (i, n) in [95047u32, 100000, 108883].into_iter().enumerate() {
-            bytes[offset + i * 8..offset + i * 8 + 4].copy_from_slice(&n.to_le_bytes());
-            bytes[offset + i * 8 + 4..offset + i * 8 + 8].copy_from_slice(&100000u32.to_le_bytes());
-        }
-        let photo = import_photo(&library.0, "coordinates.DNG", &bytes).unwrap();
-        let decoded = decode_raw(Path::new(&photo.original_path)).unwrap();
-        let wb = decoded.image.white_balance.as_ref().unwrap();
-        let coordinates = wb.as_shot.unwrap();
-        assert!((coordinates.temperature - 6504.0).abs() < 5.0);
-        assert!((coordinates.tint - 9.77).abs() < 0.1);
-        let restored = Adjustments {
-            temperature_kelvin: Some(coordinates.temperature as f32),
-            tint_absolute: Some(coordinates.tint as f32),
-            ..Default::default()
-        };
-        for depth in [OutputDepth::Eight, OutputDepth::Sixteen] {
-            assert_eq!(
-                render_png(&decoded.image, &Adjustments::default(), depth).unwrap(),
-                render_png(&decoded.image, &restored, depth).unwrap()
-            );
-        }
-        let edited = Adjustments {
-            temperature_kelvin: Some(5000.0),
-            ..restored
-        };
-        assert_ne!(
-            render_png(&decoded.image, &Adjustments::default(), OutputDepth::Eight).unwrap(),
-            render_png(&decoded.image, &edited, OutputDepth::Eight).unwrap()
+        let loaded = load_workspace(&library.0).unwrap().unwrap();
+        assert_eq!(loaded.len(), 1);
+        assert_eq!(loaded[0].name, DEFAULT_PROJECT_NAME);
+        assert!(loaded[0].photos.is_empty());
+        let folder = projects_root(&library.0).join(DEFAULT_PROJECT_NAME);
+        assert!(folder.join(".rawer").join(MANIFEST_FILE).is_file());
+        assert_eq!(load_workspace(&library.0).unwrap().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn project_folders_are_the_catalog_and_imports_copy_files_into_them() {
+        let library = TestLibrary::new();
+        assert_eq!(
+            load_workspace(&library.0).unwrap().unwrap()[0].name,
+            DEFAULT_PROJECT_NAME
         );
-        assert_eq!(fs::read(&photo.original_path).unwrap(), bytes);
+        let project = create_project(&library.0, "山野之间").unwrap();
+        let folder = projects_root(&library.0).join(&project.name);
+        assert!(folder.is_dir());
+        let photo =
+            import_project_photo(&library.0, &project.id, "照片.DNG", &dng_fixture()).unwrap();
+        assert_eq!(
+            photo.original_path,
+            folder.join("照片.DNG").to_string_lossy()
+        );
+        assert!(folder.join("照片.DNG").is_file());
+        assert!(folder.join(".rawer").join("project.json").is_file());
+        let loaded = load_workspace(&library.0).unwrap().unwrap();
+        assert_eq!(loaded.len(), 2);
+        let loaded = loaded.iter().find(|item| item.id == project.id).unwrap();
+        assert_eq!(
+            loaded.photos[0].asset_id.as_deref(),
+            Some(photo.id.as_str())
+        );
+        assert_eq!(loaded.photos[0].name, "照片.DNG");
+    }
+
+    #[test]
+    fn external_images_are_discovered_and_non_images_are_ignored() {
+        let library = TestLibrary::new();
+        let project = create_project(&library.0, "Folder").unwrap();
+        let folder = projects_root(&library.0).join(&project.name);
+        fs::write(folder.join("notes.txt"), b"ignore").unwrap();
+        fs::write(folder.join(".DS_Store"), b"ignore").unwrap();
+        let image = image::DynamicImage::new_rgb8(2, 2);
+        let mut bytes = Cursor::new(Vec::new());
+        image
+            .write_to(&mut bytes, image::ImageFormat::Jpeg)
+            .unwrap();
+        fs::write(folder.join("outside.jpg"), bytes.into_inner()).unwrap();
+        let loaded = load_workspace(&library.0).unwrap().unwrap();
+        let loaded = loaded.iter().find(|item| item.id == project.id).unwrap();
+        assert_eq!(loaded.photos.len(), 1);
+        assert_eq!(loaded.photos[0].name, "outside.jpg");
+        let stored = load_photo(&library.0, loaded.photos[0].asset_id.as_ref().unwrap()).unwrap();
+        assert_eq!(stored.preview_kind, "original");
+        assert_eq!(
+            stored.preview_path.as_deref(),
+            Some(folder.join("outside.jpg").to_string_lossy().as_ref())
+        );
+    }
+
+    #[test]
+    fn renaming_a_project_renames_its_folder_and_preserves_photo_identity() {
+        let library = TestLibrary::new();
+        let project = create_project(&library.0, "Before").unwrap();
+        let photo =
+            import_project_photo(&library.0, &project.id, "photo.DNG", &dng_fixture()).unwrap();
+        let renamed = rename_project(&library.0, &project.id, "After").unwrap();
+        assert_eq!(renamed.name, "After");
+        assert_eq!(renamed.id, project.id);
+        assert!(!projects_root(&library.0).join("Before").exists());
+        assert!(
+            projects_root(&library.0)
+                .join("After")
+                .join("photo.DNG")
+                .is_file()
+        );
+        assert_eq!(load_photo(&library.0, &photo.id).unwrap().id, photo.id);
+    }
+
+    #[test]
+    fn deleting_project_and_photo_removes_files_and_records() {
+        let library = TestLibrary::new();
+        let project = create_project(&library.0, "Delete").unwrap();
+        let photo =
+            import_project_photo(&library.0, &project.id, "photo.DNG", &dng_fixture()).unwrap();
+        delete_photo(&library.0, &photo.id).unwrap();
+        assert!(!Path::new(&photo.original_path).exists());
+        let loaded = load_workspace(&library.0).unwrap().unwrap();
+        assert!(
+            loaded
+                .iter()
+                .find(|item| item.id == project.id)
+                .unwrap()
+                .photos
+                .is_empty()
+        );
+        delete_project(&library.0, &project.id).unwrap();
+        let loaded = load_workspace(&library.0).unwrap().unwrap();
+        assert_eq!(loaded.len(), 1);
+        assert_eq!(loaded[0].name, DEFAULT_PROJECT_NAME);
+        assert!(loaded[0].photos.is_empty());
+    }
+
+    #[test]
+    fn saving_catalog_edits_does_not_resurrect_a_deleted_project_folder() {
+        let library = TestLibrary::new();
+        let project = create_project(&library.0, "Gone").unwrap();
+        let photo =
+            import_project_photo(&library.0, &project.id, "photo.DNG", &dng_fixture()).unwrap();
+        let document = component_document(&photo.id, 0.4);
+        delete_project(&library.0, &project.id).unwrap();
+        save_workspace(
+            &library.0,
+            vec![CatalogProject {
+                id: project.id.clone(),
+                name: project.name,
+                created_at: project.created_at,
+                updated_at: project.updated_at,
+                photos: vec![CatalogPhoto {
+                    id: photo.id.clone(),
+                    name: photo.name,
+                    asset_id: Some(photo.id),
+                    adjustments: None,
+                    editor_state: Some(document.editor_state),
+                }],
+            }],
+        )
+        .unwrap();
+        let loaded = load_workspace(&library.0).unwrap().unwrap();
+        assert!(loaded.iter().all(|item| item.id != project.id));
+        assert_eq!(loaded.len(), 1);
+        assert_eq!(loaded[0].name, DEFAULT_PROJECT_NAME);
+    }
+
+    #[test]
+    fn legacy_assets_are_copied_into_project_folders_on_first_scan() {
+        let library = TestLibrary::new();
+        let asset = library.0.join("assets").join("legacy-asset");
+        fs::create_dir_all(&asset).unwrap();
+        fs::write(asset.join("original.DNG"), dng_fixture()).unwrap();
+        write_json(
+            &asset.join("metadata.json"),
+            &serde_json::json!({ "originalFile": "original.DNG" }),
+        )
+        .unwrap();
+        write_json(
+            &library.0.join("workspace.json"),
+            &serde_json::json!({
+                "version": 3,
+                "projects": [{
+                    "id": "legacy-project",
+                    "name": "旧项目",
+                    "createdAt": "2026-11-01T00:00:00Z",
+                    "updatedAt": "2026-11-01T00:00:00Z",
+                    "photos": [{
+                        "id": "view",
+                        "name": "旧照片.DNG",
+                        "assetId": "legacy-asset"
+                    }]
+                }]
+            }),
+        )
+        .unwrap();
+        let projects = load_workspace(&library.0).unwrap().unwrap();
+        assert_eq!(projects.len(), 1);
+        assert_eq!(projects[0].name, "旧项目");
+        assert_eq!(projects[0].photos[0].name, "旧照片.DNG");
+        assert_eq!(
+            projects[0].photos[0].asset_id.as_deref(),
+            Some("legacy-asset")
+        );
+        assert!(
+            projects_root(&library.0)
+                .join("旧项目")
+                .join("旧照片.DNG")
+                .is_file()
+        );
+    }
+
+    #[test]
+    fn sidecars_roundtrip_with_a_stable_asset_id_across_project_rename() {
+        let library = TestLibrary::new();
+        let project = create_project(&library.0, "Edits").unwrap();
+        let photo =
+            import_project_photo(&library.0, &project.id, "photo.DNG", &dng_fixture()).unwrap();
+        let document = component_document(&photo.id, 0.7);
+        save_photo_edits(&library.0, &photo.id, &document).unwrap();
+        rename_project(&library.0, &project.id, "Edits renamed").unwrap();
+        let loaded = load_workspace(&library.0).unwrap().unwrap();
+        let loaded = loaded.iter().find(|item| item.id == project.id).unwrap();
+        assert!(loaded.photos[0].editor_state.is_none());
+        assert_eq!(
+            load_photo(&library.0, &photo.id).unwrap().edit_document,
+            Some(document)
+        );
     }
 
     fn dng_fixture_size(width: u32, height: u32) -> Vec<u8> {
         fn shorts(values: &[u16]) -> Vec<u8> {
-            values.iter().flat_map(|v| v.to_le_bytes()).collect()
+            values
+                .iter()
+                .flat_map(|value| value.to_le_bytes())
+                .collect()
         }
         fn longs(values: &[u32]) -> Vec<u8> {
-            values.iter().flat_map(|v| v.to_le_bytes()).collect()
+            values
+                .iter()
+                .flat_map(|value| value.to_le_bytes())
+                .collect()
         }
         fn rationals(values: &[(u32, u32)]) -> Vec<u8> {
             values
                 .iter()
-                .flat_map(|(n, d)| [n.to_le_bytes(), d.to_le_bytes()].concat())
+                .flat_map(|(numerator, denominator)| {
+                    [numerator.to_le_bytes(), denominator.to_le_bytes()].concat()
+                })
                 .collect()
         }
         let mut tags: Vec<(u16, u16, u32, Vec<u8>)> = vec![
@@ -615,406 +1465,6 @@ mod tests {
         bytes
     }
 
-    #[test]
-    fn rawer_raw_metadata_and_original_survive_reopening_the_library() {
-        let library = TestLibrary::new();
-        let bytes = dng_fixture();
-        let photo = import_photo(&library.0, "测试照片.DNG", &bytes).unwrap();
-        assert_eq!(photo.metadata_status, "ready");
-        assert_eq!(photo.metadata.iso, Some(400.0));
-        assert_eq!(photo.metadata.aperture, Some(2.8));
-        assert_eq!(photo.metadata.exposure_time, Some(1.0 / 250.0));
-        assert_eq!(photo.metadata.focal_length, Some(35.0));
-        assert_eq!(photo.metadata.width, Some(8));
-        assert_eq!(photo.metadata.height, Some(8));
-        assert_eq!(photo.metadata.bit_depth, Some(16));
-        assert_eq!(
-            photo.metadata.white_balance_coefficients,
-            Some(vec![2.0, 1.0, 1.5])
-        );
-        assert!(photo.is_raw);
-        assert_eq!(fs::read(&photo.original_path).unwrap(), bytes);
-        let reopened = load_photo(&library.0, &photo.id).unwrap();
-        assert_eq!(reopened.metadata.iso, Some(400.0));
-        assert_eq!(reopened.original_path, photo.original_path);
-        let record: serde_json::Value = serde_json::from_slice(
-            &fs::read(
-                library
-                    .0
-                    .join("assets")
-                    .join(&photo.id)
-                    .join("metadata.json"),
-            )
-            .unwrap(),
-        )
-        .unwrap();
-        assert_eq!(record["rawDetails"]["capture"]["make"], "Rawer");
-        assert!(record["rawDetails"]["rawParameters"].is_object());
-    }
-
-    #[test]
-    #[ignore = "full-resolution bundled RAW smoke test; run explicitly when changing demo assets"]
-    fn bundled_raw_demos_import_develop_adjust_and_export() {
-        use rawer_engine::{Adjustments, OutputDepth, render_png};
-        let samples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../src/assets/demo");
-        let manifest: Vec<serde_json::Value> =
-            serde_json::from_slice(&fs::read(samples.join("sources.json")).unwrap()).unwrap();
-        assert_eq!(manifest.len(), 5);
-        for sample in manifest {
-            let name = sample["file"].as_str().unwrap();
-            let library = TestLibrary::new();
-            let bytes = fs::read(samples.join(name)).unwrap();
-            let photo = import_photo(&library.0, name, &bytes).unwrap();
-            assert!(photo.is_raw, "{name}");
-            assert_eq!(photo.metadata_status, "ready", "{name}");
-            assert!(photo.preview_path.is_some(), "{name}: embedded thumbnail");
-            let mut service = crate::raw_render::RawRenderService::default();
-            let (preview, _info) = service.prepare(&library.0, &photo.id).unwrap();
-            #[cfg(not(feature = "apple-raw-reference"))]
-            assert_eq!(
-                serde_json::to_value(_info).unwrap()["systemRendered"],
-                false,
-                "{name}: normal app builds must use the cross-platform engine"
-            );
-            let sensor = rawer_engine::decode_sensor_data(&bytes, &Default::default()).unwrap();
-            let (width, height) = if sensor.orientation >= 5 {
-                (sensor.crop.height, sensor.crop.width)
-            } else {
-                (sensor.crop.width, sensor.crop.height)
-            };
-            {
-                assert_eq!(
-                    (preview.width as u64, preview.height as u64),
-                    (width as u64, height as u64),
-                    "{name}: original-resolution editing"
-                );
-            }
-            let dimensions = (preview.width, preview.height);
-            drop(preview);
-            let mut render = |settings: &Adjustments| {
-                let preview = service
-                    .working_image(&library.0, &photo.id, settings)
-                    .unwrap();
-                image::load_from_memory(
-                    &render_png(&preview, settings, OutputDepth::Eight).unwrap(),
-                )
-                .unwrap()
-                .to_rgb8()
-            };
-            let baseline = render(&Adjustments::default());
-            for settings in [
-                Adjustments {
-                    highlights: -80.0,
-                    ..Default::default()
-                },
-                Adjustments {
-                    shadows: 80.0,
-                    ..Default::default()
-                },
-                Adjustments {
-                    whites: -80.0,
-                    ..Default::default()
-                },
-                Adjustments {
-                    blacks: 80.0,
-                    ..Default::default()
-                },
-            ] {
-                assert_ne!(
-                    baseline.as_raw(),
-                    render(&settings).as_raw(),
-                    "{name}: {settings:?}"
-                );
-            }
-            let exported = crate::raw_render::export_to(
-                &library.0,
-                &photo.id,
-                &Adjustments {
-                    exposure: 0.5,
-                    highlights: -50.0,
-                    ..Default::default()
-                },
-                &library.0.join("exports"),
-            )
-            .unwrap();
-            let full = image::open(exported).unwrap();
-            assert_eq!(full.color(), image::ColorType::Rgb16, "{name}");
-            assert_eq!((full.width(), full.height()), dimensions, "{name}");
-            assert_eq!(fs::read(photo.original_path).unwrap(), bytes, "{name}");
-            eprintln!(
-                "{name}: {:?}, {}×{} → {}×{} preview; tonal controls and 16-bit export OK",
-                photo.metadata.model,
-                full.width(),
-                full.height(),
-                dimensions.0,
-                dimensions.1
-            );
-        }
-    }
-
-    #[test]
-    fn sensor_development_preview_cache_and_full_depth_export_share_one_engine() {
-        use rawer_engine::{Adjustments, OutputDepth, render_png};
-        let library = TestLibrary::new();
-        let bytes = dng_fixture_size(1608, 8);
-        let photo = import_photo(&library.0, "sensor.DNG", &bytes).unwrap();
-        let mut service = crate::raw_render::RawRenderService::default();
-        let (preview, info) = service.prepare(&library.0, &photo.id).unwrap();
-        let info = serde_json::to_value(info).unwrap();
-        let (cached, _) = service.prepare(&library.0, &photo.id).unwrap();
-        assert!(std::sync::Arc::ptr_eq(&preview, &cached));
-        assert_eq!((preview.width, preview.height), (1608, 8));
-        assert_eq!(info["width"], 1608);
-        assert_eq!(info["height"], 8);
-        assert_eq!(info["previewWidth"], 1608);
-        assert_eq!(info["previewHeight"], 8);
-        assert_eq!(info["systemRendered"], false);
-        assert_eq!(info["rawParameters"]["decoder"], "rawer-raw");
-        assert_eq!(info["rawParameters"]["rawWidth"], 1608);
-        assert!(info.get("cameraLook").is_none());
-        for removed in [
-            "asShotTemperatureKelvin",
-            "asShotTint",
-            "samples",
-            "legacyTemperatures",
-            "legacyTints",
-        ] {
-            assert!(info["whiteBalance"].get(removed).is_none());
-        }
-        // Preparing GPU editing must not encode or write a full-size PNG first.
-        assert!(info.get("baselinePath").is_none());
-        assert!(
-            !library
-                .0
-                .join("assets")
-                .join(&photo.id)
-                .join("rawer-v1-baseline.png")
-                .exists()
-        );
-        let neutral = render_png(&preview, &Adjustments::default(), OutputDepth::Sixteen).unwrap();
-        assert_eq!(
-            image::load_from_memory(&neutral).unwrap().color(),
-            image::ColorType::Rgb16
-        );
-        let settings = Adjustments {
-            exposure: 0.7,
-            temperature: 20.0,
-            shadows: 30.0,
-            ..Default::default()
-        };
-        // Preview and export apply the same user edits to the immutable base development.
-        let small = render_png(&preview, &settings, OutputDepth::Eight).unwrap();
-        let full = crate::raw_render::export_to(
-            &library.0,
-            &photo.id,
-            &settings,
-            &library.0.join("exports"),
-        )
-        .unwrap();
-        let small = image::load_from_memory(&small).unwrap().to_rgb8();
-        let full = image::open(full).unwrap().to_rgb16();
-        assert_eq!(small.dimensions(), full.dimensions());
-        for (a, b) in small.as_raw().iter().zip(full.as_raw()) {
-            assert!((*a as f32 / 255.0 - *b as f32 / 65535.0).abs() <= 1.0 / 255.0);
-        }
-        assert_eq!(fs::read(&photo.original_path).unwrap(), bytes);
-        // Repeated edits must always read the immutable sensor development;
-        // returning to default must reproduce the same full-resolution pixels.
-        for exposure in [-2.0, 2.0, -1.0, 1.0] {
-            render_png(
-                &preview,
-                &Adjustments {
-                    exposure,
-                    ..Default::default()
-                },
-                OutputDepth::Sixteen,
-            )
-            .unwrap();
-        }
-        assert_eq!(
-            neutral,
-            render_png(&preview, &Adjustments::default(), OutputDepth::Sixteen).unwrap()
-        );
-    }
-
-    #[test]
-    fn switching_recent_raws_reuses_original_pixels_without_reopening_files() {
-        let library = TestLibrary::new();
-        let first = import_photo(&library.0, "first.DNG", &dng_fixture()).unwrap();
-        let second = import_photo(&library.0, "second.DNG", &dng_fixture()).unwrap();
-        let mut service = crate::raw_render::RawRenderService::default();
-        let (original, _) = service.prepare(&library.0, &first.id).unwrap();
-        service.prepare(&library.0, &second.id).unwrap();
-        fs::remove_file(first.original_path).unwrap();
-        let (reused, _) = service.prepare(&library.0, &first.id).unwrap();
-        assert!(std::sync::Arc::ptr_eq(&original, &reused));
-        assert_eq!(original.pixels, reused.pixels);
-    }
-
-    #[test]
-    fn raw_engine_rejects_corruption_and_unknown_versions_without_fake_previews() {
-        let library = TestLibrary::new();
-        let photo = import_photo(&library.0, "broken.CR3", b"not a RAW").unwrap();
-        assert!(
-            crate::raw_render::RawRenderService::default()
-                .prepare(&library.0, &photo.id)
-                .is_err()
-        );
-        let output = library.0.join("exports");
-        let invalid = rawer_engine::Adjustments {
-            engine_version: 9,
-            ..Default::default()
-        };
-        assert!(crate::raw_render::export_to(&library.0, &photo.id, &invalid, &output).is_err());
-        assert!(!output.exists());
-        assert_eq!(fs::read(photo.original_path).unwrap(), b"not a RAW");
-    }
-
-    #[test]
-    fn ordinary_images_keep_their_original_and_do_not_invent_shooting_settings() {
-        let library = TestLibrary::new();
-        let mut bytes = Cursor::new(Vec::new());
-        image::DynamicImage::new_rgb8(12, 9)
-            .write_to(&mut bytes, image::ImageFormat::Png)
-            .unwrap();
-        let photo = import_photo(&library.0, "没有EXIF.png", bytes.get_ref()).unwrap();
-        assert_eq!(photo.metadata.width, Some(12));
-        assert_eq!(photo.metadata.height, Some(9));
-        assert_eq!(photo.metadata.iso, None);
-        assert_eq!(photo.metadata.aperture, None);
-        assert_eq!(
-            photo.preview_path.as_deref(),
-            Some(photo.original_path.as_str())
-        );
-        assert!(!photo.is_raw);
-    }
-
-    #[test]
-    fn ordinary_exif_tags_are_read_from_the_exif_sub_ifd() {
-        let mut bytes = vec![0_u8; 122];
-        fn short(bytes: &mut [u8], offset: usize, value: u16) {
-            bytes[offset..offset + 2].copy_from_slice(&value.to_le_bytes());
-        }
-        fn long(bytes: &mut [u8], offset: usize, value: u32) {
-            bytes[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
-        }
-        fn entry(bytes: &mut [u8], offset: usize, tag: u16, kind: u16, value: u32) {
-            short(bytes, offset, tag);
-            short(bytes, offset + 2, kind);
-            long(bytes, offset + 4, 1);
-            long(bytes, offset + 8, value);
-        }
-        short(&mut bytes, 0, 0x4949);
-        short(&mut bytes, 2, 42);
-        long(&mut bytes, 4, 8);
-        short(&mut bytes, 8, 1);
-        entry(&mut bytes, 10, 0x8769, 4, 26);
-        short(&mut bytes, 26, 4);
-        entry(&mut bytes, 28, 0x829a, 5, 80);
-        entry(&mut bytes, 40, 0x829d, 5, 88);
-        entry(&mut bytes, 52, 0x8827, 3, 640);
-        entry(&mut bytes, 64, 0x920a, 5, 96);
-        long(&mut bytes, 80, 1);
-        long(&mut bytes, 84, 125);
-        long(&mut bytes, 88, 56);
-        long(&mut bytes, 92, 10);
-        long(&mut bytes, 96, 50);
-        long(&mut bytes, 100, 1);
-        let metadata = read_standard_metadata(&bytes);
-        assert_eq!(metadata.iso, Some(640.0));
-        assert_eq!(metadata.aperture, Some(5.6));
-        assert_eq!(metadata.exposure_time, Some(1.0 / 125.0));
-        assert_eq!(metadata.focal_length, Some(50.0));
-    }
-
-    #[test]
-    fn unsupported_raw_files_are_kept_without_crashing_or_fake_metadata() {
-        let library = TestLibrary::new();
-        let photo = import_photo(&library.0, "损坏的照片.CR3", &[0; 512]).unwrap();
-        assert_eq!(photo.metadata_status, "unavailable");
-        assert_eq!(photo.metadata.iso, None);
-        assert!(photo.preview_path.is_none());
-        assert!(Path::new(&photo.original_path).is_file());
-        assert!(load_photo(&library.0, "../outside").is_err());
-        assert!(import_photo(&library.0, "empty.jpg", &[]).is_err());
-    }
-
-    #[test]
-    fn json_index_does_not_restore_or_migrate_photo_edits() {
-        let library = TestLibrary::new();
-        let photo = import_photo(&library.0, "old.DNG", &dng_fixture()).unwrap();
-        let document = component_document(&photo.id, 0.7);
-        let mut projects = project_for(&photo, &document);
-        projects[0].photos[0].adjustments = Some(serde_json::json!({"exposure":-2}));
-        write_json(
-            &library.0.join("workspace.json"),
-            &Catalog {
-                version: 2,
-                projects,
-            },
-        )
-        .unwrap();
-        let loaded = load_workspace(&library.0).unwrap().unwrap();
-        assert!(loaded[0].photos[0].editor_state.is_none());
-        assert!(loaded[0].photos[0].adjustments.is_none());
-        assert!(!photo_edits::sidecar_path(Path::new(&photo.original_path)).exists());
-        save_workspace(&library.0, loaded).unwrap();
-        let index: serde_json::Value =
-            serde_json::from_slice(&fs::read(library.0.join("workspace.json")).unwrap()).unwrap();
-        assert!(
-            index["projects"][0]["photos"][0]
-                .get("editorState")
-                .is_none()
-        );
-        assert!(
-            index["projects"][0]["photos"][0]
-                .get("adjustments")
-                .is_none()
-        );
-    }
-
-    #[test]
-    fn catalog_links_assets_and_editing_values_without_mutating_capture_data() {
-        let library = TestLibrary::new();
-        assert!(load_workspace(&library.0).unwrap().is_none());
-        let photo = import_photo(&library.0, "photo.dng", &dng_fixture()).unwrap();
-        save_workspace(
-            &library.0,
-            vec![CatalogProject {
-                id: "project-1".into(),
-                name: "照片项目".into(),
-                created_at: "2026-11-04".into(),
-                updated_at: "2026-11-04".into(),
-                photos: vec![CatalogPhoto {
-                    id: photo.id.clone(),
-                    name: photo.name.clone(),
-                    asset_id: Some(photo.id.clone()),
-                    editor_state: Some(component_document(&photo.id, 0.5).editor_state),
-                    adjustments: None,
-                }],
-            }],
-        )
-        .unwrap();
-        let projects = load_workspace(&library.0).unwrap().unwrap();
-        assert_eq!(
-            projects[0].photos[0].asset_id.as_deref(),
-            Some(photo.id.as_str())
-        );
-        assert_eq!(
-            projects[0].photos[0].editor_state.as_ref().unwrap()["values"]["light"]["exposure"],
-            0.5
-        );
-        assert_eq!(
-            load_photo(&library.0, &photo.id)
-                .unwrap()
-                .metadata
-                .exposure_time,
-            Some(1.0 / 250.0)
-        );
-        save_workspace(&library.0, vec![]).unwrap();
-        assert!(load_workspace(&library.0).unwrap().unwrap().is_empty());
-    }
-
     fn component_document(asset: &str, exposure: f64) -> PhotoEditDocument {
         let groups: serde_json::Map<String, serde_json::Value> = [
             "light",
@@ -1046,141 +1496,125 @@ mod tests {
         }
     }
 
-    fn project_for(photo: &StoredPhoto, document: &PhotoEditDocument) -> Vec<CatalogProject> {
-        vec![CatalogProject {
-            id: "project".into(),
-            name: "test".into(),
-            created_at: "now".into(),
-            updated_at: "now".into(),
-            photos: vec![CatalogPhoto {
-                id: photo.id.clone(),
-                name: photo.name.clone(),
-                asset_id: Some(photo.id.clone()),
-                adjustments: None,
-                editor_state: Some(document.editor_state.clone()),
-            }],
-        }]
-    }
-
     #[test]
-    fn component_sidecar_owns_latest_edits_and_the_catalog_only_links_the_original() {
+    fn rawer_raw_metadata_and_original_survive_reopening_the_library() {
         let library = TestLibrary::new();
-        let original = dng_fixture();
-        let photo = import_photo(&library.0, "照片.DNG", &original).unwrap();
-        let document = component_document(&photo.id, 0.7);
-        save_workspace(&library.0, project_for(&photo, &document)).unwrap();
-        let path = photo_edits::sidecar_path(Path::new(&photo.original_path));
-        assert_eq!(path.file_name().unwrap().to_str().unwrap(), "照片.xmp");
-        let stored = serde_json::to_value(
-            photo_edits::load(Path::new(&photo.original_path), &photo.id)
-                .unwrap()
-                .unwrap(),
-        )
-        .unwrap();
-        assert_eq!(
-            stored["editorState"]["values"].as_object().unwrap().len(),
-            10
-        );
-        assert!(stored.get("adjustments").is_none());
-        let catalog: serde_json::Value =
-            serde_json::from_slice(&fs::read(library.0.join("workspace.json")).unwrap()).unwrap();
-        assert_eq!(catalog["version"], 3);
-        assert!(
-            catalog["projects"][0]["photos"][0]
-                .get("editorState")
-                .is_none()
-        );
-        assert!(
-            catalog["projects"][0]["photos"][0]
-                .get("adjustments")
-                .is_none()
-        );
-        let latest = component_document(&photo.id, -0.4);
-        save_photo_edits(&library.0, &photo.id, &latest).unwrap();
-        assert_eq!(
-            load_workspace(&library.0).unwrap().unwrap()[0].photos[0]
-                .editor_state
-                .as_ref(),
-            Some(&latest.editor_state)
-        );
-        let reopened = reopen_photo(&library.0, &photo.name, &original).unwrap();
-        assert_eq!(reopened.id, photo.id);
-        assert_eq!(reopened.edit_document, Some(latest));
-        assert_eq!(fs::read(&photo.original_path).unwrap(), original);
-        let before = fs::read(
-            library
-                .0
-                .join("assets")
-                .join(&photo.id)
-                .join("metadata.json"),
-        )
-        .unwrap();
-        save_photo_edits(&library.0, &photo.id, &document).unwrap();
-        assert_eq!(
-            fs::read(
-                library
-                    .0
-                    .join("assets")
-                    .join(&photo.id)
-                    .join("metadata.json")
-            )
+        let bytes = dng_fixture();
+        let photo = import_photo(&library.0, "测试照片.DNG", &bytes).unwrap();
+        assert_eq!(photo.metadata_status, "ready");
+        assert_eq!(photo.metadata.iso, Some(400.0));
+        assert_eq!(photo.metadata.aperture, Some(2.8));
+        assert_eq!(photo.metadata.exposure_time, Some(1.0 / 250.0));
+        assert_eq!(photo.metadata.focal_length, Some(35.0));
+        assert_eq!(photo.metadata.width, Some(8));
+        assert_eq!(photo.metadata.height, Some(8));
+        assert_eq!(photo.metadata.bit_depth, Some(16));
+        assert_eq!(photo.metadata.white_balance_coefficients, None);
+        assert!(photo.is_raw);
+        assert_eq!(fs::read(&photo.original_path).unwrap(), bytes);
+        let reopened = load_photo(&library.0, &photo.id).unwrap();
+        assert_eq!(reopened.metadata.iso, Some(400.0));
+        assert_eq!(reopened.original_path, photo.original_path);
+        let cache: serde_json::Value = serde_json::from_slice(
+            &fs::read(metadata_cache_path(
+                &local_project_root(&library.0),
+                &photo.id,
+            ))
             .unwrap(),
-            before
-        );
-    }
-
-    #[test]
-    fn json_index_never_overrides_existing_xmp_edits() {
-        let library = TestLibrary::new();
-        let photo = import_photo(&library.0, "photo.DNG", &dng_fixture()).unwrap();
-        let current = component_document(&photo.id, 0.7);
-        save_photo_edits(&library.0, &photo.id, &current).unwrap();
-        let stale = component_document(&photo.id, -2.0);
-        write_json(
-            &library.0.join("workspace.json"),
-            &Catalog {
-                version: 2,
-                projects: project_for(&photo, &stale),
-            },
         )
         .unwrap();
-        let loaded = load_workspace(&library.0).unwrap().unwrap();
-        assert_eq!(
-            loaded[0].photos[0].editor_state.as_ref(),
-            Some(&current.editor_state)
-        );
-        assert!(loaded[0].photos[0].adjustments.is_none());
-        assert_eq!(
-            load_photo(&library.0, &photo.id).unwrap().edit_document,
-            Some(current)
-        );
+        assert_eq!(cache["cacheVersion"], ASSET_CACHE_VERSION);
+        assert!(cache.get("rawDetails").is_none());
     }
 
     #[test]
-    fn invalid_sidecars_are_reported_without_overwriting_them_or_the_original() {
+    fn converted_dng_coordinates_preserve_as_shot_pixels_and_original_bytes() {
+        use rawer_engine::{Adjustments, OutputDepth, decode_raw, render_png};
         let library = TestLibrary::new();
-        let original = dng_fixture();
-        let photo = import_photo(&library.0, "bad.DNG", &original).unwrap();
-        let document = component_document(&photo.id, 0.7);
-        save_workspace(&library.0, project_for(&photo, &document)).unwrap();
-        let path = photo_edits::sidecar_path(Path::new(&photo.original_path));
-        for bytes in [
-            b"{broken".as_slice(),
-            br#"<x:xmpmeta xmlns:x="adobe:ns:meta/"><broken></x:xmpmeta>"#.as_slice(),
-        ] {
-            fs::write(&path, bytes).unwrap();
-            assert!(load_workspace(&library.0).is_err());
-            assert!(save_workspace(&library.0, project_for(&photo, &document)).is_err());
-            assert_eq!(fs::read(&path).unwrap(), bytes);
-            assert_eq!(fs::read(&photo.original_path).unwrap(), original);
+        let mut bytes = dng_fixture();
+        let ifd = u32::from_le_bytes(bytes[4..8].try_into().unwrap()) as usize;
+        let count = u16::from_le_bytes(bytes[ifd..ifd + 2].try_into().unwrap()) as usize;
+        let entry = (0..count)
+            .map(|index| ifd + 2 + index * 12)
+            .find(|&position| {
+                u16::from_le_bytes(bytes[position..position + 2].try_into().unwrap()) == 50728
+            })
+            .unwrap();
+        let offset = u32::from_le_bytes(bytes[entry + 8..entry + 12].try_into().unwrap()) as usize;
+        for (index, numerator) in [95047u32, 100000, 108883].into_iter().enumerate() {
+            bytes[offset + index * 8..offset + index * 8 + 4]
+                .copy_from_slice(&numerator.to_le_bytes());
+            bytes[offset + index * 8 + 4..offset + index * 8 + 8]
+                .copy_from_slice(&100000u32.to_le_bytes());
         }
-        let mut missing = document.clone();
-        missing.editor_state["values"]
-            .as_object_mut()
-            .unwrap()
-            .remove("color");
-        assert!(missing.validate(&photo.id).is_err());
-        assert!(document.validate("another-photo").is_err());
+        let photo = import_photo(&library.0, "coordinates.DNG", &bytes).unwrap();
+        let decoded = decode_raw(Path::new(&photo.original_path)).unwrap();
+        let white_balance = decoded.image.white_balance.as_ref().unwrap();
+        let coordinates = white_balance.as_shot.unwrap();
+        assert!((coordinates.temperature - 6504.0).abs() < 5.0);
+        assert!((coordinates.tint - 9.77).abs() < 0.1);
+        let restored = Adjustments {
+            temperature_kelvin: Some(coordinates.temperature as f32),
+            tint_absolute: Some(coordinates.tint as f32),
+            ..Default::default()
+        };
+        for depth in [OutputDepth::Eight, OutputDepth::Sixteen] {
+            assert_eq!(
+                render_png(&decoded.image, &Adjustments::default(), depth).unwrap(),
+                render_png(&decoded.image, &restored, depth).unwrap()
+            );
+        }
+        assert_eq!(fs::read(&photo.original_path).unwrap(), bytes);
+    }
+
+    #[test]
+    fn unsupported_raw_files_are_kept_without_crashing_or_fake_metadata() {
+        let library = TestLibrary::new();
+        let photo = import_photo(&library.0, "损坏的照片.CR3", &[0; 512]).unwrap();
+        assert_eq!(photo.metadata_status, "unavailable");
+        assert_eq!(photo.metadata.iso, None);
+        assert!(photo.preview_path.is_none());
+        assert!(Path::new(&photo.original_path).is_file());
+        assert!(load_photo(&library.0, "../outside").is_err());
+        assert!(import_photo(&library.0, "empty.jpg", &[]).is_err());
+    }
+
+    #[test]
+    fn ordinary_exif_tags_are_read_from_the_exif_sub_ifd() {
+        fn short(bytes: &mut [u8], offset: usize, value: u16) {
+            bytes[offset..offset + 2].copy_from_slice(&value.to_le_bytes());
+        }
+        fn long(bytes: &mut [u8], offset: usize, value: u32) {
+            bytes[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
+        }
+        fn entry(bytes: &mut [u8], offset: usize, tag: u16, kind: u16, value: u32) {
+            short(bytes, offset, tag);
+            short(bytes, offset + 2, kind);
+            long(bytes, offset + 4, 1);
+            long(bytes, offset + 8, value);
+        }
+        let mut bytes = [0; 104];
+        short(&mut bytes, 0, 0x4949);
+        short(&mut bytes, 2, 42);
+        long(&mut bytes, 4, 8);
+        short(&mut bytes, 8, 1);
+        entry(&mut bytes, 10, 0x8769, 4, 26);
+        short(&mut bytes, 26, 4);
+        entry(&mut bytes, 28, 0x829a, 5, 80);
+        entry(&mut bytes, 40, 0x829d, 5, 88);
+        entry(&mut bytes, 52, 0x8827, 3, 640);
+        entry(&mut bytes, 64, 0x920a, 5, 96);
+        long(&mut bytes, 80, 1);
+        long(&mut bytes, 84, 125);
+        long(&mut bytes, 88, 56);
+        long(&mut bytes, 92, 10);
+        long(&mut bytes, 96, 50);
+        long(&mut bytes, 100, 1);
+        let metadata = read_standard_metadata(&bytes);
+        assert_eq!(metadata.iso, Some(640.0));
+        assert_eq!(metadata.aperture, Some(5.6));
+        assert_eq!(metadata.exposure_time, Some(1.0 / 125.0));
+        assert_eq!(metadata.focal_length, Some(50.0));
     }
 
     #[test]
@@ -1197,5 +1631,27 @@ mod tests {
             reopen_photo(&library.0, "same.DNG", &bytes).unwrap().id,
             first.id
         );
+    }
+
+    #[test]
+    fn invalid_sidecars_are_reported_without_overwriting_them_or_the_original() {
+        let library = TestLibrary::new();
+        let original = dng_fixture();
+        let project = create_project(&library.0, "Bad").unwrap();
+        let photo = import_project_photo(&library.0, &project.id, "bad.DNG", &original).unwrap();
+        let document = component_document(&photo.id, 0.7);
+        save_photo_edits(&library.0, &photo.id, &document).unwrap();
+        let path = photo_edits::sidecar_path(Path::new(&photo.original_path));
+        for bytes in [
+            b"{broken".as_slice(),
+            br#"<x:xmpmeta xmlns:x="adobe:ns:meta/"><broken></x:xmpmeta>"#.as_slice(),
+        ] {
+            fs::write(&path, bytes).unwrap();
+            assert!(load_workspace(&library.0).is_ok());
+            assert!(load_photo(&library.0, &photo.id).is_err());
+            assert!(save_photo_edits(&library.0, &photo.id, &document).is_err());
+            assert_eq!(fs::read(&path).unwrap(), bytes);
+            assert_eq!(fs::read(&photo.original_path).unwrap(), original);
+        }
     }
 }

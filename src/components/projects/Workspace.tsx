@@ -30,6 +30,7 @@ export function Workspace() {
     importProgress,
     createProject,
     importPhotos,
+    refreshProjects,
     renameProject,
     deleteProject,
     deletePhoto,
@@ -87,6 +88,10 @@ export function Workspace() {
   }, [editorId]);
 
   useEffect(() => {
+    if (ready && !recentId) setRecentId(projects[0]?.id);
+  }, [projects, ready, recentId]);
+
+  useEffect(() => {
     if (!notice) return;
     const timer = window.setTimeout(() => setNotice(""), 4000);
     return () => window.clearTimeout(timer);
@@ -133,8 +138,8 @@ export function Workspace() {
     fileInput.current?.click();
   }
 
-  function confirmDelete(id: string) {
-    if (!deleteProject(id)) return;
+  async function confirmDelete(id: string) {
+    if (!(await deleteProject(id))) return;
     setHistory((current) => withoutProject(current, id));
     if (recentId === id) setRecentId(projects.find((project) => project.id !== id)?.id);
     setEditorSessions((current) =>
@@ -147,8 +152,9 @@ export function Workspace() {
     setNotice("项目已删除");
   }
 
-  function saveProjectName(id: string, name: string) {
-    if (renameProject(id, name)) setNotice("项目已重命名");
+  async function saveProjectName(id: string, name: string) {
+    const result = await renameProject(id, name);
+    setNotice(result.ok ? "项目已重命名" : (result.error ?? "项目重命名失败"));
   }
 
   async function receiveFiles(
@@ -329,11 +335,16 @@ export function Workspace() {
               key={selectedProject.id}
               project={selectedProject}
               onImport={() => requestImport()}
+              onRefresh={() => {
+                void refreshProjects();
+              }}
               onHome={() => navigate("projects")}
               onRename={(name) => saveProjectName(selectedProject.id, name)}
               onDelete={() => setDeleteId(selectedProject.id)}
               onDeletePhoto={(photoId) => {
-                if (deletePhoto(selectedProject.id, photoId)) setNotice("照片已删除");
+                void deletePhoto(selectedProject.id, photoId).then((deleted) => {
+                  if (deleted) setNotice("照片已删除");
+                });
               }}
               selectedPhotoIds={photoSelections[selectedProject.id] ?? []}
               onSelectionChange={(ids) =>
@@ -395,7 +406,13 @@ export function Workspace() {
         <ProjectNameDialog
           open
           onOpenChange={setCreateOpen}
-          onSave={(name) => navigate(createProject(name))}
+          onSave={(name) => {
+            void createProject(name)
+              .then((id) => navigate(id))
+              .catch((error) => {
+                setNotice(error instanceof Error ? error.message : "无法创建项目文件夹");
+              });
+          }}
         />
       )}
       {deleteTarget && (

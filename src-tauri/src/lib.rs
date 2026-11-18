@@ -40,9 +40,21 @@ async fn import_photo(
         .headers()
         .get("x-reuse-existing")
         .is_some_and(|v| v == "true");
+    let project_id = request
+        .headers()
+        .get("x-project-id")
+        .and_then(|v| v.to_str().ok())
+        .map(|value| {
+            percent_encoding::percent_decode_str(value)
+                .decode_utf8_lossy()
+                .into_owned()
+        })
+        .filter(|value| !value.is_empty());
     tauri::async_runtime::spawn_blocking(move || {
         if reuse {
             photo_library::reopen_photo(&root, &name, &bytes)
+        } else if let Some(project_id) = project_id {
+            photo_library::import_project_photo(&root, &project_id, &name, &bytes)
         } else {
             photo_library::import_photo(&root, &name, &bytes)
         }
@@ -104,6 +116,47 @@ async fn save_photo_edits(app: tauri::AppHandle, photos: Vec<PhotoEditSave>) -> 
 }
 
 #[tauri::command]
+async fn create_project(
+    app: tauri::AppHandle,
+    name: String,
+) -> Result<photo_library::CatalogProject, String> {
+    let root = library_root(&app)?;
+    tauri::async_runtime::spawn_blocking(move || photo_library::create_project(&root, &name))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn rename_project(
+    app: tauri::AppHandle,
+    project_id: String,
+    name: String,
+) -> Result<photo_library::CatalogProject, String> {
+    let root = library_root(&app)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        photo_library::rename_project(&root, &project_id, &name)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn delete_project(app: tauri::AppHandle, project_id: String) -> Result<(), String> {
+    let root = library_root(&app)?;
+    tauri::async_runtime::spawn_blocking(move || photo_library::delete_project(&root, &project_id))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn delete_photo(app: tauri::AppHandle, asset_id: String) -> Result<(), String> {
+    let root = library_root(&app)?;
+    tauri::async_runtime::spawn_blocking(move || photo_library::delete_photo(&root, &asset_id))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 fn send_to_agent(
     message: String,
     agent: tauri::State<'_, Mutex<AgentProcess>>,
@@ -149,6 +202,10 @@ pub fn run() {
             load_workspace,
             save_workspace,
             save_photo_edits,
+            create_project,
+            rename_project,
+            delete_project,
+            delete_photo,
             send_to_agent,
             raw_render::prepare_raw_photo,
             raw_render::load_raw_preview_pixels,

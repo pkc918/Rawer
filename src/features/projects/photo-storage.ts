@@ -1,6 +1,5 @@
 import { convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
 import { readPhotoMetadata, type PhotoMetadata } from "@/features/editor/photo-metadata";
-import { demoDefinitions, demoProjects } from "./demo-projects";
 import type { Project, ProjectPhoto } from "./types";
 import { attachPhotoEditorState } from "@/features/editor/editor-parameters";
 import {
@@ -150,7 +149,7 @@ function hydrateBrowser(asset: BrowserAsset): ProjectPhoto {
 
 export async function storeImportedPhoto(
   file: File,
-  { persist = true }: { persist?: boolean } = {},
+  { persist = true, projectId }: { persist?: boolean; projectId?: string } = {},
 ): Promise<ProjectPhoto> {
   if (isTauri()) {
     const asset = await invoke<StoredPhoto>(
@@ -160,6 +159,7 @@ export async function storeImportedPhoto(
         headers: {
           "x-file-name": encodeURIComponent(file.name),
           ...(!persist ? { "x-reuse-existing": "true" } : {}),
+          ...(projectId ? { "x-project-id": encodeURIComponent(projectId) } : {}),
         },
       },
     );
@@ -182,6 +182,28 @@ export async function storeImportedPhoto(
   };
   if (persist) await writeValue("assets", asset);
   return hydrateBrowser(asset);
+}
+
+export async function createStoredProject(name: string): Promise<Project> {
+  if (!isTauri()) throw new Error("浏览器版不支持创建本地项目目录");
+  const project = await invoke<CatalogProject>("create_project", { name });
+  return { ...project, photos: [] };
+}
+
+export async function renameStoredProject(projectId: string, name: string): Promise<Project> {
+  if (!isTauri()) throw new Error("浏览器版不支持重命名本地项目目录");
+  const project = await invoke<CatalogProject>("rename_project", { projectId, name });
+  return { ...project, photos: [] };
+}
+
+export async function deleteStoredProject(projectId: string): Promise<void> {
+  if (!isTauri()) return;
+  await invoke("delete_project", { projectId });
+}
+
+export async function deleteStoredPhoto(assetId: string): Promise<void> {
+  if (!isTauri()) return;
+  await invoke("delete_photo", { assetId });
 }
 
 export function workspaceSnapshot(projects: Project[]): CatalogProject[] {
@@ -225,22 +247,33 @@ export async function savePhotoEdits(photos: ProjectPhoto[]) {
   });
 }
 
-// React StrictMode may load the library twice. Share pending imports so a RAW
-// original is copied into the library only once during concurrent loads.
-const pendingDemoImports = new Map<string, Promise<ProjectPhoto>>();
+function defaultProject(): Project {
+  const now = new Date().toISOString();
+  return {
+    id: "default-project",
+    name: "默认项目",
+    createdAt: now,
+    updatedAt: now,
+    photos: [],
+  };
+}
 
-function importDemoPhoto(demo: (typeof demoDefinitions)[number]): Promise<ProjectPhoto> {
-  const pending = pendingDemoImports.get(demo.photoId);
-  if (pending) return pending;
-  const importing = (async () => {
-    const response = await fetch(demo.source);
-    if (!response.ok) throw new Error(`无法读取 RAW 示例：${demo.fileName}`);
-    const file = new File([await response.blob()], demo.fileName);
-    const photo = await storeImportedPhoto(file);
-    return { ...photo, id: demo.photoId };
-  })().finally(() => pendingDemoImports.delete(demo.photoId));
-  pendingDemoImports.set(demo.photoId, importing);
-  return importing;
+function createLimiter(limit: number) {
+  let active = 0;
+  const queue: (() => void)[] = [];
+  const next = () => {
+    active -= 1;
+    queue.shift()?.();
+  };
+  return <T>(task: () => Promise<T>): Promise<T> =>
+    new Promise<T>((resolve, reject) => {
+      const run = () => {
+        active += 1;
+        void task().then(resolve, reject).finally(next);
+      };
+      if (active < limit) run();
+      else queue.push(run);
+    });
 }
 
 export async function loadProjects(): Promise<Project[] | undefined> {
@@ -252,65 +285,61 @@ export async function loadProjects(): Promise<Project[] | undefined> {
       "current",
     );
     if (stored && ![1, 2].includes(stored.version)) throw new Error("照片库版本暂不支持");
-    catalog = stored?.projects;
+    catalog = stored?.projects ?? [defaultProject()];
   }
-  // An empty saved library stays empty; only a missing catalog seeds the demos.
-  catalog ??= demoProjects;
-  const result: Project[] = [];
+  catalog ??= [];
   const loadedDocuments = new Map<string, string>();
-  for (const project of catalog) {
-    const demo = demoDefinitions.find((item) => item.projectId === project.id);
-    const photos: ProjectPhoto[] = [];
-    for (const photo of project.photos) {
-      if (!photo.assetId) {
-        // Replacing a JPEG fixture changes the actual photo: its edits must
-        // not carry over to the new RAW. Existing RAW assets load their own edits.
-        photos.push(
-          demo?.photoId === photo.id
-            ? await importDemoPhoto(demo)
-            : {
+  // Reading a photo cache and its XMP is quick, but a cold library may still
+  // build embedded previews. Cap total concurrency so a large project cannot
+  // exhaust memory or disk throughput while the catalog stays in order.
+  const waitForSlot = createLimiter(4);
+  const result = await Promise.all(
+    catalog.map(async (project) => {
+      const photos = await Promise.all(
+        project.photos.map((photo) =>
+          waitForSlot<ProjectPhoto>(async () => {
+            if (!photo.assetId) {
+              return {
                 ...photo,
                 ...(isTauri() ? { editorState: undefined, adjustments: undefined } : {}),
-              },
-        );
-        continue;
-      }
-      try {
-        const nativeAsset = isTauri()
-          ? await invoke<StoredPhoto>("load_photo", { id: photo.assetId })
-          : undefined;
-        const asset = nativeAsset
-          ? hydrateNative(nativeAsset)
-          : await readValue<BrowserAsset>("assets", photo.assetId).then((value) => {
-              if (!value) throw new Error("原始图片不存在");
-              return hydrateBrowser(value);
-            });
-        if (nativeAsset?.editDocument)
-          loadedDocuments.set(photo.assetId, JSON.stringify(nativeAsset.editDocument.editorState));
-        photos.push(
-          attachPhotoEditorState({
-            ...asset,
-            ...photo,
-            // Native photo edits come exclusively from XMP, never the JSON index.
-            editorState: nativeAsset ? asset.editorState : photo.editorState,
+              };
+            }
+            try {
+              const nativeAsset = isTauri()
+                ? await invoke<StoredPhoto>("load_photo", { id: photo.assetId })
+                : undefined;
+              const asset = nativeAsset
+                ? hydrateNative(nativeAsset)
+                : await readValue<BrowserAsset>("assets", photo.assetId).then((value) => {
+                    if (!value) throw new Error("原始图片不存在");
+                    return hydrateBrowser(value);
+                  });
+              if (nativeAsset?.editDocument)
+                loadedDocuments.set(
+                  photo.assetId,
+                  JSON.stringify(nativeAsset.editDocument.editorState),
+                );
+              return attachPhotoEditorState({
+                ...asset,
+                ...photo,
+                // Native photo edits come exclusively from XMP, never the JSON index.
+                editorState: nativeAsset ? asset.editorState : photo.editorState,
+              });
+            } catch {
+              return {
+                ...photo,
+                ...(isTauri() ? { editorState: undefined, adjustments: undefined } : {}),
+                metadata: {},
+                metadataStatus: "unavailable",
+                previewKind: "none",
+              };
+            }
           }),
-        );
-      } catch {
-        photos.push({
-          ...photo,
-          ...(isTauri() ? { editorState: undefined, adjustments: undefined } : {}),
-          metadata: {},
-          metadataStatus: "unavailable",
-          previewKind: "none",
-        });
-      }
-    }
-    result.push({
-      ...project,
-      name: demo?.legacyName === project.name ? demo.name : project.name,
-      photos,
-    });
-  }
+        ),
+      );
+      return { ...project, photos };
+    }),
+  );
   if (isTauri()) savedProjectEdits = loadedDocuments;
   return result;
 }

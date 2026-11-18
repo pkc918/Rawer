@@ -1,6 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { loadProjects, saveProjects, workspaceSnapshot } from "./photo-storage";
-import { demoDefinitions, demoProjects } from "./demo-projects";
+import {
+  createStoredProject,
+  deleteStoredPhoto,
+  deleteStoredProject,
+  loadProjects,
+  renameStoredProject,
+  saveProjects,
+  storeImportedPhoto,
+  workspaceSnapshot,
+} from "./photo-storage";
 import type { Project } from "./types";
 import { attachPhotoEditorState } from "@/features/editor/editor-parameters";
 import { createPhotoEditDocument } from "@/features/editor/photo-edit-document";
@@ -41,6 +49,43 @@ function rawAsset(id: string, name: string) {
 }
 
 describe("persisted photo library", () => {
+  it("creates local project folders and imports originals into the requested folder", async () => {
+    const project = {
+      id: "project",
+      name: "山野之间",
+      createdAt: "now",
+      updatedAt: "now",
+      photos: [],
+    };
+    native.invoke.mockResolvedValueOnce(project);
+    expect(await createStoredProject("山野之间")).toEqual(project);
+    expect(native.invoke).toHaveBeenLastCalledWith("create_project", { name: "山野之间" });
+
+    const asset = rawAsset("photo", "IMG_0001.ARW");
+    native.invoke.mockResolvedValueOnce(asset);
+    await storeImportedPhoto(new File([new Uint8Array([1, 2, 3])], asset.name), {
+      projectId: project.id,
+    });
+    expect(native.invoke).toHaveBeenLastCalledWith("import_photo", new Uint8Array([1, 2, 3]), {
+      headers: {
+        "x-file-name": encodeURIComponent(asset.name),
+        "x-project-id": project.id,
+      },
+    });
+
+    native.invoke.mockResolvedValueOnce({ ...project, name: "新项目名" });
+    await renameStoredProject(project.id, "新项目名");
+    expect(native.invoke).toHaveBeenLastCalledWith("rename_project", {
+      projectId: project.id,
+      name: "新项目名",
+    });
+
+    await deleteStoredProject(project.id);
+    expect(native.invoke).toHaveBeenLastCalledWith("delete_project", { projectId: project.id });
+    await deleteStoredPhoto(asset.id);
+    expect(native.invoke).toHaveBeenLastCalledWith("delete_photo", { assetId: asset.id });
+  });
+
   it("ignores JSON index edits when XMP is absent or the native asset cannot be loaded", async () => {
     const photo = attachPhotoEditorState({
       id: "native",
@@ -272,110 +317,27 @@ describe("persisted photo library", () => {
     expect(reopened?.[0].photos[0].editorState?.values.calibration.enabled).toBe(false);
     expect(hasAdjustments(reopened?.[0].photos[1].adjustments)).toBe(false);
   });
-  it("imports every bundled RAW original on first use and reuses saved assets on reopen", async () => {
-    let catalog: ReturnType<typeof workspaceSnapshot> | null = null;
-    const assets = new Map<string, ReturnType<typeof rawAsset>>();
-    native.invoke.mockImplementation(async (command, args, options) => {
-      if (command === "load_workspace") return catalog;
-      if (command === "save_workspace") {
-        catalog = args.projects;
-        return;
-      }
-      if (command === "load_photo") return assets.get(args.id);
-      if (command === "import_photo") {
-        const asset = rawAsset(
-          `asset-${assets.size}`,
-          decodeURIComponent(options.headers["x-file-name"]),
-        );
-        assets.set(asset.id, asset);
-        expect(args).toEqual(new Uint8Array([1, 2, 3]));
-        return asset;
-      }
-      throw new Error(`Unexpected command: ${command}`);
-    });
-    const fetchRaw = vi.fn(async () => new Response(new Uint8Array([1, 2, 3])));
+  it("keeps the native default project without seeding bundled demos", async () => {
+    const project = {
+      id: "default",
+      name: "默认项目",
+      createdAt: "now",
+      updatedAt: "now",
+      photos: [],
+    };
+    native.invoke.mockResolvedValueOnce([project]);
+    const fetchRaw = vi.fn();
     vi.stubGlobal("fetch", fetchRaw);
-    const projects = await loadProjects();
-    expect(projects?.map((project) => project.photos[0].name)).toEqual(
-      demoDefinitions.map((demo) => demo.fileName),
-    );
-    for (const project of projects ?? []) {
-      expect(project.photos[0]).toMatchObject({ isRaw: true, metadataStatus: "ready" });
-      expect(project.photos[0].assetId).toMatch(/^asset-/);
-      expect(project.photos[0].previewUrl).toMatch(/^asset:/);
-    }
-    await saveProjects(projects!);
-    expect(await loadProjects()).toEqual(projects);
-    expect(fetchRaw).toHaveBeenCalledTimes(demoDefinitions.length);
-    expect(assets.size).toBe(demoDefinitions.length);
-    expect(projects?.find((p) => p.id === "demo-sony-a6400")).toMatchObject({
-      name: "Sony α6400 · ARW",
-      photos: [{ id: "sony-a6400", name: "sony-a6400.ARW", isRaw: true }],
-    });
+    expect(await loadProjects()).toEqual([project]);
+    expect(fetchRaw).not.toHaveBeenCalled();
   });
 
-  it("replaces legacy demo originals with fresh defaults and keeps user photos, project names and deletions", async () => {
-    const adjustments = { exposure: -0.57, contrast: -26, saturation: 0 };
-    native.invoke.mockImplementation(async (command) => {
-      if (command === "load_workspace")
-        return [
-          {
-            ...demoProjects[0],
-            name: demoDefinitions[0].legacyName,
-            photos: [
-              { id: "alpine", name: "山间湖泊.jpg", adjustments },
-              { id: "mine", assetId: "mine", name: "my.CR3", adjustments },
-            ],
-          },
-          { ...demoProjects[1], name: "我的测试", photos: [] },
-        ];
-      if (command === "import_photo") return rawAsset("demo-raw", "canon-eos-5d.CR2");
-      if (command === "load_photo") return rawAsset("mine", "my.CR3");
-      throw new Error(`Unexpected command: ${command}`);
-    });
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => new Response(new Uint8Array([1, 2, 3]))),
-    );
-    const projects = await loadProjects();
-    expect(projects).toHaveLength(2);
-    expect(projects?.[0].name).toBe(demoDefinitions[0].name);
-    expect(projects?.[0].photos[0]).toMatchObject({
-      id: "alpine",
-      name: "canon-eos-5d.CR2",
-      assetId: "demo-raw",
-      isRaw: true,
-    });
-    expect(hasAdjustments(projects?.[0].photos[0].adjustments)).toBe(false);
-    expect(projects?.[0].photos[1]).toMatchObject({
-      id: "mine",
-      assetId: "mine",
-      name: "my.CR3",
-      adjustments: { exposure: 0, contrast: 0, saturation: 0 },
-    });
-    expect(projects?.[1]).toMatchObject({ name: "我的测试", photos: [] });
-    expect(fetch).toHaveBeenCalledTimes(1);
-  });
-
-  it("does not recreate demos when the saved library is empty", async () => {
+  it("does not seed demos when the saved library is empty", async () => {
     native.invoke.mockResolvedValueOnce([]);
     const fetchRaw = vi.fn();
     vi.stubGlobal("fetch", fetchRaw);
     expect(await loadProjects()).toEqual([]);
     expect(fetchRaw).not.toHaveBeenCalled();
-  });
-
-  it("shares demo imports across concurrent initial library loads", async () => {
-    native.invoke.mockImplementation(async (command) => {
-      if (command === "load_workspace") return [demoProjects[0]];
-      if (command === "import_photo") return rawAsset("shared", "canon-eos-5d.CR2");
-      throw new Error(`Unexpected command: ${command}`);
-    });
-    const fetchRaw = vi.fn(async () => new Response(new Uint8Array([1, 2, 3])));
-    vi.stubGlobal("fetch", fetchRaw);
-    const [first, second] = await Promise.all([loadProjects(), loadProjects()]);
-    expect(first).toEqual(second);
-    expect(fetchRaw).toHaveBeenCalledTimes(1);
   });
 
   it("opens local browser photos without writing them to the project library", async () => {

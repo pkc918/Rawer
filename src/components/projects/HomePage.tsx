@@ -69,7 +69,7 @@ export function HomePage({
         }
       />
 
-      {view === "home" && recentProject && (
+      {view === "home" && recentProject && recentProject.photos.length > 0 && (
         <ContinueProject
           project={recentProject}
           onOpen={() => onContinueProject(recentProject.id)}

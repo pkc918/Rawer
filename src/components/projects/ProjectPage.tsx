@@ -1,5 +1,5 @@
 import { useRef, useState, type MouseEvent } from "react";
-import { ArrowLeft, ImagePlus, SlidersHorizontal, X } from "lucide-react";
+import { ArrowLeft, ImagePlus, RefreshCw, SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { IconTooltip } from "@/components/ui/icon-tooltip";
 import { PageLayout } from "@/components/layout/PageLayout";
@@ -21,6 +21,7 @@ import { formatProjectDate, type Project, type ProjectPhoto } from "@/features/p
 export function ProjectPage({
   project,
   onImport,
+  onRefresh,
   onHome,
   onRename,
   onDelete,
@@ -31,6 +32,7 @@ export function ProjectPage({
 }: {
   project: Project;
   onImport: () => void;
+  onRefresh: () => void;
   onHome: () => void;
   onRename: (name: string) => void;
   onDelete: () => void;
@@ -78,7 +80,7 @@ export function ProjectPage({
             project.name
           )
         }
-        description={<>创建于 {formatProjectDate(project.createdAt)}</>}
+        description={<>创建于 {formatProjectDate(project.createdAt)} · 图片保存在本地项目文件夹</>}
         actions={
           <>
             <Button
@@ -97,6 +99,17 @@ export function ProjectPage({
               <ImagePlus aria-hidden="true" className="size-3.5" />
               导入照片
             </Button>
+            <IconTooltip label="重新读取项目文件夹">
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label="重新读取项目文件夹"
+                onClick={onRefresh}
+                className="size-9 rounded-[10px] shadow-none"
+              >
+                <RefreshCw aria-hidden="true" className="size-3.5" />
+              </Button>
+            </IconTooltip>
             <Button
               disabled={project.photos.length === 0}
               onClick={() => onEdit(selected.length ? selected : undefined)}

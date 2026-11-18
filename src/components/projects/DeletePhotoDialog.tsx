@@ -30,7 +30,7 @@ export function DeletePhotoDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>删除照片？</AlertDialogTitle>
           <AlertDialogDescription className="break-all">
-            「{photo.name}」将从当前项目中移除。磁盘中的原始照片文件不会被删除。
+            「{photo.name}」将从项目文件夹中永久删除，相关编辑配置也会一并移除。
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

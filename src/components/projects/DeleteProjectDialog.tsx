@@ -30,7 +30,7 @@ export function DeleteProjectDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>删除项目？</AlertDialogTitle>
           <AlertDialogDescription>
-            「{project.name}」将从项目列表中移除。磁盘中的原始照片文件不会被删除。
+            「{project.name}」的项目文件夹及其中的照片将被永久删除，此操作无法撤销。
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

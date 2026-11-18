@@ -19,7 +19,9 @@ export function ImportEmptyState({
           {isProject ? "为这个项目添加照片" : "从一组照片开始"}
         </h2>
         <p className="mt-2 text-xs text-muted-foreground">
-          {isProject ? "拖入照片，或一次选择多张照片导入" : "批量导入照片，创建你的第一个修图项目"}
+          {isProject
+            ? "拖入照片会复制到当前项目文件夹，也可以一次选择多张"
+            : "批量导入照片，创建你的第一个修图项目"}
         </p>
         <Button onClick={onImport} className="mt-5 h-8 rounded-[10px] px-3 text-xs">
           <ImagePlus aria-hidden="true" className="size-3.5" />

@@ -21,7 +21,7 @@ Rawer is an Agent focused on photo editing. Describe the look you want in natura
 - **RAW development** — Start with your camera originals. A native development engine and real-time GPU previews bring out the light and color in your photos.
 - **Versatile editing tools** — Adjust exposure, white balance, curves, color mixing, and color grading, then refine your image with detail, optics, and lens blur controls.
 - **Nondestructive editing** — Keep your originals intact and save edits separately. Reset adjustments, undo changes, and compare with the original as you work.
-- **Projects and photo management** — Organize photos into projects, import and browse images, and select the photos you want to edit.
+- **Projects and photo management** — Every project is a local folder. Imports copy originals into it, renaming renames the folder, and photos can be managed directly in your file browser.
 - **High-quality export** — Export full-resolution PNG images, with 8-bit and 16-bit PNG options for developed RAW photos.
 - **AI editing and teaching** — Describe the result you want and let the Agent use Rawer's editing tools to make adjustments. Enable teaching mode for explanations of the editing choices and how each parameter affects your photo.
 

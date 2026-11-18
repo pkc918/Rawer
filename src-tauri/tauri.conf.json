@@ -30,7 +30,10 @@
       "csp": null,
       "assetProtocol": {
         "enable": true,
-        "scope": ["$APPDATA/photo-library/assets/**"]
+        "scope": {
+          "allow": ["$APPDATA/photo-library/**"],
+          "requireLiteralLeadingDot": false
+        }
       }
     }
   },

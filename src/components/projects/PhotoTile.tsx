@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FileImage, Trash2 } from "lucide-react";
+import { Expand, FileImage, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { IconTooltip } from "@/components/ui/icon-tooltip";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -22,13 +22,13 @@ export function PhotoTile({
   onSelect: (event?: MouseEvent<HTMLButtonElement>) => void;
   onEdit: () => void;
 }) {
-  const [failed, setFailed] = useState(false);
-  const hasPreview = Boolean(photo.previewUrl) && !failed;
+  const [failedUrl, setFailedUrl] = useState<string>();
+  const hasPreview = Boolean(photo.previewUrl) && photo.previewUrl !== failedUrl;
   const dot = photo.name.lastIndexOf(".");
   const extension = (dot > 0 && photo.name.slice(dot + 1).toUpperCase()) || "IMAGE";
   return (
     <div className="min-w-0">
-      <div className="group/photo @container relative aspect-[4/3]">
+      <div className="group/photo relative aspect-[4/3]">
         <button
           type="button"
           onClick={onSelect}
@@ -55,7 +55,7 @@ export function PhotoTile({
               src={photo.previewUrl}
               alt={photo.name}
               loading="lazy"
-              onError={() => setFailed(true)}
+              onError={() => setFailedUrl(photo.previewUrl)}
               className="size-full object-contain"
             />
           ) : (
@@ -64,13 +64,21 @@ export function PhotoTile({
               <span className="text-[10px] tracking-wider">{extension}</span>
             </div>
           )}
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/45 text-[clamp(2.25rem,22cqw,6rem)] font-semibold tracking-tight text-white opacity-0 transition-opacity duration-200 group-hover/photo:opacity-100 group-focus-within/photo:opacity-100 motion-reduce:transition-none"
-          >
-            {extension}
-          </span>
         </button>
+        {hasPreview && (
+          <IconTooltip label="放大预览" className="absolute right-2 bottom-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={`预览照片：${photo.name}`}
+              onClick={onPreview}
+              className="size-7 rounded-lg bg-black/50 text-white opacity-0 transition-opacity hover:bg-black/70 hover:text-white group-hover/photo:opacity-100 group-focus-within/photo:opacity-100 [@media(hover:none)]:opacity-100"
+            >
+              <Expand aria-hidden="true" className="size-3.5" />
+            </Button>
+          </IconTooltip>
+        )}
         <Checkbox
           checked={selected}
           onCheckedChange={() => onSelect()}

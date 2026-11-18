@@ -22,7 +22,7 @@ impl CropSettings {
             || self.height <= 0.0
             || self.x + self.width > 1.0 + 1e-7
             || self.y + self.height > 1.0 + 1e-7
-            || self.angle.abs() > 45.0
+            || self.angle.abs() > 180.0
             || self.aspect.is_some_and(|v| !v.is_finite() || v <= 0.0)
         {
             return Err("裁剪参数无效".into());

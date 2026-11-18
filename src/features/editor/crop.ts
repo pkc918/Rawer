@@ -14,6 +14,20 @@ export const defaultCrop: Readonly<CropSettings> = Object.freeze({
   aspect: null,
   locked: false,
 });
+const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
+
+/** Crop angles use -180..180 internally; the dial exposes the same turn as 0..360. */
+export function normalizeCropAngle(angle: number) {
+  const turn = ((angle % 360) + 360) % 360;
+  return turn > 180 ? turn - 360 : turn;
+}
+export function dialAngle(angle: number) {
+  const normalized = normalizeCropAngle(angle);
+  return normalized < 0 ? normalized + 360 : normalized;
+}
+export function cropAngleFromDial(angle: number) {
+  return normalizeCropAngle(angle);
+}
 export function resolveCrop(value?: CropSettings): CropSettings {
   return { ...defaultCrop, ...value };
 }
@@ -26,7 +40,7 @@ export function validateCrop(value: CropSettings) {
     value.height <= 0 ||
     value.x + value.width > 1 + 1e-7 ||
     value.y + value.height > 1 + 1e-7 ||
-    Math.abs(value.angle) > 45 ||
+    Math.abs(value.angle) > 180 ||
     typeof value.locked !== "boolean" ||
     (value.aspect !== null && (!Number.isFinite(value.aspect) || value.aspect <= 0))
   )
@@ -43,7 +57,6 @@ export function hasCrop(value?: CropSettings) {
 }
 
 export type CropHandle = "move" | "n" | "s" | "e" | "w" | "nw" | "ne" | "sw" | "se";
-const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 /** Delta is measured against the gesture's initial rectangle, never cumulatively. */
 function dragCropRect(
   base: CropSettings,
@@ -181,7 +194,7 @@ export function fitCropRotation(
   angle: number,
   imageAspect: number,
 ): CropSettings {
-  const next = { ...base, angle: clamp(angle, -45, 45) };
+  const next = { ...base, angle: normalizeCropAngle(angle) };
   let factor = 1;
   for (const x of [next.x, next.x + next.width])
     for (const y of [next.y, next.y + next.height]) {

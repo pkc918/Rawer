@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
+  cropAngleFromDial,
   defaultCrop,
+  dialAngle,
   hasCrop,
+  normalizeCropAngle,
   validateCrop,
   dragCrop,
   setCropAspect,
@@ -24,11 +27,23 @@ describe("non-destructive crop parameters", () => {
       { width: 0 },
       { height: NaN },
       { x: 0.5 },
-      { angle: 46 },
+      { angle: 181 },
       { aspect: Infinity },
     ])
       expect(() => validateCrop({ ...defaultCrop, ...patch })).toThrow("裁剪");
     expect(hasCrop()).toBe(false);
+  });
+  it("maps the full dial turn without a jump between 0 and 360", () => {
+    expect(dialAngle(0)).toBe(0);
+    expect(dialAngle(-0.1)).toBe(359.9);
+    expect(dialAngle(-90)).toBe(270);
+    expect(dialAngle(180)).toBe(180);
+    expect(cropAngleFromDial(0)).toBe(0);
+    expect(cropAngleFromDial(180)).toBe(180);
+    expect(cropAngleFromDial(180.1)).toBeCloseTo(-179.9);
+    expect(cropAngleFromDial(359.9)).toBeCloseTo(-0.1);
+    expect(normalizeCropAngle(360)).toBe(0);
+    expect(normalizeCropAngle(-360)).toBe(0);
   });
   it("persists crop independently and supports undo, redo and reset", () => {
     const photo = attachPhotoEditorState({ id: "jpg", name: "photo.jpg" });
@@ -101,6 +116,17 @@ describe("pixel aspect ratios", () => {
 });
 
 describe("rotation and straightening", () => {
+  it("keeps a usable crop through quarter turns on landscape and portrait sources", () => {
+    for (const imageAspect of [2 / 3, 1, 1.5, 3]) {
+      for (const angle of [-180, -90, 0, 90, 180]) {
+        const rotated = fitCropRotation({ ...defaultCrop }, angle, imageAspect);
+        validateCrop(rotated);
+        expect(cropFitsImage(rotated, imageAspect)).toBe(true);
+        expect(rotated.width).toBeGreaterThan(0.3);
+        expect(rotated.height).toBeGreaterThan(0.3);
+      }
+    }
+  });
   it("constrains every crop corner and every drag after rotation on landscape and portrait sources", () => {
     for (const imageAspect of [2 / 3, 1, 1.5, 3])
       for (const angle of [-45, -20, 0, 20, 45]) {

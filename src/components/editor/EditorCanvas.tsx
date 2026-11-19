@@ -825,6 +825,14 @@ export function EditorCanvas({
           </p>
         </div>
       )}
+      {hasPreview && loadingMessage && !frame && (
+        <p
+          role="status"
+          className="pointer-events-none absolute top-3 left-3 rounded bg-black/65 px-2 py-1 text-xs text-white"
+        >
+          {loadingMessage}
+        </p>
+      )}
     </div>
   );
 }

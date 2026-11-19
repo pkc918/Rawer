@@ -778,7 +778,7 @@ export function EditorPage({
       <div className="relative isolate flex min-h-0 min-w-0 flex-1 overflow-hidden bg-editor-canvas">
         <EditorCanvas
           key={active.id}
-          photo={displayed}
+          photo={rawPreview.busy && active.previewKind === "embedded" ? active : displayed}
           onImageSize={(size) =>
             setCropImageSize((current) =>
               current?.photoId === active.id &&

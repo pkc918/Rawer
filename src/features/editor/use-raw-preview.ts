@@ -55,8 +55,6 @@ export function useRawPreview(
     frame,
     whiteBalance: current?.info?.whiteBalance,
     info: current?.info,
-    // The editor's first image must be developed with the restored edits.
-    // Embedded previews remain available to the gallery and filmstrip only.
     photo: photo && enabled ? { ...photo, previewUrl, previewKind: "developed" as const } : photo,
   };
 }

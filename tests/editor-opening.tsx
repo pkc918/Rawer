@@ -275,12 +275,12 @@ void (async () => {
       );
       return viewport?.querySelector('[role="status"]') && image?.complete && image.naturalWidth;
     }, "No loading state or filmstrip thumbnail while the RAW decode is pending");
-    // Check multiple paint opportunities: no embedded JPEG in the main canvas.
     for (let index = 0; index < 3; index++) {
       await tick();
       check(
-        !document.querySelector('img[alt="当前编辑照片"]') && !canvas(),
-        "The editor showed an intermediate image before development completed",
+        document.querySelector<HTMLImageElement>('img[alt="当前编辑照片"]')?.src === thumbnail &&
+          !canvas(),
+        "Missing embedded preview while development is pending",
       );
     }
     check(
@@ -454,7 +454,7 @@ void (async () => {
     }
     document.querySelector("#result")!.textContent = JSON.stringify({
       passed: true,
-      developedFirst: true,
+      embeddedBeforeDeveloped: true,
       sourceCoordinates: sourceCoordinates ?? null,
       whiteBalanceControlsAffectPixels: true,
       doubleClickRestoresAsShotPixels: true,

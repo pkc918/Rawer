@@ -13,7 +13,7 @@
 `rawer-raw` 与预览色彩管理所用的 `rawer-cms` 来自
 [PhotoCraft](https://github.com/storytold/photocraft)，固定提交
 `2772ac1e77ee612479c636557e28b4128849bfbc`，版本 0.20.1。
-源码保存在 `src-tauri/vendor`，本地包名和 Rust 导入名已统一为 Rawer 命名，算法与 ICC 数据保留上游内容；包的 Cargo workspace 元数据展开为独立依赖。各包包含上游提交说明、MIT 与 Apache-2.0 许可证。
+源码保存在 `src-tauri/vendor`，本地包名和 Rust 导入名已统一为 Rawer 命名。JPEG 外观拟合的迭代选择在本地维护。各包包含上游提交说明、MIT 与 Apache-2.0 许可证。
 
 项目已移除 `rawler` crate 依赖。其他格式使用 PhotoCraft 解析；CR3 的 CRX 解压由独立的 `src-tauri/crates/rawer-cr3` 完成，统一输出 PhotoCraft `Sensor`。所有格式的基础显影均使用 PhotoCraft。
 
@@ -23,7 +23,7 @@
 
 使用 PhotoCraft 的 AsShot 白平衡、默认去马赛克方式、文件基础曝光和相机配置。文件缺少白平衡时，PhotoCraft 可以进行灰世界估计并返回提示。
 
-带颜色校准的文件直接使用校准。没有校准且不是单色传感器时，按照上游方案从内嵌 JPEG 拟合矩阵与色调曲线；拟合使用方向校正后的 sRGB 像素。ICC、Adobe RGB、ProPhoto 预览先经 PhotoCraft CMS 转为 sRGB。拟合拒绝时保留上游基础渲染并返回原因。
+带颜色校准的文件直接使用校准。缺少校准的彩色原片使用方向校正后的内嵌 JPEG 拟合矩阵与色调曲线。ICC、Adobe RGB、ProPhoto 预览先经 PhotoCraft CMS 转为 sRGB。在每个正则化强度下，Rawer 保留矩阵合理且训练样本平均色差最小的一轮。独立留出的样本仍须达到上游要求的至少 15% 色差改善。拟合拒绝时保留上游基础渲染并返回原因。
 
 PhotoCraft 输出 16 位 ProPhoto RGB、D50、gamma 1.8。适配层解码 gamma，通过 Bradford D50→D65 适配，再转换为线性 Rec.2020 浮点数据。相机外观此时已包含在基础画面中，不会在后续调参或显示时重复应用。
 

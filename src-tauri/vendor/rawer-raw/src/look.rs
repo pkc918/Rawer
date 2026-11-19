@@ -551,12 +551,14 @@ fn fit_cells(cells: &[Cell], gw: usize, baseline_exposure: f64) -> Result<Camera
     let mut why = String::new();
     let mut found = None;
     for ridge in RIDGES {
-        let (m, tone) = fit_model(&train, &fallback, gain, ridge)?;
+        let (m, tone) = match fit_model(&train, &fallback, gain, ridge) {
+            Ok(model) => model,
+            Err(reason) => {
+                why = reason.0;
+                continue;
+            }
+        };
         let rel = color::scale(&m, 1.0 / gain);
-        if !plausible(&rel) {
-            why = format!("implausible matrix {rel:?}");
-            continue;
-        }
         let held_fit = mean_delta_e(&lab, &test_refs, &m, Some(&tone));
         if held_fit.is_nan() || held_fit > 0.85 * held_fallback {
             why = format!("the fit does not improve enough on the neutral fallback (held-out ΔE {held_fit:.1} vs {held_fallback:.1})");
@@ -587,12 +589,26 @@ fn fit_model(train: &[Sample], fallback: &Mat3, gain: f64, ridge: f64) -> Result
     let mut m = *fallback;
     let mut robust = vec![1.0f64; train.len()];
     let mut tone = fit_curve(train, &robust, &m).ok_or_else(no_curve)?;
+    let lab = Lab::new();
+    let train_refs: Vec<_> = train.iter().collect();
+    let mut best = None;
+    let mut best_error = f64::INFINITY;
     for _ in 0..6 {
         m = fit_matrix(train, &robust, &tone, fallback, gain, ridge);
-        tone = fit_curve(train, &robust, &m).ok_or_else(no_curve)?;
+        let Some(next_tone) = fit_curve(train, &robust, &m) else { break };
+        tone = next_tone;
+        // Reweighting and inverse-curve regression do not guarantee a smaller
+        // forward colour error. Keep the best physically plausible iterate.
+        if plausible(&color::scale(&m, 1.0 / gain)) {
+            let error = mean_delta_e(&lab, &train_refs, &m, Some(&tone));
+            if error < best_error {
+                best_error = error;
+                best = Some((m, tone.clone()));
+            }
+        }
         update_robust(train, &mut robust, &m, &tone);
     }
-    Ok((m, tone))
+    best.ok_or_else(|| LookRejected("no plausible fitted matrix".into()))
 }
 
 /// A plausible white-balanced camera → ProPhoto matrix (exposure removed): moderate
@@ -878,6 +894,29 @@ mod tests {
     fn true_matrix() -> Mat3 {
         let k = [[1.35, -0.25, -0.1], [-0.15, 1.25, -0.1], [0.0, -0.3, 1.3]];
         color::mul(&color::mul(&color::xyz_d50_to_prophoto(), &color::srgb_to_xyz_d50()), &k)
+    }
+
+    #[test]
+    fn keeps_a_valid_fit_when_later_iterations_diverge() {
+        let prior = color::mul(&color::xyz_d50_to_prophoto(), &color::srgb_to_xyz_d50());
+        // Two narrow colour ranges at different light levels. Here the last
+        // inverse-curve fit has an implausible matrix even with clean inputs.
+        let train: Vec<_> = (0..512)
+            .map(|i| {
+                let hue = f64::from(i % 4) - 1.5;
+                let ramp = f64::from(i / 4) / 128.0;
+                let level = if hue > 0.0 { 0.08 + 0.12 * ramp } else { 0.001 + 0.04 * ramp * ramp };
+                let cam = [level * (1.0 + hue * 0.03), level, level * (1.0 - hue * 0.03 + 0.01 * (f64::from(i) * 0.3).sin())];
+                let rgb = color::apply(&prior, cam).map(|v| v.powf(0.65 + 0.005 * hue));
+                let lum = color::apply(&PRO_TO_XYZ_Y_ROW, rgb)[0];
+                Sample { cam, rgb, lum, perceptual: perceptual(lum), weight: 1.0 }
+            })
+            .collect();
+        let (matrix, tone) = fit_model(&train, &prior, 1.0, RIDGES[0]).unwrap();
+        assert!(plausible(&matrix));
+        let refs: Vec<_> = train.iter().collect();
+        let lab = Lab::new();
+        assert!(mean_delta_e(&lab, &refs, &matrix, Some(&tone)) < 0.85 * mean_delta_e(&lab, &refs, &prior, None));
     }
 
     #[test]

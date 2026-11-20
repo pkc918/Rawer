@@ -1,5 +1,6 @@
 mod agent;
 mod atomic_file;
+mod model_settings;
 mod photo_edits;
 mod photo_library;
 mod raw_render;
@@ -217,6 +218,10 @@ pub fn run() {
             delete_project,
             delete_photo,
             send_to_agent,
+            model_settings::load_model_provider_statuses,
+            model_settings::save_model_provider_key,
+            model_settings::delete_model_provider_key,
+            model_settings::set_model_provider_enabled,
             raw_render::prepare_raw_photo,
             raw_render::load_raw_preview_pixels,
             raw_render::load_raw_detail_pixels,

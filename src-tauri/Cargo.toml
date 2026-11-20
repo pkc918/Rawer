@@ -48,6 +48,7 @@ uuid = { version = "1", features = ["v4"] }
 percent-encoding = "2"
 
 [target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3.6.3", features = ["apple-native"] }
 objc2-app-kit = { version = "0.3.2", default-features = false, features = [
   "NSAnimation",
   "NSAnimationContext",
@@ -59,6 +60,12 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = [
   "NSWindow",
 ] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["NSGeometry"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+keyring = { version = "3.6.3", features = ["windows-native"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "3.6.3", features = ["sync-secret-service", "crypto-rust", "vendored"] }
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

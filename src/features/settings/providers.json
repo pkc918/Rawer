@@ -1,0 +1,58 @@
+[
+  {
+    "id": "deepseek",
+    "name": "DeepSeek",
+    "icon": "deepseek-color.svg",
+    "monochrome": false,
+    "category": "provider"
+  },
+  {
+    "id": "openai",
+    "name": "OpenAI",
+    "icon": "openai.svg",
+    "monochrome": true,
+    "category": "provider"
+  },
+  {
+    "id": "anthropic",
+    "name": "Anthropic",
+    "icon": "anthropic.svg",
+    "monochrome": true,
+    "category": "provider"
+  },
+  {
+    "id": "google",
+    "name": "Google Gemini",
+    "icon": "gemini-color.svg",
+    "monochrome": false,
+    "category": "provider"
+  },
+  {
+    "id": "qwen",
+    "name": "通义千问",
+    "icon": "qwen-color.svg",
+    "monochrome": false,
+    "category": "provider"
+  },
+  {
+    "id": "moonshot",
+    "name": "Moonshot AI",
+    "icon": "moonshot.svg",
+    "monochrome": true,
+    "category": "provider"
+  },
+  {
+    "id": "zhipu",
+    "name": "智谱 AI",
+    "icon": "zhipu-color.svg",
+    "monochrome": false,
+    "category": "provider"
+  },
+  {
+    "id": "minimax",
+    "name": "MiniMax",
+    "icon": "minimax-color.svg",
+    "monochrome": false,
+    "category": "provider"
+  }
+]

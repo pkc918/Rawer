@@ -9,6 +9,8 @@ import {
   setProviderEnabled,
   ProviderCategory,
   providerCategoryLabels,
+  refreshProviderModels,
+  modelCatalogSummary,
 } from "./model-providers";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(), isTauri: vi.fn() }));
@@ -100,6 +102,7 @@ describe("model provider credentials", () => {
     const replacement = await saveProviderKey("deepseek", "new-placeholder-1234", "个人", first.id);
     expect(replacement.enabled).toBe(false);
     expect(replacement.maskedKey).toBe("••••1234");
+    expect(replacement.modelCatalog.state).toBe("preview");
     const renamed = await saveProviderKey("deepseek", "", "新备注", first.id);
     expect(renamed.accountName).toBe("新备注");
     expect(renamed.maskedKey).toBe("••••1234");
@@ -113,6 +116,9 @@ describe("model provider credentials", () => {
     vi.mocked(isTauri).mockReturnValue(false);
     const status = await saveProviderKey("openai", "12345678");
     expect(status.maskedKey).toBe("••••••••");
+    expect(status.modelCatalog.models).toEqual([]);
+    expect(status.modelCatalog.state).toBe("preview");
+    expect(await refreshProviderModels(status.id)).toEqual(status);
     await deleteProviderKey(status.id);
     expect(addedProviders(await loadProviderStatuses())).toEqual([]);
     await expect(setProviderEnabled(status.id, true)).rejects.toThrow("账号配置不存在");
@@ -135,6 +141,32 @@ describe("model provider credentials", () => {
       "账号配置不存在",
     );
     expect(await loadProviderStatuses()).toEqual([first]);
+  });
+
+  it("refreshes only the requested account through the native models command", async () => {
+    const result = {
+      id: "account-2",
+      modelCatalog: {
+        models: [{ id: "model-a", name: "Model A" }],
+        state: "ready",
+        updatedAt: 123,
+        error: null,
+      },
+    };
+    vi.mocked(invoke).mockResolvedValueOnce(result);
+    expect(await refreshProviderModels("account-2")).toEqual(result);
+    expect(invoke).toHaveBeenCalledWith("refresh_model_provider_models", {
+      accountId: "account-2",
+    });
+  });
+  it("distinguishes an empty fetched list from an unfetched or failed list", () => {
+    const empty = { models: [], updatedAt: null, error: null };
+    expect(modelCatalogSummary({ ...empty, state: "notLoaded" })).toBe("尚未获取模型");
+    expect(modelCatalogSummary({ ...empty, state: "ready", updatedAt: 123 })).toBe("0 个模型");
+    expect(modelCatalogSummary({ ...empty, state: "error" })).toBe("模型列表获取失败");
+    expect(modelCatalogSummary({ ...empty, state: "error", updatedAt: 123 })).toBe(
+      "0 个模型 · 更新失败",
+    );
   });
 
   it("persists enabled preference without sending a model request", async () => {

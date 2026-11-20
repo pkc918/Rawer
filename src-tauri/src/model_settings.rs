@@ -1,3 +1,6 @@
+use crate::provider_models::{
+    DiscoveryError, ModelCatalog, ModelDiscovery, ModelSyncState, ProviderModel, fetch_models,
+};
 use keyring::{Entry, Error};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -20,6 +23,8 @@ struct ProviderDefinition {
     id: String,
     #[serde(rename = "category")]
     _category: ProviderCategory,
+    #[serde(rename = "modelDiscovery")]
+    model_discovery: Option<ModelDiscovery>,
 }
 fn providers() -> &'static [ProviderDefinition] {
     static CATALOG: OnceLock<Vec<ProviderDefinition>> = OnceLock::new();
@@ -44,6 +49,10 @@ struct ProviderAccount {
     provider_id: String,
     account_name: String,
     enabled: bool,
+    #[serde(default)]
+    model_catalog: ModelCatalog,
+    #[serde(default)]
+    model_sync_version: String,
 }
 #[derive(Default, Deserialize, Serialize)]
 struct Preferences {
@@ -64,6 +73,7 @@ pub struct ProviderStatus {
     configured: bool,
     enabled: bool,
     masked_key: Option<String>,
+    model_catalog: ModelCatalog,
 }
 fn preferences_path(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
     app.path()
@@ -94,6 +104,7 @@ fn status(account: &ProviderAccount, secret: Option<&str>) -> ProviderStatus {
         configured: masked_key.is_some(),
         enabled: account.enabled,
         masked_key,
+        model_catalog: account.model_catalog.clone(),
     }
 }
 fn entry(id: &str) -> Result<Entry, String> {
@@ -173,6 +184,8 @@ fn load_preferences(path: &Path, store: &impl Credentials) -> Result<Preferences
                         provider_id: provider.id.clone(),
                         account_name: String::new(),
                         enabled: enabled.get(&provider.id).copied().unwrap_or(true),
+                        model_catalog: ModelCatalog::default(),
+                        model_sync_version: String::new(),
                     });
                 }
             }
@@ -224,11 +237,17 @@ fn save_account(
             provider_id: provider_id.into(),
             account_name: String::new(),
             enabled: true,
+            model_catalog: ModelCatalog::default(),
+            model_sync_version: String::new(),
         },
     };
     let previous = store.read(&account.id)?;
     let secret = key.or(previous.as_deref()).ok_or("请输入 API Key")?;
     account.account_name = name.into();
+    if key.is_some() {
+        account.model_catalog = ModelCatalog::default();
+        account.model_sync_version = uuid::Uuid::new_v4().to_string();
+    }
     if let Some(existing) = preferences
         .accounts
         .iter_mut()
@@ -312,15 +331,29 @@ pub async fn save_model_provider_key(
 ) -> Result<ProviderStatus, String> {
     let path = preferences_path(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
-        let _guard = CREDENTIAL_ACCESS.lock().map_err(|_| "凭据存储暂时不可用")?;
-        save_account(
-            &path,
-            &SystemCredentials,
-            &provider_id,
-            account_id.as_deref(),
-            &account_name,
-            api_key.as_deref(),
-        )
+        let mut saved = {
+            let _guard = CREDENTIAL_ACCESS.lock().map_err(|_| "凭据存储暂时不可用")?;
+            save_account(
+                &path,
+                &SystemCredentials,
+                &provider_id,
+                account_id.as_deref(),
+                &account_name,
+                api_key.as_deref(),
+            )?
+        };
+        if api_key.is_some() {
+            match refresh_models(&path, &saved.id) {
+                Ok(updated) => saved = updated,
+                Err(_) => {
+                    // Credentials are already committed. Never report a failed add that would duplicate the account on retry.
+                    saved.model_catalog.state = ModelSyncState::Error;
+                    saved.model_catalog.error =
+                        Some("账号已保存，但模型列表更新失败，请在详情中重试".into());
+                }
+            }
+        }
+        Ok(saved)
     })
     .await
     .map_err(|_| "保存模型配置失败".to_string())?
@@ -351,6 +384,81 @@ pub async fn delete_model_provider_key(
     })
     .await
     .map_err(|_| "移除模型配置失败".to_string())?
+}
+struct ModelRefresh {
+    account_id: String,
+    version: String,
+    config: Option<ModelDiscovery>,
+    secret: String,
+}
+fn begin_refresh(
+    path: &Path,
+    store: &impl Credentials,
+    account_id: &str,
+) -> Result<ModelRefresh, String> {
+    let mut preferences = load_preferences(path, store)?;
+    let account = preferences
+        .accounts
+        .iter_mut()
+        .find(|item| item.id == account_id)
+        .ok_or("账号配置不存在")?;
+    let secret = store.read(account_id)?.ok_or("请先保存此账号的 API Key")?;
+    let config = providers()
+        .iter()
+        .find(|item| item.id == account.provider_id)
+        .ok_or("不支持的模型厂商")?
+        .model_discovery
+        .clone();
+    account.model_sync_version = uuid::Uuid::new_v4().to_string();
+    let ticket = ModelRefresh {
+        account_id: account.id.clone(),
+        version: account.model_sync_version.clone(),
+        config,
+        secret,
+    };
+    persist(path, &preferences)?;
+    Ok(ticket)
+}
+fn complete_refresh(
+    path: &Path,
+    store: &impl Credentials,
+    ticket: &ModelRefresh,
+    result: Result<Vec<ProviderModel>, DiscoveryError>,
+) -> Result<ProviderStatus, String> {
+    let mut preferences = load_preferences(path, store)?;
+    let account = preferences
+        .accounts
+        .iter_mut()
+        .find(|item| item.id == ticket.account_id)
+        .ok_or("账号配置不存在")?;
+    let secret = store.read(&account.id)?;
+    if account.model_sync_version != ticket.version {
+        return Ok(status(account, secret.as_deref()));
+    }
+    account.model_catalog.apply(result);
+    let updated = status(account, secret.as_deref());
+    persist(path, &preferences)?;
+    Ok(updated)
+}
+fn refresh_models(path: &Path, account_id: &str) -> Result<ProviderStatus, String> {
+    let ticket = {
+        let _guard = CREDENTIAL_ACCESS.lock().map_err(|_| "凭据存储暂时不可用")?;
+        begin_refresh(path, &SystemCredentials, account_id)?
+    };
+    // Do not hold the credential lock during network I/O. The version rejects results from replaced keys or older refreshes.
+    let result = fetch_models(ticket.config.as_ref(), &ticket.secret);
+    let _guard = CREDENTIAL_ACCESS.lock().map_err(|_| "凭据存储暂时不可用")?;
+    complete_refresh(path, &SystemCredentials, &ticket, result)
+}
+#[tauri::command]
+pub async fn refresh_model_provider_models(
+    app: tauri::AppHandle,
+    account_id: String,
+) -> Result<ProviderStatus, String> {
+    let path = preferences_path(&app)?;
+    tauri::async_runtime::spawn_blocking(move || refresh_models(&path, &account_id))
+        .await
+        .map_err(|_| "更新模型列表失败".to_string())?
 }
 #[cfg(test)]
 mod tests {
@@ -438,10 +546,11 @@ mod tests {
             configured: true,
             enabled: false,
             masked_key: Some(mask_key("secret-key-1234")),
+            model_catalog: ModelCatalog::default(),
         };
         assert_eq!(
             serde_json::to_value(status).unwrap(),
-            serde_json::json!({ "id": "account-1", "providerId": "deepseek", "accountName": "工作账号", "configured": true, "enabled": false, "maskedKey": "••••1234" })
+            serde_json::json!({ "id": "account-1", "providerId": "deepseek", "accountName": "工作账号", "configured": true, "enabled": false, "maskedKey": "••••1234", "modelCatalog": { "models": [], "state": "notLoaded", "updatedAt": null, "error": null } })
         );
     }
 
@@ -455,6 +564,8 @@ mod tests {
             provider_id: "deepseek".into(),
             account_name: String::new(),
             enabled: false,
+            model_catalog: ModelCatalog::default(),
+            model_sync_version: String::new(),
         };
         let status = super::status(&account, read(&entry).unwrap().as_deref());
         assert_eq!(status.masked_key.as_deref(), Some("••••5678"));
@@ -465,6 +576,8 @@ mod tests {
             provider_id: "deepseek".into(),
             account_name: String::new(),
             enabled: false,
+            model_catalog: ModelCatalog::default(),
+            model_sync_version: String::new(),
         };
         let status = super::status(&account, read(&entry).unwrap().as_deref());
         assert!(!status.configured);
@@ -649,6 +762,103 @@ mod tests {
             Some("test-original")
         );
         assert_eq!(load_statuses(&path, &store).unwrap().len(), 1);
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+    #[test]
+    fn persists_model_lists_per_account_and_retains_previous_list_on_refresh_failure() {
+        let path = test_path();
+        let store = MemoryCredentials::default();
+        let first = save_account(
+            &path,
+            &store,
+            "deepseek",
+            None,
+            "个人",
+            Some("test-personal"),
+        )
+        .unwrap();
+        let second =
+            save_account(&path, &store, "deepseek", None, "工作", Some("test-work")).unwrap();
+        let ticket = begin_refresh(&path, &store, &first.id).unwrap();
+        let models = vec![ProviderModel {
+            id: "model-a".into(),
+            name: "Model A".into(),
+        }];
+        complete_refresh(&path, &store, &ticket, Ok(models.clone())).unwrap();
+        let ticket = begin_refresh(&path, &store, &first.id).unwrap();
+        let failed =
+            complete_refresh(&path, &store, &ticket, Err(DiscoveryError::Network)).unwrap();
+        assert_eq!(failed.model_catalog.models, models);
+        assert_eq!(failed.model_catalog.state, ModelSyncState::Error);
+        let reloaded = load_statuses(&path, &store).unwrap();
+        assert_eq!(reloaded[0].model_catalog.models, models);
+        assert!(reloaded[1].model_catalog.models.is_empty());
+        assert_eq!(reloaded[1].id, second.id);
+        let renamed =
+            save_account(&path, &store, "deepseek", Some(&first.id), "新名称", None).unwrap();
+        assert_eq!(renamed.model_catalog.models, models);
+        let disk = fs::read_to_string(&path).unwrap();
+        assert!(disk.contains("model-a"));
+        assert!(!disk.contains("test-personal"));
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+    #[test]
+    fn rejects_stale_model_results_after_key_replacement_refresh_or_deletion() {
+        let path = test_path();
+        let store = MemoryCredentials::default();
+        let first =
+            save_account(&path, &store, "deepseek", None, "", Some("test-original")).unwrap();
+        let old = begin_refresh(&path, &store, &first.id).unwrap();
+        save_account(
+            &path,
+            &store,
+            "deepseek",
+            Some(&first.id),
+            "",
+            Some("test-new"),
+        )
+        .unwrap();
+        let stale = complete_refresh(
+            &path,
+            &store,
+            &old,
+            Ok(vec![ProviderModel {
+                id: "old-model".into(),
+                name: "Old Model".into(),
+            }]),
+        )
+        .unwrap();
+        assert_eq!(stale.model_catalog.state, ModelSyncState::NotLoaded);
+        assert!(stale.model_catalog.models.is_empty());
+        let older = begin_refresh(&path, &store, &first.id).unwrap();
+        let newer = begin_refresh(&path, &store, &first.id).unwrap();
+        complete_refresh(&path, &store, &newer, Ok(vec![])).unwrap();
+        let stale = complete_refresh(&path, &store, &older, Err(DiscoveryError::Auth)).unwrap();
+        assert_eq!(stale.model_catalog.state, ModelSyncState::Ready);
+        delete_account(&path, &store, &first.id).unwrap();
+        assert!(complete_refresh(&path, &store, &newer, Ok(vec![])).is_err());
+        assert!(load_statuses(&path, &store).unwrap().is_empty());
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+    #[test]
+    fn loads_preexisting_accounts_without_model_fields_and_marks_unsupported_discovery() {
+        let path = test_path();
+        let store = MemoryCredentials::default();
+        store.save("minimax", "test-key").unwrap();
+        crate::atomic_file::write_json(&path, &serde_json::json!({"accounts":[{"id":"minimax","providerId":"minimax","accountName":"旧账号","enabled":true}]})).unwrap();
+        let old = load_statuses(&path, &store).unwrap();
+        assert_eq!(old[0].model_catalog.state, ModelSyncState::NotLoaded);
+        let ticket = begin_refresh(&path, &store, "minimax").unwrap();
+        let updated = complete_refresh(
+            &path,
+            &store,
+            &ticket,
+            fetch_models(ticket.config.as_ref(), &ticket.secret),
+        )
+        .unwrap();
+        assert_eq!(updated.model_catalog.state, ModelSyncState::Unsupported);
+        assert!(updated.model_catalog.models.is_empty());
+        assert!(updated.configured);
         fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 }

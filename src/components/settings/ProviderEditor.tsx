@@ -26,6 +26,7 @@ import {
   type ProviderId,
   type ProviderStatus,
 } from "@/features/settings/model-providers";
+import { ProviderModels } from "./ProviderModels";
 import { ProviderIcon } from "./ProviderIcon";
 
 export function ProviderEditor({
@@ -34,12 +35,14 @@ export function ProviderEditor({
   onClose,
   onSaved,
   onRemoved,
+  onUpdated,
 }: {
   providerId: ProviderId;
   account?: ProviderStatus;
   onClose: () => void;
   onSaved: (status: ProviderStatus) => void;
   onRemoved: (id: ProviderId) => void;
+  onUpdated: (status: ProviderStatus) => void;
 }) {
   const selected = providerId;
   const adding = !account;
@@ -173,10 +176,18 @@ export function ProviderEditor({
               </div>
               <p id="provider-key-hint" className="mt-2 text-xs leading-5 text-muted-foreground">
                 {adding
-                  ? "从供应商平台获取 Key，保存不会发起模型请求。"
+                  ? "保存后自动获取模型列表，不发起对话或生成请求。"
                   : "完整 Key 不会回显；保存前，原有凭据会继续保留。"}
               </p>
             </div>
+            {account && (
+              <ProviderModels
+                account={account}
+                busy={busy}
+                onBusyChange={setBusy}
+                onUpdated={onUpdated}
+              />
+            )}
             {error && !removeOpen && (
               <p role="alert" className="text-xs text-destructive">
                 {error}

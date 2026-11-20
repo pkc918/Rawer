@@ -8,6 +8,7 @@ import {
   addedProviders,
   loadProviderStatuses,
   modelProviders,
+  modelCatalogSummary,
   setProviderEnabled,
   type ProviderId,
   type ProviderAccountId,
@@ -139,7 +140,8 @@ export function ModelSettings() {
                     </span>
                     <span className="mt-1.5 block truncate text-xs text-muted-foreground">
                       {provider.accountName || "未命名账号"} ·{" "}
-                      {provider.enabled ? "已启用" : "已停用"}
+                      {provider.enabled ? "已启用" : "已停用"} ·{" "}
+                      {modelCatalogSummary(provider.modelCatalog)}
                     </span>
                   </span>
                   <span className="hidden items-center gap-2.5 pl-2 sm:flex">
@@ -237,6 +239,14 @@ export function ModelSettings() {
           providerId={editor.providerId}
           account={editor.account}
           onClose={() => setEditor(null)}
+          onUpdated={(status) => {
+            setStatuses((current) =>
+              current.map((item) => (item.id === status.id ? status : item)),
+            );
+            setEditor((current) =>
+              current?.account?.id === status.id ? { ...current, account: status } : current,
+            );
+          }}
           onSaved={(status) => {
             setStatuses((current) =>
               current.some(({ id }) => id === status.id)

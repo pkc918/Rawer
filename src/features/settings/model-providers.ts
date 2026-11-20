@@ -18,6 +18,7 @@ export type ModelProvider = {
   icon: string;
   monochrome: boolean;
   category: ProviderCategory;
+  modelDiscovery: { url: string; format: string } | null;
 };
 
 const icons = import.meta.glob<string>("../../assets/providers/*.svg", {
@@ -34,6 +35,14 @@ export const modelProviders: ModelProvider[] = catalog.map((item) => {
 });
 
 export type ProviderAccountId = string;
+export type ProviderModel = { id: string; name: string };
+export type ModelCatalog = {
+  models: ProviderModel[];
+  state: "notLoaded" | "ready" | "error" | "unsupported" | "preview";
+  updatedAt: number | null;
+  error: string | null;
+};
+
 export type ProviderStatus = {
   id: ProviderAccountId;
   providerId: ProviderId;
@@ -41,6 +50,7 @@ export type ProviderStatus = {
   configured: boolean;
   enabled: boolean;
   maskedKey: string | null;
+  modelCatalog: ModelCatalog;
 };
 
 // The preview retains only display metadata, never the API key itself.
@@ -91,6 +101,10 @@ export async function saveProviderKey(
     id: accountId ?? crypto.randomUUID(),
     providerId,
     accountName: name,
+    modelCatalog:
+      apiKey === null
+        ? previous!.modelCatalog
+        : { models: [], state: "preview", updatedAt: null, error: null },
     configured: true,
     enabled: previous?.enabled ?? true,
     maskedKey:
@@ -119,4 +133,26 @@ export async function setProviderEnabled(
 export async function deleteProviderKey(accountId: ProviderAccountId): Promise<void> {
   if (isTauri()) await invoke("delete_model_provider_key", { accountId });
   else previewStatuses.delete(accountId);
+}
+
+export async function refreshProviderModels(accountId: ProviderAccountId): Promise<ProviderStatus> {
+  if (isTauri()) return invoke("refresh_model_provider_models", { accountId });
+  const status = previewStatuses.get(accountId);
+  if (!status) throw new Error("账号配置不存在");
+  return status;
+}
+
+export function modelCatalogSummary(catalog: ModelCatalog): string {
+  if (catalog.updatedAt !== null)
+    return `${catalog.models.length} 个模型${catalog.state === "error" ? " · 更新失败" : ""}`;
+  switch (catalog.state) {
+    case "unsupported":
+      return "暂不支持查询模型";
+    case "error":
+      return "模型列表获取失败";
+    case "preview":
+      return "模型列表仅在桌面端获取";
+    default:
+      return "尚未获取模型";
+  }
 }

@@ -1,35 +1,36 @@
 import process from "node:process";
-import { createInterface } from "node:readline";
+import { OpenAIProvider, Runner } from "@openai/agents";
+import { loadConfig } from "./config.ts";
+import { createTextAgent } from "./agents.ts";
+import { createChat } from "./chat.ts";
 
-async function main(args: string[]): Promise<void> {
-  if (args.includes("--help") || args.includes("-h")) {
-    console.log("Usage: vp run agent [message] | --stdio");
-    console.log("Example: vp run agent Hello Rawer");
-    return;
-  }
+const config = loadConfig();
 
-  if (args.includes("--stdio")) {
-    const input = createInterface({ input: process.stdin, crlfDelay: Infinity });
-    console.log("[agent] Ready to receive messages");
+const provider = new OpenAIProvider({
+  apiKey: config.apiKey,
+  baseURL: config.baseURL,
+  useResponses: false,
+});
 
-    // Each input line is a JSON string, so messages can contain newlines.
-    for await (const line of input) {
-      try {
-        const message: unknown = JSON.parse(line);
-        if (typeof message !== "string") {
-          throw new Error("Expected a JSON string");
-        }
-        console.log(`[agent] Received: ${message}`);
-      } catch (error) {
-        console.error("[agent] Invalid message:", error instanceof Error ? error.message : error);
-      }
-    }
-    return;
-  }
+const runner = new Runner({
+  modelProvider: provider,
+  tracingDisabled: true,
+});
 
-  const message = args.join(" ").trim() || "Hello, Rawer!";
-  console.log("Rawer agent CLI demo");
-  console.log(`Input: ${message}`);
+async function main() {
+  const config = loadConfig();
+  const agent = createTextAgent(config.model);
+  const chat = createChat(agent, runner);
+
+  const message = process.argv.slice(2).join(" ").trim() || "请介绍一下曝光和亮度的区别。";
+
+  const answer = await chat(message);
+
+  console.log(answer);
 }
 
-await main(process.argv.slice(2));
+main().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : "Agent 运行失败");
+
+  process.exitCode = 1;
+});

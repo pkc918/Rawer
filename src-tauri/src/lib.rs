@@ -10,6 +10,9 @@ use agent::AgentProcess;
 use std::sync::Mutex;
 use tauri::Manager;
 
+// Keep paid model calls disabled while provider settings are being introduced.
+const ENABLE_AGENT_CALLS: bool = false;
+
 fn library_root(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
     app.path()
         .app_data_dir()
@@ -159,7 +162,7 @@ async fn delete_photo(app: tauri::AppHandle, asset_id: String) -> Result<(), Str
 #[tauri::command]
 fn send_to_agent(
     message: String,
-    agent: tauri::State<'_, Mutex<AgentProcess>>,
+    agent: tauri::State<'_, Mutex<Option<AgentProcess>>>,
 ) -> Result<(), String> {
     if message.trim().is_empty() {
         return Err("Message cannot be empty".into());
@@ -168,6 +171,8 @@ fn send_to_agent(
     agent
         .lock()
         .map_err(|error| error.to_string())?
+        .as_mut()
+        .ok_or("AI 模型调用已暂时关闭，不会消耗 API 额度")?
         .send(&message)
 }
 
@@ -193,7 +198,12 @@ pub fn run() {
                     }
                 });
             }
-            app.manage(Mutex::new(AgentProcess::start()?));
+            let agent = if ENABLE_AGENT_CALLS {
+                Some(AgentProcess::start()?)
+            } else {
+                None
+            };
+            app.manage(Mutex::new(agent));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -221,8 +231,10 @@ pub fn run() {
         .expect("error while building tauri application")
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
-                let agent = app.state::<Mutex<AgentProcess>>();
-                if let Ok(mut agent) = agent.lock() {
+                let agent = app.state::<Mutex<Option<AgentProcess>>>();
+                if let Ok(mut agent) = agent.lock()
+                    && let Some(agent) = agent.as_mut()
+                {
                     agent.stop();
                 }
             }

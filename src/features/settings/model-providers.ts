@@ -1,0 +1,122 @@
+import { invoke, isTauri } from "@tauri-apps/api/core";
+import catalog from "./providers.json";
+
+export enum ProviderCategory {
+  Partner = "partner",
+  Provider = "provider",
+}
+
+export const providerCategoryLabels: Record<ProviderCategory, string> = {
+  [ProviderCategory.Partner]: "合作伙伴",
+  [ProviderCategory.Provider]: "供应商",
+};
+
+export type ProviderId = string;
+export type ModelProvider = {
+  id: ProviderId;
+  name: string;
+  icon: string;
+  monochrome: boolean;
+  category: ProviderCategory;
+};
+
+const icons = import.meta.glob<string>("../../assets/providers/*.svg", {
+  eager: true,
+  query: "?url",
+  import: "default",
+});
+
+export const modelProviders: ModelProvider[] = catalog.map((item) => {
+  const category = Object.values(ProviderCategory).find((value) => value === item.category);
+  const icon = icons[`../../assets/providers/${item.icon}`];
+  if (!category || !icon) throw new Error(`Invalid provider catalog entry: ${item.id}`);
+  return { ...item, category, icon };
+});
+
+export type ProviderAccountId = string;
+export type ProviderStatus = {
+  id: ProviderAccountId;
+  providerId: ProviderId;
+  accountName: string;
+  configured: boolean;
+  enabled: boolean;
+  maskedKey: string | null;
+};
+
+// The preview retains only display metadata, never the API key itself.
+const previewStatuses = new Map<ProviderAccountId, ProviderStatus>();
+
+export function addedProviders(statuses: ProviderStatus[]) {
+  return statuses.flatMap((status) => {
+    const provider = modelProviders.find(({ id }) => id === status.providerId);
+    return status.configured && provider ? [{ ...provider, ...status }] : [];
+  });
+}
+
+export async function loadProviderStatuses(): Promise<ProviderStatus[]> {
+  if (isTauri()) return invoke("load_model_provider_statuses");
+  return [...previewStatuses.values()];
+}
+
+export function validateApiKey(value: string): string {
+  const key = value.trim();
+  if (!key) throw new Error("请输入 API Key");
+  if (/\s/.test(key)) throw new Error("API Key 不能包含空白字符");
+  if (new TextEncoder().encode(key).length > 2048) throw new Error("API Key 不能超过 2048 字节");
+  return key;
+}
+
+export async function saveProviderKey(
+  providerId: ProviderId,
+  value: string,
+  accountName = "",
+  accountId?: ProviderAccountId,
+): Promise<ProviderStatus> {
+  if (!modelProviders.some(({ id }) => id === providerId)) throw new Error("不支持的模型厂商");
+  const name = accountName.trim();
+  if (Array.from(name).length > 80) throw new Error("账号备注不能超过 80 个字符");
+  const apiKey = accountId && !value.trim() ? null : validateApiKey(value);
+  if (isTauri())
+    return invoke("save_model_provider_key", {
+      providerId,
+      apiKey,
+      accountName: name,
+      accountId: accountId ?? null,
+    });
+  const previous = accountId ? previewStatuses.get(accountId) : undefined;
+  if (accountId && (!previous || previous.providerId !== providerId))
+    throw new Error("账号配置不存在");
+  const chars = Array.from(apiKey ?? "");
+  const status: ProviderStatus = {
+    id: accountId ?? crypto.randomUUID(),
+    providerId,
+    accountName: name,
+    configured: true,
+    enabled: previous?.enabled ?? true,
+    maskedKey:
+      apiKey === null
+        ? previous!.maskedKey
+        : chars.length > 8
+          ? `••••${chars.slice(-4).join("")}`
+          : "••••••••",
+  };
+  previewStatuses.set(status.id, status);
+  return status;
+}
+
+export async function setProviderEnabled(
+  accountId: ProviderAccountId,
+  enabled: boolean,
+): Promise<void> {
+  if (isTauri()) await invoke("set_model_provider_enabled", { accountId, enabled });
+  else {
+    const status = previewStatuses.get(accountId);
+    if (!status?.configured) throw new Error("账号配置不存在");
+    previewStatuses.set(accountId, { ...status, enabled });
+  }
+}
+
+export async function deleteProviderKey(accountId: ProviderAccountId): Promise<void> {
+  if (isTauri()) await invoke("delete_model_provider_key", { accountId });
+  else previewStatuses.delete(accountId);
+}

@@ -1,0 +1,1 @@
+Brand SVGs from [Lobe Icons](https://github.com/lobehub/lobe-icons/tree/master/packages/static-svg/icons), retrieved 2026-11-20. Distributed under the included MIT license. Brand marks belong to their respective owners.

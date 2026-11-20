@@ -1,0 +1,258 @@
+import { useEffect, useState } from "react";
+import { isTauri } from "@tauri-apps/api/core";
+import { ChevronDown, ChevronRight, LoaderCircle, Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import {
+  addedProviders,
+  loadProviderStatuses,
+  modelProviders,
+  setProviderEnabled,
+  type ProviderId,
+  type ProviderAccountId,
+  type ProviderStatus,
+} from "@/features/settings/model-providers";
+import { cn } from "@/lib/utils";
+import { ProviderIcon } from "./ProviderIcon";
+import { ProviderEditor } from "./ProviderEditor";
+import { ProviderPicker } from "./ProviderPicker";
+
+export function ModelSettings() {
+  const [addOpen, setAddOpen] = useState(false);
+  const [statuses, setStatuses] = useState<ProviderStatus[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const [busyId, setBusyId] = useState<ProviderAccountId | null>(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [editor, setEditor] = useState<{ providerId: ProviderId; account?: ProviderStatus } | null>(
+    null,
+  );
+  const providers = addedProviders(statuses);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setLoadError("");
+    void loadProviderStatuses().then(
+      (result) => {
+        if (active) {
+          setStatuses(result);
+          setLoading(false);
+        }
+      },
+      (cause: unknown) => {
+        if (active) {
+          setLoadError(typeof cause === "string" ? cause : "无法读取供应商配置，请重试。");
+          setLoading(false);
+        }
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [attempt]);
+
+  async function toggle(id: ProviderAccountId, enabled: boolean) {
+    if (busyId) return;
+    setBusyId(id);
+    setError("");
+    setNotice("");
+    try {
+      await setProviderEnabled(id, enabled);
+      setStatuses((current) =>
+        current.map((item) => (item.id === id ? { ...item, enabled } : item)),
+      );
+    } catch (cause) {
+      setError(typeof cause === "string" ? cause : "无法更新供应商状态，请重试。");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <div className="space-y-5">
+      <header className="mb-7 flex flex-wrap items-start justify-between gap-4 pr-5">
+        <div>
+          <h2
+            id="settings-models-heading"
+            tabIndex={-1}
+            className="text-xl font-medium tracking-tight outline-none"
+          >
+            供应商
+          </h2>
+          <p className="mt-2 text-xs leading-5 text-muted-foreground">
+            管理已添加的 AI 供应商与访问凭据。
+          </p>
+        </div>
+      </header>
+      {loadError ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center gap-3 rounded-xl border border-destructive/20 p-4 text-sm"
+        >
+          <p className="flex-1 text-destructive">{loadError}</p>
+          <Button variant="outline" size="sm" onClick={() => setAttempt((value) => value + 1)}>
+            重新读取
+          </Button>
+        </div>
+      ) : loading ? (
+        <p role="status" className="flex items-center gap-2 py-12 text-sm text-muted-foreground">
+          <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+          正在读取供应商…
+        </p>
+      ) : providers.length ? (
+        <section aria-label="已添加的供应商">
+          <div className="mb-3 flex items-center gap-2 text-xs text-muted-foreground">
+            <h3>已添加</h3>
+            <span className="rounded-md bg-muted px-1.5 py-0.5 text-[10px] tabular-nums">
+              {providers.length}
+            </span>
+          </div>
+          <ul className="divide-y overflow-hidden rounded-2xl border bg-card">
+            {providers.map((provider) => (
+              <li
+                key={provider.id}
+                className="flex min-w-0 items-center gap-2 pr-4 transition-colors hover:bg-muted/30"
+              >
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={Boolean(busyId)}
+                  aria-label={`编辑 ${provider.name} ${provider.accountName || provider.maskedKey}`}
+                  onClick={() => {
+                    setError("");
+                    setNotice("");
+                    setEditor({ providerId: provider.providerId, account: provider });
+                  }}
+                  className="h-auto min-w-0 flex-1 justify-start gap-4 rounded-none px-5 py-4 text-left font-normal hover:bg-transparent"
+                >
+                  <ProviderIcon provider={provider} />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-2">
+                      <span className="truncate text-sm font-medium">{provider.name}</span>
+                      <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] leading-none text-muted-foreground">
+                        API Key
+                      </span>
+                    </span>
+                    <span className="mt-1.5 block truncate text-xs text-muted-foreground">
+                      {provider.accountName || "未命名账号"} ·{" "}
+                      {provider.enabled ? "已启用" : "已停用"}
+                    </span>
+                  </span>
+                  <span className="hidden items-center gap-2.5 pl-2 sm:flex">
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "size-1.5 rounded-full",
+                        provider.enabled ? "bg-emerald-600" : "bg-muted-foreground/40",
+                      )}
+                    />
+                    <span className="font-mono text-xs text-muted-foreground">
+                      {provider.maskedKey ?? "••••••••"}
+                    </span>
+                  </span>
+                </Button>
+                {busyId === provider.id && (
+                  <LoaderCircle
+                    aria-label="正在保存状态"
+                    className="size-3.5 animate-spin text-muted-foreground"
+                  />
+                )}
+                <Switch
+                  aria-label={`启用 ${provider.name} ${provider.accountName || provider.maskedKey}`}
+                  checked={provider.enabled}
+                  disabled={Boolean(busyId)}
+                  onCheckedChange={(enabled) => void toggle(provider.id, enabled)}
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={`${provider.name} ${provider.accountName || provider.maskedKey} 详情`}
+                  disabled={Boolean(busyId)}
+                  onClick={() => setEditor({ providerId: provider.providerId, account: provider })}
+                  className="text-muted-foreground"
+                >
+                  <ChevronRight className="size-4" aria-hidden="true" />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : (
+        <p className="rounded-xl border border-dashed px-4 py-6 text-xs text-muted-foreground">
+          暂无已添加的供应商
+        </p>
+      )}
+      <Collapsible open={addOpen} onOpenChange={setAddOpen} className="pt-3">
+        <CollapsibleTrigger asChild>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={loading || Boolean(loadError) || Boolean(busyId)}
+            className="group -ml-2 gap-2 text-xs text-muted-foreground"
+          >
+            <Plus aria-hidden="true" className="size-3.5" />
+            添加供应商
+            <ChevronDown
+              aria-hidden="true"
+              className="size-3.5 transition-transform group-data-[state=open]:rotate-180"
+            />
+          </Button>
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <div className="pt-3">
+            <ProviderPicker
+              providers={modelProviders}
+              onSelect={(id) => {
+                setError("");
+                setNotice("");
+                setEditor({ providerId: id });
+              }}
+            />
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
+      {error && (
+        <p role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="text-xs text-muted-foreground">
+          {notice}
+        </p>
+      )}
+      {!isTauri() && (
+        <p className="text-xs leading-5 text-muted-foreground">
+          浏览器预览仅模拟配置。请在 Rawer 桌面端保存真实 Key。
+        </p>
+      )}
+      {editor && (
+        <ProviderEditor
+          key={editor.account?.id ?? `new-${editor.providerId}`}
+          providerId={editor.providerId}
+          account={editor.account}
+          onClose={() => setEditor(null)}
+          onSaved={(status) => {
+            setStatuses((current) =>
+              current.some(({ id }) => id === status.id)
+                ? current.map((item) => (item.id === status.id ? status : item))
+                : [...current, status],
+            );
+            setNotice("供应商配置已保存");
+            setEditor(null);
+          }}
+          onRemoved={(id) => {
+            setStatuses((current) => current.filter((item) => item.id !== id));
+            setNotice("供应商已移除");
+            setEditor(null);
+          }}
+        />
+      )}
+    </div>
+  );
+}

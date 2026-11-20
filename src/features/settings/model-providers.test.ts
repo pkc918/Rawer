@@ -1,0 +1,149 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { invoke, isTauri } from "@tauri-apps/api/core";
+import {
+  deleteProviderKey,
+  addedProviders,
+  loadProviderStatuses,
+  modelProviders,
+  saveProviderKey,
+  setProviderEnabled,
+  ProviderCategory,
+  providerCategoryLabels,
+} from "./model-providers";
+
+vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(), isTauri: vi.fn() }));
+
+describe("model provider credentials", () => {
+  it("loads a valid catalog with both supported category labels and local icons", () => {
+    expect(providerCategoryLabels).toEqual({ partner: "合作伙伴", provider: "供应商" });
+    expect(new Set(modelProviders.map(({ id }) => id)).size).toBe(modelProviders.length);
+    for (const provider of modelProviders) {
+      expect(provider.id).toMatch(/^[a-z][a-z0-9-]*$/);
+      expect(provider.name.trim()).not.toBe("");
+      expect(provider.icon).toBeTruthy();
+      expect(Object.values(ProviderCategory)).toContain(provider.category);
+    }
+  });
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(isTauri).mockReturnValue(true);
+  });
+  afterEach(async () => {
+    vi.unstubAllGlobals();
+    vi.mocked(isTauri).mockReturnValue(false);
+    for (const account of await loadProviderStatuses()) await deleteProviderKey(account.id);
+  });
+
+  it("loads only configured statuses from native storage", async () => {
+    const statuses = [
+      {
+        id: "account-1",
+        providerId: "deepseek",
+        accountName: "个人",
+        configured: true,
+        enabled: true,
+        maskedKey: "••••1234",
+      },
+    ];
+    vi.mocked(invoke).mockResolvedValueOnce(statuses);
+    expect(await loadProviderStatuses()).toEqual(statuses);
+    expect(invoke).toHaveBeenCalledWith("load_model_provider_statuses");
+  });
+
+  it("saves a trimmed key to its provider and deletes only that provider", async () => {
+    await saveProviderKey("anthropic", " test-placeholder ");
+    expect(invoke).toHaveBeenLastCalledWith("save_model_provider_key", {
+      providerId: "anthropic",
+      apiKey: "test-placeholder",
+      accountId: null,
+      accountName: "",
+    });
+    await deleteProviderKey("deepseek");
+    expect(invoke).toHaveBeenLastCalledWith("delete_model_provider_key", {
+      accountId: "deepseek",
+    });
+  });
+
+  it.each(["", "  ", "test key", "test\nkey", "a".repeat(2049)])(
+    "rejects invalid credentials before writing: %j",
+    async (key) => {
+      await expect(saveProviderKey("deepseek", key)).rejects.toThrow();
+      expect(invoke).not.toHaveBeenCalled();
+    },
+  );
+
+  it("propagates native save and removal errors", async () => {
+    vi.mocked(invoke).mockRejectedValueOnce("存储已锁定");
+    await expect(saveProviderKey("deepseek", "test-placeholder")).rejects.toBe("存储已锁定");
+    vi.mocked(invoke).mockRejectedValueOnce("存储已锁定");
+    await expect(deleteProviderKey("deepseek")).rejects.toBe("存储已锁定");
+  });
+
+  it("previews configuration without network calls or persisting keys in web storage", async () => {
+    vi.mocked(isTauri).mockReturnValue(false);
+    const forbidden = vi.fn(() => {
+      throw new Error("must not be called");
+    });
+    vi.stubGlobal("fetch", forbidden);
+    vi.stubGlobal("localStorage", { setItem: forbidden });
+    vi.stubGlobal("sessionStorage", { setItem: forbidden });
+    const first = await saveProviderKey("deepseek", "test-placeholder", "个人");
+    const second = await saveProviderKey("deepseek", "test-second-5678", "工作");
+    expect(first.id).not.toBe(second.id);
+    const statuses = await loadProviderStatuses();
+    expect(statuses).toHaveLength(2);
+    expect(JSON.stringify(statuses)).not.toContain("test-placeholder");
+    expect(
+      addedProviders(statuses).map(({ id, providerId, name }) => ({ id, providerId, name })),
+    ).toEqual([first, second].map(({ id }) => ({ id, providerId: "deepseek", name: "DeepSeek" })));
+    await setProviderEnabled(first.id, false);
+    const replacement = await saveProviderKey("deepseek", "new-placeholder-1234", "个人", first.id);
+    expect(replacement.enabled).toBe(false);
+    expect(replacement.maskedKey).toBe("••••1234");
+    const renamed = await saveProviderKey("deepseek", "", "新备注", first.id);
+    expect(renamed.accountName).toBe("新备注");
+    expect(renamed.maskedKey).toBe("••••1234");
+    await deleteProviderKey(first.id);
+    expect(await loadProviderStatuses()).toEqual([second]);
+    expect(invoke).not.toHaveBeenCalled();
+    expect(forbidden).not.toHaveBeenCalled();
+  });
+
+  it("does not expose short keys and excludes removed providers", async () => {
+    vi.mocked(isTauri).mockReturnValue(false);
+    const status = await saveProviderKey("openai", "12345678");
+    expect(status.maskedKey).toBe("••••••••");
+    await deleteProviderKey(status.id);
+    expect(addedProviders(await loadProviderStatuses())).toEqual([]);
+    await expect(setProviderEnabled(status.id, true)).rejects.toThrow("账号配置不存在");
+  });
+
+  it("routes edits to the selected account and supports keeping its current key", async () => {
+    await saveProviderKey("deepseek", "", "工作账号", "account-2");
+    expect(invoke).toHaveBeenCalledWith("save_model_provider_key", {
+      providerId: "deepseek",
+      accountId: "account-2",
+      accountName: "工作账号",
+      apiKey: null,
+    });
+  });
+
+  it("rejects editing an account through the wrong provider", async () => {
+    vi.mocked(isTauri).mockReturnValue(false);
+    const first = await saveProviderKey("deepseek", "test-first");
+    await expect(saveProviderKey("openai", "test-second", "", first.id)).rejects.toThrow(
+      "账号配置不存在",
+    );
+    expect(await loadProviderStatuses()).toEqual([first]);
+  });
+
+  it("persists enabled preference without sending a model request", async () => {
+    await setProviderEnabled("deepseek", false);
+    expect(invoke).toHaveBeenCalledWith("set_model_provider_enabled", {
+      accountId: "deepseek",
+      enabled: false,
+    });
+    vi.mocked(invoke).mockRejectedValueOnce("保存失败");
+    await expect(setProviderEnabled("deepseek", true)).rejects.toBe("保存失败");
+  });
+});

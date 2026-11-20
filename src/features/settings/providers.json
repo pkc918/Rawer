@@ -8,7 +8,13 @@
     "modelDiscovery": {
       "url": "https://api.deepseek.com/models",
       "format": "openai"
-    }
+    },
+    "endpoints": [
+      {
+        "name": "OpenAI",
+        "url": "https://api.deepseek.com"
+      }
+    ]
   },
   {
     "id": "openai",
@@ -19,7 +25,17 @@
     "modelDiscovery": {
       "url": "https://api.openai.com/v1/models",
       "format": "openai"
-    }
+    },
+    "endpoints": [
+      {
+        "name": "OpenAI",
+        "url": "https://api.openai.com/v1"
+      },
+      {
+        "name": "Responses",
+        "url": "https://api.openai.com/v1"
+      }
+    ]
   },
   {
     "id": "anthropic",
@@ -30,7 +46,13 @@
     "modelDiscovery": {
       "url": "https://api.anthropic.com/v1/models",
       "format": "anthropic"
-    }
+    },
+    "endpoints": [
+      {
+        "name": "Anthropic",
+        "url": "https://api.anthropic.com/v1"
+      }
+    ]
   },
   {
     "id": "google",
@@ -41,7 +63,13 @@
     "modelDiscovery": {
       "url": "https://generativelanguage.googleapis.com/v1beta/models",
       "format": "google"
-    }
+    },
+    "endpoints": [
+      {
+        "name": "Gemini",
+        "url": "https://generativelanguage.googleapis.com/v1beta"
+      }
+    ]
   },
   {
     "id": "qwen",
@@ -49,7 +77,13 @@
     "icon": "qwen-color.svg",
     "monochrome": false,
     "category": "provider",
-    "modelDiscovery": null
+    "modelDiscovery": null,
+    "endpoints": [
+      {
+        "name": "OpenAI（北京）",
+        "url": "https://dashscope.aliyuncs.com/compatible-mode/v1"
+      }
+    ]
   },
   {
     "id": "moonshot",
@@ -60,7 +94,13 @@
     "modelDiscovery": {
       "url": "https://api.moonshot.cn/v1/models",
       "format": "openai"
-    }
+    },
+    "endpoints": [
+      {
+        "name": "OpenAI",
+        "url": "https://api.moonshot.cn/v1"
+      }
+    ]
   },
   {
     "id": "zhipu",
@@ -68,7 +108,13 @@
     "icon": "zhipu-color.svg",
     "monochrome": false,
     "category": "provider",
-    "modelDiscovery": null
+    "modelDiscovery": null,
+    "endpoints": [
+      {
+        "name": "OpenAI",
+        "url": "https://open.bigmodel.cn/api/paas/v4"
+      }
+    ]
   },
   {
     "id": "minimax",
@@ -76,6 +122,12 @@
     "icon": "minimax-color.svg",
     "monochrome": false,
     "category": "provider",
-    "modelDiscovery": null
+    "modelDiscovery": null,
+    "endpoints": [
+      {
+        "name": "OpenAI",
+        "url": "https://api.minimax.cn/v1"
+      }
+    ]
   }
 ]

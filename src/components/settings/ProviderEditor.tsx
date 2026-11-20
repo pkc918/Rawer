@@ -96,7 +96,7 @@ export function ProviderEditor({
         }}
       >
         <DialogContent
-          className="max-h-[calc(100dvh-3rem)] overflow-y-auto rounded-2xl sm:max-w-md"
+          className="max-h-[calc(100dvh-3rem)] overflow-y-auto rounded-2xl sm:max-w-xl"
           onEscapeKeyDown={(event) => {
             if (busy) event.preventDefault();
           }}
@@ -180,6 +180,25 @@ export function ProviderEditor({
                   : "完整 Key 不会回显；保存前，原有凭据会继续保留。"}
               </p>
             </div>
+            <section
+              aria-label="API 端点"
+              className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-4 text-xs leading-6"
+            >
+              <h3 className="text-muted-foreground">端点</h3>
+              <dl className="min-w-0 space-y-2">
+                {provider.endpoints.map((endpoint) => (
+                  <div
+                    key={endpoint.name}
+                    className="grid min-w-0 gap-x-4 gap-y-0.5 sm:grid-cols-[6.5rem_minmax(0,1fr)]"
+                  >
+                    <dt className="text-muted-foreground">{endpoint.name}</dt>
+                    <dd className="min-w-0 select-text break-all font-mono text-foreground/80">
+                      {endpoint.url}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
             {account && (
               <ProviderModels
                 account={account}

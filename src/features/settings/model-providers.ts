@@ -19,6 +19,7 @@ export type ModelProvider = {
   monochrome: boolean;
   category: ProviderCategory;
   modelDiscovery: { url: string; format: string } | null;
+  endpoints: { name: string; url: string }[];
 };
 
 const icons = import.meta.glob<string>("../../assets/providers/*.svg", {

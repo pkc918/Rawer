@@ -78,6 +78,38 @@ export function addedProviders(statuses: ProviderStatus[]) {
   });
 }
 
+export type AvailableModel = ProviderModel & {
+  value: string;
+  accountId: ProviderAccountId;
+  accountName: string;
+};
+
+export function availableModelGroups(statuses: ProviderStatus[]) {
+  return modelProviders.flatMap((provider) => {
+    const accounts = statuses.filter(
+      (status) => status.providerId === provider.id && status.configured && status.enabled,
+    );
+    const models = accounts.flatMap((account) => {
+      const seen = new Set<string>();
+      return account.modelCatalog.models.flatMap((model) => {
+        if (!model.id.trim() || seen.has(model.id)) return [];
+        seen.add(model.id);
+        return [
+          {
+            ...model,
+            value: JSON.stringify([account.id, model.id]),
+            accountId: account.id,
+            accountName: account.accountName || account.maskedKey || "未命名账号",
+          },
+        ];
+      });
+    });
+    return models.length
+      ? [{ provider, models: sortProviderModels(models), multipleAccounts: accounts.length > 1 }]
+      : [];
+  });
+}
+
 export async function loadProviderStatuses(): Promise<ProviderStatus[]> {
   if (isTauri()) return invoke("load_model_provider_statuses");
   return [...previewStatuses.values()];

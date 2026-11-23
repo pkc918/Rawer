@@ -11,13 +11,33 @@ import {
   providerCategoryLabels,
   refreshProviderModels,
   modelCatalogSummary,
+  availableModelGroups,
   sortProviderModels,
+  type ProviderStatus,
 } from "./model-providers";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(), isTauri: vi.fn() }));
 
+function modelAccount(overrides: Partial<ProviderStatus> = {}): ProviderStatus {
+  return {
+    id: "deepseek-personal",
+    providerId: "deepseek",
+    accountName: "个人",
+    configured: true,
+    enabled: true,
+    maskedKey: "••••1234",
+    modelCatalog: {
+      state: "ready",
+      updatedAt: 123,
+      error: null,
+      models: [{ id: "chat-model", name: "Chat Model" }],
+    },
+    ...overrides,
+  };
+}
+
 describe("available chat models", () => {
-  it("sorts model creation times newest first without mutating the catalog", () => {
+  it("sorts model creation times newest first across provider accounts without mutating the catalog", () => {
     const old = { id: "z-old", name: "Old", createdAt: 1704067200 };
     const recent = { id: "a-new", name: "New", createdAt: "2026-01-01T00:00:00Z" };
     const sameTime = { id: "same-time", name: "Same time", createdAt: "2024-01-01T00:00:00Z" };
@@ -28,6 +48,16 @@ describe("available chat models", () => {
       "same-time",
     ]);
     expect(models).toEqual([old, recent, sameTime]);
+    const [group] = availableModelGroups([
+      modelAccount({
+        modelCatalog: { models: [old], state: "ready", updatedAt: 123, error: null },
+      }),
+      modelAccount({
+        id: "work",
+        modelCatalog: { models: [recent], state: "ready", updatedAt: 123, error: null },
+      }),
+    ]);
+    expect(group.models.map((model) => model.id)).toEqual(["a-new", "z-old"]);
   });
 
   it("preserves provider order for models without usable creation times", () => {
@@ -37,6 +67,64 @@ describe("available chat models", () => {
       { id: "m-third", name: "Third", createdAt: 0 },
     ];
     expect(sortProviderModels(models)).toEqual(models);
+  });
+
+  it("groups enabled accounts by provider and excludes unavailable accounts and empty groups", () => {
+    const groups = availableModelGroups([
+      modelAccount({ id: "openai-personal", providerId: "openai" }),
+      modelAccount(),
+      modelAccount({ id: "disabled", enabled: false }),
+      modelAccount({ id: "unconfigured", configured: false }),
+      modelAccount({ id: "unknown", providerId: "unknown" }),
+      modelAccount({
+        id: "empty",
+        providerId: "anthropic",
+        modelCatalog: {
+          models: [],
+          state: "notLoaded",
+          updatedAt: null,
+          error: null,
+        },
+      }),
+    ]);
+    expect(groups.map((group) => group.provider.name)).toEqual(["DeepSeek", "OpenAI"]);
+    expect(groups.flatMap((group) => group.models.map((model) => model.accountId))).toEqual([
+      "deepseek-personal",
+      "openai-personal",
+    ]);
+  });
+
+  it("keeps the account identity when the same model is available from multiple accounts", () => {
+    const [group] = availableModelGroups([
+      modelAccount(),
+      modelAccount({ id: "deepseek-work", accountName: "工作" }),
+    ]);
+    expect(group.multipleAccounts).toBe(true);
+    expect(group.models.map((model) => model.accountName)).toEqual(["个人", "工作"]);
+    expect(new Set(group.models.map((model) => model.value)).size).toBe(2);
+    expect(group.models.map((model) => JSON.parse(model.value))).toEqual([
+      ["deepseek-personal", "chat-model"],
+      ["deepseek-work", "chat-model"],
+    ]);
+  });
+
+  it("retains the last saved catalog after a refresh failure and removes duplicate model rows", () => {
+    const [group] = availableModelGroups([
+      modelAccount({
+        modelCatalog: {
+          state: "error",
+          updatedAt: 123,
+          error: "刷新失败",
+          models: [
+            { id: "chat-model", name: "Chat Model" },
+            { id: "chat-model", name: "Duplicate" },
+            { id: "", name: "Invalid" },
+          ],
+        },
+      }),
+    ]);
+    expect(group.models.map((model) => model.id)).toEqual(["chat-model"]);
+    expect(availableModelGroups([])).toEqual([]);
   });
 });
 

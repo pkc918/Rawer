@@ -18,13 +18,7 @@ import {
   InputGroupTextarea,
 } from "@/components/ui/input-group";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { AiModelSelect, automaticModel } from "@/components/editor/AiModelSelect";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { ProjectPhoto } from "@/features/projects/types";
@@ -39,6 +33,7 @@ type Conversation = {
     text: string;
     attachments: Attachment[];
     model: string;
+    modelLabel: string;
     teaching: boolean;
   }[];
 };
@@ -46,11 +41,6 @@ type Conversation = {
 type Attachment = { id: string; file: File };
 type ChatDraft = { text: string; attachments: Attachment[] };
 const emptyDraft: ChatDraft = { text: "", attachments: [] };
-const models = [
-  { value: "auto", label: "自动选择" },
-  { value: "fast", label: "快速模型" },
-  { value: "quality", label: "精细模型" },
-];
 const suggestions = ["温暖的胶片感", "清透自然", "电影感冷色调"];
 
 function fileSize(bytes: number) {
@@ -75,7 +65,7 @@ export function AiColorWorkspace({
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [selectedIds, setSelectedIds] = useState<Record<string, string | undefined>>({});
   const [drafts, setDrafts] = useState<Record<string, ChatDraft>>({});
-  const [model, setModel] = useState("auto");
+  const [model, setModel] = useState(automaticModel);
   const [teaching, setTeaching] = useState(false);
   const [placement, setPlacement] = useState({
     open,
@@ -133,7 +123,8 @@ export function AiColorWorkspace({
       id: crypto.randomUUID(),
       text,
       attachments: draft.attachments,
-      model,
+      model: model.value,
+      modelLabel: model.label,
       teaching,
     };
     const conversationId = conversation?.id ?? crypto.randomUUID();
@@ -220,7 +211,7 @@ export function AiColorWorkspace({
                         </div>
                       ))}
                       <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
-                        {models.find((item) => item.value === message.model)?.label}
+                        {message.modelLabel}
                         {message.teaching && (
                           <span className="flex items-center gap-1">
                             <GraduationCap aria-hidden="true" className="size-3" />
@@ -349,26 +340,7 @@ export function AiColorWorkspace({
                   </InputGroupButton>
                 </IconTooltip>
                 <span aria-hidden="true" className="mx-0.5 h-3 w-px bg-foreground/10" />
-                <Select value={model} onValueChange={setModel}>
-                  <SelectTrigger
-                    size="sm"
-                    aria-label="选择模型"
-                    className="h-8 gap-1.5 rounded-full border-0 bg-transparent px-2.5 text-[11px] font-normal shadow-none dark:bg-transparent"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent position="popper" side="top" align="start" className="rounded-xl">
-                    {models.map((item) => (
-                      <SelectItem
-                        key={item.value}
-                        value={item.value}
-                        className="rounded-lg text-xs"
-                      >
-                        {item.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <AiModelSelect active={open} value={model} onValueChange={setModel} />
                 <div
                   role="group"
                   aria-label="教学模式"

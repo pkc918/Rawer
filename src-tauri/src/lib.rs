@@ -1,19 +1,16 @@
 mod agent;
 mod atomic_file;
 mod model_settings;
-mod provider_models;
 mod photo_edits;
 mod photo_library;
+mod provider_models;
 mod raw_render;
 mod window;
 mod xmp_edits;
 
-use agent::AgentProcess;
+use agent::{AgentProcess, AgentReply, AgentSendRequest};
 use std::sync::Mutex;
 use tauri::Manager;
-
-// Keep paid model calls disabled while provider settings are being introduced.
-const ENABLE_AGENT_CALLS: bool = false;
 
 fn library_root(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
     app.path()
@@ -162,20 +159,30 @@ async fn delete_photo(app: tauri::AppHandle, asset_id: String) -> Result<(), Str
 }
 
 #[tauri::command]
-fn send_to_agent(
-    message: String,
-    agent: tauri::State<'_, Mutex<Option<AgentProcess>>>,
-) -> Result<(), String> {
-    if message.trim().is_empty() {
-        return Err("Message cannot be empty".into());
-    }
-
-    agent
-        .lock()
-        .map_err(|error| error.to_string())?
-        .as_mut()
-        .ok_or("AI 模型调用已暂时关闭，不会消耗 API 额度")?
-        .send(&message)
+async fn send_to_agent(
+    app: tauri::AppHandle,
+    mut request: AgentSendRequest,
+) -> Result<AgentReply, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (model, connection) =
+            model_settings::resolve_agent_model(&app, request.model.as_ref())?;
+        request.model = Some(model);
+        let state = app.state::<Mutex<Option<AgentProcess>>>();
+        let pending = {
+            let mut process = state.lock().map_err(|error| error.to_string())?;
+            if process.as_mut().is_none_or(|process| !process.is_alive()) {
+                *process = Some(AgentProcess::start().map_err(|error| error.to_string())?);
+            }
+            process
+                .as_mut()
+                .expect("agent started")
+                .generate(&request, &connection)?
+        };
+        // Release the process lock while the model works, so other conversations can proceed.
+        pending.wait()
+    })
+    .await
+    .map_err(|_| "发送到 Agent 失败".to_string())?
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -200,12 +207,8 @@ pub fn run() {
                     }
                 });
             }
-            let agent = if ENABLE_AGENT_CALLS {
-                Some(AgentProcess::start()?)
-            } else {
-                None
-            };
-            app.manage(Mutex::new(agent));
+            // Start the Agent lazily on Send; only native code reads the selected credential.
+            app.manage(Mutex::new(None::<AgentProcess>));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

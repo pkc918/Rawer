@@ -1,0 +1,249 @@
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { invoke, isTauri } from "@tauri-apps/api/core";
+import { prepareAgentRequest, publishToAgent, sendAgentMessage } from "./send";
+import type { AgentReply, AgentSendRequest } from "../../../shared/agent-protocol";
+
+vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(), isTauri: vi.fn() }));
+
+function draft() {
+  return {
+    requestId: crypto.randomUUID(),
+    conversationId: "conversation-1",
+    photoId: "photo-1",
+    prompt: "原始 prompt",
+    model: { providerId: "deepseek", accountId: "account-1", modelId: "model-a" },
+    teachingMode: true,
+    attachments: [] as { id: string; file: File }[],
+  };
+}
+
+function completed(request: AgentSendRequest, messageCount = 1): AgentReply {
+  return {
+    type: "completed",
+    requestId: request.requestId,
+    conversationId: request.conversationId,
+    messageCount,
+    text: "先暖化白平衡，保留高光细节。\n然后降低饱和度，营造柔和的胶片感。",
+    model: { providerId: "deepseek", accountId: "actual-account", modelId: "actual-model" },
+  };
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(isTauri).mockReturnValue(true);
+  vi.mocked(invoke).mockImplementation(async (_command, args) => {
+    const { request } = args as { request: Awaited<ReturnType<typeof prepareAgentRequest>> };
+    return completed(request);
+  });
+});
+
+describe("Agent send snapshots", () => {
+  it("captures model, prompt, teaching mode, and files before asynchronous attachment reading", async () => {
+    const input = draft();
+    let release!: (buffer: ArrayBuffer) => void;
+    const file = {
+      name: "reference.txt",
+      type: "text/plain",
+      size: 5,
+      arrayBuffer: () =>
+        new Promise<ArrayBuffer>((resolve) => {
+          release = resolve;
+        }),
+    } as File;
+    input.attachments.push({ id: "file-1", file });
+    const pending = prepareAgentRequest(input);
+    input.prompt = "下一次输入";
+    input.model.modelId = "model-b";
+    input.teachingMode = false;
+    input.attachments.length = 0;
+    release(new TextEncoder().encode("hello").buffer);
+    const snapshot = await pending;
+    expect(snapshot).toMatchObject({
+      prompt: "原始 prompt",
+      model: { modelId: "model-a" },
+      teachingMode: true,
+    });
+    expect(snapshot.attachments).toEqual([
+      {
+        id: "file-1",
+        name: "reference.txt",
+        mimeType: "text/plain",
+        byteLength: 5,
+        dataBase64: "aGVsbG8=",
+      },
+    ]);
+  });
+
+  it("waits for generation and returns the full correlated reply and actual automatic model", async () => {
+    const request = await prepareAgentRequest({ ...draft(), model: null });
+    const generation = deferred<AgentReply>();
+    vi.mocked(invoke).mockReturnValueOnce(generation.promise);
+    const settled = vi.fn();
+    const pending = publishToAgent(request).then((reply) => {
+      settled();
+      return reply;
+    });
+    await Promise.resolve();
+    expect(settled).not.toHaveBeenCalled();
+    expect(invoke).toHaveBeenCalledWith("send_to_agent", { request });
+    generation.resolve(completed(request));
+    expect(await pending).toEqual(completed(request));
+    expect(settled).toHaveBeenCalledOnce();
+  });
+
+  it.each<[string, unknown]>([
+    ["null", null],
+    ["missing reply", undefined],
+    ["receive-only receipt", { type: "received", modelCalls: 0 }],
+    ["different request", { requestId: "another-message" }],
+    ["different conversation", { conversationId: "another-conversation" }],
+    ["missing text", { text: undefined }],
+    ["non-string text", { text: 42 }],
+    ["empty text", { text: "" }],
+    ["blank text", { text: " \n\t" }],
+    ["missing message count", { messageCount: undefined }],
+    ["zero message count", { messageCount: 0 }],
+    ["negative message count", { messageCount: -1 }],
+    ["fractional message count", { messageCount: 1.5 }],
+    ["non-numeric message count", { messageCount: "1" }],
+    ["missing model", { model: null }],
+    ["incomplete model", { model: { modelId: "actual-model" } }],
+    ["empty provider", { model: { providerId: " ", accountId: "a", modelId: "m" } }],
+    ["invalid account", { model: { providerId: "p", accountId: 42, modelId: "m" } }],
+    ["empty model", { model: { providerId: "p", accountId: "a", modelId: "" } }],
+  ])("rejects an invalid completed response: %s", async (_label, override) => {
+    const request = await prepareAgentRequest(draft());
+    vi.mocked(invoke).mockResolvedValueOnce(
+      override && typeof override === "object" ? { ...completed(request), ...override } : override,
+    );
+    await expect(publishToAgent(request)).rejects.toThrow("无效");
+  });
+
+  it("surfaces generation/transport failures and rejects browser-only sends", async () => {
+    const request = await prepareAgentRequest(draft());
+    vi.mocked(invoke).mockRejectedValueOnce("Agent 进程已退出");
+    await expect(publishToAgent(request)).rejects.toBe("Agent 进程已退出");
+    vi.mocked(isTauri).mockReturnValue(false);
+    await expect(publishToAgent(request)).rejects.toThrow("桌面端");
+  });
+
+  it("delivers subsequent sends in order even if the first attachment is still being read", async () => {
+    const first = draft();
+    let release!: (buffer: ArrayBuffer) => void;
+    first.attachments = [
+      {
+        id: "empty-file",
+        file: {
+          name: "empty",
+          type: "",
+          size: 0,
+          arrayBuffer: () =>
+            new Promise<ArrayBuffer>((resolve) => {
+              release = resolve;
+            }),
+        } as File,
+      },
+    ];
+    const one = sendAgentMessage(first);
+    const second = draft();
+    const two = sendAgentMessage(second);
+    await Promise.resolve();
+    expect(invoke).not.toHaveBeenCalled();
+    release(new ArrayBuffer(0));
+    expect(await Promise.all([one, two])).toMatchObject([
+      { type: "completed", requestId: first.requestId },
+      { type: "completed", requestId: second.requestId },
+    ]);
+    const ids = vi
+      .mocked(invoke)
+      .mock.calls.map(([, args]) => (args as { request: { requestId: string } }).request.requestId);
+    expect(ids).toEqual([first.requestId, second.requestId]);
+  });
+
+  it("waits for the previous reply while capturing new settings at each Send", async () => {
+    const generation = deferred<AgentReply>();
+    vi.mocked(invoke).mockReturnValueOnce(generation.promise);
+    const first = draft();
+    const one = sendAgentMessage(first);
+    await vi.waitFor(() => expect(invoke).toHaveBeenCalledOnce());
+    const firstRequest = vi.mocked(invoke).mock.calls[0][1] as { request: AgentSendRequest };
+
+    const second = draft();
+    second.prompt = "使用新的设置";
+    second.model.modelId = "model-b";
+    second.teachingMode = false;
+    const two = sendAgentMessage(second);
+    second.prompt = "未发送的草稿";
+    second.model.modelId = "model-c";
+    second.teachingMode = true;
+    await Promise.resolve();
+    expect(invoke).toHaveBeenCalledOnce();
+
+    generation.resolve(completed(firstRequest.request));
+    expect(await one).toEqual(completed(firstRequest.request));
+    expect(await two).toMatchObject({ type: "completed", requestId: second.requestId });
+    expect(invoke).toHaveBeenNthCalledWith(2, "send_to_agent", {
+      request: expect.objectContaining({
+        prompt: "使用新的设置",
+        model: { ...second.model, modelId: "model-b" },
+        teachingMode: false,
+      }),
+    });
+  });
+
+  it("lets other conversations complete while one conversation is generating", async () => {
+    const generation = deferred<AgentReply>();
+    vi.mocked(invoke).mockReturnValueOnce(generation.promise);
+    const one = sendAgentMessage(draft());
+    await vi.waitFor(() => expect(invoke).toHaveBeenCalledOnce());
+    const { request } = vi.mocked(invoke).mock.calls[0][1] as { request: AgentSendRequest };
+    const other = { ...draft(), conversationId: "conversation-2" };
+    const two = sendAgentMessage(other);
+    expect(await two).toMatchObject({ type: "completed", conversationId: "conversation-2" });
+    generation.resolve(completed(request));
+    await one;
+  });
+
+  it("continues delivering already queued messages after a failed generation", async () => {
+    vi.mocked(invoke).mockRejectedValueOnce("连接失败");
+    const one = sendAgentMessage(draft());
+    const two = sendAgentMessage(draft());
+    await Promise.all([
+      expect(one).rejects.toBe("连接失败"),
+      expect(two).resolves.toMatchObject({ type: "completed" }),
+    ]);
+  });
+
+  it("continues delivering queued messages after attachment preparation fails", async () => {
+    const first = draft();
+    first.attachments = [
+      {
+        id: "unreadable-file",
+        file: {
+          name: "reference.txt",
+          type: "text/plain",
+          size: 1,
+          arrayBuffer: async (): Promise<ArrayBuffer> => {
+            throw new Error("无法读取附件");
+          },
+        } as File,
+      },
+    ];
+    const one = sendAgentMessage(first);
+    const second = draft();
+    const two = sendAgentMessage(second);
+    await Promise.all([
+      expect(one).rejects.toThrow("无法读取附件"),
+      expect(two).resolves.toMatchObject({ type: "completed", requestId: second.requestId }),
+    ]);
+    expect(invoke).toHaveBeenCalledOnce();
+  });
+});

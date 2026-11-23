@@ -12,12 +12,14 @@ import {
 } from "@/components/ui/select";
 import { ProviderIcon } from "@/components/settings/ProviderIcon";
 import { availableModelGroups, loadProviderStatuses } from "@/features/settings/model-providers";
+import type { AgentModelSelection } from "@/features/agent/send";
 
 export type ChatModelSelection = {
   value: string;
   label: string;
+  model: AgentModelSelection | null;
 };
-export const automaticModel: ChatModelSelection = { value: "auto", label: "自动选择" };
+export const automaticModel: ChatModelSelection = { value: "auto", label: "自动选择", model: null };
 
 export function AiModelSelect({
   active,
@@ -68,10 +70,21 @@ export function AiModelSelect({
       onOpenChange={setOpen}
       value={value.value}
       onValueChange={(selected) => {
-        const model = groups
-          .flatMap((group) => group.models)
-          .find((item) => item.value === selected);
-        onValueChange(model ? { value: model.value, label: model.name } : automaticModel);
+        const group = groups.find((group) => group.models.some((item) => item.value === selected));
+        const model = group?.models.find((item) => item.value === selected);
+        onValueChange(
+          model && group
+            ? {
+                value: model.value,
+                label: model.name,
+                model: {
+                  providerId: group.provider.id,
+                  accountId: model.accountId,
+                  modelId: model.id,
+                },
+              }
+            : automaticModel,
+        );
       }}
     >
       <SelectTrigger

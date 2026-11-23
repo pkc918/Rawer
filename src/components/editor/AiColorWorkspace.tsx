@@ -4,6 +4,7 @@ import {
   File,
   GraduationCap,
   Image,
+  LoaderCircle,
   Paperclip,
   Sparkles,
   SquarePen,
@@ -22,7 +23,14 @@ import { AiModelSelect, automaticModel } from "@/components/editor/AiModelSelect
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { ProjectPhoto } from "@/features/projects/types";
+import { sendAgentMessage } from "@/features/agent/send";
 import { cn } from "@/lib/utils";
+import type { AgentReply } from "../../../shared/agent-protocol";
+
+type MessageResponse =
+  | { status: "generating" }
+  | { status: "completed"; reply: AgentReply }
+  | { status: "failed"; error: string };
 
 type Conversation = {
   id: string;
@@ -32,9 +40,9 @@ type Conversation = {
     id: string;
     text: string;
     attachments: Attachment[];
-    model: string;
     modelLabel: string;
     teaching: boolean;
+    response: MessageResponse;
   }[];
 };
 
@@ -99,7 +107,7 @@ export function AiColorWorkspace({
     if (!open) return;
     const viewport = messagesViewport.current;
     if (viewport) viewport.scrollTop = viewport.scrollHeight;
-  }, [open, conversation?.id, conversation?.messages.length]);
+  }, [open, conversation?.id, conversation?.messages]);
 
   function updateDraft(update: Partial<ChatDraft>) {
     setDrafts((current) => ({
@@ -119,18 +127,29 @@ export function AiColorWorkspace({
     event?.preventDefault();
     const text = draft.text.trim();
     if (!canSend) return;
-    const message = {
-      id: crypto.randomUUID(),
+    const requestId = crypto.randomUUID();
+    const conversationId = conversation?.id ?? crypto.randomUUID();
+    const delivery = sendAgentMessage({
+      requestId,
+      conversationId,
+      photoId: photo.id,
+      prompt: text,
+      model: model.model,
+      teachingMode: teaching,
+      attachments: draft.attachments,
+    });
+    const message: Conversation["messages"][number] = {
+      id: requestId,
       text,
       attachments: draft.attachments,
-      model: model.value,
       modelLabel: model.label,
       teaching,
+      response: { status: "generating" },
     };
-    const conversationId = conversation?.id ?? crypto.randomUUID();
     setConversations((current) => {
-      const next: Conversation = conversation
-        ? { ...conversation, messages: [...conversation.messages, message] }
+      const existing = current.find((item) => item.id === conversationId);
+      const next: Conversation = existing
+        ? { ...existing, messages: [...existing.messages, message] }
         : {
             id: conversationId,
             photoId: photo.id,
@@ -142,6 +161,33 @@ export function AiColorWorkspace({
     setSelectedIds((current) => ({ ...current, [photo.id]: conversationId }));
     setDrafts((current) => ({ ...current, [draftKey]: emptyDraft, [conversationId]: emptyDraft }));
     textarea.current?.focus();
+    function updateResponse(response: MessageResponse) {
+      setConversations((current) =>
+        current.map((item) =>
+          item.id === conversationId
+            ? {
+                ...item,
+                messages: item.messages.map((message) =>
+                  message.id === requestId ? { ...message, response } : message,
+                ),
+              }
+            : item,
+        ),
+      );
+    }
+    void delivery.then(
+      (reply) => updateResponse({ status: "completed", reply }),
+      (error: unknown) =>
+        updateResponse({
+          status: "failed",
+          error:
+            typeof error === "string"
+              ? error
+              : error instanceof Error
+                ? error.message
+                : "未知错误，请重试",
+        }),
+    );
   }
 
   return (
@@ -169,9 +215,6 @@ export function AiColorWorkspace({
             <div className="flex items-center gap-2 text-xs font-semibold">
               <Sparkles aria-hidden="true" className="size-3.5" strokeWidth={1.8} />
               AI 调色
-              <span className="rounded-full bg-foreground/5 px-2 py-0.5 text-[10px] font-normal text-muted-foreground">
-                界面预览
-              </span>
             </div>
             <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
               <Image aria-hidden="true" className="size-3 shrink-0" />
@@ -191,44 +234,72 @@ export function AiColorWorkspace({
                 className="space-y-3 px-4 pb-4"
               >
                 {conversation.messages.map((message) => (
-                  <div key={message.id} className="flex justify-end">
-                    <div className="max-w-[90%] space-y-2 rounded-2xl rounded-br-md bg-foreground/[0.07] px-3.5 py-2.5 text-xs leading-relaxed wrap-anywhere">
-                      <span className="sr-only">你：</span>
-                      {message.text && <p className="whitespace-pre-wrap">{message.text}</p>}
-                      {message.attachments.map((attachment) => (
-                        <div
-                          key={attachment.id}
-                          className="flex min-w-0 items-center gap-2 rounded-lg bg-background/35 px-2.5 py-2"
-                        >
-                          <File
-                            aria-hidden="true"
-                            className="size-3.5 shrink-0 text-muted-foreground"
-                          />
-                          <span className="min-w-0 flex-1 truncate">{attachment.file.name}</span>
-                          <span className="shrink-0 text-[10px] text-muted-foreground">
-                            {fileSize(attachment.file.size)}
-                          </span>
+                  <div key={message.id} className="space-y-3">
+                    <div className="flex justify-end">
+                      <div className="max-w-[90%] space-y-2 rounded-2xl rounded-br-md bg-foreground/[0.07] px-3.5 py-2.5 text-xs leading-relaxed wrap-anywhere">
+                        <span className="sr-only">你：</span>
+                        {message.text && <p className="whitespace-pre-wrap">{message.text}</p>}
+                        {message.attachments.map((attachment) => (
+                          <div
+                            key={attachment.id}
+                            className="flex min-w-0 items-center gap-2 rounded-lg bg-background/35 px-2.5 py-2"
+                          >
+                            <File
+                              aria-hidden="true"
+                              className="size-3.5 shrink-0 text-muted-foreground"
+                            />
+                            <span className="min-w-0 flex-1 truncate">{attachment.file.name}</span>
+                            <span className="shrink-0 text-[10px] text-muted-foreground">
+                              {fileSize(attachment.file.size)}
+                            </span>
+                          </div>
+                        ))}
+                        <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
+                          {message.modelLabel}
+                          {message.teaching && (
+                            <span className="flex items-center gap-1">
+                              <GraduationCap aria-hidden="true" className="size-3" />
+                              教学模式
+                            </span>
+                          )}
                         </div>
-                      ))}
-                      <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
-                        {message.modelLabel}
-                        {message.teaching && (
-                          <span className="flex items-center gap-1">
-                            <GraduationCap aria-hidden="true" className="size-3" />
-                            教学模式
-                          </span>
+                      </div>
+                    </div>
+                    <div className="flex items-start gap-2 text-xs leading-relaxed wrap-anywhere">
+                      <Sparkles
+                        aria-hidden="true"
+                        className="mt-2.5 size-3.5 shrink-0 text-muted-foreground"
+                      />
+                      <div className="min-w-0 max-w-[90%] space-y-2 rounded-2xl rounded-bl-md bg-background/35 px-3.5 py-2.5">
+                        <span className="sr-only">AI：</span>
+                        {message.response.status === "completed" ? (
+                          <>
+                            <p className="whitespace-pre-wrap">{message.response.reply.text}</p>
+                            <p aria-label="回答模型" className="text-[10px] text-muted-foreground">
+                              {message.response.reply.model.providerId} ·{" "}
+                              {message.response.reply.model.modelId}
+                            </p>
+                          </>
+                        ) : message.response.status === "failed" ? (
+                          <p role="alert" className="text-destructive">
+                            回答失败：{message.response.error}
+                          </p>
+                        ) : (
+                          <p
+                            role="status"
+                            className="flex items-center gap-2 text-muted-foreground"
+                          >
+                            <LoaderCircle
+                              aria-hidden="true"
+                              className="size-3 animate-spin motion-reduce:animate-none"
+                            />
+                            正在生成回答…
+                          </p>
                         )}
                       </div>
                     </div>
                   </div>
                 ))}
-                <p
-                  role="status"
-                  className="flex items-start gap-2 text-[11px] leading-relaxed text-muted-foreground"
-                >
-                  <Sparkles aria-hidden="true" className="mt-0.5 size-3 shrink-0" />
-                  想法已记录。连接 AI 调色服务后，即可在这里继续对话。
-                </p>
               </div>
             </ScrollArea>
           ) : (

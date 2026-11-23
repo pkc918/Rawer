@@ -51,6 +51,10 @@
       {
         "name": "Anthropic",
         "url": "https://api.anthropic.com/v1"
+      },
+      {
+        "name": "OpenAI",
+        "url": "https://api.anthropic.com/v1"
       }
     ]
   },
@@ -68,6 +72,10 @@
       {
         "name": "Gemini",
         "url": "https://generativelanguage.googleapis.com/v1beta"
+      },
+      {
+        "name": "OpenAI",
+        "url": "https://generativelanguage.googleapis.com/v1beta/openai"
       }
     ]
   },

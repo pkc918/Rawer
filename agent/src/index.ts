@@ -1,32 +1,11 @@
 import process from "node:process";
-import { OpenAIProvider, Runner } from "@openai/agents";
-import { loadConfig } from "./config.ts";
-import { createTextAgent } from "./agents.ts";
-import { createChat } from "./chat.ts";
-
-const config = loadConfig();
-
-const provider = new OpenAIProvider({
-  apiKey: config.apiKey,
-  baseURL: config.baseURL,
-  useResponses: false,
-});
-
-const runner = new Runner({
-  modelProvider: provider,
-  tracingDisabled: true,
-});
+import { serveStdio } from "./stdio.ts";
 
 async function main() {
-  const config = loadConfig();
-  const agent = createTextAgent(config.model);
-  const chat = createChat(agent, runner);
-
-  const message = process.argv.slice(2).join(" ").trim() || "请介绍一下曝光和亮度的区别。";
-
-  const answer = await chat(message);
-
-  console.log(answer);
+  // Native supplies credentials per Send; they never enter the WebView or session history.
+  await serveStdio(process.stdin, (response) => {
+    process.stdout.write(`${JSON.stringify(response)}\n`);
+  });
 }
 
 main().catch((error: unknown) => {

@@ -25,6 +25,13 @@ struct ProviderDefinition {
     _category: ProviderCategory,
     #[serde(rename = "modelDiscovery")]
     model_discovery: Option<ModelDiscovery>,
+    #[serde(default)]
+    endpoints: Vec<ProviderEndpoint>,
+}
+#[derive(Deserialize)]
+struct ProviderEndpoint {
+    name: String,
+    url: String,
 }
 fn providers() -> &'static [ProviderDefinition] {
     static CATALOG: OnceLock<Vec<ProviderDefinition>> = OnceLock::new();
@@ -152,7 +159,7 @@ impl Credentials for SystemCredentials {
         remove(&entry(id)?)
     }
 }
-fn load_preferences(path: &Path, store: &impl Credentials) -> Result<Preferences, String> {
+fn read_preferences(path: &Path) -> Result<StoredPreferences, String> {
     let stored = match fs::read(path) {
         Ok(bytes) => serde_json::from_slice(&bytes).map_err(|_| "供应商账号配置格式无效")?,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
@@ -160,20 +167,23 @@ fn load_preferences(path: &Path, store: &impl Credentials) -> Result<Preferences
         }
         Err(_) => return Err("无法读取供应商账号配置".into()),
     };
-    match stored {
-        StoredPreferences::Accounts(preferences) => {
-            let mut ids = std::collections::HashSet::new();
-            for account in &preferences.accounts {
-                validate_provider(&account.provider_id)?;
-                if !ids.insert(&account.id)
-                    || (account.id != account.provider_id
-                        && uuid::Uuid::parse_str(&account.id).is_err())
-                {
-                    return Err("供应商账号标识无效".into());
-                }
+    if let StoredPreferences::Accounts(preferences) = &stored {
+        let mut ids = std::collections::HashSet::new();
+        for account in &preferences.accounts {
+            validate_provider(&account.provider_id)?;
+            if !ids.insert(&account.id)
+                || (account.id != account.provider_id
+                    && uuid::Uuid::parse_str(&account.id).is_err())
+            {
+                return Err("供应商账号标识无效".into());
             }
-            Ok(preferences)
         }
+    }
+    Ok(stored)
+}
+fn load_preferences(path: &Path, store: &impl Credentials) -> Result<Preferences, String> {
+    match read_preferences(path)? {
+        StoredPreferences::Accounts(preferences) => Ok(preferences),
         StoredPreferences::Legacy(enabled) => {
             // Preserve old keyring entry names; migration never copies a secret to disk.
             let mut preferences = Preferences::default();
@@ -194,6 +204,183 @@ fn load_preferences(path: &Path, store: &impl Credentials) -> Result<Preferences
         }
     }
 }
+
+fn agent_base_url(provider: &ProviderDefinition) -> Result<&str, String> {
+    let endpoint = provider
+        .endpoints
+        .iter()
+        .find(|endpoint| {
+            endpoint.name == "OpenAI"
+                || endpoint.name.starts_with("OpenAI（")
+                || endpoint.name.starts_with("OpenAI (")
+        })
+        .ok_or("此模型厂商尚未配置 OpenAI 兼容接口，请手动选择其他厂商的模型")?;
+    let url = reqwest::Url::parse(&endpoint.url).map_err(|_| "模型厂商接口配置无效")?;
+    if url.scheme() != "https"
+        || url.host_str().is_none()
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.query().is_some()
+        || url.fragment().is_some()
+    {
+        return Err("模型厂商接口配置无效".into());
+    }
+    Ok(endpoint.url.trim_end_matches('/'))
+}
+
+fn agent_model_priority(model: &ProviderModel) -> Option<u8> {
+    let id = model.id.to_ascii_lowercase();
+    // The saved catalog has no capability flags. Be conservative and ask for a
+    // manual selection rather than guessing that an unknown model supports chat.
+    if id.is_empty()
+        || id.chars().any(char::is_whitespace)
+        || [
+            "embed",
+            "rerank",
+            "audio",
+            "tts",
+            "whisper",
+            "image",
+            "dall-e",
+            "veo",
+            "video",
+            "music",
+            "speech",
+            "transcri",
+            "moderation",
+            "realtime",
+        ]
+        .iter()
+        .any(|kind| id.contains(kind))
+    {
+        return None;
+    }
+    if id == "deepseek-chat" {
+        return Some(0);
+    }
+    let reasoning = ["reason", "think", "deepseek-r1"]
+        .iter()
+        .any(|kind| id.contains(kind))
+        || ["o1", "o3", "o4"]
+            .iter()
+            .any(|prefix| id == *prefix || id.starts_with(&format!("{prefix}-")));
+    let chat = [
+        "chat", "gpt", "claude", "gemini", "qwen", "moonshot", "kimi", "glm", "minimax", "llama",
+        "mistral", "deepseek",
+    ]
+    .iter()
+    .any(|family| id.contains(family));
+    if reasoning {
+        Some(2)
+    } else if chat {
+        Some(1)
+    } else {
+        None
+    }
+}
+
+// Callers hold CREDENTIAL_ACCESS. This path deliberately avoids legacy keyring
+// migration and model discovery: a send may read only the selected credential.
+fn resolve_agent_model_from_preferences(
+    path: &Path,
+    store: &impl Credentials,
+    selection: Option<&crate::agent::AgentModelSelection>,
+) -> Result<
+    (
+        crate::agent::AgentModelSelection,
+        crate::agent::AgentConnection,
+    ),
+    String,
+> {
+    let preferences = match read_preferences(path)? {
+        StoredPreferences::Accounts(preferences) => preferences,
+        StoredPreferences::Legacy(_) => {
+            return Err(
+                "请先打开模型设置，保存并启用账号、更新模型列表，再手动选择聊天模型".into(),
+            );
+        }
+    };
+    let (account, model) = match selection {
+        Some(selection) => {
+            validate_provider(&selection.provider_id)?;
+            let account = preferences
+                .accounts
+                .iter()
+                .find(|account| account.id == selection.account_id)
+                .ok_or("所选模型账号不存在，请在模型设置中重新选择")?;
+            if account.provider_id != selection.provider_id {
+                return Err("所选账号与模型厂商不匹配，请重新选择模型".into());
+            }
+            if !account.enabled {
+                return Err("所选模型账号已停用，请在模型设置中启用或选择其他账号".into());
+            }
+            let model = account
+                .model_catalog
+                .models
+                .iter()
+                .find(|model| model.id == selection.model_id)
+                .ok_or("所选模型不在此账号已保存的模型列表中，请更新模型列表并重新选择")?;
+            (account, model)
+        }
+        None => preferences
+            .accounts
+            .iter()
+            .filter(|account| account.enabled)
+            .filter(|account| {
+                providers()
+                    .iter()
+                    .find(|provider| provider.id == account.provider_id)
+                    .is_some_and(|provider| agent_base_url(provider).is_ok())
+            })
+            .flat_map(|account| {
+                account
+                    .model_catalog
+                    .models
+                    .iter()
+                    .filter_map(move |model| {
+                        agent_model_priority(model).map(|priority| (priority, account, model))
+                    })
+            })
+            .min_by_key(|(priority, _, _)| *priority)
+            .map(|(_, account, model)| (account, model))
+            .ok_or(
+                "无法自动选择聊天模型，请在模型设置中启用账号、更新模型列表并手动选择聊天模型",
+            )?,
+    };
+    let provider = providers()
+        .iter()
+        .find(|provider| provider.id == account.provider_id)
+        .ok_or("不支持的模型厂商，请重新选择模型")?;
+    let base_url = agent_base_url(provider)?.to_owned();
+    let api_key = store
+        .read(&account.id)
+        .map_err(|_| "无法读取所选账号的 API Key，请解锁系统凭据存储后重试")?
+        .filter(|key| !key.trim().is_empty())
+        .ok_or("所选账号没有 API Key，请在模型设置中重新保存或手动选择其他账号")?;
+    Ok((
+        crate::agent::AgentModelSelection {
+            provider_id: account.provider_id.clone(),
+            account_id: account.id.clone(),
+            model_id: model.id.clone(),
+        },
+        crate::agent::AgentConnection { api_key, base_url },
+    ))
+}
+
+pub(crate) fn resolve_agent_model(
+    app: &tauri::AppHandle,
+    selection: Option<&crate::agent::AgentModelSelection>,
+) -> Result<
+    (
+        crate::agent::AgentModelSelection,
+        crate::agent::AgentConnection,
+    ),
+    String,
+> {
+    let _guard = CREDENTIAL_ACCESS.lock().map_err(|_| "凭据存储暂时不可用")?;
+    resolve_agent_model_from_preferences(&preferences_path(app)?, &SystemCredentials, selection)
+}
+
 fn load_statuses(path: &Path, store: &impl Credentials) -> Result<Vec<ProviderStatus>, String> {
     load_preferences(path, store)?
         .accounts
@@ -464,6 +651,354 @@ pub async fn refresh_model_provider_models(
 mod tests {
     use super::*;
     use keyring::mock::MockCredential;
+
+    #[derive(Default)]
+    struct ResolutionCredentials {
+        values: BTreeMap<String, String>,
+        reads: std::cell::RefCell<Vec<String>>,
+        fail_read: bool,
+    }
+    impl Credentials for ResolutionCredentials {
+        fn read(&self, id: &str) -> Result<Option<String>, String> {
+            self.reads.borrow_mut().push(id.into());
+            if self.fail_read {
+                return Err("keyring error containing test-private-secret".into());
+            }
+            Ok(self.values.get(id).cloned())
+        }
+        fn save(&self, _: &str, _: &str) -> Result<(), String> {
+            panic!("resolution must never write credentials")
+        }
+        fn remove(&self, _: &str) -> Result<(), String> {
+            panic!("resolution must never remove credentials")
+        }
+    }
+    fn resolution_account(provider: &str, models: &[&str]) -> ProviderAccount {
+        ProviderAccount {
+            id: uuid::Uuid::new_v4().to_string(),
+            provider_id: provider.into(),
+            account_name: String::new(),
+            enabled: true,
+            model_catalog: ModelCatalog {
+                models: models
+                    .iter()
+                    .map(|id| ProviderModel {
+                        id: (*id).into(),
+                        name: (*id).into(),
+                        created_at: None,
+                    })
+                    .collect(),
+                state: ModelSyncState::Ready,
+                ..ModelCatalog::default()
+            },
+            model_sync_version: String::new(),
+        }
+    }
+    fn resolution_selection(account: &ProviderAccount) -> crate::agent::AgentModelSelection {
+        crate::agent::AgentModelSelection {
+            provider_id: account.provider_id.clone(),
+            account_id: account.id.clone(),
+            model_id: account.model_catalog.models[0].id.clone(),
+        }
+    }
+
+    #[test]
+    fn agent_resolution_routes_only_the_selected_account_key_to_each_catalog_endpoint() {
+        let path = test_path();
+        for (provider, base_url) in [
+            ("deepseek", "https://api.deepseek.com"),
+            ("openai", "https://api.openai.com/v1"),
+            ("anthropic", "https://api.anthropic.com/v1"),
+            (
+                "google",
+                "https://generativelanguage.googleapis.com/v1beta/openai",
+            ),
+            ("qwen", "https://dashscope.aliyuncs.com/compatible-mode/v1"),
+            ("moonshot", "https://api.moonshot.cn/v1"),
+            ("zhipu", "https://open.bigmodel.cn/api/paas/v4"),
+            ("minimax", "https://api.minimax.cn/v1"),
+        ] {
+            let other = resolution_account(provider, &["chat-a"]);
+            let mut chosen = resolution_account(provider, &["chat-b"]);
+            // A failed refresh retains a usable saved list; sending never refreshes it.
+            chosen.model_catalog.state = ModelSyncState::Error;
+            let selection = resolution_selection(&chosen);
+            let store = ResolutionCredentials {
+                values: BTreeMap::from([
+                    (other.id.clone(), "test-other-secret".into()),
+                    (chosen.id.clone(), "test-selected-secret".into()),
+                ]),
+                ..ResolutionCredentials::default()
+            };
+            persist(
+                &path,
+                &Preferences {
+                    accounts: vec![other, chosen],
+                },
+            )
+            .unwrap();
+            let before = fs::read(&path).unwrap();
+            let (resolved, connection) =
+                resolve_agent_model_from_preferences(&path, &store, Some(&selection)).unwrap();
+            assert_eq!(resolved.provider_id, provider);
+            assert_eq!(resolved.account_id, selection.account_id);
+            assert_eq!(resolved.model_id, "chat-b");
+            assert_eq!(connection.base_url, base_url);
+            assert_eq!(connection.api_key, "test-selected-secret");
+            assert_eq!(*store.reads.borrow(), vec![selection.account_id]);
+            assert_eq!(fs::read(&path).unwrap(), before);
+            assert!(!serde_json::to_string(&resolved).unwrap().contains("secret"));
+        }
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn agent_resolution_validates_enabled_account_provider_and_saved_model_before_key_access() {
+        let path = test_path();
+        let mut chosen = resolution_account("deepseek", &["deepseek-chat"]);
+        let other = resolution_account("deepseek", &["other-accounts-model"]);
+        let store = ResolutionCredentials::default();
+        for (provider, account_id, model, enabled, message) in [
+            (
+                "deepseek",
+                chosen.id.as_str(),
+                "deepseek-chat",
+                false,
+                "已停用",
+            ),
+            (
+                "openai",
+                chosen.id.as_str(),
+                "deepseek-chat",
+                true,
+                "不匹配",
+            ),
+            (
+                "unknown",
+                chosen.id.as_str(),
+                "deepseek-chat",
+                true,
+                "不支持",
+            ),
+            ("deepseek", "missing", "deepseek-chat", true, "不存在"),
+            ("deepseek", chosen.id.as_str(), "invented", true, "已保存"),
+            (
+                "deepseek",
+                chosen.id.as_str(),
+                "other-accounts-model",
+                true,
+                "已保存",
+            ),
+            ("deepseek", chosen.id.as_str(), "", true, "已保存"),
+        ] {
+            let selection = crate::agent::AgentModelSelection {
+                provider_id: provider.into(),
+                account_id: account_id.into(),
+                model_id: model.into(),
+            };
+            chosen.enabled = enabled;
+            persist(
+                &path,
+                &Preferences {
+                    accounts: vec![chosen.clone(), other.clone()],
+                },
+            )
+            .unwrap();
+            let error = resolve_agent_model_from_preferences(&path, &store, Some(&selection))
+                .err()
+                .expect("invalid selection must fail");
+            assert!(error.contains(message), "{error}");
+            assert!(store.reads.borrow().is_empty());
+        }
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn agent_auto_prefers_deepseek_chat_without_reading_other_account_secrets() {
+        let path = test_path();
+        let mut disabled = resolution_account("deepseek", &["deepseek-chat"]);
+        disabled.enabled = false;
+        let nonchat = resolution_account("openai", &["text-embedding-3-small", "gpt-image-1"]);
+        let fallback = resolution_account("openai", &["gpt-4o"]);
+        let chosen = resolution_account("deepseek", &["deepseek-reasoner", "deepseek-chat"]);
+        let store = ResolutionCredentials {
+            values: BTreeMap::from([(chosen.id.clone(), "test-private-secret".into())]),
+            ..ResolutionCredentials::default()
+        };
+        persist(
+            &path,
+            &Preferences {
+                accounts: vec![disabled, nonchat, fallback, chosen.clone()],
+            },
+        )
+        .unwrap();
+        let (resolved, connection) =
+            resolve_agent_model_from_preferences(&path, &store, None).unwrap();
+        assert_eq!(resolved.account_id, chosen.id);
+        assert_eq!(resolved.model_id, "deepseek-chat");
+        assert_eq!(connection.api_key, "test-private-secret");
+        assert_eq!(*store.reads.borrow(), vec![chosen.id]);
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn agent_auto_prefers_normal_chat_over_reasoning_and_skips_specialized_models() {
+        let path = test_path();
+        let cases: &[(&str, &[&str], &str)] = &[
+            (
+                "openai",
+                &["o3", "gpt-4o-audio-preview", "gpt-4o"],
+                "gpt-4o",
+            ),
+            (
+                "anthropic",
+                &["claude-thinking", "claude-sonnet"],
+                "claude-sonnet",
+            ),
+            (
+                "google",
+                &["gemini-embedding-001", "gemini-flash-image", "gemini-flash"],
+                "gemini-flash",
+            ),
+            ("deepseek", &["deepseek-reasoner"], "deepseek-reasoner"),
+        ];
+        for (provider, models, expected) in cases {
+            let chosen = resolution_account(provider, models);
+            let store = ResolutionCredentials {
+                values: BTreeMap::from([(chosen.id.clone(), "test-private-secret".into())]),
+                ..ResolutionCredentials::default()
+            };
+            persist(
+                &path,
+                &Preferences {
+                    accounts: vec![chosen],
+                },
+            )
+            .unwrap();
+            let (selection, _) = resolve_agent_model_from_preferences(&path, &store, None).unwrap();
+            assert_eq!(selection.model_id, *expected);
+            assert_eq!(store.reads.borrow().len(), 1);
+        }
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn agent_auto_requires_manual_selection_for_empty_disabled_or_unsuitable_catalogs() {
+        let path = test_path();
+        let mut disabled = resolution_account("deepseek", &["deepseek-chat"]);
+        disabled.enabled = false;
+        let unsupported = resolution_account(
+            "openai",
+            &[
+                "text-embedding-3-large",
+                "whisper-1",
+                "tts-1",
+                "gpt-image-1",
+                "gpt-4o-audio-preview",
+                "gemini-live-audio",
+                "veo-3",
+                "imagen-4",
+                "rerank-v3",
+                "omni-moderation-latest",
+                "unknown-model",
+            ],
+        );
+        for accounts in [vec![], vec![disabled], vec![unsupported]] {
+            let store = ResolutionCredentials::default();
+            persist(&path, &Preferences { accounts }).unwrap();
+            let error = resolve_agent_model_from_preferences(&path, &store, None)
+                .err()
+                .expect("automatic selection must fail");
+            assert!(error.contains("手动选择"));
+            assert!(store.reads.borrow().is_empty());
+        }
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn agent_resolution_does_not_fall_back_or_leak_credential_errors() {
+        let path = test_path();
+        let chosen = resolution_account("deepseek", &["deepseek-chat"]);
+        let fallback = resolution_account("openai", &["gpt-4o"]);
+        let selection = resolution_selection(&chosen);
+        persist(
+            &path,
+            &Preferences {
+                accounts: vec![chosen.clone(), fallback.clone()],
+            },
+        )
+        .unwrap();
+        for value in [None, Some(""), Some("   ")] {
+            let mut store = ResolutionCredentials::default();
+            store
+                .values
+                .insert(fallback.id.clone(), "test-other-secret".into());
+            if let Some(value) = value {
+                store.values.insert(chosen.id.clone(), value.into());
+            }
+            for selected in [None, Some(&selection)] {
+                store.reads.borrow_mut().clear();
+                let error = resolve_agent_model_from_preferences(&path, &store, selected)
+                    .err()
+                    .expect("missing credential must fail");
+                assert!(error.contains("API Key"));
+                assert!(!error.contains("test-other-secret"));
+                assert_eq!(*store.reads.borrow(), vec![chosen.id.clone()]);
+            }
+        }
+        let store = ResolutionCredentials {
+            fail_read: true,
+            ..ResolutionCredentials::default()
+        };
+        let error = resolve_agent_model_from_preferences(&path, &store, Some(&selection))
+            .err()
+            .expect("credential read must fail");
+        assert!(!error.contains("test-private-secret"));
+        assert!(error.contains("解锁"));
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn agent_resolution_never_migrates_or_reads_unselected_legacy_credentials() {
+        let path = test_path();
+        let store = ResolutionCredentials::default();
+        let error = resolve_agent_model_from_preferences(&path, &store, None)
+            .err()
+            .expect("missing preferences must fail");
+        assert!(error.contains("模型设置"));
+        assert!(!path.exists());
+        crate::atomic_file::write_json(&path, &serde_json::json!({"deepseek": true})).unwrap();
+        let before = fs::read(&path).unwrap();
+        let error = resolve_agent_model_from_preferences(&path, &store, None)
+            .err()
+            .expect("legacy preferences must fail");
+        assert!(error.contains("模型设置"));
+        assert_eq!(fs::read(&path).unwrap(), before);
+        assert!(store.reads.borrow().is_empty());
+        fs::write(&path, "invalid").unwrap();
+        assert!(resolve_agent_model_from_preferences(&path, &store, None).is_err());
+        assert!(store.reads.borrow().is_empty());
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn agent_endpoints_reject_unsupported_protocols_and_invalid_urls() {
+        for (name, url) in [
+            ("Responses", "https://api.openai.com/v1"),
+            ("Anthropic", "https://api.anthropic.com/v1"),
+            ("OpenAI", "http://example.com/v1"),
+            ("OpenAI", "https://user:password@example.com/v1"),
+            ("OpenAI", "https://example.com/v1?api_key=secret"),
+            ("OpenAI", "https://example.com/v1#fragment"),
+        ] {
+            let provider: ProviderDefinition = serde_json::from_value(serde_json::json!({
+                "id": "unsupported", "category": "provider",
+                "endpoints": [{"name": name, "url": url}]
+            }))
+            .unwrap();
+            assert!(agent_base_url(&provider).is_err());
+        }
+    }
 
     #[test]
     fn shared_catalog_has_unique_ids_and_accepts_both_categories() {

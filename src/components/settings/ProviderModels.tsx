@@ -6,6 +6,7 @@ import {
   modelCatalogSummary,
   modelProviders,
   refreshProviderModels,
+  sortProviderModels,
   type ProviderStatus,
 } from "@/features/settings/model-providers";
 import { cn } from "@/lib/utils";
@@ -62,7 +63,7 @@ export function ProviderModels({
           className="max-h-40 divide-y overflow-y-auto rounded-lg border"
           aria-label="已保存的模型"
         >
-          {catalog.models.map((model) => (
+          {sortProviderModels(catalog.models).map((model) => (
             <li key={model.id} className="px-3 py-2">
               <p className="break-all text-xs">{model.name}</p>
               {model.name !== model.id && (

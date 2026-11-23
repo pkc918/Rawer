@@ -11,9 +11,34 @@ import {
   providerCategoryLabels,
   refreshProviderModels,
   modelCatalogSummary,
+  sortProviderModels,
 } from "./model-providers";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(), isTauri: vi.fn() }));
+
+describe("available chat models", () => {
+  it("sorts model creation times newest first without mutating the catalog", () => {
+    const old = { id: "z-old", name: "Old", createdAt: 1704067200 };
+    const recent = { id: "a-new", name: "New", createdAt: "2026-01-01T00:00:00Z" };
+    const sameTime = { id: "same-time", name: "Same time", createdAt: "2024-01-01T00:00:00Z" };
+    const models = [old, recent, sameTime];
+    expect(sortProviderModels(models).map((model) => model.id)).toEqual([
+      "a-new",
+      "z-old",
+      "same-time",
+    ]);
+    expect(models).toEqual([old, recent, sameTime]);
+  });
+
+  it("preserves provider order for models without usable creation times", () => {
+    const models = [
+      { id: "z-first", name: "First" },
+      { id: "a-second", name: "Second", createdAt: "invalid-date" },
+      { id: "m-third", name: "Third", createdAt: 0 },
+    ];
+    expect(sortProviderModels(models)).toEqual(models);
+  });
+});
 
 describe("model provider credentials", () => {
   it("loads a valid catalog with both supported category labels and local icons", () => {

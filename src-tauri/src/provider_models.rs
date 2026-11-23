@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{
-    collections::{BTreeMap, HashSet},
+    collections::HashSet,
     io::Read,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
@@ -19,9 +19,13 @@ pub(crate) struct ModelDiscovery {
     pub format: ModelFormat,
 }
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct ProviderModel {
     pub id: String,
     pub name: String,
+    // OpenAI-compatible providers use Unix seconds; Anthropic uses an RFC 3339 string.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created_at: Option<Value>,
 }
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -140,6 +144,17 @@ fn parse_page(value: Value, format: ModelFormat) -> Result<ModelPage, DiscoveryE
         models.push(ProviderModel {
             id: id.into(),
             name: name.into(),
+            created_at: match format {
+                ModelFormat::Openai => row
+                    .get("created")
+                    .filter(|value| value.as_u64().is_some())
+                    .cloned(),
+                ModelFormat::Anthropic => row
+                    .get("created_at")
+                    .filter(|value| value.as_str().is_some_and(|s| s.len() <= 64))
+                    .cloned(),
+                ModelFormat::Google => None,
+            },
         });
     }
     let next = if format == ModelFormat::Google {
@@ -225,6 +240,17 @@ fn request(
         ModelFormat::Openai => builder.bearer_auth(secret),
     })
 }
+fn append_models(
+    models: &mut Vec<ProviderModel>,
+    model_ids: &mut HashSet<String>,
+    page: Vec<ProviderModel>,
+) {
+    for model in page {
+        if model_ids.insert(model.id.clone()) {
+            models.push(model);
+        }
+    }
+}
 pub(crate) fn fetch_models(
     config: Option<&ModelDiscovery>,
     secret: &str,
@@ -239,7 +265,8 @@ pub(crate) fn fetch_models(
     let started = Instant::now();
     let mut cursor = None;
     let mut seen = HashSet::new();
-    let mut models = BTreeMap::new();
+    let mut models = Vec::new();
+    let mut model_ids = HashSet::new();
     for _ in 0..20 {
         let remaining = Duration::from_secs(25)
             .checked_sub(started.elapsed())
@@ -270,14 +297,12 @@ pub(crate) fn fetch_models(
             serde_json::from_slice(&bytes).map_err(|_| DiscoveryError::InvalidResponse)?,
             config.format,
         )?;
-        for model in page.models {
-            models.insert(model.id.clone(), model);
-        }
+        append_models(&mut models, &mut model_ids, page.models);
         if models.len() > 10000 {
             return Err(DiscoveryError::TooLarge);
         }
         match page.next {
-            None => return Ok(models.into_values().collect()),
+            None => return Ok(models),
             Some(next) if seen.insert(next.clone()) => cursor = Some(next),
             _ => return Err(DiscoveryError::InvalidResponse),
         }
@@ -290,6 +315,50 @@ mod tests {
     use super::*;
     use serde_json::json;
     #[test]
+    fn preserves_creation_times_and_accepts_previously_saved_catalogs() {
+        let page = parse_page(
+            json!({"data":[{"id":"new-model","created":1700000000}]}),
+            ModelFormat::Openai,
+        )
+        .unwrap();
+        assert_eq!(page.models[0].created_at, Some(json!(1700000000)));
+        assert_eq!(
+            serde_json::to_value(&page.models[0]).unwrap()["createdAt"],
+            json!(1700000000)
+        );
+        let page = parse_page(
+            json!({"data":[{"id":"new-model","created_at":"2026-01-01T00:00:00Z"}]}),
+            ModelFormat::Anthropic,
+        )
+        .unwrap();
+        assert_eq!(
+            page.models[0].created_at,
+            Some(json!("2026-01-01T00:00:00Z"))
+        );
+        let old: ProviderModel =
+            serde_json::from_value(json!({"id":"old-model","name":"Old Model"})).unwrap();
+        assert_eq!(old.created_at, None);
+    }
+    #[test]
+    fn deduplicates_across_pages_without_reordering_provider_results() {
+        let mut models = Vec::new();
+        let mut ids = HashSet::new();
+        for body in [
+            json!({"data":[{"id":"z-new"},{"id":"a-old"}]}),
+            json!({"data":[{"id":"a-old"},{"id":"m-older"}]}),
+        ] {
+            let page = parse_page(body, ModelFormat::Openai).unwrap();
+            append_models(&mut models, &mut ids, page.models);
+        }
+        assert_eq!(
+            models
+                .iter()
+                .map(|model| model.id.as_str())
+                .collect::<Vec<_>>(),
+            vec!["z-new", "a-old", "m-older"]
+        );
+    }
+    #[test]
     fn parses_provider_formats_and_pagination_without_preserving_extra_fields() {
         let page = parse_page(
             json!({"data":[{"id":"model-a","secret":"not-stored"}]}),
@@ -300,7 +369,8 @@ mod tests {
             page.models[0],
             ProviderModel {
                 id: "model-a".into(),
-                name: "model-a".into()
+                name: "model-a".into(),
+                created_at: None,
             }
         );
         assert!(page.next.is_none());
@@ -325,6 +395,7 @@ mod tests {
         cache.apply(Ok(vec![ProviderModel {
             id: "model-a".into(),
             name: "Model A".into(),
+            created_at: None,
         }]));
         let timestamp = cache.updated_at;
         cache.apply(Err(http_error(401)));

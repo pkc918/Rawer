@@ -36,7 +36,21 @@ export const modelProviders: ModelProvider[] = catalog.map((item) => {
 });
 
 export type ProviderAccountId = string;
-export type ProviderModel = { id: string; name: string };
+export type ProviderModel = { id: string; name: string; createdAt?: number | string };
+
+/** Provider creation times take priority; equal or unknown dates retain the API's order. */
+export function sortProviderModels<T extends ProviderModel>(models: readonly T[]): T[] {
+  const createdAt = (model: ProviderModel) => {
+    const timestamp =
+      typeof model.createdAt === "number"
+        ? model.createdAt * 1000
+        : typeof model.createdAt === "string"
+          ? Date.parse(model.createdAt)
+          : NaN;
+    return Number.isFinite(timestamp) && timestamp > 0 ? timestamp : 0;
+  };
+  return [...models].sort((a, b) => createdAt(b) - createdAt(a));
+}
 export type ModelCatalog = {
   models: ProviderModel[];
   state: "notLoaded" | "ready" | "error" | "unsupported" | "preview";

@@ -783,6 +783,7 @@ mod tests {
         let models = vec![ProviderModel {
             id: "model-a".into(),
             name: "Model A".into(),
+            created_at: None,
         }];
         complete_refresh(&path, &store, &ticket, Ok(models.clone())).unwrap();
         let ticket = begin_refresh(&path, &store, &first.id).unwrap();
@@ -825,6 +826,7 @@ mod tests {
             Ok(vec![ProviderModel {
                 id: "old-model".into(),
                 name: "Old Model".into(),
+                created_at: None,
             }]),
         )
         .unwrap();

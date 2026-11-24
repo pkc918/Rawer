@@ -1,5 +1,5 @@
 import { Readable } from "node:stream";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { Runner } from "@openai/agents";
 import {
   ScriptedModel,
@@ -7,7 +7,7 @@ import {
   modelError,
   modelResponder,
 } from "@openai/agents/testing";
-import type { AgentReply, AgentSendRequest } from "../../shared/agent-protocol.ts";
+import type { AgentSendRequest } from "../../shared/agent-protocol.ts";
 import { AgentInbox } from "./inbox.ts";
 import { serveStdio } from "./stdio.ts";
 import { createAgentHandler } from "./handler.ts";
@@ -207,35 +207,34 @@ describe("Agent answers", () => {
     expect(model.calls).toHaveLength(1);
   });
 
-  it("returns normal completed replies over JSON lines and never echoes credentials on failures", async () => {
-    const model = new ScriptedModel([
-      [assistantMessage("正常回答")],
-      modelError(new Error("private-key-do-not-echo")),
-    ]);
+  it("only logs and acknowledges even legacy generate requests without invoking a model", async () => {
+    const inbox = new AgentInbox();
+    const answer = vi.spyOn(inbox, "answer");
+    const logRequest = vi.fn();
     const responses: unknown[] = [];
+    const incoming = request({ model: null });
     await serveStdio(
       Readable.from([
         JSON.stringify({
           type: "generate",
-          request: request(),
-          connection: { apiKey: "private-key-do-not-echo", baseURL: "https://example.com/v1" },
-        }) + "\n",
-        JSON.stringify({
-          type: "generate",
-          request: request({ requestId: "bad", conversationId: "b" }),
+          request: incoming,
           connection: { apiKey: "private-key-do-not-echo", baseURL: "https://example.com/v1" },
         }) + "\n",
       ]),
       (response) => responses.push(response),
-      createAgentHandler(new AgentInbox(), () => runner(model)),
+      createAgentHandler(inbox, logRequest),
     );
-    const completed = responses.find((response) => (response as AgentReply).type === "completed");
-    expect(completed).toMatchObject({ type: "completed", requestId: "one", text: "正常回答" });
-    expect(responses).toContainEqual({
-      type: "error",
-      requestId: "bad",
-      message: "生成回答失败，请检查供应商配置和网络后重试",
-    });
-    expect(JSON.stringify(responses)).not.toContain("private-key-do-not-echo");
+    expect(responses).toEqual([
+      {
+        type: "received",
+        requestId: "one",
+        conversationId: "a",
+        messageCount: 1,
+        modelCalls: 0,
+      },
+    ]);
+    expect(answer).not.toHaveBeenCalled();
+    expect(logRequest).toHaveBeenCalledExactlyOnceWith(incoming);
+    expect(JSON.stringify(logRequest.mock.calls)).not.toContain("private-key-do-not-echo");
   });
 });

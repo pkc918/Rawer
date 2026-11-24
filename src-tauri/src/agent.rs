@@ -1,5 +1,9 @@
-use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+pub mod protocol;
+mod request;
+pub mod service;
+
+use protocol::{AgentReceipt, AgentSendRequest};
+use serde_json::Value;
 use std::{
     collections::HashMap,
     io::{self, BufRead, BufReader, Write},
@@ -12,68 +16,6 @@ use std::{
     },
     time::Duration,
 };
-
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct AgentModelSelection {
-    pub provider_id: String,
-    pub account_id: String,
-    pub model_id: String,
-}
-
-// Never derive Debug or return credentials to the WebView.
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AgentConnection {
-    pub api_key: String,
-    #[serde(rename = "baseURL")]
-    pub base_url: String,
-}
-
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct AgentAttachment {
-    id: String,
-    name: String,
-    mime_type: String,
-    byte_length: u64,
-    data_base64: String,
-}
-
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct AgentSendRequest {
-    #[serde(rename = "type")]
-    kind: String,
-    request_id: String,
-    conversation_id: String,
-    photo_id: String,
-    prompt: String,
-    pub model: Option<AgentModelSelection>,
-    teaching_mode: bool,
-    attachments: Vec<AgentAttachment>,
-}
-
-#[cfg(test)]
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AgentReceipt {
-    request_id: String,
-    message_count: u64,
-    model_calls: u64,
-}
-
-#[derive(Debug, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AgentReply {
-    #[serde(rename = "type")]
-    kind: String,
-    request_id: String,
-    conversation_id: String,
-    message_count: u64,
-    text: String,
-    model: AgentModelSelection,
-}
 
 type Pending = Arc<Mutex<HashMap<String, Sender<Result<Value, String>>>>>;
 
@@ -122,17 +64,8 @@ impl PendingAgentReply {
         Ok(value)
     }
 
-    pub fn wait(self) -> Result<AgentReply, String> {
-        let reply: AgentReply = serde_json::from_value(self.wait_value()?)
-            .map_err(|_| "Agent 回答格式无效".to_string())?;
-        if reply.kind != "completed"
-            || reply.request_id != self.request_id
-            || reply.conversation_id != self.conversation_id
-            || reply.text.trim().is_empty()
-        {
-            return Err("Agent 回答与发送内容不匹配".into());
-        }
-        Ok(reply)
+    pub fn wait(self) -> Result<AgentReceipt, String> {
+        AgentReceipt::parse(self.wait_value()?, &self.request_id, &self.conversation_id)
     }
 }
 
@@ -211,14 +144,6 @@ impl AgentProcess {
         request: &AgentSendRequest,
         value: Value,
     ) -> Result<PendingAgentReply, String> {
-        if request.kind != "send"
-            || request.request_id.trim().is_empty()
-            || request.conversation_id.trim().is_empty()
-            || request.photo_id.trim().is_empty()
-            || (request.prompt.trim().is_empty() && request.attachments.is_empty())
-        {
-            return Err("发送内容无效".into());
-        }
         if !self.is_alive() {
             return Err("Agent 进程已退出，请重新发送".into());
         }
@@ -245,22 +170,9 @@ impl AgentProcess {
         Ok(handle)
     }
 
-    pub fn generate(
-        &mut self,
-        request: &AgentSendRequest,
-        connection: &AgentConnection,
-    ) -> Result<PendingAgentReply, String> {
-        self.submit(
-            request,
-            json!({ "type": "generate", "request": request, "connection": connection }),
-        )
-    }
-
-    #[cfg(test)]
-    fn send(&mut self, request: &AgentSendRequest) -> Result<AgentReceipt, String> {
-        let receipt = self.submit(request, serde_json::to_value(request).unwrap())?;
-        serde_json::from_value(receipt.wait_value()?)
-            .map_err(|_| "Agent 接收确认格式无效".to_string())
+    pub fn send(&mut self, request: &AgentSendRequest) -> Result<PendingAgentReply, String> {
+        let value = serde_json::to_value(request).map_err(|_| "无法序列化 Agent 请求")?;
+        self.submit(request, value)
     }
 
     pub fn stop(&mut self) {
@@ -283,58 +195,32 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn generates_real_sdk_replies_through_node_with_mock_http_and_keeps_history() {
-        // Exercise the real SDK and process transport without any external network or billing.
-        let script = r#"
-            globalThis.fetch = async (_url, init) => {
-                const body = JSON.parse(init.body);
-                return new Response(JSON.stringify({
-                    id: 'mock-response', object: 'chat.completion', created: 1, model: body.model,
-                    choices: [{ index: 0, message: { role: 'assistant', content: body.model + ':' + body.messages.length }, finish_reason: 'stop' }],
-                    usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 }
-                }), { status: 200, headers: { 'content-type': 'application/json' } });
-            };
-        "#;
+    fn legacy_generate_envelopes_are_receive_only_without_network_calls() {
+        let script = "globalThis.fetch = () => { process.exitCode = 92; throw new Error('Network forbidden'); };";
         let mut command = Command::new("node");
         command.arg("--import").arg(format!(
             "data:text/javascript,{}",
             percent_encoding::utf8_percent_encode(script, percent_encoding::NON_ALPHANUMERIC)
         ));
         let mut process = AgentProcess::start_command(command).unwrap();
-        let connection = AgentConnection {
-            api_key: "test-key".into(),
-            base_url: "https://example.com/v1".into(),
-        };
-        let mut request: AgentSendRequest = serde_json::from_value(json!({
+        let request: AgentSendRequest = serde_json::from_value(json!({
             "type":"send", "requestId":"one", "conversationId":"a", "photoId":"photo-a",
-            "prompt":"记住暖色", "model":{"providerId":"deepseek","accountId":"account-a","modelId":"model-a"},
-            "teachingMode":true, "attachments":[]
-        })).unwrap();
-        let one = process
-            .generate(&request, &connection)
+            "prompt":"检查参数", "model":null, "teachingMode":true, "attachments":[]
+        }))
+        .unwrap();
+        let receipt = process
+            .submit(
+                &request,
+                json!({
+                    "type": "generate", "request": request,
+                    "connection": { "apiKey": "must-not-use", "baseURL": "https://example.com/v1" }
+                }),
+            )
             .unwrap()
             .wait()
             .unwrap();
-        assert_eq!(one.text, "model-a:2");
-        request.request_id = "two".into();
-        request.prompt = "继续".into();
-        request.model.as_mut().unwrap().model_id = "model-b".into();
-        request.teaching_mode = false;
-        let two = process
-            .generate(&request, &connection)
-            .unwrap()
-            .wait()
-            .unwrap();
-        assert_eq!(two.text, "model-b:4");
-        assert_eq!(two.message_count, 2);
-        request.request_id = "three".into();
-        request.conversation_id = "b".into();
-        let other = process
-            .generate(&request, &connection)
-            .unwrap()
-            .wait()
-            .unwrap();
-        assert_eq!(other.text, "model-b:2");
+        assert_eq!(receipt.model_calls, 0);
+        assert_eq!(receipt.message_count, 1);
     }
 
     #[test]
@@ -371,19 +257,43 @@ mod tests {
             "prompt": "暖色胶片感", "model": { "providerId": "deepseek", "accountId": "test-account", "modelId": "model-a" },
             "teachingMode": true, "attachments": []
         })).unwrap();
-        let first = process.send(&request).unwrap();
+        let first = process.send(&request).unwrap().wait().unwrap();
         assert_eq!(first.request_id, "first");
         assert_eq!(first.message_count, 1);
         assert_eq!(first.model_calls, 0);
         // Retrying an identical delivery does not enqueue it twice.
-        assert_eq!(process.send(&request).unwrap().message_count, 1);
+        assert_eq!(
+            process
+                .send(&request)
+                .unwrap()
+                .wait()
+                .unwrap()
+                .message_count,
+            1
+        );
         request.request_id = "second".into();
         request.prompt = "下一条消息".into();
         request.teaching_mode = false;
         request.model = None;
-        assert_eq!(process.send(&request).unwrap().message_count, 2);
+        assert_eq!(
+            process
+                .send(&request)
+                .unwrap()
+                .wait()
+                .unwrap()
+                .message_count,
+            2
+        );
         request.request_id = "third".into();
         request.conversation_id = "conversation-b".into();
-        assert_eq!(process.send(&request).unwrap().message_count, 1);
+        assert_eq!(
+            process
+                .send(&request)
+                .unwrap()
+                .wait()
+                .unwrap()
+                .message_count,
+            1
+        );
     }
 }

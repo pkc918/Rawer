@@ -1,4 +1,4 @@
-import type { AgentReply } from "../../../shared/agent-protocol";
+import type { AgentDelivery } from "../../../shared/agent-protocol";
 import { prepareAgentRequest } from "./request";
 import { publishToAgent } from "./transport";
 
@@ -6,7 +6,7 @@ const deliveries = new Map<string, Promise<void>>();
 
 export function sendAgentMessage(
   input: Parameters<typeof prepareAgentRequest>[0],
-): Promise<AgentReply> {
+): Promise<AgentDelivery> {
   const conversationId = input.conversationId;
   const prepared = prepareAgentRequest(input);
   // Attachment preparation may fail before an earlier send has finished.

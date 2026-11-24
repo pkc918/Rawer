@@ -43,10 +43,10 @@ describe("Agent parameter boundary", () => {
     { teachingMode: "true" },
     { generateAnswer: true },
     { apiKey: "private-key" },
-  ])("rejects invalid parameters before touching the inbox or runner: %j", async (patch) => {
+  ])("rejects invalid parameters before touching the inbox or logging: %j", async (patch) => {
     const inbox = new AgentInbox();
-    const runnerFactory = vi.fn();
-    const handle = createAgentHandler(inbox, runnerFactory);
+    const logRequest = vi.fn();
+    const handle = createAgentHandler(inbox, logRequest);
     const response = await handle(
       JSON.stringify({
         type: "generate",
@@ -58,7 +58,7 @@ describe("Agent parameter boundary", () => {
     expect(JSON.stringify(response)).not.toContain("private-key");
     expect(inbox.getRequests("conversation-1")).toEqual([]);
     expect(inbox.getAgent("conversation-1")).toBeUndefined();
-    expect(runnerFactory).not.toHaveBeenCalled();
+    expect(logRequest).not.toHaveBeenCalled();
   });
 
   it("keeps native credentials separate from the conversation parameters", () => {
@@ -78,8 +78,8 @@ describe("Agent parameter boundary", () => {
 
   it("correlates invalid connection errors without leaking credentials or admitting messages", async () => {
     const inbox = new AgentInbox();
-    const runnerFactory = vi.fn();
-    const handle = createAgentHandler(inbox, runnerFactory);
+    const logRequest = vi.fn();
+    const handle = createAgentHandler(inbox, logRequest);
     expect(
       await handle(
         JSON.stringify({
@@ -94,6 +94,6 @@ describe("Agent parameter boundary", () => {
       message: "Agent 未能接收请求，请检查消息和附件格式",
     });
     expect(inbox.getRequests("conversation-1")).toEqual([]);
-    expect(runnerFactory).not.toHaveBeenCalled();
+    expect(logRequest).not.toHaveBeenCalled();
   });
 });

@@ -58,4 +58,5 @@ export type AgentGenerateRequest = {
 export type AgentCommand = AgentSendRequest | AgentGenerateRequest;
 
 export type AgentError = { type: "error"; requestId: string | null; message: string };
-export type AgentResponse = AgentReceipt | AgentReply | AgentError;
+export type AgentDelivery = AgentReceipt | AgentReply;
+export type AgentResponse = AgentDelivery | AgentError;

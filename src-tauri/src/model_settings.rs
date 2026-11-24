@@ -25,9 +25,11 @@ struct ProviderDefinition {
     _category: ProviderCategory,
     #[serde(rename = "modelDiscovery")]
     model_discovery: Option<ModelDiscovery>,
+    #[cfg(test)]
     #[serde(default)]
     endpoints: Vec<ProviderEndpoint>,
 }
+#[cfg(test)]
 #[derive(Deserialize)]
 struct ProviderEndpoint {
     name: String,
@@ -205,6 +207,7 @@ fn load_preferences(path: &Path, store: &impl Credentials) -> Result<Preferences
     }
 }
 
+#[cfg(test)]
 fn agent_base_url(provider: &ProviderDefinition) -> Result<&str, String> {
     let endpoint = provider
         .endpoints
@@ -228,6 +231,7 @@ fn agent_base_url(provider: &ProviderDefinition) -> Result<&str, String> {
     Ok(endpoint.url.trim_end_matches('/'))
 }
 
+#[cfg(test)]
 fn agent_model_priority(model: &ProviderModel) -> Option<u8> {
     let id = model.id.to_ascii_lowercase();
     // The saved catalog has no capability flags. Be conservative and ask for a
@@ -281,14 +285,15 @@ fn agent_model_priority(model: &ProviderModel) -> Option<u8> {
 
 // Callers hold CREDENTIAL_ACCESS. This path deliberately avoids legacy keyring
 // migration and model discovery: a send may read only the selected credential.
+#[cfg(test)]
 fn resolve_agent_model_from_preferences(
     path: &Path,
     store: &impl Credentials,
-    selection: Option<&crate::agent::AgentModelSelection>,
+    selection: Option<&crate::agent::protocol::AgentModelSelection>,
 ) -> Result<
     (
-        crate::agent::AgentModelSelection,
-        crate::agent::AgentConnection,
+        crate::agent::protocol::AgentModelSelection,
+        crate::agent::protocol::AgentConnection,
     ),
     String,
 > {
@@ -358,27 +363,13 @@ fn resolve_agent_model_from_preferences(
         .filter(|key| !key.trim().is_empty())
         .ok_or("所选账号没有 API Key，请在模型设置中重新保存或手动选择其他账号")?;
     Ok((
-        crate::agent::AgentModelSelection {
+        crate::agent::protocol::AgentModelSelection {
             provider_id: account.provider_id.clone(),
             account_id: account.id.clone(),
             model_id: model.id.clone(),
         },
-        crate::agent::AgentConnection { api_key, base_url },
+        crate::agent::protocol::AgentConnection { api_key, base_url },
     ))
-}
-
-pub(crate) fn resolve_agent_model(
-    app: &tauri::AppHandle,
-    selection: Option<&crate::agent::AgentModelSelection>,
-) -> Result<
-    (
-        crate::agent::AgentModelSelection,
-        crate::agent::AgentConnection,
-    ),
-    String,
-> {
-    let _guard = CREDENTIAL_ACCESS.lock().map_err(|_| "凭据存储暂时不可用")?;
-    resolve_agent_model_from_preferences(&preferences_path(app)?, &SystemCredentials, selection)
 }
 
 fn load_statuses(path: &Path, store: &impl Credentials) -> Result<Vec<ProviderStatus>, String> {
@@ -694,8 +685,10 @@ mod tests {
             model_sync_version: String::new(),
         }
     }
-    fn resolution_selection(account: &ProviderAccount) -> crate::agent::AgentModelSelection {
-        crate::agent::AgentModelSelection {
+    fn resolution_selection(
+        account: &ProviderAccount,
+    ) -> crate::agent::protocol::AgentModelSelection {
+        crate::agent::protocol::AgentModelSelection {
             provider_id: account.provider_id.clone(),
             account_id: account.id.clone(),
             model_id: account.model_catalog.models[0].id.clone(),
@@ -791,7 +784,7 @@ mod tests {
             ),
             ("deepseek", chosen.id.as_str(), "", true, "已保存"),
         ] {
-            let selection = crate::agent::AgentModelSelection {
+            let selection = crate::agent::protocol::AgentModelSelection {
                 provider_id: provider.into(),
                 account_id: account_id.into(),
                 model_id: model.into(),

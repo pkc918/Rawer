@@ -27,7 +27,8 @@ import { cn } from "@/lib/utils";
 import type { AgentReply } from "../../../shared/agent-protocol";
 
 type MessageResponse =
-  | { status: "generating" }
+  | { status: "sending" }
+  | { status: "received" }
   | { status: "completed"; reply: AgentReply }
   | { status: "failed"; error: string };
 
@@ -112,7 +113,7 @@ export function AiColorWorkspace({
       attachments: draft.attachments,
       modelLabel: model.label,
       teaching,
-      response: { status: "generating" },
+      response: { status: "sending" },
     };
     setConversations((current) => {
       const existing = current.find((item) => item.id === conversationId);
@@ -144,7 +145,10 @@ export function AiColorWorkspace({
       );
     }
     void delivery.then(
-      (reply) => updateResponse({ status: "completed", reply }),
+      (reply) =>
+        updateResponse(
+          reply.type === "received" ? { status: "received" } : { status: "completed", reply },
+        ),
       (error: unknown) =>
         updateResponse({
           status: "failed",
@@ -241,9 +245,13 @@ export function AiColorWorkspace({
                           {message.response.reply.model.modelId}
                         </p>
                       </>
+                    ) : message.response.status === "received" ? (
+                      <p role="status" className="text-muted-foreground">
+                        已接收，模型调用已暂停。
+                      </p>
                     ) : message.response.status === "failed" ? (
                       <p role="alert" className="text-destructive">
-                        回答失败：{message.response.error}
+                        发送失败：{message.response.error}
                       </p>
                     ) : (
                       <p role="status" className="flex items-center gap-2 text-muted-foreground">
@@ -251,7 +259,7 @@ export function AiColorWorkspace({
                           aria-hidden="true"
                           className="size-3 animate-spin motion-reduce:animate-none"
                         />
-                        正在生成回答…
+                        正在发送…
                       </p>
                     )}
                   </div>

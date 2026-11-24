@@ -8,7 +8,10 @@ mod raw_render;
 mod window;
 mod xmp_edits;
 
-use agent::{AgentProcess, AgentReply, AgentSendRequest};
+use agent::{
+    AgentProcess,
+    protocol::{AgentReceipt, AgentSendRequest},
+};
 use std::sync::Mutex;
 use tauri::Manager;
 
@@ -161,28 +164,11 @@ async fn delete_photo(app: tauri::AppHandle, asset_id: String) -> Result<(), Str
 #[tauri::command]
 async fn send_to_agent(
     app: tauri::AppHandle,
-    mut request: AgentSendRequest,
-) -> Result<AgentReply, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let (model, connection) =
-            model_settings::resolve_agent_model(&app, request.model.as_ref())?;
-        request.model = Some(model);
-        let state = app.state::<Mutex<Option<AgentProcess>>>();
-        let pending = {
-            let mut process = state.lock().map_err(|error| error.to_string())?;
-            if process.as_mut().is_none_or(|process| !process.is_alive()) {
-                *process = Some(AgentProcess::start().map_err(|error| error.to_string())?);
-            }
-            process
-                .as_mut()
-                .expect("agent started")
-                .generate(&request, &connection)?
-        };
-        // Release the process lock while the model works, so other conversations can proceed.
-        pending.wait()
-    })
-    .await
-    .map_err(|_| "发送到 Agent 失败".to_string())?
+    request: AgentSendRequest,
+) -> Result<AgentReceipt, String> {
+    tauri::async_runtime::spawn_blocking(move || agent::service::send(&app, request))
+        .await
+        .map_err(|_| "发送到 Agent 失败".to_string())?
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]

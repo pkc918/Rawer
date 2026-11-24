@@ -101,10 +101,39 @@ describe("Agent send snapshots", () => {
     expect(settled).toHaveBeenCalledOnce();
   });
 
+  it("accepts receive-only acknowledgements with no model configured", async () => {
+    const request = await prepareAgentRequest({ ...draft(), model: null });
+    const receipt = {
+      type: "received",
+      requestId: request.requestId,
+      conversationId: request.conversationId,
+      messageCount: 1,
+      modelCalls: 0,
+    };
+    vi.mocked(invoke).mockResolvedValueOnce(receipt);
+    expect(await publishToAgent(request)).toEqual(receipt);
+    expect(invoke).toHaveBeenLastCalledWith("send_to_agent", { request });
+  });
+
+  it.each([undefined, 1, "0"])(
+    "rejects a receipt with invalid modelCalls: %s",
+    async (modelCalls) => {
+      const request = await prepareAgentRequest(draft());
+      vi.mocked(invoke).mockResolvedValueOnce({
+        type: "received",
+        requestId: request.requestId,
+        conversationId: request.conversationId,
+        messageCount: 1,
+        modelCalls,
+      });
+      await expect(publishToAgent(request)).rejects.toThrow("无效");
+    },
+  );
+
   it.each<[string, unknown]>([
     ["null", null],
     ["missing reply", undefined],
-    ["receive-only receipt", { type: "received", modelCalls: 0 }],
+    ["unknown response type", { type: "unknown" }],
     ["different request", { requestId: "another-message" }],
     ["different conversation", { conversationId: "another-conversation" }],
     ["missing text", { text: undefined }],

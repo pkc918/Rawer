@@ -1,27 +1,23 @@
-import type { Runner } from "@openai/agents";
-import type { AgentConnection, AgentResponse } from "../../shared/agent-protocol.ts";
-import { modelErrorMessage } from "./errors.ts";
+import type { AgentResponse, AgentSendRequest } from "../../shared/agent-protocol.ts";
 import { AgentInbox } from "./inbox.ts";
-import { createModelRunner } from "./model-runner.ts";
 import { AgentProtocolError, parseAgentCommand } from "./protocol.ts";
+import { logAgentRequest } from "./request-log.ts";
 
-/** Connect the protocol boundary to conversation execution without owning stream I/O. */
+/** Receive-only until model calls are explicitly re-enabled. Never construct a Runner here. */
 export function createAgentHandler(
   inbox = new AgentInbox(),
-  runnerFactory: (connection: AgentConnection) => Runner = createModelRunner,
+  logRequest: (request: AgentSendRequest) => void = logAgentRequest,
 ) {
   return async (line: string): Promise<AgentResponse> => {
     let requestId: string | null = null;
-    let generating = false;
     try {
       const command = parseAgentCommand(line);
-      if (command.type === "generate") {
-        requestId = command.request.requestId;
-        generating = true;
-        return await inbox.answer(command.request, runnerFactory(command.connection));
-      }
-      requestId = command.requestId;
-      return inbox.receive(command);
+      // Older native processes may still send a generate envelope. Ignore its connection.
+      const request = command.type === "generate" ? command.request : command;
+      requestId = request.requestId;
+      const receipt = inbox.receive(request);
+      logRequest(request);
+      return receipt;
     } catch (error) {
       return {
         type: "error",
@@ -29,9 +25,7 @@ export function createAgentHandler(
         message:
           error instanceof AgentProtocolError
             ? error.message
-            : generating
-              ? modelErrorMessage(error)
-              : "Agent 未能接收请求，请检查消息和附件格式",
+            : "Agent 未能接收请求，请检查消息和附件格式",
       };
     }
   };

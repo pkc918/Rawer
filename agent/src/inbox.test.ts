@@ -131,7 +131,7 @@ describe("receive-only Agent inbox", () => {
       child.on("close", resolve);
       child.on("error", reject);
     });
-    expect(errors).toBe("");
+    expect(errors.trim()).toBe(`[agent:received] ${JSON.stringify(request())}`);
     expect(code).toBe(0);
     expect(JSON.parse(output)).toMatchObject({
       type: "received",

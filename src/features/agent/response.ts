@@ -1,6 +1,11 @@
-import type { AgentReply, AgentSendRequest } from "../../../shared/agent-protocol";
+import type {
+  AgentDelivery,
+  AgentReply,
+  AgentReceipt,
+  AgentSendRequest,
+} from "../../../shared/agent-protocol";
 
-export function parseAgentReply(reply: unknown, request: AgentSendRequest): AgentReply {
+export function parseAgentReply(reply: unknown, request: AgentSendRequest): AgentDelivery {
   if (
     !reply ||
     typeof reply !== "object" ||
@@ -12,7 +17,17 @@ export function parseAgentReply(reply: unknown, request: AgentSendRequest): Agen
     reply.conversationId !== request.conversationId ||
     typeof reply.messageCount !== "number" ||
     !Number.isSafeInteger(reply.messageCount) ||
-    reply.messageCount < 1 ||
+    reply.messageCount < 1
+  ) {
+    throw new Error("Agent 返回了无效的回答");
+  }
+  if (reply.type === "received") {
+    if (!("modelCalls" in reply) || reply.modelCalls !== 0) {
+      throw new Error("Agent 返回了无效的接收确认");
+    }
+    return reply as AgentReceipt;
+  }
+  if (
     reply.type !== "completed" ||
     !("text" in reply) ||
     !("model" in reply) ||

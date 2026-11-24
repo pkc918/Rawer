@@ -87,30 +87,6 @@ describe("receive-only Agent inbox", () => {
     expect(() => inbox.receive(request({ prompt: "不同内容" }))).toThrow("请求 ID");
   });
 
-  it("receives attachment bytes and rejects empty, corrupted, or execution requests", () => {
-    const inbox = new AgentInbox();
-    const file = {
-      id: "attachment-1",
-      name: "reference.txt",
-      mimeType: "text/plain",
-      byteLength: 5,
-      dataBase64: "aGVsbG8=",
-    };
-    inbox.receive(request({ prompt: "", attachments: [file] }));
-    expect(
-      Buffer.from(
-        inbox.getRequests("conversation-1")[0].attachments[0].dataBase64,
-        "base64",
-      ).toString(),
-    ).toBe("hello");
-    expect(() =>
-      inbox.receive(request({ requestId: "bad", attachments: [{ ...file, byteLength: 99 }] })),
-    ).toThrow("附件内容");
-    expect(() => inbox.receive(request({ requestId: "empty", prompt: " " }))).toThrow("不能为空");
-    expect(() => inbox.receive({ ...request(), generateAnswer: true })).toThrow();
-    expect(() => inbox.receive({ ...request(), apiKey: "must-not-accept-a-secret" })).toThrow();
-  });
-
   it("handles invalid JSON without terminating the receiver or echoing secrets", async () => {
     const responses: unknown[] = [];
     await serveStdio(

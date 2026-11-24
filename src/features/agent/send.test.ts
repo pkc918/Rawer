@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { prepareAgentRequest, publishToAgent, sendAgentMessage } from "./send";
+import { sendAgentMessage } from "./send";
+import { prepareAgentRequest } from "./request";
+import { publishToAgent } from "./transport";
 import type { AgentReply, AgentSendRequest } from "../../../shared/agent-protocol";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(), isTauri: vi.fn() }));

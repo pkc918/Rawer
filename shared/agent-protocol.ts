@@ -47,3 +47,15 @@ export type AgentConnection = {
   apiKey: string;
   baseURL: string;
 };
+
+/** Native-to-Node envelope. Connection details never enter the conversation request. */
+export type AgentGenerateRequest = {
+  type: "generate";
+  request: AgentSendRequest;
+  connection: AgentConnection;
+};
+
+export type AgentCommand = AgentSendRequest | AgentGenerateRequest;
+
+export type AgentError = { type: "error"; requestId: string | null; message: string };
+export type AgentResponse = AgentReceipt | AgentReply | AgentError;

@@ -1,39 +1,12 @@
-import { z } from "zod";
 import { MemorySession, type Agent, type Runner } from "@openai/agents";
 import { createTextAgent, updateTextAgent } from "./agents.ts";
 import {
-  MAX_AGENT_ATTACHMENT_BYTES,
   type AgentReceipt,
   type AgentSendRequest,
   type AgentReply,
 } from "../../shared/agent-protocol.ts";
-import { AgentInputError, createModelInput } from "./model-runner.ts";
-
-const id = z.string().trim().min(1).max(512);
-const requestSchema = z
-  .object({
-    type: z.literal("send"),
-    requestId: id,
-    conversationId: id,
-    photoId: id,
-    prompt: z.string().max(100_000),
-    model: z.object({ providerId: id, accountId: id, modelId: id }).strict().nullable(),
-    teachingMode: z.boolean(),
-    attachments: z
-      .array(
-        z
-          .object({
-            id,
-            name: z.string().min(1).max(1024),
-            mimeType: z.string().max(256),
-            byteLength: z.number().int().min(0).max(MAX_AGENT_ATTACHMENT_BYTES),
-            dataBase64: z.string().max(Math.ceil(MAX_AGENT_ATTACHMENT_BYTES / 3) * 4),
-          })
-          .strict(),
-      )
-      .max(100),
-  })
-  .strict();
+import { AgentInputError } from "./errors.ts";
+import { createModelInput } from "./model-input.ts";
 
 type InboxConversation = {
   agent: Agent;
@@ -43,31 +16,18 @@ type InboxConversation = {
   running: boolean;
 };
 
-/** Receive-only: one Agent per conversation, immutable request snapshots, no Runner/provider. */
+/** Conversation state and execution; callers validate transport parameters before admission. */
 export class AgentInbox {
   private readonly conversations = new Map<string, InboxConversation>();
   private readonly receipts = new Map<string, { fingerprint: string; receipt: AgentReceipt }>();
   private readonly answers = new Map<string, Promise<AgentReply>>();
 
-  receive(input: unknown): AgentReceipt {
+  receive(input: AgentSendRequest): AgentReceipt {
     return this.admit(input, true);
   }
 
-  private admit(input: unknown, configure: boolean): AgentReceipt {
-    const request = requestSchema.parse(input);
-    if (!request.prompt.trim() && !request.attachments.length) throw new Error("消息不能为空");
-    let bytes = 0;
-    for (const attachment of request.attachments) {
-      bytes += attachment.byteLength;
-      if (bytes > MAX_AGENT_ATTACHMENT_BYTES) throw new Error("附件总大小不能超过 32 MB");
-      const decoded = Buffer.from(attachment.dataBase64, "base64");
-      if (
-        decoded.byteLength !== attachment.byteLength ||
-        decoded.toString("base64") !== attachment.dataBase64
-      ) {
-        throw new Error("附件内容无效");
-      }
-    }
+  private admit(input: AgentSendRequest, configure: boolean): AgentReceipt {
+    const request = structuredClone(input);
     const fingerprint = JSON.stringify(request);
     const previous = this.receipts.get(request.requestId);
     if (previous) {
@@ -101,7 +61,7 @@ export class AgentInbox {
     return { ...receipt };
   }
 
-  answer(input: unknown, runner: Runner): Promise<AgentReply> {
+  answer(input: AgentSendRequest, runner: Runner): Promise<AgentReply> {
     const receipt = this.admit(input, false);
     const existing = this.answers.get(receipt.requestId);
     if (existing) return existing;

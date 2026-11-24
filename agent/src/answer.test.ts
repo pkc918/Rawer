@@ -10,6 +10,7 @@ import {
 import type { AgentReply, AgentSendRequest } from "../../shared/agent-protocol.ts";
 import { AgentInbox } from "./inbox.ts";
 import { serveStdio } from "./stdio.ts";
+import { createAgentHandler } from "./handler.ts";
 
 function request(overrides: Partial<AgentSendRequest> = {}): AgentSendRequest {
   return {
@@ -226,8 +227,7 @@ describe("Agent answers", () => {
         }) + "\n",
       ]),
       (response) => responses.push(response),
-      new AgentInbox(),
-      () => runner(model),
+      createAgentHandler(new AgentInbox(), () => runner(model)),
     );
     const completed = responses.find((response) => (response as AgentReply).type === "completed");
     expect(completed).toMatchObject({ type: "completed", requestId: "one", text: "正常回答" });

@@ -65,10 +65,19 @@ function InputGroupAddon({
       data-align={align}
       className={cn(inputGroupAddonVariants({ align }), className)}
       onClick={(e) => {
-        if ((e.target as HTMLElement).closest("button")) {
+        // React portal events bubble here even when the clicked menu is outside the addon.
+        if (
+          !e.currentTarget.contains(e.target as Node) ||
+          (e.target as HTMLElement).closest("button, input, textarea, select, a, label")
+        ) {
           return;
         }
-        e.currentTarget.parentElement?.querySelector("input")?.focus();
+        // Focus the editor, never a hidden input owned by a switch or select.
+        e.currentTarget.parentElement
+          ?.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+            '[data-slot="input-group-control"]',
+          )
+          ?.focus();
       }}
       {...props}
     />

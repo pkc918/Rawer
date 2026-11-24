@@ -38,18 +38,35 @@ release. Add a tool name to select part of the graph. For example, run
 - 通信边界接收不可信数据，校验通过后再将类型明确的参数交给业务层。无效参数不得创建会话或触发模型调用；校验错误不得回显请求内容和凭据。
 - 分层链路为：前端 → Tauri/Rust → Node agent → 模型。模型调用启用时，Rust 负责账号/模型解析和凭据读取，Node agent 负责提示词、教学模式和附件内容的业务处理；当前收件调试阶段在 Node 接收后停止。
 
-### 模块职责
+### 目录分类
 
-- 前端 `src/features/agent/`：`request.ts` 固定发送快照并编码附件；`response.ts` 校验响应；`transport.ts` 调用 Tauri；`send.ts` 维护发送顺序。UI 组件只收集输入和展示状态。
-- Rust `src-tauri/src/agent/`：`protocol.rs` 定义协议与校验；`request.rs` 独立准备请求参数（当前仅校验、原样转发）；`service.rs` 编排请求。`src-tauri/src/agent.rs` 负责子进程、管道、超时和响应路由，不拼接提示词、解码附件或解释教学模式。
-- Node `agent/src/`：`protocol.ts` 解析协议与连接参数；`request.ts` 校验消息与附件；`model-input.ts` 转换模型输入；`stdio.ts` 负责行收发；`handler.ts` 分发请求；`inbox.ts` 管理会话、去重、执行与历史回滚；`model-runner.ts` 创建 SDK Runner。
-- 跨层数据契约以 `shared/agent-protocol.ts` 为准，Rust 的序列化结构须与之保持一致。连接凭据与消息参数分开，不返回前端、不写入日志或会话历史。
+- `src/features/agent/`：前端发送流程，包括参数快照与编码、发送顺序、通信及响应校验。UI 组件只收集输入和展示状态。
+- `src-tauri/src/agent/`：Rust 侧协议校验、请求准备与编排，配合原生通信层管理 Node 子进程、管道、超时和响应路由。
+- `shared/`：跨层共享的数据契约，Rust 的序列化结构须与之保持一致，避免各层重复定义 TypeScript 消息契约。
+
+Node Agent 按以下职责分类：
+
+- `agent/src/agents/`：Agent 定义与配置，按具体助手组织。
+- `agent/src/prompts/`：系统指令与教学模式等提示词。
+- `agent/src/runtime/`：会话、历史、请求去重、执行调度、模型输入转换及执行错误处理。
+- `agent/src/ipc/`：进程通信、协议解析、独立的参数校验、请求分发与收件日志。
+
+新增文件按目录职责归类，不维护逐文件职责清单；只有实际实现新能力时才增加目录。单元测试与对应模块放在同一目录。
+
+Agent 源码和测试中的本地模块导入统一使用别名：`@agent/…` 指向 `agent/src/`（含同目录导入），`@shared/…` 指向仓库级 `shared/`。第三方依赖和 Node 内置模块保留包名。运行入口通过 tsx 加载 Agent 的 TypeScript 配置，测试解析须与之保持一致；前端源码继续使用 `@/`。用于定位配置和子进程入口的文件 URL 不属于模块导入，仍按实际文件位置解析。
+
+### 依赖边界
+
+- `ipc/` 校验参数后交给 `runtime/`，由运行时使用 `agents/` 和 `prompts/`；响应经 IPC 和 Rust 返回前端。
+- `agents/`、`prompts/`、`runtime/` 的实现不依赖 `ipc/`，不直接读写进程管道；集成测试可以跨层验证。
+- Rust 通信层与 Node `ipc/` 不拼接提示词、不转换模型输入、不解释教学模式；参数处理保持独立，不混入通信循环或业务执行逻辑。
+- 连接凭据与消息参数分开，不返回前端、不写入日志或会话历史。
 
 ### 当前阶段：仅接收参数，暂停模型调用
 
 - 在用户明确要求恢复前，发送链路只允许接收、记录参数和返回 `received` 回执，`modelCalls` 必须为 `0`。不得创建 Runner 或调用计费模型 API；旧 `generate` 信封也不得触发模型执行。
 - Rust 原样转发业务参数，不自动选择模型、不读取 API Key，不要求先配置模型即可发送。
-- 日志由 Node 的 `agent/src/request-log.ts` 独立处理，只打印校验后的消息参数（含附件参数），使用 stderr 和 `[agent:received]` 前缀。stdout 仅输出协议响应；连接凭据不得进入日志。
+- 日志在 Node 的 `agent/src/ipc/` 中独立处理，只打印校验后的消息参数（含附件参数），使用 stderr 和 `[agent:received]` 前缀。stdout 仅输出协议响应；连接凭据不得进入日志。
 - 前端收到回执后结束发送状态，明确显示已接收且模型调用暂停，不能伪装成模型回答。
 
 ### 修改与验证要求

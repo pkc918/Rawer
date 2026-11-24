@@ -801,7 +801,7 @@ export function EditorPage({
               : undefined
           }
           className={
-            cropping
+            cropping || mode === "ai"
               ? `${sidebarOpen ? "mr-[calc(var(--editor-panel-size)+0.5rem)]" : ""} ${filmstrip.open ? "mb-(--editor-filmstrip-size)" : "mb-14"}`
               : undefined
           }
@@ -1173,13 +1173,7 @@ export function EditorPage({
             },
           }}
         />
-        <AiColorWorkspace
-          id={aiPanelId}
-          open={mode === "ai"}
-          sidebarOpen={showAiPanel}
-          filmstripOpen={filmstrip.open}
-          photo={active}
-        />
+        <AiColorWorkspace id={aiPanelId} open={showAiPanel} photo={active} />
         <div className="absolute top-4 right-4 z-30">
           <Button
             variant="toolbar"

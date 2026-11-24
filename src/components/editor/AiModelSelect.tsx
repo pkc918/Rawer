@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/select";
 import { ProviderIcon } from "@/components/settings/ProviderIcon";
 import { availableModelGroups, loadProviderStatuses } from "@/features/settings/model-providers";
-import type { AgentModelSelection } from "@/features/agent/send";
+import type { AgentModelSelection } from "../../../shared/agent-protocol";
 
 export type ChatModelSelection = {
   value: string;
@@ -91,9 +91,11 @@ export function AiModelSelect({
         size="sm"
         aria-label="选择模型"
         title={value.label}
-        className="h-8 max-w-52 gap-1.5 rounded-full border-0 bg-transparent px-2.5 text-[11px] font-normal shadow-none dark:bg-transparent"
+        className="w-fit min-w-0 max-w-full justify-start gap-1 rounded-lg border-0 bg-transparent px-1.5 text-[11px] font-normal shadow-none hover:bg-transparent data-[size=sm]:h-7 dark:bg-transparent dark:hover:bg-transparent [&_[data-slot=select-value]]:min-w-0"
       >
-        <SelectValue>{value.label}</SelectValue>
+        <SelectValue>
+          <span className="truncate">{value.label}</span>
+        </SelectValue>
       </SelectTrigger>
       <SelectContent
         position="popper"

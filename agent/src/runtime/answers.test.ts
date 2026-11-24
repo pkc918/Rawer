@@ -7,10 +7,10 @@ import {
   modelError,
   modelResponder,
 } from "@openai/agents/testing";
-import type { AgentSendRequest } from "../../shared/agent-protocol.ts";
-import { AgentInbox } from "./inbox.ts";
-import { serveStdio } from "./stdio.ts";
-import { createAgentHandler } from "./handler.ts";
+import type { AgentSendRequest } from "@shared/agent-protocol.ts";
+import { AgentConversations } from "@agent/runtime/conversations.ts";
+import { serveStdio } from "@agent/ipc/stdio.ts";
+import { createAgentHandler } from "@agent/ipc/handler.ts";
 
 function request(overrides: Partial<AgentSendRequest> = {}): AgentSendRequest {
   return {
@@ -54,7 +54,7 @@ describe("Agent answers", () => {
     ]);
     const names: (string | undefined)[] = [];
     const executor = runner(model, names);
-    const inbox = new AgentInbox();
+    const inbox = new AgentConversations();
     const one = await inbox.answer(request(), executor);
     const agent = inbox.getAgent("a");
     expect(one.text).toBe("记住了");
@@ -90,7 +90,7 @@ describe("Agent answers", () => {
     ]);
     const names: (string | undefined)[] = [];
     const executor = runner(model, names);
-    const inbox = new AgentInbox();
+    const inbox = new AgentConversations();
     const first = inbox.answer(request(), executor);
     await entered.promise;
     const second = inbox.answer(
@@ -120,7 +120,7 @@ describe("Agent answers", () => {
       }),
       [assistantMessage("快回答")],
     ]);
-    const inbox = new AgentInbox();
+    const inbox = new AgentConversations();
     const executor = runner(model);
     const first = inbox.answer(request(), executor);
     await entered.promise;
@@ -143,7 +143,7 @@ describe("Agent answers", () => {
       modelError(new Error("secret-provider-diagnostic")),
       [assistantMessage("继续成功")],
     ]);
-    const inbox = new AgentInbox();
+    const inbox = new AgentConversations();
     const executor = runner(model);
     const first = request();
     const reply = await inbox.answer(first, executor);
@@ -162,7 +162,7 @@ describe("Agent answers", () => {
 
   it("includes actual text/image attachments in user input and rejects unsupported files before calling a model", async () => {
     const model = new ScriptedModel([[assistantMessage("附件回答")]]);
-    const inbox = new AgentInbox();
+    const inbox = new AgentConversations();
     const executor = runner(model);
     await inbox.answer(
       request({
@@ -208,7 +208,7 @@ describe("Agent answers", () => {
   });
 
   it("only logs and acknowledges even legacy generate requests without invoking a model", async () => {
-    const inbox = new AgentInbox();
+    const inbox = new AgentConversations();
     const answer = vi.spyOn(inbox, "answer");
     const logRequest = vi.fn();
     const responses: unknown[] = [];

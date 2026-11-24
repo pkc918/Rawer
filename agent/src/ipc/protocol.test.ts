@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { AgentInbox } from "./inbox.ts";
-import { createAgentHandler } from "./handler.ts";
-import { parseAgentCommand } from "./protocol.ts";
-import { parseAgentRequest } from "./request.ts";
-import type { AgentSendRequest } from "../../shared/agent-protocol.ts";
+import { AgentConversations } from "@agent/runtime/conversations.ts";
+import { createAgentHandler } from "@agent/ipc/handler.ts";
+import { parseAgentCommand } from "@agent/ipc/protocol.ts";
+import { parseAgentRequest } from "@agent/ipc/request.ts";
+import type { AgentSendRequest } from "@shared/agent-protocol.ts";
 
 function request(): AgentSendRequest {
   return {
@@ -44,7 +44,7 @@ describe("Agent parameter boundary", () => {
     { generateAnswer: true },
     { apiKey: "private-key" },
   ])("rejects invalid parameters before touching the inbox or logging: %j", async (patch) => {
-    const inbox = new AgentInbox();
+    const inbox = new AgentConversations();
     const logRequest = vi.fn();
     const handle = createAgentHandler(inbox, logRequest);
     const response = await handle(
@@ -77,7 +77,7 @@ describe("Agent parameter boundary", () => {
   });
 
   it("correlates invalid connection errors without leaking credentials or admitting messages", async () => {
-    const inbox = new AgentInbox();
+    const inbox = new AgentConversations();
     const logRequest = vi.fn();
     const handle = createAgentHandler(inbox, logRequest);
     expect(

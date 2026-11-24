@@ -1,11 +1,11 @@
-import type { AgentResponse, AgentSendRequest } from "../../shared/agent-protocol.ts";
-import { AgentInbox } from "./inbox.ts";
-import { AgentProtocolError, parseAgentCommand } from "./protocol.ts";
-import { logAgentRequest } from "./request-log.ts";
+import type { AgentResponse, AgentSendRequest } from "@shared/agent-protocol.ts";
+import { AgentConversations } from "@agent/runtime/conversations.ts";
+import { AgentProtocolError, parseAgentCommand } from "@agent/ipc/protocol.ts";
+import { logAgentRequest } from "@agent/ipc/logger.ts";
 
 /** Receive-only until model calls are explicitly re-enabled. Never construct a Runner here. */
 export function createAgentHandler(
-  inbox = new AgentInbox(),
+  inbox = new AgentConversations(),
   logRequest: (request: AgentSendRequest) => void = logAgentRequest,
 ) {
   return async (line: string): Promise<AgentResponse> => {

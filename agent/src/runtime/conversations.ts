@@ -1,14 +1,14 @@
 import { MemorySession, type Agent, type Runner } from "@openai/agents";
-import { createTextAgent, updateTextAgent } from "./agents.ts";
+import { createRawer, updateRawer } from "@agent/agents/rawer.ts";
 import {
   type AgentReceipt,
   type AgentSendRequest,
   type AgentReply,
-} from "../../shared/agent-protocol.ts";
-import { AgentInputError } from "./errors.ts";
-import { createModelInput } from "./model-input.ts";
+} from "@shared/agent-protocol.ts";
+import { AgentInputError } from "@agent/runtime/errors.ts";
+import { createModelInput } from "@agent/runtime/input.ts";
 
-type InboxConversation = {
+type ConversationState = {
   agent: Agent;
   requests: AgentSendRequest[];
   session: MemorySession;
@@ -17,8 +17,8 @@ type InboxConversation = {
 };
 
 /** Conversation state and execution; callers validate transport parameters before admission. */
-export class AgentInbox {
-  private readonly conversations = new Map<string, InboxConversation>();
+export class AgentConversations {
+  private readonly conversations = new Map<string, ConversationState>();
   private readonly receipts = new Map<string, { fingerprint: string; receipt: AgentReceipt }>();
   private readonly answers = new Map<string, Promise<AgentReply>>();
 
@@ -36,7 +36,7 @@ export class AgentInbox {
     }
     let conversation = this.conversations.get(request.conversationId);
     if (!conversation) {
-      const agent = createTextAgent(request);
+      const agent = createRawer(request);
       conversation = {
         agent,
         requests: [],
@@ -46,7 +46,7 @@ export class AgentInbox {
       };
       this.conversations.set(request.conversationId, conversation);
     } else if (configure && !conversation.running) {
-      updateTextAgent(conversation.agent, request);
+      updateRawer(conversation.agent, request);
     }
     // Queue each complete request. Later UI changes cannot mutate a previously received turn.
     conversation.requests.push(request);
@@ -74,7 +74,7 @@ export class AgentInbox {
       const modelInput = createModelInput(request);
       const previous = structuredClone(await conversation.session.getItems());
       conversation.running = true;
-      updateTextAgent(conversation.agent, request);
+      updateRawer(conversation.agent, request);
       try {
         const result = await runner.run(conversation.agent, modelInput, {
           session: conversation.session,

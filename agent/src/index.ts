@@ -1,8 +1,13 @@
 import process from "node:process";
-import { serveStdio } from "./stdio.ts";
+import { fileURLToPath } from "node:url";
+import { register } from "tsx/esm/api";
 
 async function main() {
-  // Native supplies credentials per Send; they never enter the WebView or session history.
+  // Resolve aliases from the agent configuration, regardless of the launch directory.
+  register({ tsconfig: fileURLToPath(new URL("../tsconfig.json", import.meta.url)) });
+  const { serveStdio } = await import("@agent/ipc/stdio.ts");
+
+  // Receive-only: stdin carries requests, stdout carries receipts, and stderr carries logs.
   await serveStdio(process.stdin, (response) => {
     process.stdout.write(`${JSON.stringify(response)}\n`);
   });

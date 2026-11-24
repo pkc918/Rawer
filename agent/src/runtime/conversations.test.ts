@@ -1,11 +1,12 @@
 import { Readable } from "node:stream";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { tmpdir } from "node:os";
 import { describe, expect, it } from "vite-plus/test";
 import { Agent } from "@openai/agents";
-import type { AgentSendRequest } from "../../shared/agent-protocol.ts";
-import { AgentInbox } from "./inbox.ts";
-import { serveStdio } from "./stdio.ts";
+import type { AgentSendRequest } from "@shared/agent-protocol.ts";
+import { AgentConversations } from "@agent/runtime/conversations.ts";
+import { serveStdio } from "@agent/ipc/stdio.ts";
 
 function request(overrides: Partial<AgentSendRequest> = {}): AgentSendRequest {
   return {
@@ -23,7 +24,7 @@ function request(overrides: Partial<AgentSendRequest> = {}): AgentSendRequest {
 
 describe("receive-only Agent inbox", () => {
   it("reuses the conversation's Agent while preserving each send's model and teaching snapshot", () => {
-    const inbox = new AgentInbox();
+    const inbox = new AgentConversations();
     const first = request();
     expect(inbox.receive(first)).toMatchObject({
       requestId: "request-1",
@@ -65,7 +66,7 @@ describe("receive-only Agent inbox", () => {
   });
 
   it("updates the same Agent when returning to automatic selection without changing old snapshots", () => {
-    const inbox = new AgentInbox();
+    const inbox = new AgentConversations();
     inbox.receive(request());
     const agent = inbox.getAgent("conversation-1");
     inbox.receive(request({ requestId: "automatic", model: null, teachingMode: false }));
@@ -81,7 +82,7 @@ describe("receive-only Agent inbox", () => {
   });
 
   it("deduplicates identical request IDs and rejects reusing them for different contents", () => {
-    const inbox = new AgentInbox();
+    const inbox = new AgentConversations();
     expect(inbox.receive(request())).toEqual(inbox.receive(request()));
     expect(inbox.getRequests("conversation-1")).toHaveLength(1);
     expect(() => inbox.receive(request({ prompt: "不同内容" }))).toThrow("请求 ID");
@@ -102,7 +103,11 @@ describe("receive-only Agent inbox", () => {
     expect(JSON.stringify(responses)).not.toContain("must-not-echo-secret");
   });
 
-  it("runs the actual Node entry point without keys or any fetch calls", async () => {
+  it.each([
+    { location: "repository root", cwd: fileURLToPath(new URL("../../../", import.meta.url)) },
+    { location: "agent package", cwd: fileURLToPath(new URL("../../", import.meta.url)) },
+    { location: "outside the repository", cwd: tmpdir() },
+  ])("runs the actual Node entry from $location without keys or fetch calls", async ({ cwd }) => {
     const env = { ...process.env };
     delete env.DEEPSEEK_API_KEY;
     delete env.OPENAI_API_KEY;
@@ -113,10 +118,10 @@ describe("receive-only Agent inbox", () => {
       [
         "--import",
         `data:text/javascript,${encodeURIComponent(blocker)}`,
-        fileURLToPath(new URL("./index.ts", import.meta.url)),
+        fileURLToPath(new URL("../index.ts", import.meta.url)),
         "--stdio",
       ],
-      { env, stdio: ["pipe", "pipe", "pipe"] },
+      { env, cwd, stdio: ["pipe", "pipe", "pipe"] },
     );
     let output = "";
     let errors = "";

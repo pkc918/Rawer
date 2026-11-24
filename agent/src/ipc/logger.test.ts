@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { createAgentHandler } from "./handler.ts";
+import { createAgentHandler } from "@agent/ipc/handler.ts";
 
 // Exercise the real logger after protocol parsing, including attachment payloads.
 describe("received parameter log", () => {

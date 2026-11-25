@@ -1,1 +1,1 @@
-export * from "./agent-protocol.ts";
+export * from "./agentProtocol.ts";

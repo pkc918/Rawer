@@ -53,6 +53,8 @@ Node Agent 按以下职责分类：
 
 新增文件按目录职责归类，不维护逐文件职责清单；只有实际实现新能力时才增加目录。单元测试与对应模块放在同一目录。
 
+Agent 功能的 TypeScript 文件名使用小驼峰，例如 `streamReply.ts` 和 `textStream.test.ts`。
+
 Agent 源码和测试中的本地模块导入统一使用带 `.ts` 扩展名的相对路径。共享契约通过 workspace 包 `@rawer/shared` 的入口导入；第三方依赖和 Node 内置模块保留包名。运行入口使用 Node 原生 TypeScript 支持，不注册别名加载器；前端源码继续使用 `@/`。用于定位配置和子进程入口的文件 URL 仍按实际文件位置解析。
 
 ### 依赖边界

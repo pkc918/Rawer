@@ -25,14 +25,12 @@ import { AnswerMarkdown } from "@/components/editor/AnswerMarkdown";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { ProjectPhoto } from "@/features/projects/types";
 import { sendAgentMessage } from "@/features/agent/send";
-import { createMockReplySender, type MockReplyUpdate } from "@/features/agent/mock-reply";
 import { cn } from "@/lib/utils";
 import type { AgentReply } from "@rawer/shared";
 
 type MessageResponse =
   | { status: "sending" }
-  | { status: "received" }
-  | ({ status: "mock" } & MockReplyUpdate)
+  | { status: "streaming"; text: string }
   | { status: "completed"; reply: AgentReply }
   | { status: "failed"; error: string };
 
@@ -75,8 +73,6 @@ export function AiColorWorkspace({
   const [drafts, setDrafts] = useState<Record<string, ChatDraft>>({});
   const [model, setModel] = useState(automaticModel);
   const [teaching, setTeaching] = useState(false);
-  const [mockPreview, setMockPreview] = useState(true);
-  const [mockSender] = useState(createMockReplySender);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const messagesViewport = useRef<HTMLDivElement>(null);
@@ -84,8 +80,6 @@ export function AiColorWorkspace({
   const draftKey = conversation?.id ?? `new:${photo.id}`;
   const draft = drafts[draftKey] ?? emptyDraft;
   const canSend = Boolean(draft.text.trim() || draft.attachments.length);
-
-  useEffect(() => () => mockSender.cancelAll(), [mockSender]);
 
   useEffect(() => {
     if (!open) return;
@@ -112,7 +106,7 @@ export function AiColorWorkspace({
       attachments: draft.attachments,
       modelLabel: model.label,
       teaching,
-      response: mockPreview ? { status: "mock", text: "", final: false } : { status: "sending" },
+      response: { status: "sending" },
     };
     setConversations((current) => {
       const existing = current.find((item) => item.id === conversationId);
@@ -143,31 +137,24 @@ export function AiColorWorkspace({
         ),
       );
     }
-    if (mockPreview) {
-      void mockSender
-        .send({ conversationId, teachingMode: teaching }, (update) =>
-          updateResponse({ status: "mock", ...update }),
-        )
-        .catch((error: unknown) => {
-          if (error instanceof DOMException && error.name === "AbortError") return;
-          updateResponse({ status: "failed", error: "Mock 预览失败，请重试" });
-        });
-      return;
-    }
-    const delivery = sendAgentMessage({
-      requestId,
-      conversationId,
-      photoId: photo.id,
-      prompt: text,
-      model: model.model,
-      teachingMode: teaching,
-      attachments: draft.attachments,
-    });
+    let textSoFar = "";
+    const delivery = sendAgentMessage(
+      {
+        requestId,
+        conversationId,
+        photoId: photo.id,
+        prompt: text,
+        model: model.model,
+        teachingMode: teaching,
+        attachments: draft.attachments,
+      },
+      (chunk) => {
+        textSoFar += chunk;
+        updateResponse({ status: "streaming", text: textSoFar });
+      },
+    );
     void delivery.then(
-      (reply) =>
-        updateResponse(
-          reply.type === "received" ? { status: "received" } : { status: "completed", reply },
-        ),
+      (reply) => updateResponse({ status: "completed", reply }),
       (error: unknown) =>
         updateResponse({
           status: "failed",
@@ -207,15 +194,6 @@ export function AiColorWorkspace({
             {photo.name}
           </span>
         </div>
-        <label className="mt-3 flex cursor-pointer items-center justify-between gap-2 text-[11px] text-muted-foreground">
-          <span>Mock 预览 · {mockPreview ? "发送后流式展示示例回答" : "已关闭"}</span>
-          <Switch
-            size="sm"
-            aria-label="Mock 预览"
-            checked={mockPreview}
-            onCheckedChange={setMockPreview}
-          />
-        </label>
       </div>
 
       {conversation ? (
@@ -265,25 +243,8 @@ export function AiColorWorkspace({
                   />
                   <div className="min-w-0 flex-1 space-y-2 rounded-2xl rounded-bl-md bg-background/35 px-3.5 py-2.5">
                     <span className="sr-only">AI：</span>
-                    {message.response.status === "mock" ? (
-                      <>
-                        <p
-                          role="status"
-                          className="flex items-center gap-1.5 text-[10px] text-muted-foreground"
-                        >
-                          {!message.response.final && (
-                            <LoaderCircle
-                              aria-hidden="true"
-                              className="size-3 animate-spin motion-reduce:animate-none"
-                            />
-                          )}
-                          Mock · {message.response.final ? "示例回答已完成" : "示例回答输出中…"}
-                        </p>
-                        <AnswerMarkdown
-                          content={message.response.text}
-                          final={message.response.final}
-                        />
-                      </>
+                    {message.response.status === "streaming" ? (
+                      <AnswerMarkdown content={message.response.text} final={false} />
                     ) : message.response.status === "completed" ? (
                       <>
                         <AnswerMarkdown content={message.response.reply.text} />
@@ -292,10 +253,6 @@ export function AiColorWorkspace({
                           {message.response.reply.model.modelId}
                         </p>
                       </>
-                    ) : message.response.status === "received" ? (
-                      <p role="status" className="text-muted-foreground">
-                        已接收，模型调用已暂停。
-                      </p>
                     ) : message.response.status === "failed" ? (
                       <p role="alert" className="text-destructive">
                         发送失败：{message.response.error}

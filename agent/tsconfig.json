@@ -4,9 +4,6 @@
     "lib": ["ES2022"],
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
-    "paths": {
-      "@agent/*": ["./*"]
-    },
     "types": ["node"],
     "strict": true,
     "noEmit": true,

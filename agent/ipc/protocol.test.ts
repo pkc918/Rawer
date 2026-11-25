@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { AgentConversations } from "@agent/runtime/conversations.ts";
-import { createAgentHandler } from "@agent/ipc/handler.ts";
-import { parseAgentCommand } from "@agent/ipc/protocol.ts";
-import { parseAgentRequest } from "@agent/ipc/request.ts";
+import { AgentConversations } from "../runtime/conversations.ts";
+import { createAgentHandler } from "./handler.ts";
+import { parseAgentCommand } from "./protocol.ts";
+import { parseAgentRequest } from "./request.ts";
 import type { AgentSendRequest } from "@rawer/shared";
 
 function request(): AgentSendRequest {

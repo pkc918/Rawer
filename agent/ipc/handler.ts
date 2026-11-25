@@ -1,7 +1,7 @@
 import type { AgentResponse, AgentSendRequest } from "@rawer/shared";
-import { AgentConversations } from "@agent/runtime/conversations.ts";
-import { AgentProtocolError, parseAgentCommand } from "@agent/ipc/protocol.ts";
-import { logAgentRequest } from "@agent/ipc/logger.ts";
+import { AgentConversations } from "../runtime/conversations.ts";
+import { AgentProtocolError, parseAgentCommand } from "./protocol.ts";
+import { logAgentRequest } from "./logger.ts";
 
 /** Receive-only until model calls are explicitly re-enabled. Never construct a Runner here. */
 export function createAgentHandler(

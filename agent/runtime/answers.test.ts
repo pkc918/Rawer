@@ -8,9 +8,9 @@ import {
   modelResponder,
 } from "@openai/agents/testing";
 import type { AgentSendRequest } from "@rawer/shared";
-import { AgentConversations } from "@agent/runtime/conversations.ts";
-import { serveStdio } from "@agent/ipc/stdio.ts";
-import { createAgentHandler } from "@agent/ipc/handler.ts";
+import { AgentConversations } from "./conversations.ts";
+import { serveStdio } from "../ipc/stdio.ts";
+import { createAgentHandler } from "../ipc/handler.ts";
 
 function request(overrides: Partial<AgentSendRequest> = {}): AgentSendRequest {
   return {

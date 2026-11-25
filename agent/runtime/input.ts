@@ -1,6 +1,6 @@
 import type { AgentInputItem } from "@openai/agents";
 import type { AgentSendRequest } from "@rawer/shared";
-import { AgentInputError } from "@agent/runtime/errors.ts";
+import { AgentInputError } from "./errors.ts";
 
 export function createModelInput(request: AgentSendRequest): AgentInputItem[] {
   const content: Extract<AgentInputItem, { role: "user" }>["content"] = [

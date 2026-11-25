@@ -1,7 +1,7 @@
 import { createInterface } from "node:readline";
 import type { Readable } from "node:stream";
 import type { AgentResponse } from "@rawer/shared";
-import { createAgentHandler } from "@agent/ipc/handler.ts";
+import { createAgentHandler } from "./handler.ts";
 
 export async function serveStdio(
   input: Readable,

@@ -1,5 +1,5 @@
 import { Agent } from "@openai/agents";
-import { rawerInstructions } from "@agent/prompts/rawer.ts";
+import { rawerInstructions } from "../prompts/rawer.ts";
 import type { AgentSendRequest } from "@rawer/shared";
 
 type RawerOptions = Pick<AgentSendRequest, "model" | "teachingMode">;

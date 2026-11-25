@@ -2,11 +2,13 @@ import { createId } from "@/lib/id";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ArrowUp,
+  Copy,
   File,
   GraduationCap,
   Image,
   LoaderCircle,
   Paperclip,
+  Pencil,
   Sparkles,
   X,
 } from "lucide-react";
@@ -41,9 +43,8 @@ type Conversation = {
   messages: {
     id: string;
     text: string;
+    createdAt: number;
     attachments: Attachment[];
-    modelLabel: string;
-    teaching: boolean;
     response: MessageResponse;
   }[];
 };
@@ -73,6 +74,8 @@ export function AiColorWorkspace({
   const [drafts, setDrafts] = useState<Record<string, ChatDraft>>({});
   const [model, setModel] = useState(automaticModel);
   const [teaching, setTeaching] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const copyTimer = useRef<number | undefined>(undefined);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const messagesViewport = useRef<HTMLDivElement>(null);
@@ -80,6 +83,8 @@ export function AiColorWorkspace({
   const draftKey = conversation?.id ?? `new:${photo.id}`;
   const draft = drafts[draftKey] ?? emptyDraft;
   const canSend = Boolean(draft.text.trim() || draft.attachments.length);
+
+  useEffect(() => () => window.clearTimeout(copyTimer.current), []);
 
   useEffect(() => {
     if (!open) return;
@@ -103,9 +108,8 @@ export function AiColorWorkspace({
     const message: Conversation["messages"][number] = {
       id: requestId,
       text,
+      createdAt: Date.now(),
       attachments: draft.attachments,
-      modelLabel: model.label,
-      teaching,
       response: { status: "sending" },
     };
     setConversations((current) => {
@@ -202,71 +206,99 @@ export function AiColorWorkspace({
             role="log"
             aria-label="当前对话消息"
             aria-live="polite"
-            className="space-y-4 px-4 py-4"
+            className="space-y-8 px-4 pt-4 pb-5"
           >
             {conversation.messages.map((message) => (
-              <div key={message.id} className="space-y-3">
-                <div className="flex justify-end">
-                  <div className="max-w-[90%] space-y-2 rounded-2xl rounded-br-md bg-foreground/[0.07] px-3.5 py-2.5 text-xs leading-relaxed wrap-anywhere">
+              <div key={message.id} className="space-y-2">
+                <div className="group/user flex flex-col items-end gap-1">
+                  <div className="max-w-[92%] space-y-2 rounded-3xl bg-blue-100/60 px-4 py-2.5 text-[13px] leading-6 text-blue-950 wrap-anywhere dark:bg-blue-400/10 dark:text-blue-100">
                     <span className="sr-only">你：</span>
                     {message.text && <p className="whitespace-pre-wrap">{message.text}</p>}
                     {message.attachments.map((attachment) => (
                       <div
                         key={attachment.id}
-                        className="flex min-w-0 items-center gap-2 rounded-lg bg-background/35 px-2.5 py-2"
+                        className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground"
                       >
-                        <File
-                          aria-hidden="true"
-                          className="size-3.5 shrink-0 text-muted-foreground"
-                        />
-                        <span className="min-w-0 flex-1 truncate">{attachment.file.name}</span>
-                        <span className="shrink-0 text-[10px] text-muted-foreground">
+                        <File aria-hidden="true" className="size-3.5 shrink-0" />
+                        <span className="min-w-0 truncate">{attachment.file.name}</span>
+                        <span className="shrink-0 text-[10px]">
                           {fileSize(attachment.file.size)}
                         </span>
                       </div>
                     ))}
-                    <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
-                      {message.modelLabel}
-                      {message.teaching && (
-                        <span className="flex items-center gap-1">
-                          <GraduationCap aria-hidden="true" className="size-3" />
-                          教学模式
-                        </span>
-                      )}
-                    </div>
+                  </div>
+                  <div className="flex h-6 items-center gap-0.5 pr-1 text-muted-foreground/60 opacity-0 transition-opacity duration-150 group-focus-within/user:opacity-100 group-hover/user:opacity-100 [@media(hover:none)]:opacity-100">
+                    <time
+                      dateTime={new Date(message.createdAt).toISOString()}
+                      className="mr-1.5 text-[10px] leading-none tabular-nums"
+                    >
+                      {new Date(message.createdAt).toLocaleTimeString([], {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        hour12: false,
+                      })}
+                    </time>
+                    <IconTooltip label={copiedId === message.id ? "已复制" : "复制"}>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-xs"
+                        className="rounded-full text-muted-foreground/75 transition-colors duration-150 hover:bg-foreground/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-foreground/15 dark:hover:bg-foreground/8"
+                        aria-label="复制消息"
+                        disabled={!message.text}
+                        onClick={() => {
+                          void navigator.clipboard.writeText(message.text).then(() => {
+                            window.clearTimeout(copyTimer.current);
+                            setCopiedId(message.id);
+                            copyTimer.current = window.setTimeout(() => setCopiedId(null), 1500);
+                          });
+                        }}
+                      >
+                        <Copy aria-hidden="true" className="size-3" strokeWidth={1.75} />
+                      </Button>
+                    </IconTooltip>
+                    <IconTooltip label="编辑">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-xs"
+                        className="rounded-full text-muted-foreground/75 transition-colors duration-150 hover:bg-foreground/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-foreground/15 dark:hover:bg-foreground/8"
+                        aria-label="编辑消息"
+                        onClick={() => {
+                          updateDraft({
+                            text: message.text,
+                            attachments: [...message.attachments],
+                          });
+                          textarea.current?.focus();
+                        }}
+                      >
+                        <Pencil aria-hidden="true" className="size-3" strokeWidth={1.75} />
+                      </Button>
+                    </IconTooltip>
                   </div>
                 </div>
-                <div className="flex items-start gap-2 text-xs leading-relaxed wrap-anywhere">
-                  <Sparkles
-                    aria-hidden="true"
-                    className="mt-2.5 size-3.5 shrink-0 text-muted-foreground"
-                  />
-                  <div className="min-w-0 flex-1 space-y-2 rounded-2xl rounded-bl-md bg-background/35 px-3.5 py-2.5">
-                    <span className="sr-only">AI：</span>
-                    {message.response.status === "streaming" ? (
-                      <AnswerMarkdown content={message.response.text} final={false} />
-                    ) : message.response.status === "completed" ? (
-                      <>
-                        <AnswerMarkdown content={message.response.reply.text} />
-                        <p aria-label="回答模型" className="text-[10px] text-muted-foreground">
-                          {message.response.reply.model.providerId} ·{" "}
-                          {message.response.reply.model.modelId}
-                        </p>
-                      </>
-                    ) : message.response.status === "failed" ? (
-                      <p role="alert" className="text-destructive">
-                        发送失败：{message.response.error}
-                      </p>
-                    ) : (
-                      <p role="status" className="flex items-center gap-2 text-muted-foreground">
-                        <LoaderCircle
-                          aria-hidden="true"
-                          className="size-3 animate-spin motion-reduce:animate-none"
-                        />
-                        正在发送…
-                      </p>
-                    )}
-                  </div>
+                <div className="min-w-0 space-y-3 text-[13px] leading-7 wrap-anywhere">
+                  <span className="sr-only">AI：</span>
+                  {message.response.status === "streaming" ? (
+                    <AnswerMarkdown content={message.response.text} final={false} />
+                  ) : message.response.status === "completed" ? (
+                    <AnswerMarkdown content={message.response.reply.text} />
+                  ) : message.response.status === "failed" ? (
+                    <p role="alert" className="text-destructive">
+                      发送失败：{message.response.error}
+                    </p>
+                  ) : (
+                    <p
+                      role="status"
+                      className="flex items-center gap-2 text-xs text-muted-foreground"
+                    >
+                      <LoaderCircle
+                        aria-hidden="true"
+                        className="size-3 animate-spin motion-reduce:animate-none"
+                      />
+                      正在发送…
+                    </p>
+                  )}
                 </div>
               </div>
             ))}

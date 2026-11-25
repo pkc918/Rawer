@@ -1,16 +1,13 @@
 use std::sync::Mutex;
 use tauri::Manager;
 
-use super::{
-    AgentProcess,
-    protocol::{AgentReceipt, AgentSendRequest},
-    request,
-};
+use super::{AgentProcess, protocol::AgentSendRequest, request};
 
 pub(crate) fn send(
     app: &tauri::AppHandle,
     request: AgentSendRequest,
-) -> Result<AgentReceipt, String> {
+    on_event: tauri::ipc::Channel<serde_json::Value>,
+) -> Result<serde_json::Value, String> {
     let prepared = request::prepare(request)?;
     let state = app.state::<Mutex<Option<AgentProcess>>>();
     let pending = {
@@ -20,6 +17,6 @@ pub(crate) fn send(
         }
         process.as_mut().expect("agent started").send(&prepared)?
     };
-    // Release the process lock before waiting for the receive acknowledgement.
-    pending.wait()
+    // Release the process lock while the model is responding.
+    pending.wait(on_event)
 }

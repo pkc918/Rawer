@@ -8,10 +8,7 @@ mod raw_render;
 mod window;
 mod xmp_edits;
 
-use agent::{
-    AgentProcess,
-    protocol::{AgentReceipt, AgentSendRequest},
-};
+use agent::{AgentProcess, protocol::AgentSendRequest};
 use std::sync::Mutex;
 use tauri::Manager;
 
@@ -165,8 +162,9 @@ async fn delete_photo(app: tauri::AppHandle, asset_id: String) -> Result<(), Str
 async fn send_to_agent(
     app: tauri::AppHandle,
     request: AgentSendRequest,
-) -> Result<AgentReceipt, String> {
-    tauri::async_runtime::spawn_blocking(move || agent::service::send(&app, request))
+    on_event: tauri::ipc::Channel<serde_json::Value>,
+) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || agent::service::send(&app, request, on_event))
         .await
         .map_err(|_| "发送到 Agent 失败".to_string())?
 }

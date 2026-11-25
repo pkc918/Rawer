@@ -2,7 +2,7 @@ pub mod protocol;
 mod request;
 pub mod service;
 
-use protocol::{AgentReceipt, AgentSendRequest};
+use protocol::AgentSendRequest;
 use serde_json::Value;
 use std::{
     collections::HashMap,
@@ -29,10 +29,13 @@ fn fail_pending(pending: &Pending, message: &str) {
 
 fn route_response(pending: &Pending, value: Value) {
     if let Some(id) = value.get("requestId").and_then(Value::as_str) {
-        let sender = pending
-            .lock()
-            .ok()
-            .and_then(|mut waiting| waiting.remove(id));
+        let sender = pending.lock().ok().and_then(|mut waiting| {
+            if value.get("type").and_then(Value::as_str) == Some("delta") {
+                waiting.get(id).cloned()
+            } else {
+                waiting.remove(id)
+            }
+        });
         if let Some(sender) = sender {
             let _ = sender.send(Ok(value));
         }
@@ -64,8 +67,23 @@ impl PendingAgentReply {
         Ok(value)
     }
 
-    pub fn wait(self) -> Result<AgentReceipt, String> {
-        AgentReceipt::parse(self.wait_value()?, &self.request_id, &self.conversation_id)
+    pub fn wait(self, on_event: tauri::ipc::Channel<Value>) -> Result<Value, String> {
+        loop {
+            let reply = self.wait_value()?;
+            if reply.get("requestId").and_then(Value::as_str) != Some(&self.request_id)
+                || reply.get("conversationId").and_then(Value::as_str)
+                    != Some(&self.conversation_id)
+            {
+                return Err("Agent 响应与请求不匹配".into());
+            }
+            match reply.get("type").and_then(Value::as_str) {
+                Some("delta") if reply.get("text").and_then(Value::as_str).is_some() => {
+                    on_event.send(reply).map_err(|_| "无法传递 Agent 响应")?;
+                }
+                Some("completed") => return Ok(reply),
+                _ => return Err("Agent 响应格式无效".into()),
+            }
+        }
     }
 }
 
@@ -195,35 +213,6 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn legacy_generate_envelopes_are_receive_only_without_network_calls() {
-        let script = "globalThis.fetch = () => { process.exitCode = 92; throw new Error('Network forbidden'); };";
-        let mut command = Command::new("node");
-        command.arg("--import").arg(format!(
-            "data:text/javascript,{}",
-            percent_encoding::utf8_percent_encode(script, percent_encoding::NON_ALPHANUMERIC)
-        ));
-        let mut process = AgentProcess::start_command(command).unwrap();
-        let request: AgentSendRequest = serde_json::from_value(json!({
-            "type":"send", "requestId":"one", "conversationId":"a", "photoId":"photo-a",
-            "prompt":"检查参数", "model":null, "teachingMode":true, "attachments":[]
-        }))
-        .unwrap();
-        let receipt = process
-            .submit(
-                &request,
-                json!({
-                    "type": "generate", "request": request,
-                    "connection": { "apiKey": "must-not-use", "baseURL": "https://example.com/v1" }
-                }),
-            )
-            .unwrap()
-            .wait()
-            .unwrap();
-        assert_eq!(receipt.model_calls, 0);
-        assert_eq!(receipt.message_count, 1);
-    }
-
-    #[test]
     fn routes_out_of_order_results_to_the_correct_pending_request() {
         let pending: Pending = Arc::new(Mutex::new(HashMap::new()));
         let (first_sender, first_receiver) = mpsc::channel();
@@ -250,50 +239,22 @@ mod tests {
     }
 
     #[test]
-    fn forwards_snapshots_to_the_real_receive_only_process() {
-        let mut process = AgentProcess::start().unwrap();
-        let mut request: AgentSendRequest = serde_json::from_value(json!({
-            "type": "send", "requestId": "first", "conversationId": "conversation-a", "photoId": "photo-a",
-            "prompt": "暖色胶片感", "model": { "providerId": "deepseek", "accountId": "test-account", "modelId": "model-a" },
-            "teachingMode": true, "attachments": []
-        })).unwrap();
-        let first = process.send(&request).unwrap().wait().unwrap();
-        assert_eq!(first.request_id, "first");
-        assert_eq!(first.message_count, 1);
-        assert_eq!(first.model_calls, 0);
-        // Retrying an identical delivery does not enqueue it twice.
-        assert_eq!(
-            process
-                .send(&request)
-                .unwrap()
-                .wait()
-                .unwrap()
-                .message_count,
-            1
+    fn routes_chunks_until_the_final_response() {
+        let pending: Pending = Arc::new(Mutex::new(HashMap::new()));
+        let (sender, receiver) = mpsc::channel();
+        pending.lock().unwrap().insert("one".into(), sender);
+        route_response(
+            &pending,
+            json!({"type":"delta", "requestId":"one", "text":"a"}),
         );
-        request.request_id = "second".into();
-        request.prompt = "下一条消息".into();
-        request.teaching_mode = false;
-        request.model = None;
-        assert_eq!(
-            process
-                .send(&request)
-                .unwrap()
-                .wait()
-                .unwrap()
-                .message_count,
-            2
+        route_response(
+            &pending,
+            json!({"type":"delta", "requestId":"one", "text":"b"}),
         );
-        request.request_id = "third".into();
-        request.conversation_id = "conversation-b".into();
-        assert_eq!(
-            process
-                .send(&request)
-                .unwrap()
-                .wait()
-                .unwrap()
-                .message_count,
-            1
-        );
+        route_response(&pending, json!({"type":"completed", "requestId":"one"}));
+        assert_eq!(receiver.recv().unwrap().unwrap()["text"], "a");
+        assert_eq!(receiver.recv().unwrap().unwrap()["text"], "b");
+        assert_eq!(receiver.recv().unwrap().unwrap()["type"], "completed");
+        assert!(pending.lock().unwrap().is_empty());
     }
 }

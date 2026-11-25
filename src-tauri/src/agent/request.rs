@@ -1,8 +1,15 @@
 use super::protocol::AgentSendRequest;
 
-/// Diagnostic sends preserve the original controls and never access model credentials.
+/// Validate the message before forwarding it to Node.
 pub(super) fn prepare(request: AgentSendRequest) -> Result<AgentSendRequest, String> {
-    request.validate()?;
+    if request.kind != "send"
+        || request.request_id.trim().is_empty()
+        || request.conversation_id.trim().is_empty()
+        || request.photo_id.trim().is_empty()
+        || (request.prompt.trim().is_empty() && request.attachments.is_empty())
+    {
+        return Err("发送内容无效".into());
+    }
     Ok(request)
 }
 
@@ -12,7 +19,7 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn diagnostic_preparation_preserves_all_parameters_without_resolving_a_model() {
+    fn preparation_preserves_all_parameters() {
         let input = json!({
             "type":"send", "requestId":"one", "conversationId":"a", "photoId":"photo-a",
             "prompt":"检查原始参数", "model":null, "teachingMode":true,

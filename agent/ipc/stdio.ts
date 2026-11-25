@@ -1,39 +1,31 @@
 import { createInterface } from "node:readline";
 import type { Readable } from "node:stream";
-import {sendSchema} from "../schemas/index.ts";
-import {z} from "zod";
-import type {AgentReceipt} from "@rawer/shared";
+import type { AgentResponse } from "@rawer/shared";
+import { sendSchema } from "../schemas/index.ts";
+import { streamReply } from "../runtime/reply.ts";
 
-export async function serveStdio(input: Readable): Promise<void> {
+function respond(response: AgentResponse): void {
+  process.stdout.write(`${JSON.stringify(response)}\n`);
+}
+
+async function handle(line: string): Promise<void> {
+  let requestId: string | null = null;
+  try {
+    const command = sendSchema.parse(JSON.parse(line));
+    requestId = command.requestId;
+    const { conversationId } = command;
+    const reply = await streamReply(command, (text) => {
+      respond({ type: "delta", requestId: command.requestId, conversationId, text });
+    });
+    respond(reply);
+  } catch {
+    respond({ type: "error", requestId, message: "Agent 执行失败" });
+  }
+}
+
+export function serveStdio(input: Readable): void {
   const lines = createInterface({ input });
-  const messageCounts = new Map<string, number>();
-
-  lines.on('line', (input: string) => {
-    if (!input.trim()) return;
-
-    try {
-      const raw = JSON.parse(input)
-      const request = sendSchema.parse(raw)
-
-      const messageCount = (messageCounts.get(request.conversationId) ?? 0) + 1;
-      messageCounts.set(request.conversationId, messageCount)
-
-      const receipt: AgentReceipt = {
-        type: "received",
-        requestId: request.requestId,
-        conversationId: request.conversationId,
-        messageCount,
-        modelCalls: 0,
-      }
-
-      // 发给 Rust
-      process.stdout.write(`${JSON.stringify(receipt)}\n`);
-    } catch (e) {
-      if (e instanceof z.ZodError){
-        console.error(e)
-      } else {
-        console.error('json不合法')
-      }
-    }
-  })
+  lines.on("line", (line) => {
+    void handle(line);
+  });
 }

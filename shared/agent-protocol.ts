@@ -25,12 +25,11 @@ export type AgentSendRequest = {
   attachments: AgentAttachment[];
 };
 
-export type AgentReceipt = {
-  type: "received";
+export type AgentDelta = {
+  type: "delta";
   requestId: string;
   conversationId: string;
-  messageCount: number;
-  modelCalls: 0;
+  text: string;
 };
 
 export type AgentReply = {
@@ -51,12 +50,11 @@ export type AgentConnection = {
 /** Native-to-Node envelope. Connection details never enter the conversation request. */
 export type AgentGenerateRequest = {
   type: "generate";
-  request: AgentSendRequest;
+  request: AgentSendRequest & { model: AgentModelSelection };
   connection: AgentConnection;
 };
 
 export type AgentCommand = AgentSendRequest | AgentGenerateRequest;
 
 export type AgentError = { type: "error"; requestId: string | null; message: string };
-export type AgentDelivery = AgentReceipt | AgentReply;
-export type AgentResponse = AgentDelivery | AgentError;
+export type AgentResponse = AgentDelta | AgentReply | AgentError;

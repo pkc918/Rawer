@@ -1,43 +1,34 @@
-import type { AgentDelivery, AgentReply, AgentReceipt, AgentSendRequest } from "@rawer/shared";
+import type { AgentReply, AgentSendRequest } from "@rawer/shared";
 
-export function parseAgentReply(reply: unknown, request: AgentSendRequest): AgentDelivery {
-  if (
-    !reply ||
-    typeof reply !== "object" ||
-    !("type" in reply) ||
-    !("requestId" in reply) ||
-    !("conversationId" in reply) ||
-    !("messageCount" in reply) ||
-    reply.requestId !== request.requestId ||
-    reply.conversationId !== request.conversationId ||
-    typeof reply.messageCount !== "number" ||
-    !Number.isSafeInteger(reply.messageCount) ||
-    reply.messageCount < 1
-  ) {
+function matchesRequest(value: Record<string, unknown>, request: AgentSendRequest): boolean {
+  return value.requestId === request.requestId && value.conversationId === request.conversationId;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object";
+}
+
+export function parseAgentDelta(value: unknown, request: AgentSendRequest): string | null {
+  if (!isRecord(value) || !matchesRequest(value, request)) return null;
+  return value.type === "delta" && typeof value.text === "string" ? value.text : null;
+}
+
+export function parseAgentReply(value: unknown, request: AgentSendRequest): AgentReply {
+  if (!isRecord(value) || !matchesRequest(value, request))
     throw new Error("Agent 返回了无效的回答");
-  }
-  if (reply.type === "received") {
-    if (!("modelCalls" in reply) || reply.modelCalls !== 0) {
-      throw new Error("Agent 返回了无效的接收确认");
-    }
-    return reply as AgentReceipt;
-  }
+  const model = value.model;
   if (
-    reply.type !== "completed" ||
-    !("text" in reply) ||
-    !("model" in reply) ||
-    typeof reply.text !== "string" ||
-    !reply.text.trim() ||
-    !reply.model ||
-    typeof reply.model !== "object" ||
-    !("providerId" in reply.model) ||
-    !("accountId" in reply.model) ||
-    !("modelId" in reply.model) ||
-    ![reply.model.providerId, reply.model.accountId, reply.model.modelId].every(
-      (id) => typeof id === "string" && id.trim().length > 0,
+    value.type !== "completed" ||
+    !Number.isSafeInteger(value.messageCount) ||
+    Number(value.messageCount) < 1 ||
+    typeof value.text !== "string" ||
+    !value.text.trim() ||
+    !isRecord(model) ||
+    ![model.providerId, model.accountId, model.modelId].every(
+      (id) => typeof id === "string" && id.trim(),
     )
   ) {
     throw new Error("Agent 返回了无效的回答");
   }
-  return reply as AgentReply;
+  return value as AgentReply;
 }

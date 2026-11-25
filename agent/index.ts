@@ -1,13 +1,4 @@
 import process from "node:process";
 import { serveStdio } from "./ipc/stdio.ts";
 
-async function main() {
-  // Receive-only: stdin carries requests, stdout carries receipts, and stderr carries logs.
-  await serveStdio(process.stdin);
-}
-
-main().catch((error: unknown) => {
-  console.error(error instanceof Error ? error.message : "Agent 运行失败");
-
-  process.exitCode = 1;
-});
+serveStdio(process.stdin);

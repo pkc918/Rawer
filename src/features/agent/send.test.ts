@@ -5,7 +5,13 @@ import { prepareAgentRequest } from "./request";
 import { publishToAgent } from "./transport";
 import type { AgentReply, AgentSendRequest } from "@rawer/shared";
 
-vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(), isTauri: vi.fn() }));
+vi.mock("@tauri-apps/api/core", () => ({
+  invoke: vi.fn(),
+  isTauri: vi.fn(),
+  Channel: class {
+    onmessage = (_value: unknown) => {};
+  },
+}));
 
 function draft() {
   return {
@@ -95,40 +101,40 @@ describe("Agent send snapshots", () => {
     });
     await Promise.resolve();
     expect(settled).not.toHaveBeenCalled();
-    expect(invoke).toHaveBeenCalledWith("send_to_agent", { request });
+    expect(invoke).toHaveBeenCalledWith("send_to_agent", { request, onEvent: expect.anything() });
     generation.resolve(completed(request));
     expect(await pending).toEqual(completed(request));
     expect(settled).toHaveBeenCalledOnce();
   });
 
-  it("accepts receive-only acknowledgements with no model configured", async () => {
-    const request = await prepareAgentRequest({ ...draft(), model: null });
-    const receipt = {
-      type: "received",
-      requestId: request.requestId,
-      conversationId: request.conversationId,
-      messageCount: 1,
-      modelCalls: 0,
-    };
-    vi.mocked(invoke).mockResolvedValueOnce(receipt);
-    expect(await publishToAgent(request)).toEqual(receipt);
-    expect(invoke).toHaveBeenLastCalledWith("send_to_agent", { request });
-  });
-
-  it.each([undefined, 1, "0"])(
-    "rejects a receipt with invalid modelCalls: %s",
-    async (modelCalls) => {
-      const request = await prepareAgentRequest(draft());
-      vi.mocked(invoke).mockResolvedValueOnce({
-        type: "received",
+  it("forwards only chunks belonging to the request", async () => {
+    const request = await prepareAgentRequest(draft());
+    const chunks: string[] = [];
+    vi.mocked(invoke).mockImplementationOnce(async (_command, args) => {
+      const { onEvent } = args as { onEvent: { onmessage: (value: unknown) => void } };
+      onEvent.onmessage({
+        type: "delta",
         requestId: request.requestId,
         conversationId: request.conversationId,
-        messageCount: 1,
-        modelCalls,
+        text: "a",
       });
-      await expect(publishToAgent(request)).rejects.toThrow("无效");
-    },
-  );
+      onEvent.onmessage({
+        type: "delta",
+        requestId: "other",
+        conversationId: request.conversationId,
+        text: "wrong",
+      });
+      onEvent.onmessage({
+        type: "delta",
+        requestId: request.requestId,
+        conversationId: request.conversationId,
+        text: "b",
+      });
+      return completed(request);
+    });
+    await publishToAgent(request, (text) => chunks.push(text));
+    expect(chunks).toEqual(["a", "b"]);
+  });
 
   it.each<[string, unknown]>([
     ["null", null],
@@ -222,6 +228,7 @@ describe("Agent send snapshots", () => {
     expect(await one).toEqual(completed(firstRequest.request));
     expect(await two).toMatchObject({ type: "completed", requestId: second.requestId });
     expect(invoke).toHaveBeenNthCalledWith(2, "send_to_agent", {
+      onEvent: expect.anything(),
       request: expect.objectContaining({
         prompt: "使用新的设置",
         model: { ...second.model, modelId: "model-b" },

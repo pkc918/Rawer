@@ -1,1 +1,1 @@
-export {sendSchema } from './send.ts'
+export { generateSchema, sendSchema } from "./send.ts";

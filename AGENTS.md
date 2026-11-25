@@ -46,14 +46,14 @@ release. Add a tool name to select part of the graph. For example, run
 
 Node Agent 按以下职责分类：
 
-- `agent/src/agents/`：Agent 定义与配置，按具体助手组织。
-- `agent/src/prompts/`：系统指令与教学模式等提示词。
-- `agent/src/runtime/`：会话、历史、请求去重、执行调度、模型输入转换及执行错误处理。
-- `agent/src/ipc/`：进程通信、协议解析、独立的参数校验、请求分发与收件日志。
+- `agent/agents/`：Agent 定义与配置，按具体助手组织。
+- `agent/prompts/`：系统指令与教学模式等提示词。
+- `agent/runtime/`：会话、历史、请求去重、执行调度、模型输入转换及执行错误处理。
+- `agent/ipc/`：进程通信、协议解析、独立的参数校验、请求分发与收件日志。
 
 新增文件按目录职责归类，不维护逐文件职责清单；只有实际实现新能力时才增加目录。单元测试与对应模块放在同一目录。
 
-Agent 源码和测试中的本地模块导入统一使用别名：`@agent/…` 指向 `agent/src/`（含同目录导入），`@shared/…` 指向仓库级 `shared/`。第三方依赖和 Node 内置模块保留包名。运行入口通过 tsx 加载 Agent 的 TypeScript 配置，测试解析须与之保持一致；前端源码继续使用 `@/`。用于定位配置和子进程入口的文件 URL 不属于模块导入，仍按实际文件位置解析。
+Agent 源码和测试中的本地模块导入统一使用别名：`@agent/…` 指向 `agent/`（含同目录导入）。共享契约通过 workspace 包 `@rawer/shared` 的入口导入；第三方依赖和 Node 内置模块保留包名。运行入口通过 tsx 加载 Agent 的 TypeScript 配置，测试解析须与之保持一致；前端源码继续使用 `@/`。用于定位配置和子进程入口的文件 URL 不属于模块导入，仍按实际文件位置解析。
 
 ### 依赖边界
 
@@ -66,7 +66,7 @@ Agent 源码和测试中的本地模块导入统一使用别名：`@agent/…` �
 
 - 在用户明确要求恢复前，发送链路只允许接收、记录参数和返回 `received` 回执，`modelCalls` 必须为 `0`。不得创建 Runner 或调用计费模型 API；旧 `generate` 信封也不得触发模型执行。
 - Rust 原样转发业务参数，不自动选择模型、不读取 API Key，不要求先配置模型即可发送。
-- 日志在 Node 的 `agent/src/ipc/` 中独立处理，只打印校验后的消息参数（含附件参数），使用 stderr 和 `[agent:received]` 前缀。stdout 仅输出协议响应；连接凭据不得进入日志。
+- 日志在 Node 的 `agent/ipc/` 中独立处理，只打印校验后的消息参数（含附件参数），使用 stderr 和 `[agent:received]` 前缀。stdout 仅输出协议响应；连接凭据不得进入日志。
 - 前端收到回执后结束发送状态，明确显示已接收且模型调用暂停，不能伪装成模型回答。
 
 ### 修改与验证要求

@@ -7,7 +7,7 @@ import {
   modelError,
   modelResponder,
 } from "@openai/agents/testing";
-import type { AgentSendRequest } from "@shared/agent-protocol.ts";
+import type { AgentSendRequest } from "@rawer/shared";
 import { AgentConversations } from "@agent/runtime/conversations.ts";
 import { serveStdio } from "@agent/ipc/stdio.ts";
 import { createAgentHandler } from "@agent/ipc/handler.ts";

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { AgentCommand } from "@shared/agent-protocol.ts";
+import type { AgentCommand } from "@rawer/shared";
 import { parseAgentRequest } from "@agent/ipc/request.ts";
 
 const generationSchema = z

@@ -1,9 +1,4 @@
-import type {
-  AgentDelivery,
-  AgentReply,
-  AgentReceipt,
-  AgentSendRequest,
-} from "../../../shared/agent-protocol";
+import type { AgentDelivery, AgentReply, AgentReceipt, AgentSendRequest } from "@rawer/shared";
 
 export function parseAgentReply(reply: unknown, request: AgentSendRequest): AgentDelivery {
   if (

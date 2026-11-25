@@ -1,5 +1,5 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import type { AgentDelivery, AgentSendRequest } from "../../../shared/agent-protocol";
+import type { AgentDelivery, AgentSendRequest } from "@rawer/shared";
 import { parseAgentReply } from "./response";
 
 export async function publishToAgent(request: AgentSendRequest): Promise<AgentDelivery> {

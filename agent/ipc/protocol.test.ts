@@ -3,7 +3,7 @@ import { AgentConversations } from "@agent/runtime/conversations.ts";
 import { createAgentHandler } from "@agent/ipc/handler.ts";
 import { parseAgentCommand } from "@agent/ipc/protocol.ts";
 import { parseAgentRequest } from "@agent/ipc/request.ts";
-import type { AgentSendRequest } from "@shared/agent-protocol.ts";
+import type { AgentSendRequest } from "@rawer/shared";
 
 function request(): AgentSendRequest {
   return {

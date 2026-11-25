@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MAX_AGENT_ATTACHMENT_BYTES, type AgentSendRequest } from "@shared/agent-protocol.ts";
+import { MAX_AGENT_ATTACHMENT_BYTES, type AgentSendRequest } from "@rawer/shared";
 
 const id = z.string().trim().min(1).max(512);
 const requestSchema = z

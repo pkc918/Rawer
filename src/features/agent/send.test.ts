@@ -3,7 +3,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { sendAgentMessage } from "./send";
 import { prepareAgentRequest } from "./request";
 import { publishToAgent } from "./transport";
-import type { AgentReply, AgentSendRequest } from "../../../shared/agent-protocol";
+import type { AgentReply, AgentSendRequest } from "@rawer/shared";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(), isTauri: vi.fn() }));
 

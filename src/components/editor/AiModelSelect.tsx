@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/select";
 import { ProviderIcon } from "@/components/settings/ProviderIcon";
 import { availableModelGroups, loadProviderStatuses } from "@/features/settings/model-providers";
-import type { AgentModelSelection } from "../../../shared/agent-protocol";
+import type { AgentModelSelection } from "@rawer/shared";
 
 export type ChatModelSelection = {
   value: string;

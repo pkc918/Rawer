@@ -2,7 +2,7 @@ import {
   MAX_AGENT_ATTACHMENT_BYTES,
   type AgentModelSelection,
   type AgentSendRequest,
-} from "../../../shared/agent-protocol";
+} from "@rawer/shared";
 
 export type AgentDraftAttachment = { id: string; file: File };
 

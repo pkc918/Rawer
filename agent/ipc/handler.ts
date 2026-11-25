@@ -1,4 +1,4 @@
-import type { AgentResponse, AgentSendRequest } from "@shared/agent-protocol.ts";
+import type { AgentResponse, AgentSendRequest } from "@rawer/shared";
 import { AgentConversations } from "@agent/runtime/conversations.ts";
 import { AgentProtocolError, parseAgentCommand } from "@agent/ipc/protocol.ts";
 import { logAgentRequest } from "@agent/ipc/logger.ts";

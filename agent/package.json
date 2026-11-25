@@ -4,12 +4,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node src/index.ts",
-    "dev": "node --watch src/index.ts",
+    "start": "node index.ts",
+    "dev": "node --watch index.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@openai/agents": "^0.22.0",
+    "@rawer/shared": "workspace:*",
     "tsx": "^4.23.15",
     "zod": "^4.6.7"
   },

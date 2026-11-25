@@ -1,5 +1,5 @@
 import { OpenAIProvider, Runner } from "@openai/agents";
-import type { AgentConnection } from "@shared/agent-protocol.ts";
+import type { AgentConnection } from "@rawer/shared";
 
 export function createModelRunner(connection: AgentConnection): Runner {
   return new Runner({

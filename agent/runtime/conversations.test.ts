@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import { describe, expect, it } from "vite-plus/test";
 import { Agent } from "@openai/agents";
-import type { AgentSendRequest } from "@shared/agent-protocol.ts";
+import type { AgentSendRequest } from "@rawer/shared";
 import { AgentConversations } from "@agent/runtime/conversations.ts";
 import { serveStdio } from "@agent/ipc/stdio.ts";
 

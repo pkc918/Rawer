@@ -1,5 +1,5 @@
 import type { AgentInputItem } from "@openai/agents";
-import type { AgentSendRequest } from "@shared/agent-protocol.ts";
+import type { AgentSendRequest } from "@rawer/shared";
 import { AgentInputError } from "@agent/runtime/errors.ts";
 
 export function createModelInput(request: AgentSendRequest): AgentInputItem[] {

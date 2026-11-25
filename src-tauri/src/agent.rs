@@ -90,7 +90,7 @@ impl AgentProcess {
     }
 
     fn start_command(mut command: Command) -> io::Result<Self> {
-        let entry = Path::new(env!("CARGO_MANIFEST_DIR")).join("../agent/src/index.ts");
+        let entry = Path::new(env!("CARGO_MANIFEST_DIR")).join("../agent/index.ts");
         command
             .arg(entry)
             .arg("--stdio")

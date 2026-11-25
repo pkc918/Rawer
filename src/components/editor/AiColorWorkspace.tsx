@@ -26,7 +26,7 @@ import type { ProjectPhoto } from "@/features/projects/types";
 import { sendAgentMessage } from "@/features/agent/send";
 import { createMockReplySender, type MockReplyUpdate } from "@/features/agent/mock-reply";
 import { cn } from "@/lib/utils";
-import type { AgentReply } from "../../../shared/agent-protocol";
+import type { AgentReply } from "@rawer/shared";
 
 type MessageResponse =
   | { status: "sending" }

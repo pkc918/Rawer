@@ -1,4 +1,4 @@
-import type { AgentDelivery } from "../../../shared/agent-protocol";
+import type { AgentDelivery } from "@rawer/shared";
 import { prepareAgentRequest } from "./request";
 import { publishToAgent } from "./transport";
 

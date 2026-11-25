@@ -1,10 +1,6 @@
 import { MemorySession, type Agent, type Runner } from "@openai/agents";
 import { createRawer, updateRawer } from "@agent/agents/rawer.ts";
-import {
-  type AgentReceipt,
-  type AgentSendRequest,
-  type AgentReply,
-} from "@shared/agent-protocol.ts";
+import { type AgentReceipt, type AgentSendRequest, type AgentReply } from "@rawer/shared";
 import { AgentInputError } from "@agent/runtime/errors.ts";
 import { createModelInput } from "@agent/runtime/input.ts";
 

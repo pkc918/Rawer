@@ -8,7 +8,6 @@ pub struct AgentModelSelection {
     pub model_id: String,
 }
 
-#[cfg(test)]
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AgentConnection {

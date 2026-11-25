@@ -54,7 +54,5 @@ export type AgentGenerateRequest = {
   connection: AgentConnection;
 };
 
-export type AgentCommand = AgentSendRequest | AgentGenerateRequest;
-
 export type AgentError = { type: "error"; requestId: string | null; message: string };
 export type AgentResponse = AgentDelta | AgentReply | AgentError;

@@ -1,12 +1,12 @@
 import { Agent } from "@openai/agents";
 import { rawerInstructions } from "../prompts/rawer.ts";
-import type { AgentSendRequest } from "@rawer/shared";
+import type { AgentGenerateRequest } from "@rawer/shared";
 
-type RawerOptions = Pick<AgentSendRequest, "model" | "teachingMode">;
+type RawerOptions = Pick<AgentGenerateRequest["request"], "model" | "teachingMode">;
 
 function rawerConfig(request: RawerOptions) {
   return {
-    model: request.model?.modelId ?? Agent.DEFAULT_MODEL_PLACEHOLDER,
+    model: request.model.modelId,
     instructions: rawerInstructions(request.teachingMode),
   };
 }

@@ -1,5 +1,5 @@
 import { MemorySession } from "@openai/agents";
-import type { AgentSendRequest } from "@rawer/shared";
+import type { AgentGenerateRequest } from "@rawer/shared";
 import { createRawer } from "../agents/rawer.ts";
 
 type Conversation = {
@@ -10,7 +10,7 @@ type Conversation = {
 
 const conversations = new Map<string, Conversation>();
 
-export function getConversation(request: AgentSendRequest): Conversation {
+export function getConversation(request: AgentGenerateRequest["request"]): Conversation {
   let conversation = conversations.get(request.conversationId);
   if (!conversation) {
     conversation = { agent: createRawer(request), session: new MemorySession(), messageCount: 0 };

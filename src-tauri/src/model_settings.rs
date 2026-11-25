@@ -25,11 +25,9 @@ struct ProviderDefinition {
     _category: ProviderCategory,
     #[serde(rename = "modelDiscovery")]
     model_discovery: Option<ModelDiscovery>,
-    #[cfg(test)]
     #[serde(default)]
     endpoints: Vec<ProviderEndpoint>,
 }
-#[cfg(test)]
 #[derive(Deserialize)]
 struct ProviderEndpoint {
     name: String,
@@ -207,7 +205,6 @@ fn load_preferences(path: &Path, store: &impl Credentials) -> Result<Preferences
     }
 }
 
-#[cfg(test)]
 fn agent_base_url(provider: &ProviderDefinition) -> Result<&str, String> {
     let endpoint = provider
         .endpoints
@@ -231,7 +228,6 @@ fn agent_base_url(provider: &ProviderDefinition) -> Result<&str, String> {
     Ok(endpoint.url.trim_end_matches('/'))
 }
 
-#[cfg(test)]
 fn agent_model_priority(model: &ProviderModel) -> Option<u8> {
     let id = model.id.to_ascii_lowercase();
     // The saved catalog has no capability flags. Be conservative and ask for a
@@ -285,7 +281,6 @@ fn agent_model_priority(model: &ProviderModel) -> Option<u8> {
 
 // Callers hold CREDENTIAL_ACCESS. This path deliberately avoids legacy keyring
 // migration and model discovery: a send may read only the selected credential.
-#[cfg(test)]
 fn resolve_agent_model_from_preferences(
     path: &Path,
     store: &impl Credentials,
@@ -370,6 +365,20 @@ fn resolve_agent_model_from_preferences(
         },
         crate::agent::protocol::AgentConnection { api_key, base_url },
     ))
+}
+
+pub(crate) fn resolve_agent_model(
+    app: &tauri::AppHandle,
+    selection: Option<&crate::agent::protocol::AgentModelSelection>,
+) -> Result<
+    (
+        crate::agent::protocol::AgentModelSelection,
+        crate::agent::protocol::AgentConnection,
+    ),
+    String,
+> {
+    let _guard = CREDENTIAL_ACCESS.lock().map_err(|_| "凭据存储暂时不可用")?;
+    resolve_agent_model_from_preferences(&preferences_path(app)?, &SystemCredentials, selection)
 }
 
 fn load_statuses(path: &Path, store: &impl Credentials) -> Result<Vec<ProviderStatus>, String> {

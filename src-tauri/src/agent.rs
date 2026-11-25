@@ -2,7 +2,7 @@ pub mod protocol;
 mod request;
 pub mod service;
 
-use protocol::AgentSendRequest;
+use protocol::{AgentConnection, AgentSendRequest};
 use serde_json::Value;
 use std::{
     collections::HashMap,
@@ -111,7 +111,6 @@ impl AgentProcess {
         let entry = Path::new(env!("CARGO_MANIFEST_DIR")).join("../agent/index.ts");
         command
             .arg(entry)
-            .arg("--stdio")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit());
@@ -188,8 +187,16 @@ impl AgentProcess {
         Ok(handle)
     }
 
-    pub fn send(&mut self, request: &AgentSendRequest) -> Result<PendingAgentReply, String> {
-        let value = serde_json::to_value(request).map_err(|_| "无法序列化 Agent 请求")?;
+    pub fn send(
+        &mut self,
+        request: &AgentSendRequest,
+        connection: &AgentConnection,
+    ) -> Result<PendingAgentReply, String> {
+        let value = serde_json::json!({
+            "type": "generate",
+            "request": request,
+            "connection": connection,
+        });
         self.submit(request, value)
     }
 

@@ -1,3 +1,4 @@
+import { createId } from "@/lib/id";
 import { useEffect, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { LatestSaveQueue } from "@/features/editor/latest-save-queue";
@@ -36,15 +37,6 @@ const previewExtensions = [
 export const photoAccept = ["image/*", ...rawExtensions.map((extension) => `.${extension}`)].join(
   ",",
 );
-
-function createId(): string {
-  return (
-    crypto.randomUUID?.() ??
-    Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
-      byte.toString(16).padStart(2, "0"),
-    ).join("")
-  );
-}
 
 export function isPhotoFile(file: Pick<File, "name" | "type">): boolean {
   const extension = file.name.split(".").pop()?.toLowerCase() ?? "";

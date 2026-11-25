@@ -1,3 +1,4 @@
+import { createId } from "@/lib/id";
 import { convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
 import { readPhotoMetadata, type PhotoMetadata } from "@/features/editor/photo-metadata";
 import type { Project, ProjectPhoto } from "./types";
@@ -169,7 +170,7 @@ export async function storeImportedPhoto(
   const isRaw = rawExtensions.includes(extension);
   const metadata = await readPhotoMetadata(file);
   const asset: BrowserAsset = {
-    id: crypto.randomUUID(),
+    id: createId(),
     name: file.name,
     file,
     byteLength: file.size,

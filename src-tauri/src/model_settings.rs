@@ -411,7 +411,7 @@ fn save_account(
             .cloned()
             .ok_or("账号配置不存在")?,
         None => ProviderAccount {
-            id: uuid::Uuid::new_v4().to_string(),
+            id: uuid::Uuid::new_v4().simple().to_string(),
             provider_id: provider_id.into(),
             account_name: String::new(),
             enabled: true,
@@ -424,7 +424,7 @@ fn save_account(
     account.account_name = name.into();
     if key.is_some() {
         account.model_catalog = ModelCatalog::default();
-        account.model_sync_version = uuid::Uuid::new_v4().to_string();
+        account.model_sync_version = uuid::Uuid::new_v4().simple().to_string();
     }
     if let Some(existing) = preferences
         .accounts
@@ -587,7 +587,7 @@ fn begin_refresh(
         .ok_or("不支持的模型厂商")?
         .model_discovery
         .clone();
-    account.model_sync_version = uuid::Uuid::new_v4().to_string();
+    account.model_sync_version = uuid::Uuid::new_v4().simple().to_string();
     let ticket = ModelRefresh {
         account_id: account.id.clone(),
         version: account.model_sync_version.clone(),
@@ -666,7 +666,7 @@ mod tests {
     }
     fn resolution_account(provider: &str, models: &[&str]) -> ProviderAccount {
         ProviderAccount {
-            id: uuid::Uuid::new_v4().to_string(),
+            id: uuid::Uuid::new_v4().simple().to_string(),
             provider_id: provider.into(),
             account_name: String::new(),
             enabled: true,
@@ -1129,7 +1129,10 @@ mod tests {
     }
     fn test_path() -> std::path::PathBuf {
         std::env::temp_dir()
-            .join(format!("rawer-provider-test-{}", uuid::Uuid::new_v4()))
+            .join(format!(
+                "rawer-provider-test-{}",
+                uuid::Uuid::new_v4().simple()
+            ))
             .join("preferences.json")
     }
     #[test]

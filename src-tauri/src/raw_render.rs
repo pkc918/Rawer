@@ -396,7 +396,10 @@ pub(crate) fn export_to(
             }
         })
         .collect::<String>();
-    let path = output.join(format!("{name}-edited-{}.png", uuid::Uuid::new_v4()));
+    let path = output.join(format!(
+        "{name}-edited-{}.png",
+        uuid::Uuid::new_v4().simple()
+    ));
     let file = OpenOptions::new()
         .write(true)
         .create_new(true)

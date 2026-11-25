@@ -1,23 +1,39 @@
 import { createInterface } from "node:readline";
 import type { Readable } from "node:stream";
-import type { AgentResponse } from "@rawer/shared";
-import { createAgentHandler } from "./handler.ts";
+import {sendSchema} from "../schemas/index.ts";
+import {z} from "zod";
+import type {AgentReceipt} from "@rawer/shared";
 
-export async function serveStdio(
-  input: Readable,
-  respond: (response: AgentResponse) => void,
-  handle: (line: string) => Promise<AgentResponse> = createAgentHandler(),
-): Promise<void> {
-  const lines = createInterface({ input, crlfDelay: Infinity });
-  const pending = new Set<Promise<void>>();
-  for await (const line of lines) {
-    if (!line.trim()) continue;
-    const work = handle(line).then(respond);
-    pending.add(work);
-    void work.then(
-      () => pending.delete(work),
-      () => {},
-    );
-  }
-  await Promise.all(pending);
+export async function serveStdio(input: Readable): Promise<void> {
+  const lines = createInterface({ input });
+  const messageCounts = new Map<string, number>();
+
+  lines.on('line', (input: string) => {
+    if (!input.trim()) return;
+
+    try {
+      const raw = JSON.parse(input)
+      const request = sendSchema.parse(raw)
+
+      const messageCount = (messageCounts.get(request.conversationId) ?? 0) + 1;
+      messageCounts.set(request.conversationId, messageCount)
+
+      const receipt: AgentReceipt = {
+        type: "received",
+        requestId: request.requestId,
+        conversationId: request.conversationId,
+        messageCount,
+        modelCalls: 0,
+      }
+
+      // 发给 Rust
+      process.stdout.write(`${JSON.stringify(receipt)}\n`);
+    } catch (e) {
+      if (e instanceof z.ZodError){
+        console.error(e)
+      } else {
+        console.error('json不合法')
+      }
+    }
+  })
 }

@@ -117,8 +117,8 @@ mod tests {
     struct Directory(PathBuf);
     impl Directory {
         fn new() -> Self {
-            let path =
-                std::env::temp_dir().join(format!("rawer-xmp-test-{}", uuid::Uuid::new_v4()));
+            let path = std::env::temp_dir()
+                .join(format!("rawer-xmp-test-{}", uuid::Uuid::new_v4().simple()));
             fs::create_dir_all(&path).unwrap();
             Self(path)
         }

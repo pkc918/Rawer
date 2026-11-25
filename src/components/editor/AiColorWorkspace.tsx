@@ -1,3 +1,4 @@
+import { createId } from "@/lib/id";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ArrowUp,
@@ -103,8 +104,8 @@ export function AiColorWorkspace({
     event?.preventDefault();
     const text = draft.text.trim();
     if (!canSend) return;
-    const requestId = crypto.randomUUID();
-    const conversationId = conversation?.id ?? crypto.randomUUID();
+    const requestId = createId();
+    const conversationId = conversation?.id ?? createId();
     const message: Conversation["messages"][number] = {
       id: requestId,
       text,
@@ -461,7 +462,7 @@ export function AiColorWorkspace({
           aria-label="选择附件"
           onChange={(event) => {
             const attachments = Array.from(event.target.files ?? [], (file) => ({
-              id: crypto.randomUUID(),
+              id: createId(),
               file,
             }));
             if (attachments.length)

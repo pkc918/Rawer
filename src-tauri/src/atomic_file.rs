@@ -12,7 +12,7 @@ pub(crate) fn write_json(path: &Path, value: &impl Serialize) -> Result<(), Stri
 pub(crate) fn write_bytes(path: &Path, bytes: &[u8]) -> Result<(), String> {
     let parent = path.parent().ok_or("无效的存储目录")?;
     fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-    let temporary = path.with_extension(format!("{}.tmp", Uuid::new_v4()));
+    let temporary = path.with_extension(format!("{}.tmp", Uuid::new_v4().simple()));
     let result = (|| {
         fs::write(&temporary, bytes).map_err(|e| e.to_string())?;
         fs::rename(&temporary, path).map_err(|e| e.to_string())

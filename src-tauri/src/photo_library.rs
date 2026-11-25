@@ -382,7 +382,7 @@ fn unique_directory_name(parent: &Path, name: &str) -> String {
             return candidate;
         }
     }
-    format!("{name} {}", Uuid::new_v4())
+    format!("{name} {}", Uuid::new_v4().simple())
 }
 
 fn unique_file_name(directory: &Path, name: &str) -> String {
@@ -405,8 +405,8 @@ fn unique_file_name(directory: &Path, name: &str) -> String {
         }
     }
     match extension {
-        Some(extension) => format!("{stem} ({}).{extension}", Uuid::new_v4()),
-        None => format!("{stem} ({})", Uuid::new_v4()),
+        Some(extension) => format!("{stem} ({}).{extension}", Uuid::new_v4().simple()),
+        None => format!("{stem} ({})", Uuid::new_v4().simple()),
     }
 }
 
@@ -434,7 +434,7 @@ fn read_manifest(project: &Path) -> Result<ProjectManifest, String> {
     if !path.is_file() {
         let manifest = ProjectManifest {
             version: 1,
-            id: Uuid::new_v4().to_string(),
+            id: Uuid::new_v4().simple().to_string(),
             created_at: created_iso(project),
             photos: Vec::new(),
         };
@@ -680,7 +680,7 @@ fn sync_project(directory: &Path) -> Result<(ProjectManifest, Vec<PhotoRecord>),
     for file in files {
         if known.insert(file.clone()) {
             manifest.photos.push(PhotoRecord {
-                id: Uuid::new_v4().to_string(),
+                id: Uuid::new_v4().simple().to_string(),
                 file,
                 added_at: now_iso(),
             });
@@ -894,7 +894,7 @@ fn import_into_directory(
     let file = unique_file_name(directory, &name);
     let target = directory.join(&file);
     fs::write(&target, bytes).map_err(|error| error.to_string())?;
-    let id = Uuid::new_v4().to_string();
+    let id = Uuid::new_v4().simple().to_string();
     let record = PhotoRecord {
         id: id.clone(),
         file,
@@ -917,7 +917,7 @@ pub fn create_project(root: &Path, name: &str) -> Result<CatalogProject, String>
     ensure_project_directory(&directory)?;
     let manifest = ProjectManifest {
         version: 1,
-        id: Uuid::new_v4().to_string(),
+        id: Uuid::new_v4().simple().to_string(),
         created_at: now_iso(),
         photos: Vec::new(),
     };
@@ -1151,7 +1151,10 @@ mod tests {
     struct TestLibrary(PathBuf);
     impl TestLibrary {
         fn new() -> Self {
-            Self(std::env::temp_dir().join(format!("rawer-library-test-{}", Uuid::new_v4())))
+            Self(
+                std::env::temp_dir()
+                    .join(format!("rawer-library-test-{}", Uuid::new_v4().simple())),
+            )
         }
     }
     impl Drop for TestLibrary {

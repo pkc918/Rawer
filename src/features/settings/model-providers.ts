@@ -1,3 +1,4 @@
+import { createId } from "@/lib/id";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import catalog from "./providers.json";
 
@@ -145,7 +146,7 @@ export async function saveProviderKey(
     throw new Error("账号配置不存在");
   const chars = Array.from(apiKey ?? "");
   const status: ProviderStatus = {
-    id: accountId ?? crypto.randomUUID(),
+    id: accountId ?? createId(),
     providerId,
     accountName: name,
     modelCatalog:

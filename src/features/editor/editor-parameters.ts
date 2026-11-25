@@ -1,3 +1,4 @@
+import type { LightParameters } from "@drawer/shared";
 import { resolveCrop, type CropSettings } from "./crop";
 import type { PhotoAdjustments, ProjectPhoto } from "@/features/projects/types";
 import type { RawPreviewInfo } from "./raw-engine";
@@ -12,14 +13,7 @@ import { resolveOptics, type OpticsSettings } from "./optics";
 import { resolveLensBlur, type LensBlurSettings } from "./lens-blur";
 import { resolveCalibration, type CalibrationSettings } from "./calibration";
 
-export type LightParameters = {
-  exposure: number;
-  contrast: number;
-  highlights: number;
-  shadows: number;
-  whites: number;
-  blacks: number;
-};
+export type { LightParameters } from "@rawer/shared";
 export type ColorParameters = {
   whiteBalance: "as-shot" | "custom";
   temperatureScale: "kelvin" | "relative";
@@ -312,6 +306,7 @@ export type ParameterHistory = {
 export type ParameterAction =
   | { type: "adjust"; adjustments: PhotoAdjustments }
   | { type: "parameters"; state: PhotoEditorState }
+  | { type: "light"; changes: Partial<LightParameters> }
   | { type: "undo" }
   | { type: "redo" }
   | { type: "reset" };
@@ -350,7 +345,9 @@ export function applyPhotoParameterEdit(
         ? state.defaults
         : action.type === "parameters"
           ? action.state.values
-          : updatePhotoEditorState(state, action.adjustments).values;
+          : action.type === "light"
+            ? { ...state.values, light: { ...state.values.light, ...action.changes } }
+            : updatePhotoEditorState(state, action.adjustments).values;
     editorParametersToAdjustments(values);
     if (JSON.stringify(previous.present) !== JSON.stringify(values))
       next = {

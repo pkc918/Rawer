@@ -61,6 +61,7 @@ import {
   changeDetailAdjustments,
   changeOpticsAdjustments,
   changeLensBlurAdjustments,
+  type LightChanges,
 } from "@/features/editor/adjustment-commands";
 import {
   mixerColors,
@@ -83,6 +84,7 @@ export function EditorPage({
   onAdjustmentsChange: commitAdjustmentsChange,
   onInitializePhoto,
   onParametersChange: commitParametersChange,
+  onLightChanges,
 }: {
   mode?: EditorMode;
   photos: ProjectPhoto[];
@@ -93,6 +95,7 @@ export function EditorPage({
   onAdjustmentsChange: (photoId: string, adjustments: PhotoAdjustments) => void;
   onInitializePhoto?: (photoId: string, info: RawPreviewInfo) => void;
   onParametersChange?: (photoId: string, state: PhotoEditorState) => void;
+  onLightChanges: (photoId: string, changes: LightChanges) => void;
 }) {
   const [tool, setTool] = useState("adjust");
   const [cropImageSize, setCropImageSize] = useState<{
@@ -1173,7 +1176,12 @@ export function EditorPage({
             },
           }}
         />
-        <AiColorWorkspace id={aiPanelId} open={showAiPanel} photo={active} />
+        <AiColorWorkspace
+          id={aiPanelId}
+          open={showAiPanel}
+          photo={active}
+          onLightChanges={onLightChanges}
+        />
         <div className="absolute top-4 right-4 z-30">
           <Button
             variant="toolbar"

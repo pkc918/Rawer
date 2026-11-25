@@ -16,6 +16,7 @@ import {
 import {
   applyPhotoParameterEdit,
   initializePhotoEditor,
+  type LightParameters,
   type ParameterAction,
   type ParameterHistory,
 } from "@/features/editor/editor-parameters";
@@ -361,6 +362,8 @@ export function useProjects() {
     deleteProject,
     deletePhoto,
     updatePhotoAdjustments,
+    updatePhotoLight: (projectId: string, photoId: string, changes: Partial<LightParameters>) =>
+      applyPhotoEdit(projectId, photoId, { type: "light", changes }),
     initializePhoto,
     updatePhotoParameters: (
       projectId: string,

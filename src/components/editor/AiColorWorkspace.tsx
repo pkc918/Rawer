@@ -29,6 +29,7 @@ import type { ProjectPhoto } from "@/features/projects/types";
 import { sendAgentMessage } from "@/features/agent/send";
 import { cn } from "@/lib/utils";
 import type { AgentReply } from "@rawer/shared";
+import type { LightChanges } from "@/features/editor/adjustment-commands";
 
 type MessageResponse =
   | { status: "sending" }
@@ -64,10 +65,12 @@ export function AiColorWorkspace({
   id,
   open,
   photo,
+  onLightChanges,
 }: {
   id: string;
   open: boolean;
   photo: ProjectPhoto;
+  onLightChanges: (photoId: string, changes: LightChanges) => void;
 }) {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [selectedIds, setSelectedIds] = useState<Record<string, string | undefined>>({});
@@ -158,7 +161,10 @@ export function AiColorWorkspace({
       },
     );
     void delivery.then(
-      (reply) => updateResponse({ status: "completed", reply }),
+      (reply) => {
+        if (reply.lightChanges) onLightChanges(photo.id, reply.lightChanges);
+        updateResponse({ status: "completed", reply });
+      },
       (error: unknown) =>
         updateResponse({
           status: "failed",

@@ -39,6 +39,7 @@ export function Workspace() {
     redoPhotoEdit,
     resetPhotoEdit,
     updatePhotoAdjustments,
+    updatePhotoLight,
     initializePhoto,
     updatePhotoParameters,
   } = useProjects();
@@ -328,6 +329,10 @@ export function Workspace() {
                 if (isLocalEditor) localEditor.applyEdit(photoId, { type: "adjust", adjustments });
                 else if (editingProject)
                   updatePhotoAdjustments(editingProject.id, photoId, adjustments);
+              }}
+              onLightChanges={(photoId, changes) => {
+                if (isLocalEditor) localEditor.applyEdit(photoId, { type: "light", changes });
+                else if (editingProject) updatePhotoLight(editingProject.id, photoId, changes);
               }}
             />
           ) : selectedProject ? (

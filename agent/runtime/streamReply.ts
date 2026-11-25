@@ -1,5 +1,6 @@
 import type { AgentConnection, AgentGenerateRequest, AgentReply } from "@rawer/shared";
 import { updateRawer } from "../agents/rawer.ts";
+import type { ToolContext } from "../tools/index.ts";
 import { getConversation } from "./conversations.ts";
 import { modelInput } from "./input.ts";
 import { createModelRunner } from "./modelRunner.ts";
@@ -8,10 +9,12 @@ import { consumeTextStream } from "./textStream.ts";
 function completedReply(
   request: AgentGenerateRequest["request"],
   conversation: ReturnType<typeof getConversation>,
+  context: ToolContext,
   output: string | undefined,
 ): AgentReply {
   const text = output?.trim();
   if (!text) throw new Error("模型未返回文本");
+  const lightChanges = context.parameters.light;
   return {
     type: "completed",
     requestId: request.requestId,
@@ -19,6 +22,7 @@ function completedReply(
     messageCount: ++conversation.messageCount,
     text,
     model: request.model,
+    ...(Object.keys(lightChanges).length > 0 ? { lightChanges } : {}),
   };
 }
 
@@ -29,7 +33,9 @@ export async function streamReply(
 ): Promise<AgentReply> {
   const conversation = getConversation(request);
   updateRawer(conversation.agent, request);
+  const context: ToolContext = { parameters: { light: {} } };
   const result = await createModelRunner(connection).run(conversation.agent, modelInput(request), {
+    context,
     session: conversation.session,
     stream: true,
     signal: AbortSignal.timeout(120_000),
@@ -39,5 +45,5 @@ export async function streamReply(
     result.completed,
     onChunk,
   );
-  return completedReply(request, conversation, result.finalOutput);
+  return completedReply(request, conversation, context, result.finalOutput);
 }

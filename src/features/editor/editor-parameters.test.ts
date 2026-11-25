@@ -161,6 +161,26 @@ describe("component-based photo editor state", () => {
       ),
     ).toThrow(/原片/);
   });
+
+  it("applies a partial light edit to the latest values and can undo it", () => {
+    const initial = createPhotoEditorState(raw, parsed);
+    const state = updateEditorComponent(initial, "light", {
+      ...initial.values.light,
+      contrast: 12,
+    });
+    const photo = { ...raw, editorState: state };
+    const edited = applyPhotoParameterEdit(photo, undefined, {
+      type: "light",
+      changes: { exposure: 0.3 },
+    })!;
+    expect(edited.photo.editorState.values).toEqual({
+      ...state.values,
+      light: { ...state.values.light, exposure: 0.3 },
+    });
+    expect(edited.photo.adjustments.exposure).toBe(0.3);
+    const undone = applyPhotoParameterEdit(edited.photo, edited.history, { type: "undo" })!;
+    expect(undone.photo.editorState.values).toEqual(state.values);
+  });
   it("keeps relative bitmap edits when adapting existing histogram and command handlers", () => {
     const state = createPhotoEditorState({ id: "jpg", isRaw: false });
     const next = updatePhotoEditorState(state, {

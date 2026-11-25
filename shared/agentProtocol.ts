@@ -1,3 +1,5 @@
+import type { LightParameters } from "./lightParameters.ts";
+
 export const MAX_AGENT_ATTACHMENT_BYTES = 32 * 1024 * 1024;
 
 export type AgentModelSelection = {
@@ -39,6 +41,7 @@ export type AgentReply = {
   messageCount: number;
   text: string;
   model: AgentModelSelection;
+  lightChanges?: Partial<LightParameters>;
 };
 
 /** Native-to-Node only. Never returned to the WebView or retained in conversation history. */

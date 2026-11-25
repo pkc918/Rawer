@@ -1,7 +1,6 @@
 import { PassThrough } from "node:stream";
 import { expect, it, vi } from "vite-plus/test";
 import { serveStdio } from "./stdio.ts";
-
 it("rejects requests without a model connection", async () => {
   const input = new PassThrough();
   const write = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
@@ -37,14 +36,14 @@ it("rejects requests without a model connection", async () => {
   }
 });
 
-it("streams an API reply through stdio", async () => {
+it("streams an API reply and returns the set_light result", async () => {
   const model = { providerId: "openai", accountId: "account", modelId: "test-model" };
   const request = {
     type: "send",
     requestId: "api-request",
     conversationId: "api-chat",
     photoId: "photo",
-    prompt: "这张照片偏暗，有什么建议？",
+    prompt: "把曝光设为 +0.30 EV",
     model,
     teachingMode: false,
     attachments: [],
@@ -62,16 +61,42 @@ it("streams an API reply through stdio", async () => {
           })}\n\n`,
       )
       .join("") + "data: [DONE]\n\n";
-  const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(
-    new Response(
-      stream([
-        { delta: { role: "assistant", content: "建议" }, finish_reason: null },
-        { delta: { content: "提亮。" }, finish_reason: null },
-        { delta: {}, finish_reason: "stop" },
-      ]),
-      { headers: { "content-type": "text/event-stream" } },
-    ),
-  );
+  const fetch = vi
+    .fn<typeof globalThis.fetch>()
+    .mockImplementationOnce(
+      async () =>
+        new Response(
+          stream([
+            {
+              delta: {
+                role: "assistant",
+                tool_calls: [
+                  {
+                    index: 0,
+                    id: "call_light",
+                    type: "function",
+                    function: { name: "set_light", arguments: '{"exposure":0.3}' },
+                  },
+                ],
+              },
+              finish_reason: null,
+            },
+            { delta: {}, finish_reason: "tool_calls" },
+          ]),
+          { headers: { "content-type": "text/event-stream" } },
+        ),
+    )
+    .mockImplementationOnce(
+      async () =>
+        new Response(
+          stream([
+            { delta: { role: "assistant", content: "已设置" }, finish_reason: null },
+            { delta: { content: "曝光。" }, finish_reason: null },
+            { delta: {}, finish_reason: "stop" },
+          ]),
+          { headers: { "content-type": "text/event-stream" } },
+        ),
+    );
   vi.stubGlobal("fetch", fetch);
   const write = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
   const input = new PassThrough();
@@ -87,17 +112,19 @@ it("streams an API reply through stdio", async () => {
     await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(3));
     const messages = write.mock.calls.map(([line]) => JSON.parse(String(line)));
     expect(messages).toMatchObject([
-      { type: "delta", requestId: request.requestId, text: "建议" },
-      { type: "delta", requestId: request.requestId, text: "提亮。" },
+      { type: "delta", requestId: request.requestId, text: "已设置" },
+      { type: "delta", requestId: request.requestId, text: "曝光。" },
       {
         type: "completed",
         requestId: request.requestId,
-        text: "建议提亮。",
+        text: "已设置曝光。",
         model,
+        lightChanges: { exposure: 0.3 },
       },
     ]);
     expect(JSON.stringify(messages)).not.toContain("test-only-key");
-    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(messages[2].lightChanges).toEqual({ exposure: 0.3 });
+    expect(fetch).toHaveBeenCalledTimes(2);
   } finally {
     write.mockRestore();
     vi.unstubAllGlobals();

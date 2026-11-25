@@ -1,4 +1,5 @@
 import type { AgentReply, AgentSendRequest } from "@rawer/shared";
+import { changeLightAdjustments, type LightChanges } from "@/features/editor/adjustment-commands";
 
 function matchesRequest(value: Record<string, unknown>, request: AgentSendRequest): boolean {
   return value.requestId === request.requestId && value.conversationId === request.conversationId;
@@ -29,6 +30,22 @@ export function parseAgentReply(value: unknown, request: AgentSendRequest): Agen
     )
   ) {
     throw new Error("Agent 返回了无效的回答");
+  }
+  if (value.lightChanges !== undefined) {
+    const changes = value.lightChanges;
+    if (
+      !isRecord(changes) ||
+      Array.isArray(changes) ||
+      !Object.keys(changes).length ||
+      !Object.values(changes).every((parameter) => typeof parameter === "number")
+    ) {
+      throw new Error("Agent 返回了无效的亮度参数");
+    }
+    try {
+      changeLightAdjustments(undefined, changes as LightChanges);
+    } catch {
+      throw new Error("Agent 返回了无效的亮度参数");
+    }
   }
   return value as AgentReply;
 }

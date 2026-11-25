@@ -1,0 +1,29 @@
+import { expect, it } from "vite-plus/test";
+import { RunContext } from "@openai/agents";
+import { createRawer } from "../agents/rawer.ts";
+import { lightTool } from "./index.ts";
+
+it("updates only the requested light parameters and rejects invalid changes", async () => {
+  const parameters = {
+    light: { exposure: 0.1, contrast: 15, highlights: 0, shadows: 5, whites: 0, blacks: 0 },
+    color: { saturation: 20 },
+  };
+  const context = new RunContext({ parameters });
+  const agent = createRawer({
+    model: { providerId: "test", accountId: "test", modelId: "test-model" },
+    teachingMode: false,
+  });
+  expect(agent.tools).toContain(lightTool);
+  await expect(
+    lightTool.invoke(
+      context,
+      '{"exposure":0.3,"contrast":null,"highlights":-20,"shadows":null,"whites":null,"blacks":null}',
+    ),
+  ).resolves.toBe(true);
+  await expect(lightTool.invoke(context, '{"exposure":6}')).resolves.toContain("参数无效");
+  await expect(lightTool.invoke(context, "{}")).resolves.toContain("参数无效");
+  expect(parameters).toEqual({
+    light: { exposure: 0.3, contrast: 15, highlights: -20, shadows: 5, whites: 0, blacks: 0 },
+    color: { saturation: 20 },
+  });
+});

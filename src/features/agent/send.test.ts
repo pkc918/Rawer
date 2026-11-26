@@ -54,6 +54,33 @@ beforeEach(() => {
 });
 
 describe("Agent send snapshots", () => {
+  it("returns validated optics changes", async () => {
+    const request = await prepareAgentRequest(draft());
+    const reply = {
+      ...completed(request),
+      opticsChanges: { distortion: -10, removeAberration: true, profileEnabled: false },
+    };
+    vi.mocked(invoke).mockResolvedValueOnce(reply);
+    expect(await publishToAgent(request)).toEqual(reply);
+  });
+  it.each([
+    null,
+    [],
+    {},
+    { enabled: null },
+    { enabled: 1 },
+    { profileEnabled: true },
+    { distortion: 101 },
+    { distortionAmount: 201 },
+    { purpleHue: 179 },
+    { greenRange: 9 },
+    { profile: {} },
+    { exposure: 1 },
+  ])("rejects invalid optics responses: %j", async (changes) => {
+    const request = await prepareAgentRequest(draft());
+    vi.mocked(invoke).mockResolvedValueOnce({ ...completed(request), opticsChanges: changes });
+    await expect(publishToAgent(request)).rejects.toThrow("无效的光学参数");
+  });
   it("returns validated details changes", async () => {
     const request = await prepareAgentRequest(draft());
     const reply = {

@@ -45,3 +45,5 @@ export {
 export * from "./gradingParameters.ts";
 
 export * from "./detailsParameters.ts";
+
+export * from "./opticsParameters.ts";

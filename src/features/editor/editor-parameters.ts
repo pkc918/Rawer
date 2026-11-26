@@ -349,6 +349,7 @@ export function applyPhotoParameterEdit(
                     ? mergeGradingChanges(state.values.grading, action.changes.grading)
                     : state.values.grading,
                   details: { ...state.values.details, ...action.changes.details },
+                  optics: { ...state.values.optics, ...action.changes.optics },
                   light: { ...state.values.light, ...action.changes.light },
                   effects: { ...state.values.effects, ...action.changes.effects },
                   mixer: action.changes.mixer

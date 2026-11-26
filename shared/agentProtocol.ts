@@ -8,9 +8,12 @@ import type { GradingChanges } from "./gradingParameters.ts";
 
 import type { DetailChanges } from "./detailsParameters.ts";
 
+import type { OpticsChanges } from "./opticsParameters.ts";
+
 export type AgentParameterChanges = {
   grading?: GradingChanges;
   details?: DetailChanges;
+  optics?: OpticsChanges;
   light?: Partial<LightParameters>;
   color?: ColorChanges;
   effects?: EffectsChanges;
@@ -61,6 +64,7 @@ export type AgentReply = {
   model: AgentModelSelection;
   gradingChanges?: GradingChanges;
   detailChanges?: DetailChanges;
+  opticsChanges?: OpticsChanges;
   lightChanges?: Partial<LightParameters>;
   colorChanges?: ColorChanges;
   effectsChanges?: EffectsChanges;

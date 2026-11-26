@@ -1,5 +1,6 @@
 import { isGradingChanges } from "@rawer/shared";
 import { isDetailChanges } from "@rawer/shared";
+import { isOpticsChanges } from "@rawer/shared";
 import type { AgentReply, AgentSendRequest } from "@rawer/shared";
 import { isColorChanges, isEffectsChanges, isCurveChanges, isMixerChanges } from "@rawer/shared";
 import { changeLightAdjustments, type LightChanges } from "@/features/editor/adjustment-commands";
@@ -62,5 +63,7 @@ export function parseAgentReply(value: unknown, request: AgentSendRequest): Agen
     throw new Error("Agent 返回了无效的颜色分级参数");
   if (value.detailChanges !== undefined && !isDetailChanges(value.detailChanges))
     throw new Error("Agent 返回了无效的细节参数");
+  if (value.opticsChanges !== undefined && !isOpticsChanges(value.opticsChanges))
+    throw new Error("Agent 返回了无效的光学参数");
   return value as AgentReply;
 }

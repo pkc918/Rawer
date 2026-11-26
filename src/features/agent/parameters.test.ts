@@ -7,6 +7,44 @@ import {
 import { linearCurve } from "@rawer/shared";
 
 it.each([false, true])(
+  "preserves optics profile and latest axes with atomic undo (raw: %s)",
+  (isRaw) => {
+    const photo = attachPhotoEditorState({ id: "p", name: "photo", isRaw });
+    const changes = prepareAgentParameterChanges(
+      { lightChanges: { exposure: 1 }, opticsChanges: { distortion: -10, removeAberration: true } },
+      photo,
+    );
+    const profile = {
+      name: "test",
+      make: "test",
+      model: "test",
+      distortion: [0, 0, 0] as [number, number, number],
+      vignette: [0, 0, 0] as [number, number, number],
+      aberration: [0, 0] as [number, number],
+    };
+    const manual = applyPhotoParameterEdit(photo, undefined, {
+      type: "agent",
+      changes: { optics: { enabled: false, profileEnabled: true, profile, vignette: 20 } },
+    })!;
+    const applied = applyPhotoParameterEdit(manual.photo, manual.history, {
+      type: "agent",
+      changes,
+    })!;
+    expect(applied.photo.editorState.values.optics).toEqual({
+      ...manual.photo.editorState.values.optics,
+      distortion: -10,
+      removeAberration: true,
+    });
+    const undone = applyPhotoParameterEdit(applied.photo, applied.history, { type: "undo" })!;
+    expect(undone.photo.editorState.values).toEqual(manual.photo.editorState.values);
+    expect(
+      applyPhotoParameterEdit(undone.photo, undone.history, { type: "redo" })!.photo.editorState
+        .values,
+    ).toEqual(applied.photo.editorState.values);
+  },
+);
+
+it.each([false, true])(
   "preserves latest detail controls and disabled processing (raw: %s)",
   (isRaw) => {
     const photo = attachPhotoEditorState({ id: "p", name: "photo", isRaw });

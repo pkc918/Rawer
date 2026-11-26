@@ -1,3 +1,4 @@
+import { isOpticsChanges, opticsLimits, type OpticsKey } from "@rawer/shared";
 import { isDetailChanges, detailLimits, type DetailKey } from "@rawer/shared";
 import { isGradingChanges } from "@rawer/shared";
 import { z } from "zod";
@@ -154,3 +155,41 @@ export const detailsSchema = z
   })
   .strict()
   .refine(isDetailChanges);
+
+const opticsNumber = (key: OpticsKey) => {
+  const [min, max] = opticsLimits[key];
+  return z.number().finite().min(min).max(max).optional();
+};
+const lensProfileSchema = z
+  .object({
+    name: z.string().trim().min(1).max(160),
+    make: z.string().trim().min(1).max(160),
+    model: z.string().trim().min(1).max(160),
+    distortion: z.array(z.number().finite().min(-0.5).max(0.5)).length(3),
+    vignette: z.array(z.number().finite().min(-2).max(2)).length(3),
+    aberration: z.array(z.number().finite().min(-0.01).max(0.01)).length(2),
+  })
+  .strict();
+export const opticsSchema = z
+  .object({
+    enabled: z.boolean().optional(),
+    removeAberration: z.boolean().optional(),
+    profileEnabled: z.boolean().optional(),
+    constrainCrop: z.boolean().optional(),
+    profile: lensProfileSchema.optional(),
+    distortionAmount: opticsNumber("distortionAmount"),
+    vignetteAmount: opticsNumber("vignetteAmount"),
+    distortion: opticsNumber("distortion"),
+    vignette: opticsNumber("vignette"),
+    midpoint: opticsNumber("midpoint"),
+    red: opticsNumber("red"),
+    blue: opticsNumber("blue"),
+    purpleAmount: opticsNumber("purpleAmount"),
+    purpleHue: opticsNumber("purpleHue"),
+    purpleRange: opticsNumber("purpleRange"),
+    greenAmount: opticsNumber("greenAmount"),
+    greenHue: opticsNumber("greenHue"),
+    greenRange: opticsNumber("greenRange"),
+  })
+  .strict()
+  .refine(isOpticsChanges);

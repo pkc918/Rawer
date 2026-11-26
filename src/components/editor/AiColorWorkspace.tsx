@@ -165,6 +165,7 @@ export function AiColorWorkspace({
         if (
           reply.gradingChanges ||
           reply.detailChanges ||
+          reply.opticsChanges ||
           reply.lightChanges ||
           reply.colorChanges ||
           reply.effectsChanges ||

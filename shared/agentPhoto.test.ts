@@ -1,0 +1,97 @@
+import { expect, it } from "vite-plus/test";
+import { isAgentPhotoSnapshot, isAgentParameterChanges } from "./agentPhoto.ts";
+import { agentPhoto } from "../tests/fixtures/agentPhoto.ts";
+import { parseRequest } from "../agent/ipc/parseRequest.ts";
+
+it("accepts complete bitmap and RAW parameter snapshots", () => {
+  const photo = agentPhoto();
+  expect(isAgentPhotoSnapshot(photo)).toBe(true);
+  photo.isRaw = true;
+  photo.parameters.color.temperatureScale = "kelvin";
+  photo.parameters.color.temperature = null;
+  photo.parameters.color.tint = null;
+  expect(isAgentPhotoSnapshot(photo)).toBe(true);
+});
+it.each([
+  (p: ReturnType<typeof agentPhoto>) => {
+    p.image.dataBase64 = "not-an-image";
+  },
+  (p) => {
+    p.image.width = 1601;
+  },
+  (p) => {
+    p.image.height = 0;
+  },
+  (p) => {
+    p.isRaw = true;
+  },
+  (p) => {
+    p.parameters.light.exposure = 6;
+  },
+  (p) => {
+    p.parameters.effects.grain = -1;
+  },
+  (p) => {
+    p.parameters.color.temperature = NaN;
+  },
+  (p) => {
+    p.parameters.optics.profileEnabled = true;
+  },
+  (p) => {
+    p.parameters.lensBlur.source = "map";
+  },
+  (p) => {
+    p.parameters.curves.rgb[1].x = 0;
+  },
+  (p) => {
+    p.parameters.mixer.red.saturation = 101;
+  },
+  (p) => {
+    p.parameters.grading.shadows.hue = 360;
+  },
+  (p) => {
+    p.parameters.details.radius = 0;
+  },
+  (p) => {
+    p.parameters.calibration.shadowTint = Infinity;
+  },
+  (p) => {
+    p.parameters.crop.width = 0;
+  },
+])("rejects invalid photo inputs before a generation request is accepted", (mutate) => {
+  const photo = agentPhoto();
+  mutate(photo);
+  expect(isAgentPhotoSnapshot(photo)).toBe(false);
+  const parsed = parseRequest(
+    JSON.stringify({
+      type: "generate",
+      connection: { apiKey: "secret", baseURL: "https://example.test/v1" },
+      request: {
+        type: "send",
+        requestId: "r",
+        conversationId: "c",
+        photoId: "p",
+        prompt: "adjust",
+        model: { providerId: "p", accountId: "a", modelId: "m" },
+        teachingMode: false,
+        attachments: [],
+        photo,
+      },
+    }),
+  );
+  expect(parsed).toEqual({ command: null, requestId: "r" });
+});
+it("rejects unknown, empty and non-finite patches before rendering", () => {
+  for (const value of [
+    {},
+    { light: {} },
+    { crop: {} },
+    { light: { exposure: NaN } },
+    { mixer: { red: {} } },
+    { color: { saturation: 101 } },
+  ])
+    expect(isAgentParameterChanges(value)).toBe(false);
+  expect(isAgentParameterChanges({ light: { exposure: 1 }, details: { enabled: false } })).toBe(
+    true,
+  );
+});

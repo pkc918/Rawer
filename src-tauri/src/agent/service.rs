@@ -1,7 +1,21 @@
 use std::sync::Mutex;
 use tauri::Manager;
 
+use super::protocol::AgentPreviewResult;
 use super::{AgentProcess, protocol::AgentSendRequest, request};
+
+pub(crate) fn submit_preview(
+    app: &tauri::AppHandle,
+    response: AgentPreviewResult,
+) -> Result<(), String> {
+    let response = request::prepare_preview(response)?;
+    let state = app.state::<Mutex<Option<AgentProcess>>>();
+    let mut process = state.lock().map_err(|_| "Agent 请求队列不可用")?;
+    process
+        .as_mut()
+        .ok_or("Agent 请求已结束")?
+        .submit_preview(&response)
+}
 
 pub(crate) fn send(
     app: &tauri::AppHandle,

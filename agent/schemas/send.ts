@@ -1,4 +1,5 @@
 import { MAX_AGENT_ATTACHMENT_BYTES } from "@rawer/shared";
+import { isAgentPhotoSnapshot, type AgentPhotoSnapshot } from "@rawer/shared";
 import { z } from "zod";
 
 const id = z.string().trim().min(1).max(1024);
@@ -22,6 +23,7 @@ export const sendSchema = z
     model: z.object({ providerId: id, accountId: id, modelId: id }).strict().nullable(),
     teachingMode: z.boolean(),
     attachments: z.array(attachment).max(100),
+    photo: z.custom<AgentPhotoSnapshot>(isAgentPhotoSnapshot).optional(),
   })
   .strict();
 

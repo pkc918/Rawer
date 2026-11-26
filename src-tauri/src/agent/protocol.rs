@@ -38,4 +38,38 @@ pub struct AgentSendRequest {
     pub model: Option<AgentModelSelection>,
     pub(super) teaching_mode: bool,
     pub(super) attachments: Vec<AgentAttachment>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) photo: Option<AgentPhotoSnapshot>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentPreviewImage {
+    pub(super) mime_type: String,
+    pub(super) width: u32,
+    pub(super) height: u32,
+    pub(super) data_base64: String,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentPhotoSnapshot {
+    pub(super) is_raw: bool,
+    pub(super) parameters: serde_json::Value,
+    pub(super) image: AgentPreviewImage,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentPreviewResult {
+    #[serde(rename = "type")]
+    pub(super) kind: String,
+    pub(super) request_id: String,
+    pub(super) conversation_id: String,
+    pub(super) photo_id: String,
+    pub(super) preview_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) snapshot: Option<AgentPhotoSnapshot>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) error: Option<String>,
 }

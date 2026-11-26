@@ -169,6 +169,14 @@ async fn send_to_agent(
         .map_err(|_| "发送到 Agent 失败".to_string())?
 }
 
+#[tauri::command]
+fn submit_agent_preview(
+    app: tauri::AppHandle,
+    response: agent::protocol::AgentPreviewResult,
+) -> Result<(), String> {
+    agent::service::submit_preview(&app, response)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -206,6 +214,7 @@ pub fn run() {
             delete_project,
             delete_photo,
             send_to_agent,
+            submit_agent_preview,
             model_settings::load_model_provider_statuses,
             model_settings::save_model_provider_key,
             model_settings::delete_model_provider_key,

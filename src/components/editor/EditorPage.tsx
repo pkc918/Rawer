@@ -1,4 +1,5 @@
-import type { AgentParameterChanges } from "@rawer/shared";
+import type { AgentParameterChanges, AgentPhotoParameters } from "@rawer/shared";
+import { matchesPhotoValues, type AgentPhotoPreview } from "@/features/agent/photoSession";
 import { updateEditorComponent } from "@/features/editor/editor-parameters";
 import type { CropSettings } from "@/features/editor/crop";
 import { PreviewFrameQueue } from "@/features/editor/preview-frame-queue";
@@ -95,9 +96,25 @@ export function EditorPage({
   onAdjustmentsChange: (photoId: string, adjustments: PhotoAdjustments) => void;
   onInitializePhoto?: (photoId: string, info: RawPreviewInfo) => void;
   onParametersChange?: (photoId: string, state: PhotoEditorState) => void;
-  onAgentChanges: (photoId: string, changes: AgentParameterChanges) => void;
+  onAgentChanges: (
+    photoId: string,
+    changes: AgentParameterChanges,
+    baseValues?: AgentPhotoParameters,
+  ) => void;
 }) {
   const [tool, setTool] = useState("adjust");
+  const [agentPreviews, setAgentPreviews] = useState<Record<string, AgentPhotoPreview>>({});
+  const latestPhotos = useRef(photos);
+  latestPhotos.current = photos;
+  function updateAgentPreview(event: AgentPhotoPreview) {
+    setAgentPreviews((current) => {
+      if (event.photo) return { ...current, [event.photoId]: event };
+      if (current[event.photoId]?.requestId !== event.requestId) return current;
+      const next = { ...current };
+      delete next[event.photoId];
+      return next;
+    });
+  }
   const [cropImageSize, setCropImageSize] = useState<{
     photoId: string;
     width: number;
@@ -226,6 +243,14 @@ export function EditorPage({
   const onAdjustmentsChange = sliderEdit.adjustments;
   const onParametersChange = sliderEdit.parameters;
   const editedPhoto = sliderEdit.photo;
+  const agentPreview = mode === "ai" && selected ? agentPreviews[selected.id] : undefined;
+  const agentPhoto =
+    agentPreview?.photo &&
+    editedPhoto &&
+    agentPreview.photo.assetId === editedPhoto.assetId &&
+    matchesPhotoValues(editedPhoto, agentPreview.baseValues)
+      ? agentPreview.photo
+      : undefined;
   useEffect(() => {
     setStraightening(false);
     curveGesture.current = undefined;
@@ -267,13 +292,13 @@ export function EditorPage({
   const active = useMemo(
     () =>
       editedPhoto && {
-        ...editedPhoto,
+        ...(agentPhoto ?? editedPhoto),
         adjustments:
           previewEdit?.photoId === selected.id
             ? previewEdit.adjustments
-            : resolveAdjustments(editedPhoto.adjustments),
+            : resolveAdjustments((agentPhoto ?? editedPhoto).adjustments),
       },
-    [editedPhoto, previewEdit],
+    [editedPhoto, agentPhoto, previewEdit],
   );
   const cropping = mode === "manual" && tool === "crop" && !original;
   const lensPainting = Boolean(previewEdit?.photoId === selected?.id && previewEdit?.lensPainting);
@@ -1179,8 +1204,11 @@ export function EditorPage({
         <AiColorWorkspace
           id={aiPanelId}
           open={showAiPanel}
-          photo={active}
+          photo={selected}
           onAgentChanges={onAgentChanges}
+          getPhoto={(photoId) => latestPhotos.current.find((item) => item.id === photoId)}
+          onPhotoPreview={updateAgentPreview}
+          disabled={!editingEnabled}
         />
         <div className="absolute top-4 right-4 z-30">
           <Button

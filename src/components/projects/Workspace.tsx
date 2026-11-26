@@ -330,10 +330,11 @@ export function Workspace() {
                 else if (editingProject)
                   updatePhotoAdjustments(editingProject.id, photoId, adjustments);
               }}
-              onAgentChanges={(photoId, changes) => {
-                if (isLocalEditor) localEditor.applyEdit(photoId, { type: "agent", changes });
+              onAgentChanges={(photoId, changes, baseValues) => {
+                if (isLocalEditor)
+                  localEditor.applyEdit(photoId, { type: "agent", changes, baseValues });
                 else if (editingProject)
-                  updatePhotoAgentParameters(editingProject.id, photoId, changes);
+                  updatePhotoAgentParameters(editingProject.id, photoId, changes, baseValues);
               }}
             />
           ) : selectedProject ? (

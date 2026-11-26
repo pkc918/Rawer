@@ -63,3 +63,19 @@ export function mergeColorChanges(previous: ColorChanges, changes: ColorChanges)
   }
   return { ...next, ...changes };
 }
+
+export type ColorParameters = {
+  whiteBalance: "as-shot" | "custom";
+  temperatureScale: "kelvin" | "relative";
+  temperature: number | null;
+  tint: number | null;
+  saturation: number;
+  vibrance: number;
+  /** Preserve old relative RAW edits until the user changes white balance. */
+  legacyWhiteBalance?: {
+    temperature: number;
+    tint: number;
+    temperatureKelvin?: number;
+    tintAbsolute?: number;
+  };
+};

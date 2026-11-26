@@ -1,6 +1,88 @@
 import { PassThrough } from "node:stream";
 import { expect, it, vi } from "vite-plus/test";
 import { serveStdio } from "./stdio.ts";
+import { agentPhoto } from "../../tests/fixtures/agentPhoto.ts";
+
+it("round-trips a rendered preview through IPC before the SDK makes its visual review call", async () => {
+  const input = new PassThrough();
+  const model = { providerId: "openai", accountId: "test", modelId: "test-model" };
+  const chunks = (choices: object[]) =>
+    new Response(
+      choices
+        .map(
+          (choice) =>
+            `data: ${JSON.stringify({ id: "response", object: "chat.completion.chunk", created: 1, model: model.modelId, choices: [{ index: 0, ...choice }] })}\n\n`,
+        )
+        .join("") + "data: [DONE]\n\n",
+      { headers: { "content-type": "text/event-stream" } },
+    );
+  const text = (content: string) =>
+    chunks([
+      { delta: { role: "assistant", content }, finish_reason: null },
+      { delta: {}, finish_reason: "stop" },
+    ]);
+  const fetch = vi
+    .fn<typeof globalThis.fetch>()
+    .mockResolvedValueOnce(
+      chunks([
+        {
+          delta: {
+            role: "assistant",
+            tool_calls: [
+              {
+                index: 0,
+                id: "light-visual",
+                type: "function",
+                function: { name: "set_light", arguments: '{"exposure":0.7}' },
+              },
+            ],
+          },
+          finish_reason: null,
+        },
+        { delta: {}, finish_reason: "tool_calls" },
+      ]),
+    )
+    .mockResolvedValueOnce(text("正在检查效果。"))
+    .mockResolvedValueOnce(text("效果符合需求。"));
+  vi.stubGlobal("fetch", fetch);
+  const messages: Record<string, unknown>[] = [];
+  const write = vi.spyOn(process.stdout, "write").mockImplementation((line) => {
+    const value = JSON.parse(String(line));
+    messages.push(value);
+    if (value.type === "preview") {
+      expect(value.changes).toEqual({ light: { exposure: 0.7 } });
+      const snapshot = agentPhoto();
+      snapshot.parameters.light.exposure = 0.7;
+      snapshot.image.dataBase64 = "/9j/AAAA/9k=";
+      input.write(
+        `${JSON.stringify({ type: "preview_result", requestId: value.requestId, conversationId: value.conversationId, photoId: value.photoId, previewId: value.previewId, snapshot })}\n`,
+      );
+    }
+    return true;
+  });
+  try {
+    serveStdio(input);
+    input.write(
+      `${JSON.stringify({ type: "generate", request: { type: "send", requestId: "visual-stdio", conversationId: "visual-chat", photoId: "photo", prompt: "调成暖色胶片风格", model, teachingMode: false, attachments: [], photo: agentPhoto() }, connection: { apiKey: "test-only-key", baseURL: "https://example.test/v1" } })}\n`,
+    );
+    await vi.waitFor(() => expect(messages.some((m) => m.type === "completed")).toBe(true));
+    expect(fetch).toHaveBeenCalledTimes(3);
+    const body = String(fetch.mock.calls[2][1]?.body);
+    expect(body).toContain("/9j/AAAA/9k=");
+    expect(body).toContain('\\"exposure\\":0.7');
+    expect(messages.at(-1)).toMatchObject({
+      type: "completed",
+      text: "效果符合需求。",
+      lightChanges: { exposure: 0.7 },
+      messageCount: 1,
+    });
+    expect(JSON.stringify(messages)).not.toContain("test-only-key");
+  } finally {
+    input.end();
+    write.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});
 // 验证缺少模型连接的请求返回统一错误，并且不会发起模型调用。
 it("rejects requests without a model connection", async () => {
   const input = new PassThrough();

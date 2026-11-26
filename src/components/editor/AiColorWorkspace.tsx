@@ -27,9 +27,9 @@ import { AnswerMarkdown } from "@/components/editor/AnswerMarkdown";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { ProjectPhoto } from "@/features/projects/types";
 import { sendAgentMessage } from "@/features/agent/send";
-import { prepareAgentParameterChanges } from "@/features/agent/parameters";
+import type { AgentPhotoPreview } from "@/features/agent/photoSession";
 import { cn } from "@/lib/utils";
-import type { AgentParameterChanges, AgentReply } from "@rawer/shared";
+import type { AgentParameterChanges, AgentReply, AgentPhotoParameters } from "@rawer/shared";
 
 type MessageResponse =
   | { status: "sending" }
@@ -66,11 +66,21 @@ export function AiColorWorkspace({
   open,
   photo,
   onAgentChanges,
+  getPhoto,
+  onPhotoPreview,
+  disabled = false,
 }: {
   id: string;
   open: boolean;
   photo: ProjectPhoto;
-  onAgentChanges: (photoId: string, changes: AgentParameterChanges) => void;
+  onAgentChanges: (
+    photoId: string,
+    changes: AgentParameterChanges,
+    baseValues?: AgentPhotoParameters,
+  ) => void;
+  getPhoto: (photoId: string) => ProjectPhoto | undefined;
+  onPhotoPreview: (event: AgentPhotoPreview) => void;
+  disabled?: boolean;
 }) {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [selectedIds, setSelectedIds] = useState<Record<string, string | undefined>>({});
@@ -85,7 +95,7 @@ export function AiColorWorkspace({
   const conversation = conversations.find((item) => item.id === selectedIds[photo.id]);
   const draftKey = conversation?.id ?? `new:${photo.id}`;
   const draft = drafts[draftKey] ?? emptyDraft;
-  const canSend = Boolean(draft.text.trim() || draft.attachments.length);
+  const canSend = !disabled && Boolean(draft.text.trim() || draft.attachments.length);
 
   useEffect(() => () => window.clearTimeout(copyTimer.current), []);
 
@@ -159,22 +169,15 @@ export function AiColorWorkspace({
         textSoFar += chunk;
         updateResponse({ status: "streaming", text: textSoFar });
       },
+      {
+        photo,
+        getPhoto,
+        onPreview: onPhotoPreview,
+        onCommit: (changes, baseValues) => onAgentChanges(photo.id, changes, baseValues),
+      },
     );
     void delivery
       .then((reply) => {
-        if (
-          reply.gradingChanges ||
-          reply.detailChanges ||
-          reply.opticsChanges ||
-          reply.lensBlurChanges ||
-          reply.calibrationChanges ||
-          reply.lightChanges ||
-          reply.colorChanges ||
-          reply.effectsChanges ||
-          reply.curveChanges ||
-          reply.mixerChanges
-        )
-          onAgentChanges(photo.id, prepareAgentParameterChanges(reply, photo));
         updateResponse({ status: "completed", reply });
       })
       .catch((error: unknown) =>
@@ -461,6 +464,9 @@ export function AiColorWorkspace({
             </IconTooltip>
           </InputGroupAddon>
         </InputGroup>
+        <p className="mt-2 px-1 text-[10px] leading-relaxed text-muted-foreground">
+          自动发送当前效果预览，请选择支持图片和工具调用的模型。
+        </p>
         <input
           ref={fileInput}
           type="file"

@@ -13,6 +13,7 @@ import type { OpticsChanges } from "./opticsParameters.ts";
 import type { LensBlurChanges } from "./lensBlurParameters.ts";
 
 import type { CalibrationChanges } from "./calibrationParameters.ts";
+import type { AgentPhotoSnapshot } from "./agentPhoto.ts";
 
 export type AgentParameterChanges = {
   grading?: GradingChanges;
@@ -52,7 +53,27 @@ export type AgentSendRequest = {
   model: AgentModelSelection | null;
   teachingMode: boolean;
   attachments: AgentAttachment[];
+  photo?: AgentPhotoSnapshot;
 };
+
+export type AgentPreviewRequest = {
+  type: "preview";
+  requestId: string;
+  conversationId: string;
+  photoId: string;
+  previewId: string;
+  changes: AgentParameterChanges;
+};
+export type AgentPreviewResult = {
+  type: "preview_result";
+  requestId: string;
+  conversationId: string;
+  photoId: string;
+  previewId: string;
+} & (
+  | { snapshot: AgentPhotoSnapshot; error?: never }
+  | { error: "Preview unavailable"; snapshot?: never }
+);
 
 export type AgentDelta = {
   type: "delta";
@@ -94,4 +115,4 @@ export type AgentGenerateRequest = {
 };
 
 export type AgentError = { type: "error"; requestId: string | null; message: string };
-export type AgentResponse = AgentDelta | AgentReply | AgentError;
+export type AgentResponse = AgentDelta | AgentReply | AgentError | AgentPreviewRequest;

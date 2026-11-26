@@ -20,7 +20,7 @@ import {
   type ParameterHistory,
 } from "@/features/editor/editor-parameters";
 import type { RawPreviewInfo } from "@/features/editor/raw-engine";
-import type { AgentParameterChanges } from "@rawer/shared";
+import type { AgentParameterChanges, AgentPhotoParameters } from "@rawer/shared";
 
 const previewExtensions = [
   "avif",
@@ -366,7 +366,8 @@ export function useProjects() {
       projectId: string,
       photoId: string,
       changes: AgentParameterChanges,
-    ) => applyPhotoEdit(projectId, photoId, { type: "agent", changes }),
+      baseValues?: AgentPhotoParameters,
+    ) => applyPhotoEdit(projectId, photoId, { type: "agent", changes, baseValues }),
     initializePhoto,
     updatePhotoParameters: (
       projectId: string,

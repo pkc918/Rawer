@@ -1,52 +1,25 @@
 import { mergeGradingChanges } from "@rawer/shared";
-import type { AgentParameterChanges, LightParameters, EffectsParameters } from "@rawer/shared";
+import type { AgentParameterChanges, LightParameters, AgentPhotoParameters } from "@rawer/shared";
 import { mergeMixerChanges } from "@rawer/shared";
 import { applyColorChanges } from "./color-parameters";
-import { resolveCrop, type CropSettings } from "./crop";
+import { resolveCrop } from "./crop";
 import type { PhotoAdjustments, ProjectPhoto } from "@/features/projects/types";
 import type { RawPreviewInfo } from "./raw-engine";
 import type { RawParameters } from "./raw-parameters";
 import { engineAdjustments } from "./adjustments";
 import { rawTemperatureKelvin, rawTint, type WhiteBalanceCoordinates } from "./white-balance";
-import { resolveCurves, type CurveSettings } from "./curves";
-import { resolveMixer, type MixerSettings } from "./color-mixer";
-import { resolveGrading, type GradingSettings } from "./color-grading";
-import { resolveDetails, type DetailSettings } from "./details";
-import { resolveOptics, type OpticsSettings } from "./optics";
-import { resolveLensBlur, type LensBlurSettings } from "./lens-blur";
-import { resolveCalibration, type CalibrationSettings } from "./calibration";
+import { resolveCurves } from "./curves";
+import { resolveMixer } from "./color-mixer";
+import { resolveGrading } from "./color-grading";
+import { resolveDetails } from "./details";
+import { resolveOptics } from "./optics";
+import { resolveLensBlur } from "./lens-blur";
+import { resolveCalibration } from "./calibration";
 
 export type { LightParameters, EffectsParameters } from "@rawer/shared";
-export type ColorParameters = {
-  whiteBalance: "as-shot" | "custom";
-  temperatureScale: "kelvin" | "relative";
-  temperature: number | null;
-  tint: number | null;
-  saturation: number;
-  vibrance: number;
-  /** Preserve old relative RAW edits until the user changes white balance. */
-  legacyWhiteBalance?: {
-    temperature: number;
-    tint: number;
-    temperatureKelvin?: number;
-    tintAbsolute?: number;
-  };
-};
-
+export type { ColorParameters } from "@rawer/shared";
 /** One object per editor component. Flat PhotoAdjustments is a render/legacy adapter. */
-export type EditorParameters = {
-  light: LightParameters;
-  color: ColorParameters;
-  effects: EffectsParameters;
-  curves: CurveSettings;
-  mixer: MixerSettings;
-  grading: GradingSettings;
-  details: DetailSettings;
-  optics: OpticsSettings;
-  lensBlur: LensBlurSettings;
-  calibration: CalibrationSettings;
-  crop: CropSettings;
-};
+export type EditorParameters = AgentPhotoParameters;
 export type PhotoEditorState = {
   schemaVersion: 1 | 2;
   source: {
@@ -301,7 +274,7 @@ export type ParameterAction =
   | { type: "adjust"; adjustments: PhotoAdjustments }
   | { type: "parameters"; state: PhotoEditorState }
   | { type: "light"; changes: Partial<LightParameters> }
-  | { type: "agent"; changes: AgentParameterChanges }
+  | { type: "agent"; changes: AgentParameterChanges; baseValues?: EditorParameters }
   | { type: "undo" }
   | { type: "redo" }
   | { type: "reset" };
@@ -311,6 +284,12 @@ export function applyPhotoParameterEdit(
   action: ParameterAction,
 ) {
   let state = createPhotoEditorState(photo);
+  if (
+    action.type === "agent" &&
+    action.baseValues &&
+    JSON.stringify(state.values) !== JSON.stringify(action.baseValues)
+  )
+    return undefined;
   const previous = history ?? { past: [], present: state.values, future: [] };
   let next = previous;
   if (action.type === "undo") {

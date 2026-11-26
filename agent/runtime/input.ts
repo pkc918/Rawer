@@ -1,9 +1,55 @@
-import type { AgentInputItem } from "@openai/agents";
-import type { AgentSendRequest } from "@rawer/shared";
+import type { AgentInputItem, MemorySession } from "@openai/agents";
+import type { AgentSendRequest, AgentPhotoSnapshot } from "@rawer/shared";
+
+const previewMarker = "[Rawer photo preview]";
+
+/** Retain only the previous generated preview; keep user reference attachments intact. */
+export async function trimPhotoHistory(session: MemorySession): Promise<void> {
+  const items = await session.getItems();
+  const previews = items.flatMap((item, index) =>
+    "role" in item &&
+    item.role === "user" &&
+    Array.isArray(item.content) &&
+    item.content.some((part) => part.type === "input_text" && part.text.startsWith(previewMarker))
+      ? [index]
+      : [],
+  );
+  if (previews.length <= 1) return;
+  const remove = new Set(previews.slice(0, -1));
+  await session.clearSession();
+  await session.addItems(items.filter((_, index) => !remove.has(index)));
+}
+
+/** Images and parameter text always describe the same rendered snapshot. */
+export function photoInput(photo: AgentPhotoSnapshot, text: string): AgentInputItem[] {
+  const parameters = JSON.stringify(photo.parameters, (key, value) => {
+    if (key === "values" && Array.isArray(value)) return `已载入 ${value.length} 个深度样本`;
+    if (key === "strokes" && Array.isArray(value)) return `已保留 ${value.length} 笔深度修正`;
+    return value;
+  });
+  return [
+    {
+      role: "user",
+      content: [
+        {
+          type: "input_text",
+          text: `${previewMarker}\n${text}\n照片类型：${photo.isRaw ? "RAW" : "普通图片"}。当前参数：${parameters}`,
+        },
+        {
+          type: "input_image",
+          image: `data:${photo.image.mimeType};base64,${photo.image.dataBase64}`,
+        },
+      ],
+    },
+  ];
+}
 
 /** 将本轮文本和附件转换为模型输入：图片使用数据 URL，其他附件按 UTF-8 文本读取。 */
 export function modelInput(request: AgentSendRequest): AgentInputItem[] {
   return [
+    ...(request.photo
+      ? photoInput(request.photo, "这是本轮开始时的当前效果预览，请结合用户需求分析。")
+      : []),
     {
       role: "user",
       content: [

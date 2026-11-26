@@ -4,6 +4,7 @@ import { sendAgentMessage } from "./send";
 import { prepareAgentRequest } from "./request";
 import { publishToAgent } from "./transport";
 import type { AgentReply, AgentSendRequest } from "@rawer/shared";
+import { agentPhoto } from "../../../tests/fixtures/agentPhoto";
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: vi.fn(),
@@ -54,6 +55,77 @@ beforeEach(() => {
 });
 
 describe("Agent send snapshots", () => {
+  it("forwards correlated preview events, waits for the real renderer and submits the result", async () => {
+    const request = await prepareAgentRequest(draft());
+    request.photo = agentPhoto();
+    const preview = vi.fn(async () => agentPhoto());
+    const done = deferred<AgentReply>();
+    vi.mocked(invoke).mockImplementation(async (command, args) => {
+      if (command === "submit_agent_preview") {
+        expect(args).toMatchObject({
+          response: {
+            type: "preview_result",
+            requestId: request.requestId,
+            previewId: "preview-1",
+            snapshot: agentPhoto(),
+          },
+        });
+        done.resolve(completed(request));
+        return undefined;
+      }
+      const { onEvent } = args as { onEvent: { onmessage: (value: unknown) => void } };
+      const event = {
+        type: "preview",
+        requestId: request.requestId,
+        conversationId: request.conversationId,
+        photoId: request.photoId,
+        previewId: "preview-1",
+        changes: { light: { exposure: 1 } },
+      };
+      onEvent.onmessage({ ...event, requestId: "other" });
+      onEvent.onmessage(event);
+      onEvent.onmessage(event);
+      return done.promise;
+    });
+    expect(await publishToAgent(request, undefined, preview)).toEqual(completed(request));
+    expect(preview).toHaveBeenCalledExactlyOnceWith({ light: { exposure: 1 } });
+    expect(invoke).toHaveBeenCalledTimes(2);
+  });
+  it("reports renderer failure without submitting private error text", async () => {
+    const request = await prepareAgentRequest(draft());
+    const done = deferred<AgentReply>();
+    vi.mocked(invoke).mockImplementation(async (command, args) => {
+      if (command === "submit_agent_preview") {
+        expect(args).toEqual({
+          response: {
+            type: "preview_result",
+            requestId: request.requestId,
+            conversationId: request.conversationId,
+            photoId: request.photoId,
+            previewId: "preview-1",
+            error: "Preview unavailable",
+          },
+        });
+        done.resolve(completed(request));
+        return undefined;
+      }
+      const { onEvent } = args as { onEvent: { onmessage: (value: unknown) => void } };
+      onEvent.onmessage({
+        type: "preview",
+        requestId: request.requestId,
+        conversationId: request.conversationId,
+        photoId: request.photoId,
+        previewId: "preview-1",
+        changes: { light: { exposure: 1 } },
+      });
+      return done.promise;
+    });
+    await expect(
+      publishToAgent(request, undefined, async () => {
+        throw new Error("照片已被修改");
+      }),
+    ).rejects.toThrow("照片已被修改");
+  });
   it("returns validated calibration changes", async () => {
     const request = await prepareAgentRequest(draft());
     const reply = {

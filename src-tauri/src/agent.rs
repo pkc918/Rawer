@@ -2,7 +2,7 @@ pub mod protocol;
 mod request;
 pub mod service;
 
-use protocol::{AgentConnection, AgentSendRequest};
+use protocol::{AgentConnection, AgentPreviewResult, AgentSendRequest};
 use serde_json::Value;
 use std::{
     collections::HashMap,
@@ -30,7 +30,10 @@ fn fail_pending(pending: &Pending, message: &str) {
 fn route_response(pending: &Pending, value: Value) {
     if let Some(id) = value.get("requestId").and_then(Value::as_str) {
         let sender = pending.lock().ok().and_then(|mut waiting| {
-            if value.get("type").and_then(Value::as_str) == Some("delta") {
+            if matches!(
+                value.get("type").and_then(Value::as_str),
+                Some("delta" | "preview")
+            ) {
                 waiting.get(id).cloned()
             } else {
                 waiting.remove(id)
@@ -77,6 +80,11 @@ impl PendingAgentReply {
                 return Err("Agent 响应与请求不匹配".into());
             }
             match reply.get("type").and_then(Value::as_str) {
+                Some("preview") => {
+                    on_event
+                        .send(reply)
+                        .map_err(|_| "无法传递 Agent 预览请求")?;
+                }
                 Some("delta") if reply.get("text").and_then(Value::as_str).is_some() => {
                     on_event.send(reply).map_err(|_| "无法传递 Agent 响应")?;
                 }
@@ -200,6 +208,24 @@ impl AgentProcess {
         self.submit(request, value)
     }
 
+    pub fn submit_preview(&mut self, result: &AgentPreviewResult) -> Result<(), String> {
+        if !self.is_alive()
+            || !self
+                .pending
+                .lock()
+                .map_err(|_| "Agent 请求队列不可用")?
+                .contains_key(&result.request_id)
+        {
+            return Err("Agent 请求已结束".into());
+        }
+        let mut data = serde_json::to_vec(result).map_err(|_| "无法序列化预览响应")?;
+        data.push(b'\n');
+        self.stdin
+            .write_all(&data)
+            .and_then(|_| self.stdin.flush())
+            .map_err(|_| "无法发送预览响应".into())
+    }
+
     pub fn stop(&mut self) {
         self.alive.store(false, Ordering::SeqCst);
         fail_pending(&self.pending, "Agent 已停止");
@@ -260,6 +286,11 @@ mod tests {
         );
         route_response(
             &pending,
+            json!({"type":"preview", "requestId":"one", "previewId":"frame-1", "changes":{"light":{"exposure":0.7}}}),
+        );
+        assert!(pending.lock().unwrap().contains_key("one"));
+        route_response(
+            &pending,
             json!({
                 "type":"completed", "requestId":"one", "calibrationChanges": {"shadowTint":0,"redSaturation":-20,"blueSaturation":10}, "lensBlurChanges": {"amount":40,"shape":"pentagon","focusNear":10,"focusFar":60}, "opticsChanges": {"distortion":-10,"removeAberration":true,"profileEnabled":false}, "detailChanges": {"sharpening":35,"radius":1.5,"noiseEnabled":false,"masking":0},
                 "lightChanges": {"exposure": 0.3},
@@ -272,6 +303,7 @@ mod tests {
         );
         assert_eq!(receiver.recv().unwrap().unwrap()["text"], "a");
         assert_eq!(receiver.recv().unwrap().unwrap()["text"], "b");
+        assert_eq!(receiver.recv().unwrap().unwrap()["previewId"], "frame-1");
         let completed = receiver.recv().unwrap().unwrap();
         assert_eq!(completed["type"], "completed");
         assert_eq!(completed["lightChanges"], json!({"exposure": 0.3}));

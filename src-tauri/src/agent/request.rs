@@ -1,4 +1,35 @@
-use super::protocol::AgentSendRequest;
+use super::protocol::{AgentPhotoSnapshot, AgentPreviewResult, AgentSendRequest};
+
+fn valid_photo(photo: &AgentPhotoSnapshot) -> bool {
+    let image = &photo.image;
+    image.mime_type == "image/jpeg"
+        && (1..=1600).contains(&image.width)
+        && (1..=1600).contains(&image.height)
+        && image.data_base64.starts_with("/9j/")
+        && image.data_base64.len() <= (2 * 1024 * 1024_usize).div_ceil(3) * 4
+        && photo.parameters.as_object().is_some_and(|p| p.len() == 11)
+}
+
+pub(super) fn prepare_preview(result: AgentPreviewResult) -> Result<AgentPreviewResult, String> {
+    if result.kind != "preview_result"
+        || [
+            &result.request_id,
+            &result.conversation_id,
+            &result.photo_id,
+            &result.preview_id,
+        ]
+        .iter()
+        .any(|id| id.trim().is_empty() || id.len() > 1024)
+        || match (&result.snapshot, &result.error) {
+            (Some(photo), None) => !valid_photo(photo),
+            (None, Some(error)) => error != "Preview unavailable",
+            _ => true,
+        }
+    {
+        return Err("预览响应无效".into());
+    }
+    Ok(result)
+}
 
 /// Validate the message before forwarding it to Node.
 pub(super) fn prepare(request: AgentSendRequest) -> Result<AgentSendRequest, String> {
@@ -7,6 +38,10 @@ pub(super) fn prepare(request: AgentSendRequest) -> Result<AgentSendRequest, Str
         || request.conversation_id.trim().is_empty()
         || request.photo_id.trim().is_empty()
         || (request.prompt.trim().is_empty() && request.attachments.is_empty())
+        || request
+            .photo
+            .as_ref()
+            .is_some_and(|photo| !valid_photo(photo))
     {
         return Err("发送内容无效".into());
     }
@@ -30,5 +65,21 @@ mod tests {
             serde_json::to_value(prepare(request).unwrap()).unwrap(),
             input
         );
+    }
+
+    #[test]
+    fn preview_results_require_one_bounded_snapshot_or_fixed_failure() {
+        let base = json!({"type":"preview_result", "requestId":"r", "conversationId":"c", "photoId":"p", "previewId":"frame", "error":"Preview unavailable"});
+        assert!(prepare_preview(serde_json::from_value(base.clone()).unwrap()).is_ok());
+        let mut arbitrary_error = base.clone();
+        arbitrary_error["error"] = json!("private data");
+        assert!(prepare_preview(serde_json::from_value(arbitrary_error).unwrap()).is_err());
+        let mut missing = base.clone();
+        missing.as_object_mut().unwrap().remove("error");
+        assert!(prepare_preview(serde_json::from_value(missing).unwrap()).is_err());
+        let mut oversized = base;
+        oversized.as_object_mut().unwrap().remove("error");
+        oversized["snapshot"] = json!({"isRaw":false,"parameters":{},"image":{"mimeType":"image/jpeg","width":1601,"height":900,"dataBase64":"/9j/2Q=="}});
+        assert!(prepare_preview(serde_json::from_value(oversized).unwrap()).is_err());
     }
 }

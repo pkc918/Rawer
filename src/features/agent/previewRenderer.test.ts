@@ -1,0 +1,109 @@
+import { afterEach, expect, it, vi } from "vite-plus/test";
+import { AgentPreviewRenderer } from "./previewRenderer";
+import {
+  attachPhotoEditorState,
+  applyPhotoParameterEdit,
+} from "@/features/editor/editor-parameters";
+
+const { renders, sources, oldFrame, newFrame } = vi.hoisted(() => ({
+  renders: vi.fn(),
+  sources: [] as unknown[],
+  oldFrame: { width: 800, height: 600, label: "old" },
+  newFrame: { width: 1920, height: 1080, label: "new" },
+}));
+vi.mock("@/features/editor/raw-preview-cache", () => ({
+  RawPreviewResource: class {
+    listener?: (value: unknown) => void;
+    subscribe(listener: (value: unknown) => void) {
+      this.listener = listener;
+      listener({ busy: false, frame: { canvas: oldFrame } });
+      return () => {
+        this.listener = undefined;
+      };
+    }
+    request(values: unknown) {
+      renders(values);
+      queueMicrotask(() => this.listener?.({ busy: false, frame: { canvas: newFrame } }));
+    }
+    start() {
+      return Promise.resolve();
+    }
+    dispose() {
+      this.listener = undefined;
+    }
+  },
+}));
+vi.mock("@/features/editor/bitmap-preview-renderer", () => ({
+  BitmapPreviewRenderer: class {
+    render(_image: unknown, values: unknown) {
+      renders(values);
+      return { canvas: newFrame };
+    }
+    dispose() {}
+  },
+}));
+
+function environment() {
+  sources.length = 0;
+  renders.mockClear();
+  vi.stubGlobal("window", globalThis);
+  vi.stubGlobal("document", {
+    createElement: () => ({
+      width: 0,
+      height: 0,
+      getContext: () => ({ drawImage: (source: unknown) => sources.push(source) }),
+      toDataURL: () => "data:image/jpeg;base64,/9j/2Q==",
+    }),
+  });
+  vi.stubGlobal(
+    "Image",
+    class {
+      naturalWidth = 1920;
+      naturalHeight = 1080;
+      crossOrigin = "";
+      onload?: () => void;
+      set src(_value: string) {
+        queueMicrotask(() => this.onload?.());
+      }
+    },
+  );
+}
+afterEach(() => vi.unstubAllGlobals());
+it("waits for the requested RAW frame instead of sending a stale published frame", async () => {
+  environment();
+  const renderer = new AgentPreviewRenderer();
+  const photo = attachPhotoEditorState({
+    id: "raw",
+    name: "photo.ARW",
+    isRaw: true,
+    assetId: "original",
+  });
+  const snapshot = await renderer.render(photo);
+  expect(sources).toEqual([newFrame]);
+  expect(sources).not.toContain(oldFrame);
+  expect(snapshot.image.width).toBe(1600);
+  expect(snapshot.image.height).toBe(900);
+  expect(snapshot.parameters).toEqual(photo.editorState!.values);
+  renderer.dispose();
+});
+it("renders each bitmap edit from its original source and sends matching parameters", async () => {
+  environment();
+  const renderer = new AgentPreviewRenderer();
+  const photo = attachPhotoEditorState({
+    id: "jpg",
+    name: "photo.jpg",
+    isRaw: false,
+    previewUrl: "blob:original",
+  });
+  await renderer.render(photo);
+  const edited = applyPhotoParameterEdit(photo, undefined, {
+    type: "agent",
+    changes: { light: { exposure: 1 } },
+  })!.photo;
+  const snapshot = await renderer.render(edited);
+  expect(renders).toHaveBeenCalledTimes(2);
+  expect(renders.mock.calls[1][0].exposure).toBe(1);
+  expect(snapshot.parameters.light.exposure).toBe(1);
+  expect(sources).toEqual([newFrame, newFrame]);
+  renderer.dispose();
+});

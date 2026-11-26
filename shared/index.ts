@@ -40,6 +40,7 @@ export {
   isColorChanges,
   mergeColorChanges,
   type ColorChanges,
+  type ColorParameters,
 } from "./colorParameters.ts";
 
 export * from "./gradingParameters.ts";
@@ -51,3 +52,6 @@ export * from "./opticsParameters.ts";
 export * from "./lensBlurParameters.ts";
 
 export * from "./calibrationParameters.ts";
+
+export * from "./agentPhoto.ts";
+export * from "./cropParameters.ts";

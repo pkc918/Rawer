@@ -54,6 +54,33 @@ beforeEach(() => {
 });
 
 describe("Agent send snapshots", () => {
+  it("returns validated details changes", async () => {
+    const request = await prepareAgentRequest(draft());
+    const reply = {
+      ...completed(request),
+      detailChanges: { sharpening: 35, radius: 1.5, noiseEnabled: false, masking: 0 },
+    };
+    vi.mocked(invoke).mockResolvedValueOnce(reply);
+    expect(await publishToAgent(request)).toEqual(reply);
+  });
+  it.each([
+    null,
+    [],
+    {},
+    { enabled: null },
+    { noiseEnabled: 1 },
+    { sharpening: 151 },
+    { radius: 0.49 },
+    { radius: 3.01 },
+    { detail: 101 },
+    { luminanceNoise: -1 },
+    { colorNoise: "20" },
+    { exposure: 1 },
+  ])("rejects invalid details responses: %j", async (changes) => {
+    const request = await prepareAgentRequest(draft());
+    vi.mocked(invoke).mockResolvedValueOnce({ ...completed(request), detailChanges: changes });
+    await expect(publishToAgent(request)).rejects.toThrow("无效的细节参数");
+  });
   it("returns validated grading changes", async () => {
     const request = await prepareAgentRequest(draft());
     const reply = {

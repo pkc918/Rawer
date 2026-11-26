@@ -164,6 +164,7 @@ export function AiColorWorkspace({
       .then((reply) => {
         if (
           reply.gradingChanges ||
+          reply.detailChanges ||
           reply.lightChanges ||
           reply.colorChanges ||
           reply.effectsChanges ||

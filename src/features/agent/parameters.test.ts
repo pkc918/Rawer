@@ -7,6 +7,37 @@ import {
 import { linearCurve } from "@rawer/shared";
 
 it.each([false, true])(
+  "preserves latest detail controls and disabled processing (raw: %s)",
+  (isRaw) => {
+    const photo = attachPhotoEditorState({ id: "p", name: "photo", isRaw });
+    const changes = prepareAgentParameterChanges(
+      { lightChanges: { exposure: 1 }, detailChanges: { sharpening: 35, masking: 0 } },
+      photo,
+    );
+    const manual = applyPhotoParameterEdit(photo, undefined, {
+      type: "agent",
+      changes: { details: { enabled: false, noiseEnabled: false, radius: 2, luminanceNoise: 25 } },
+    })!;
+    const applied = applyPhotoParameterEdit(manual.photo, manual.history, {
+      type: "agent",
+      changes,
+    })!;
+    expect(applied.photo.editorState.values.details).toEqual({
+      ...manual.photo.editorState.values.details,
+      sharpening: 35,
+      masking: 0,
+    });
+    expect(applied.photo.adjustments.exposure).toBe(1);
+    const undone = applyPhotoParameterEdit(applied.photo, applied.history, { type: "undo" })!;
+    expect(undone.photo.editorState.values).toEqual(manual.photo.editorState.values);
+    expect(
+      applyPhotoParameterEdit(undone.photo, undone.history, { type: "redo" })!.photo.editorState
+        .values,
+    ).toEqual(applied.photo.editorState.values);
+  },
+);
+
+it.each([false, true])(
   "preserves latest grading axes and supports atomic undo (raw: %s)",
   (isRaw) => {
     const photo = attachPhotoEditorState({ id: "p", name: "photo", isRaw });

@@ -261,7 +261,7 @@ mod tests {
         route_response(
             &pending,
             json!({
-                "type":"completed", "requestId":"one",
+                "type":"completed", "requestId":"one", "detailChanges": {"sharpening":35,"radius":1.5,"noiseEnabled":false,"masking":0},
                 "lightChanges": {"exposure": 0.3},
                 "colorChanges": {"temperatureKelvin": 5300, "saturation": -10},
                 "effectsChanges": {"texture": 15, "grain": 0, "grainSize": 40},
@@ -294,6 +294,10 @@ mod tests {
         assert_eq!(
             completed["gradingChanges"],
             json!({"enabled":false,"shadows":{"saturation":0},"balance":-20})
+        );
+        assert_eq!(
+            completed["detailChanges"],
+            json!({"sharpening":35,"radius":1.5,"noiseEnabled":false,"masking":0})
         );
         assert!(pending.lock().unwrap().is_empty());
     }

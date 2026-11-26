@@ -6,8 +6,11 @@ import type { MixerChanges } from "./mixerParameters.ts";
 
 import type { GradingChanges } from "./gradingParameters.ts";
 
+import type { DetailChanges } from "./detailsParameters.ts";
+
 export type AgentParameterChanges = {
   grading?: GradingChanges;
+  details?: DetailChanges;
   light?: Partial<LightParameters>;
   color?: ColorChanges;
   effects?: EffectsChanges;
@@ -57,6 +60,7 @@ export type AgentReply = {
   text: string;
   model: AgentModelSelection;
   gradingChanges?: GradingChanges;
+  detailChanges?: DetailChanges;
   lightChanges?: Partial<LightParameters>;
   colorChanges?: ColorChanges;
   effectsChanges?: EffectsChanges;

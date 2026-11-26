@@ -8,6 +8,7 @@ export function prepareAgentParameterChanges(
   reply: Pick<
     AgentReply,
     | "gradingChanges"
+    | "detailChanges"
     | "lightChanges"
     | "colorChanges"
     | "effectsChanges"
@@ -22,6 +23,7 @@ export function prepareAgentParameterChanges(
   }
   return {
     grading: reply.gradingChanges,
+    details: reply.detailChanges,
     light: reply.lightChanges,
     color: reply.colorChanges,
     effects: reply.effectsChanges,

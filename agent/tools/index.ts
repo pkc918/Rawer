@@ -5,3 +5,4 @@ export { curvesTool } from "./curves.ts";
 export { mixerTool } from "./mixer.ts";
 export type { ToolContext } from "./context.ts";
 export { gradingTool } from "./grading.ts";
+export { detailsTool } from "./details.ts";

@@ -42,6 +42,11 @@ it("rejects requests without a model connection", async () => {
 // 验证模拟模型调用调色工具后，IPC 返回参数变更且不泄露凭据。
 it.each([
   {
+    toolName: "set_details",
+    args: { sharpening: 35, radius: 1.5, noiseEnabled: false, masking: 0 },
+    field: "detailChanges",
+  },
+  {
     toolName: "set_grading",
     args: { enabled: false, shadows: { saturation: 0 }, balance: -20 },
     field: "gradingChanges",

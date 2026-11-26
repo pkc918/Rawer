@@ -1,3 +1,4 @@
+import { isDetailChanges, detailLimits, type DetailKey } from "@rawer/shared";
 import { isGradingChanges } from "@rawer/shared";
 import { z } from "zod";
 import {
@@ -130,3 +131,26 @@ export const gradingSchema = z
   })
   .strict()
   .refine(isGradingChanges);
+
+const detailNumber = (key: DetailKey) => {
+  const [min, max] = detailLimits[key];
+  return z.number().finite().min(min).max(max).optional();
+};
+export const detailsSchema = z
+  .object({
+    enabled: z.boolean().optional(),
+    sharpeningEnabled: z.boolean().optional(),
+    noiseEnabled: z.boolean().optional(),
+    sharpening: detailNumber("sharpening"),
+    radius: detailNumber("radius"),
+    detail: detailNumber("detail"),
+    masking: detailNumber("masking"),
+    luminanceNoise: detailNumber("luminanceNoise"),
+    luminanceDetail: detailNumber("luminanceDetail"),
+    luminanceContrast: detailNumber("luminanceContrast"),
+    colorNoise: detailNumber("colorNoise"),
+    colorDetail: detailNumber("colorDetail"),
+    smoothness: detailNumber("smoothness"),
+  })
+  .strict()
+  .refine(isDetailChanges);

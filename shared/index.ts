@@ -43,3 +43,5 @@ export {
 } from "./colorParameters.ts";
 
 export * from "./gradingParameters.ts";
+
+export * from "./detailsParameters.ts";

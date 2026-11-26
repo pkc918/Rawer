@@ -1,51 +1,13 @@
-export const detailDefaults = Object.freeze({
-  enabled: true,
-  sharpeningEnabled: true,
-  noiseEnabled: true,
-  sharpening: 0,
-  radius: 1,
-  detail: 25,
-  masking: 0,
-  luminanceNoise: 0,
-  luminanceDetail: 50,
-  luminanceContrast: 0,
-  colorNoise: 0,
-  colorDetail: 50,
-  smoothness: 50,
-});
-export type DetailSettings = {
-  [K in keyof typeof detailDefaults]: (typeof detailDefaults)[K] extends boolean ? boolean : number;
-};
-export type DetailChanges = Partial<DetailSettings>;
-export type DetailKey = Exclude<
-  keyof DetailSettings,
-  "enabled" | "sharpeningEnabled" | "noiseEnabled"
->;
-export const detailKeys = Object.keys(detailDefaults) as (keyof DetailSettings)[];
-export const resolveDetails = (value?: DetailSettings): DetailSettings => ({
-  ...detailDefaults,
-  ...value,
-});
-export function validateDetails(value: DetailSettings) {
-  if (
-    !value ||
-    typeof value !== "object" ||
-    Array.isArray(value) ||
-    Object.keys(value).some((key) => !detailKeys.includes(key as keyof DetailSettings))
-  )
-    throw new Error("无效的细节参数");
-  for (const key of detailKeys) {
-    if (typeof detailDefaults[key] === "boolean") {
-      if (typeof value[key] !== "boolean") throw new Error("细节启用状态必须是布尔值");
-    } else {
-      const n = value[key];
-      const min = key === "radius" ? 0.5 : 0;
-      const max = key === "radius" ? 3 : key === "sharpening" ? 150 : 100;
-      if (typeof n !== "number" || !Number.isFinite(n) || n < min || n > max)
-        throw new Error(`细节参数 ${key} 必须在 ${min} 到 ${max} 之间`);
-    }
-  }
-}
+import { resolveDetails, type DetailSettings } from "@rawer/shared";
+export {
+  detailDefaults,
+  detailKeys,
+  resolveDetails,
+  validateDetails,
+  type DetailSettings,
+  type DetailChanges,
+  type DetailKey,
+} from "@rawer/shared";
 export const sameDetails = (a?: DetailSettings, b?: DetailSettings) =>
   JSON.stringify(resolveDetails(a)) === JSON.stringify(resolveDetails(b));
 export const hasDetailEdits = (p?: DetailSettings) => !sameDetails(p, undefined);

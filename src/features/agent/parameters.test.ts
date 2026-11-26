@@ -1,0 +1,100 @@
+import { expect, it } from "vite-plus/test";
+import { prepareAgentParameterChanges } from "./parameters";
+import {
+  applyPhotoParameterEdit,
+  attachPhotoEditorState,
+} from "@/features/editor/editor-parameters";
+
+it("applies light and color to the latest photo values in one undoable edit", () => {
+  const photo = attachPhotoEditorState({ id: "photo", name: "photo.jpg", isRaw: false });
+  const changes = prepareAgentParameterChanges(
+    { lightChanges: { exposure: 0.3 }, colorChanges: { temperature: 20, vibrance: 15 } },
+    photo,
+  );
+  // A manual edit made while the model is running must survive its reply.
+  const manual = applyPhotoParameterEdit(photo, undefined, {
+    type: "agent",
+    changes: { color: { saturation: -12, tint: 8 } },
+  })!;
+  const applied = applyPhotoParameterEdit(manual.photo, manual.history, {
+    type: "agent",
+    changes,
+  })!;
+  expect(applied.photo.editorState.values.color).toMatchObject({
+    temperature: 20,
+    tint: 8,
+    saturation: -12,
+    vibrance: 15,
+    whiteBalance: "custom",
+  });
+  expect(applied.photo.adjustments).toMatchObject({
+    exposure: 0.3,
+    temperature: 20,
+    tint: 8,
+    saturation: -12,
+    vibrance: 15,
+  });
+  const undone = applyPhotoParameterEdit(applied.photo, applied.history, { type: "undo" })!;
+  expect(undone.photo.editorState.values).toEqual(manual.photo.editorState.values);
+  const redone = applyPhotoParameterEdit(undone.photo, undone.history, { type: "redo" })!;
+  expect(redone.photo.editorState.values).toEqual(applied.photo.editorState.values);
+});
+
+it("uses explicit RAW units and resets only white balance", () => {
+  const photo = attachPhotoEditorState({ id: "raw", name: "photo.ARW", isRaw: true });
+  const changes = prepareAgentParameterChanges(
+    { colorChanges: { temperatureKelvin: 5300, tintAbsolute: 25, saturation: -10 } },
+    photo,
+  );
+  const applied = applyPhotoParameterEdit(photo, undefined, { type: "agent", changes })!;
+  expect(applied.photo.adjustments).toMatchObject({
+    temperatureKelvin: 5300,
+    tintAbsolute: 25,
+    saturation: -10,
+  });
+  const reset = applyPhotoParameterEdit(applied.photo, applied.history, {
+    type: "agent",
+    changes: { color: { resetWhiteBalance: true } },
+  })!;
+  expect(reset.photo.editorState.values.color).toEqual({
+    ...photo.editorState!.defaults.color,
+    saturation: -10,
+    legacyWhiteBalance: undefined,
+  });
+  expect(reset.photo.adjustments.temperatureKelvin).toBeUndefined();
+  expect(reset.photo.adjustments.tintAbsolute).toBeUndefined();
+  expect(() => prepareAgentParameterChanges({ colorChanges: { temperature: 20 } }, photo)).toThrow(
+    /单位/,
+  );
+  expect(() =>
+    prepareAgentParameterChanges(
+      { colorChanges: { temperatureKelvin: 5300 } },
+      { id: "jpg", name: "photo.jpg", isRaw: false },
+    ),
+  ).toThrow(/单位/);
+});
+
+it("preserves legacy RAW white balance for saturation edits and can reset before setting a new temperature", () => {
+  const photo = attachPhotoEditorState({
+    id: "raw",
+    name: "photo.ARW",
+    isRaw: true,
+    adjustments: { exposure: 0, contrast: 0, saturation: 0, temperature: 20, tint: 8 },
+  });
+  const saturated = applyPhotoParameterEdit(photo, undefined, {
+    type: "agent",
+    changes: { color: { saturation: 10 } },
+  })!;
+  expect(saturated.photo.adjustments).toMatchObject({ temperature: 20, tint: 8, saturation: 10 });
+  const edited = applyPhotoParameterEdit(saturated.photo, saturated.history, {
+    type: "agent",
+    changes: { color: { resetWhiteBalance: true, temperatureKelvin: 6000 } },
+  })!;
+  expect(edited.photo.adjustments).toMatchObject({
+    temperature: 0,
+    tint: 0,
+    temperatureKelvin: 6000,
+    saturation: 10,
+  });
+  expect(edited.photo.adjustments.tintAbsolute).toBeUndefined();
+});

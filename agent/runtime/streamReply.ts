@@ -6,7 +6,7 @@ import { modelInput } from "./input.ts";
 import { createModelRunner } from "./modelRunner.ts";
 import { consumeTextStream } from "./textStream.ts";
 
-/** 校验最终文本、递增成功消息计数，并将本轮收集的亮度变更加入完成响应。 */
+/** 校验最终文本、递增成功消息计数，并将本轮收集的调色变更加入完成响应。 */
 function completedReply(
   request: AgentGenerateRequest["request"],
   conversation: ReturnType<typeof getConversation>,
@@ -16,6 +16,7 @@ function completedReply(
   const text = output?.trim();
   if (!text) throw new Error("Model returned no text");
   const lightChanges = context.parameters.light;
+  const colorChanges = context.parameters.color;
   return {
     type: "completed",
     requestId: request.requestId,
@@ -24,6 +25,7 @@ function completedReply(
     text,
     model: request.model,
     ...(Object.keys(lightChanges).length > 0 ? { lightChanges } : {}),
+    ...(colorChanges ? { colorChanges } : {}),
   };
 }
 

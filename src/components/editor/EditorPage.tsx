@@ -1,3 +1,4 @@
+import type { AgentParameterChanges } from "@rawer/shared";
 import { updateEditorComponent } from "@/features/editor/editor-parameters";
 import type { CropSettings } from "@/features/editor/crop";
 import { PreviewFrameQueue } from "@/features/editor/preview-frame-queue";
@@ -61,7 +62,6 @@ import {
   changeDetailAdjustments,
   changeOpticsAdjustments,
   changeLensBlurAdjustments,
-  type LightChanges,
 } from "@/features/editor/adjustment-commands";
 import {
   mixerColors,
@@ -84,7 +84,7 @@ export function EditorPage({
   onAdjustmentsChange: commitAdjustmentsChange,
   onInitializePhoto,
   onParametersChange: commitParametersChange,
-  onLightChanges,
+  onAgentChanges,
 }: {
   mode?: EditorMode;
   photos: ProjectPhoto[];
@@ -95,7 +95,7 @@ export function EditorPage({
   onAdjustmentsChange: (photoId: string, adjustments: PhotoAdjustments) => void;
   onInitializePhoto?: (photoId: string, info: RawPreviewInfo) => void;
   onParametersChange?: (photoId: string, state: PhotoEditorState) => void;
-  onLightChanges: (photoId: string, changes: LightChanges) => void;
+  onAgentChanges: (photoId: string, changes: AgentParameterChanges) => void;
 }) {
   const [tool, setTool] = useState("adjust");
   const [cropImageSize, setCropImageSize] = useState<{
@@ -1180,7 +1180,7 @@ export function EditorPage({
           id={aiPanelId}
           open={showAiPanel}
           photo={active}
-          onLightChanges={onLightChanges}
+          onAgentChanges={onAgentChanges}
         />
         <div className="absolute top-4 right-4 z-30">
           <Button

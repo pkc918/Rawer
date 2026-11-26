@@ -1,7 +1,7 @@
 import { Agent } from "@openai/agents";
 import { rawerInstructions } from "../prompts/rawer.ts";
 import type { AgentGenerateRequest } from "@rawer/shared";
-import { lightTool, type ToolContext } from "../tools/index.ts";
+import { lightTool, colorTool, type ToolContext } from "../tools/index.ts";
 
 type RawerOptions = Pick<AgentGenerateRequest["request"], "model" | "teachingMode">;
 
@@ -13,12 +13,12 @@ function rawerConfig(request: RawerOptions) {
   };
 }
 
-/** 创建注册亮度工具的 Rawer 助手，并设置本轮模型、提示词和输出长度。 */
+/** 创建注册调色工具的 Rawer 助手，并设置本轮模型、提示词和输出长度。 */
 export function createRawer(request: RawerOptions) {
   return new Agent<ToolContext>({
     name: "rawer",
     ...rawerConfig(request),
-    tools: [lightTool],
+    tools: [lightTool, colorTool],
     modelSettings: {
       maxTokens: 2048,
     },

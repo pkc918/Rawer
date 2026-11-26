@@ -27,9 +27,9 @@ import { AnswerMarkdown } from "@/components/editor/AnswerMarkdown";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { ProjectPhoto } from "@/features/projects/types";
 import { sendAgentMessage } from "@/features/agent/send";
+import { prepareAgentParameterChanges } from "@/features/agent/parameters";
 import { cn } from "@/lib/utils";
-import type { AgentReply } from "@rawer/shared";
-import type { LightChanges } from "@/features/editor/adjustment-commands";
+import type { AgentParameterChanges, AgentReply } from "@rawer/shared";
 
 type MessageResponse =
   | { status: "sending" }
@@ -65,12 +65,12 @@ export function AiColorWorkspace({
   id,
   open,
   photo,
-  onLightChanges,
+  onAgentChanges,
 }: {
   id: string;
   open: boolean;
   photo: ProjectPhoto;
-  onLightChanges: (photoId: string, changes: LightChanges) => void;
+  onAgentChanges: (photoId: string, changes: AgentParameterChanges) => void;
 }) {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [selectedIds, setSelectedIds] = useState<Record<string, string | undefined>>({});
@@ -160,12 +160,13 @@ export function AiColorWorkspace({
         updateResponse({ status: "streaming", text: textSoFar });
       },
     );
-    void delivery.then(
-      (reply) => {
-        if (reply.lightChanges) onLightChanges(photo.id, reply.lightChanges);
+    void delivery
+      .then((reply) => {
+        if (reply.lightChanges || reply.colorChanges)
+          onAgentChanges(photo.id, prepareAgentParameterChanges(reply, photo));
         updateResponse({ status: "completed", reply });
-      },
-      (error: unknown) =>
+      })
+      .catch((error: unknown) =>
         updateResponse({
           status: "failed",
           error:
@@ -175,7 +176,7 @@ export function AiColorWorkspace({
                 ? error.message
                 : "未知错误，请重试",
         }),
-    );
+      );
   }
 
   return (

@@ -1,4 +1,5 @@
-import type { LightParameters } from "@drawer/shared";
+import type { AgentParameterChanges, LightParameters } from "@rawer/shared";
+import { applyColorChanges } from "./color-parameters";
 import { resolveCrop, type CropSettings } from "./crop";
 import type { PhotoAdjustments, ProjectPhoto } from "@/features/projects/types";
 import type { RawPreviewInfo } from "./raw-engine";
@@ -307,6 +308,7 @@ export type ParameterAction =
   | { type: "adjust"; adjustments: PhotoAdjustments }
   | { type: "parameters"; state: PhotoEditorState }
   | { type: "light"; changes: Partial<LightParameters> }
+  | { type: "agent"; changes: AgentParameterChanges }
   | { type: "undo" }
   | { type: "redo" }
   | { type: "reset" };
@@ -347,7 +349,19 @@ export function applyPhotoParameterEdit(
           ? action.state.values
           : action.type === "light"
             ? { ...state.values, light: { ...state.values.light, ...action.changes } }
-            : updatePhotoEditorState(state, action.adjustments).values;
+            : action.type === "agent"
+              ? {
+                  ...state.values,
+                  light: { ...state.values.light, ...action.changes.light },
+                  color: action.changes.color
+                    ? applyColorChanges(
+                        state.values.color,
+                        state.defaults.color,
+                        action.changes.color,
+                      )
+                    : state.values.color,
+                }
+              : updatePhotoEditorState(state, action.adjustments).values;
     editorParametersToAdjustments(values);
     if (JSON.stringify(previous.present) !== JSON.stringify(values))
       next = {

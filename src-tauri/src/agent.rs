@@ -258,10 +258,23 @@ mod tests {
             &pending,
             json!({"type":"delta", "requestId":"one", "text":"b"}),
         );
-        route_response(&pending, json!({"type":"completed", "requestId":"one"}));
+        route_response(
+            &pending,
+            json!({
+                "type":"completed", "requestId":"one",
+                "lightChanges": {"exposure": 0.3},
+                "colorChanges": {"temperatureKelvin": 5300, "saturation": -10}
+            }),
+        );
         assert_eq!(receiver.recv().unwrap().unwrap()["text"], "a");
         assert_eq!(receiver.recv().unwrap().unwrap()["text"], "b");
-        assert_eq!(receiver.recv().unwrap().unwrap()["type"], "completed");
+        let completed = receiver.recv().unwrap().unwrap();
+        assert_eq!(completed["type"], "completed");
+        assert_eq!(completed["lightChanges"], json!({"exposure": 0.3}));
+        assert_eq!(
+            completed["colorChanges"],
+            json!({"temperatureKelvin": 5300, "saturation": -10})
+        );
         assert!(pending.lock().unwrap().is_empty());
     }
 }

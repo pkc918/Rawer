@@ -39,15 +39,22 @@ it("rejects requests without a model connection", async () => {
   }
 });
 
-// 验证模拟模型调用亮度工具后，IPC 按顺序输出文本增量和参数变更，且不泄露凭据。
-it("streams an API reply and returns the set_light result", async () => {
+// 验证模拟模型调用调色工具后，IPC 返回参数变更且不泄露凭据。
+it.each([
+  { toolName: "set_light", args: { exposure: 0.3 }, field: "lightChanges" },
+  {
+    toolName: "set_color",
+    args: { temperatureKelvin: 5300, tintAbsolute: -10, saturation: 0 },
+    field: "colorChanges",
+  },
+])("streams an API reply and returns the $toolName result", async ({ toolName, args, field }) => {
   const model = { providerId: "openai", accountId: "account", modelId: "test-model" };
   const request = {
     type: "send",
-    requestId: "api-request",
-    conversationId: "api-chat",
+    requestId: `api-request-${toolName}`,
+    conversationId: `api-chat-${toolName}`,
     photoId: "photo",
-    prompt: "把曝光设为 +0.30 EV",
+    prompt: "设置指定调色参数",
     model,
     teachingMode: false,
     attachments: [],
@@ -69,7 +76,7 @@ it("streams an API reply and returns the set_light result", async () => {
       .join("") + "data: [DONE]\n\n";
   const fetch = vi
     .fn<typeof globalThis.fetch>()
-    // 首次调用返回 set_light 工具请求，模拟模型决定调整曝光。
+    // 首次调用返回工具请求。
     .mockImplementationOnce(
       async () =>
         new Response(
@@ -80,9 +87,9 @@ it("streams an API reply and returns the set_light result", async () => {
                 tool_calls: [
                   {
                     index: 0,
-                    id: "call_light",
+                    id: `call_${toolName}`,
                     type: "function",
-                    function: { name: "set_light", arguments: '{"exposure":0.3}' },
+                    function: { name: toolName, arguments: JSON.stringify(args) },
                   },
                 ],
               },
@@ -130,11 +137,11 @@ it("streams an API reply and returns the set_light result", async () => {
         requestId: request.requestId,
         text: "已设置曝光。",
         model,
-        lightChanges: { exposure: 0.3 },
+        [field]: args,
       },
     ]);
     expect(JSON.stringify(messages)).not.toContain("test-only-key");
-    expect(messages[2].lightChanges).toEqual({ exposure: 0.3 });
+    expect(messages[2][field]).toEqual(args);
     expect(fetch).toHaveBeenCalledTimes(2);
   } finally {
     write.mockRestore();

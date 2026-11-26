@@ -1,4 +1,10 @@
 import type { LightParameters } from "./lightParameters.ts";
+import type { ColorChanges } from "./colorParameters.ts";
+
+export type AgentParameterChanges = {
+  light?: Partial<LightParameters>;
+  color?: ColorChanges;
+};
 
 export const MAX_AGENT_ATTACHMENT_BYTES = 32 * 1024 * 1024;
 
@@ -42,6 +48,7 @@ export type AgentReply = {
   text: string;
   model: AgentModelSelection;
   lightChanges?: Partial<LightParameters>;
+  colorChanges?: ColorChanges;
 };
 
 /** Native-to-Node only. Never returned to the WebView or retained in conversation history. */

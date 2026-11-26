@@ -1,0 +1,16 @@
+import type { AgentParameterChanges, AgentReply } from "@rawer/shared";
+import type { ProjectPhoto } from "@/features/projects/types";
+import { createPhotoEditorState } from "@/features/editor/editor-parameters";
+import { applyColorChanges } from "@/features/editor/color-parameters";
+
+/** Validate photo-specific units before handing edits to the state updater. */
+export function prepareAgentParameterChanges(
+  reply: Pick<AgentReply, "lightChanges" | "colorChanges">,
+  photo: ProjectPhoto,
+): AgentParameterChanges {
+  if (reply.colorChanges) {
+    const state = createPhotoEditorState(photo);
+    applyColorChanges(state.values.color, state.defaults.color, reply.colorChanges);
+  }
+  return { light: reply.lightChanges, color: reply.colorChanges };
+}

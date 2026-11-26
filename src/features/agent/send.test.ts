@@ -54,6 +54,37 @@ beforeEach(() => {
 });
 
 describe("Agent send snapshots", () => {
+  it("returns validated color changes alongside light changes", async () => {
+    const request = await prepareAgentRequest(draft());
+    const reply = {
+      ...completed(request),
+      lightChanges: { exposure: 0.3 },
+      colorChanges: { temperatureKelvin: 5300, tintAbsolute: -10, saturation: 0 },
+    };
+    vi.mocked(invoke).mockResolvedValueOnce(reply);
+    expect(await publishToAgent(request)).toEqual(reply);
+  });
+
+  it.each([
+    null,
+    [],
+    {},
+    { saturation: null },
+    { saturation: "20" },
+    { saturation: NaN },
+    { vibrance: Infinity },
+    { temperatureKelvin: 50001 },
+    { temperature: -101 },
+    { tintAbsolute: 101 },
+    { exposure: 1 },
+    { resetWhiteBalance: false },
+    { temperature: 20, tintAbsolute: 5 },
+  ])("rejects malformed color changes from native IPC: %j", async (colorChanges) => {
+    const request = await prepareAgentRequest(draft());
+    vi.mocked(invoke).mockResolvedValueOnce({ ...completed(request), colorChanges });
+    await expect(publishToAgent(request)).rejects.toThrow("无效的颜色参数");
+  });
+
   it("captures model, prompt, teaching mode, and files before asynchronous attachment reading", async () => {
     const input = draft();
     let release!: (buffer: ArrayBuffer) => void;

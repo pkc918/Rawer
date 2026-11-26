@@ -1,1 +1,3 @@
-export { lightTool, type ToolContext } from "./light.ts";
+export { lightTool } from "./light.ts";
+export { colorTool } from "./color.ts";
+export type { ToolContext } from "./context.ts";

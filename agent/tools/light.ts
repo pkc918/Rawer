@@ -1,10 +1,6 @@
 import { tool } from "@openai/agents";
-import type { LightParameters } from "@rawer/shared";
 import { lightSchema } from "../schemas/tool.ts";
-
-export type ToolContext = {
-  parameters: { light: Partial<LightParameters> };
-};
+import type { ToolContext } from "./context.ts";
 
 export const lightTool = tool<typeof lightSchema, ToolContext, boolean>({
   name: "set_light",

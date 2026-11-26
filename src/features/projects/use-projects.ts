@@ -16,11 +16,11 @@ import {
 import {
   applyPhotoParameterEdit,
   initializePhotoEditor,
-  type LightParameters,
   type ParameterAction,
   type ParameterHistory,
 } from "@/features/editor/editor-parameters";
 import type { RawPreviewInfo } from "@/features/editor/raw-engine";
+import type { AgentParameterChanges } from "@rawer/shared";
 
 const previewExtensions = [
   "avif",
@@ -362,8 +362,11 @@ export function useProjects() {
     deleteProject,
     deletePhoto,
     updatePhotoAdjustments,
-    updatePhotoLight: (projectId: string, photoId: string, changes: Partial<LightParameters>) =>
-      applyPhotoEdit(projectId, photoId, { type: "light", changes }),
+    updatePhotoAgentParameters: (
+      projectId: string,
+      photoId: string,
+      changes: AgentParameterChanges,
+    ) => applyPhotoEdit(projectId, photoId, { type: "agent", changes }),
     initializePhoto,
     updatePhotoParameters: (
       projectId: string,

@@ -14,7 +14,7 @@ function completedReply(
   output: string | undefined,
 ): AgentReply {
   const text = output?.trim();
-  if (!text) throw new Error("模型未返回文本");
+  if (!text) throw new Error("Model returned no text");
   const lightChanges = context.parameters.light;
   return {
     type: "completed",

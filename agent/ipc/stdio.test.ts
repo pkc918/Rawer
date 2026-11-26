@@ -30,7 +30,7 @@ it("rejects requests without a model connection", async () => {
     expect(JSON.parse(String(write.mock.calls[0][0]))).toEqual({
       type: "error",
       requestId: "missing-connection",
-      message: "Agent 执行失败",
+      message: "Invalid agent request",
     });
     expect(fetch).not.toHaveBeenCalled();
   } finally {

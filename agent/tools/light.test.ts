@@ -21,8 +21,12 @@ it("updates only the requested light parameters and rejects invalid changes", as
       '{"exposure":0.3,"contrast":null,"highlights":-20,"shadows":null,"whites":null,"blacks":null}',
     ),
   ).resolves.toBe(true);
-  await expect(lightTool.invoke(context, '{"exposure":6}')).resolves.toContain("参数无效");
-  await expect(lightTool.invoke(context, "{}")).resolves.toContain("参数无效");
+  await expect(lightTool.invoke(context, '{"exposure":6}')).resolves.toBe(
+    "Invalid light parameters or tool execution failed",
+  );
+  await expect(lightTool.invoke(context, "{}")).resolves.toBe(
+    "Invalid light parameters or tool execution failed",
+  );
   expect(parameters).toEqual({
     light: { exposure: 0.3, contrast: 15, highlights: -20, shadows: 5, whites: 0, blacks: 0 },
     color: { saturation: 20 },

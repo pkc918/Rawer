@@ -9,7 +9,7 @@ export async function dispatchLine(
 ): Promise<void> {
   const { command, requestId } = parseRequest(line);
   if (!command) {
-    respond({ type: "error", requestId, message: "Agent 执行失败" });
+    respond({ type: "error", requestId, message: "Invalid agent request" });
     return;
   }
   const { request, connection } = command;
@@ -20,6 +20,6 @@ export async function dispatchLine(
     });
     respond(reply);
   } catch {
-    respond({ type: "error", requestId, message: "Agent 执行失败" });
+    respond({ type: "error", requestId, message: "Agent execution failed" });
   }
 }

@@ -12,7 +12,7 @@ export async function consumeTextStream(
     try {
       onChunk(String(chunk));
     } catch (error) {
-      stream.destroy(error instanceof Error ? error : new Error("无法传递流式响应"));
+      stream.destroy(error instanceof Error ? error : new Error("Stream delivery failed"));
     }
   });
   await Promise.all([finished(stream), completed]);

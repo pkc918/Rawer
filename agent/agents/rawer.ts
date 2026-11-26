@@ -1,7 +1,7 @@
 import { Agent } from "@openai/agents";
 import { rawerInstructions } from "../prompts/rawer.ts";
 import type { AgentGenerateRequest } from "@rawer/shared";
-import { lightTool, colorTool, type ToolContext } from "../tools/index.ts";
+import { lightTool, colorTool, effectsTool, type ToolContext } from "../tools/index.ts";
 
 type RawerOptions = Pick<AgentGenerateRequest["request"], "model" | "teachingMode">;
 
@@ -18,7 +18,7 @@ export function createRawer(request: RawerOptions) {
   return new Agent<ToolContext>({
     name: "rawer",
     ...rawerConfig(request),
-    tools: [lightTool, colorTool],
+    tools: [lightTool, colorTool, effectsTool],
     modelSettings: {
       maxTokens: 2048,
     },

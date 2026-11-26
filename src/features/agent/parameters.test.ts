@@ -98,3 +98,57 @@ it("preserves legacy RAW white balance for saturation edits and can reset before
   });
   expect(edited.photo.adjustments.tintAbsolute).toBeUndefined();
 });
+
+it.each([false, true])(
+  "applies effects to the latest values with one undo for all tools (raw: %s)",
+  (isRaw) => {
+    const photo = attachPhotoEditorState({
+      id: "photo",
+      name: isRaw ? "photo.ARW" : "photo.jpg",
+      isRaw,
+    });
+    const changes = prepareAgentParameterChanges(
+      {
+        lightChanges: { exposure: 0.3 },
+        colorChanges: { saturation: -10 },
+        effectsChanges: { texture: 15, grain: 0 },
+      },
+      photo,
+    );
+    const manual = applyPhotoParameterEdit(photo, undefined, {
+      type: "agent",
+      changes: { effects: { clarity: 20, grain: 30, grainSize: 70, grainRoughness: 60 } },
+    })!;
+    const applied = applyPhotoParameterEdit(manual.photo, manual.history, {
+      type: "agent",
+      changes,
+    })!;
+    expect(applied.photo.editorState.values.effects).toEqual({
+      ...manual.photo.editorState.values.effects,
+      texture: 15,
+      grain: 0,
+    });
+    expect(applied.photo.adjustments).toMatchObject({
+      exposure: 0.3,
+      saturation: -10,
+      texture: 15,
+      clarity: 20,
+      grain: 0,
+      grainSize: 70,
+      grainRoughness: 60,
+    });
+    const undone = applyPhotoParameterEdit(applied.photo, applied.history, { type: "undo" })!;
+    expect(undone.photo.editorState.values).toEqual(manual.photo.editorState.values);
+    const redone = applyPhotoParameterEdit(undone.photo, undone.history, { type: "redo" })!;
+    expect(redone.photo.editorState.values).toEqual(applied.photo.editorState.values);
+    const enabled = applyPhotoParameterEdit(redone.photo, redone.history, {
+      type: "agent",
+      changes: { effects: { grain: 20 } },
+    })!;
+    expect(enabled.photo.adjustments).toMatchObject({
+      grain: 20,
+      grainSize: 70,
+      grainRoughness: 60,
+    });
+  },
+);

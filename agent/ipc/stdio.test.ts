@@ -43,6 +43,11 @@ it("rejects requests without a model connection", async () => {
 it.each([
   { toolName: "set_light", args: { exposure: 0.3 }, field: "lightChanges" },
   {
+    toolName: "set_effects",
+    args: { texture: 15, grain: 0, grainSize: 40 },
+    field: "effectsChanges",
+  },
+  {
     toolName: "set_color",
     args: { temperatureKelvin: 5300, tintAbsolute: -10, saturation: 0 },
     field: "colorChanges",

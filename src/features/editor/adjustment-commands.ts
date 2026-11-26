@@ -1,4 +1,6 @@
 import { resolveCalibration, validateCalibration, type CalibrationChanges } from "./calibration";
+import type { EffectsChanges } from "@rawer/shared";
+export type { EffectsChanges } from "@rawer/shared";
 import { resolveLensBlur, validateLensBlur, type LensBlurChanges } from "./lens-blur";
 import { resolveOptics, validateOptics, type OpticsChanges } from "./optics";
 import { resolveDetails, validateDetails, type DetailChanges } from "./details";
@@ -41,7 +43,6 @@ export const effectsKeys = [
 ] as const;
 export type LightChanges = Partial<Pick<PhotoAdjustments, (typeof lightKeys)[number]>>;
 export type ColorChanges = Partial<Pick<PhotoAdjustments, (typeof colorKeys)[number]>>;
-export type EffectsChanges = Partial<Pick<PhotoAdjustments, (typeof effectsKeys)[number]>>;
 export type AdjustmentCommand =
   | { module: "light"; changes: LightChanges }
   | { module: "color"; changes: ColorChanges }

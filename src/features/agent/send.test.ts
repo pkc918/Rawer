@@ -54,6 +54,48 @@ beforeEach(() => {
 });
 
 describe("Agent send snapshots", () => {
+  it("returns validated effects changes alongside light and color changes", async () => {
+    const request = await prepareAgentRequest(draft());
+    const reply = {
+      ...completed(request),
+      lightChanges: { exposure: 0.3 },
+      colorChanges: { saturation: -10 },
+      effectsChanges: {
+        texture: -100,
+        clarity: 100,
+        dehaze: 15,
+        vignette: -20,
+        grain: 0,
+        grainSize: 100,
+        grainRoughness: 0,
+      },
+    };
+    vi.mocked(invoke).mockResolvedValueOnce(reply);
+    expect(await publishToAgent(request)).toEqual(reply);
+  });
+
+  it.each([
+    null,
+    [],
+    {},
+    { texture: null },
+    { grain: "20" },
+    { clarity: NaN },
+    { dehaze: Infinity },
+    { texture: -101 },
+    { clarity: 101 },
+    { dehaze: -101 },
+    { vignette: 101 },
+    { grain: -1 },
+    { grainSize: -1 },
+    { grainRoughness: 101 },
+    { exposure: 1 },
+  ])("rejects malformed effects changes from native IPC: %j", async (effectsChanges) => {
+    const request = await prepareAgentRequest(draft());
+    vi.mocked(invoke).mockResolvedValueOnce({ ...completed(request), effectsChanges });
+    await expect(publishToAgent(request)).rejects.toThrow("无效的效果参数");
+  });
+
   it("returns validated color changes alongside light changes", async () => {
     const request = await prepareAgentRequest(draft());
     const reply = {

@@ -1,4 +1,4 @@
-import type { AgentParameterChanges, LightParameters } from "@rawer/shared";
+import type { AgentParameterChanges, LightParameters, EffectsParameters } from "@rawer/shared";
 import { applyColorChanges } from "./color-parameters";
 import { resolveCrop, type CropSettings } from "./crop";
 import type { PhotoAdjustments, ProjectPhoto } from "@/features/projects/types";
@@ -14,7 +14,7 @@ import { resolveOptics, type OpticsSettings } from "./optics";
 import { resolveLensBlur, type LensBlurSettings } from "./lens-blur";
 import { resolveCalibration, type CalibrationSettings } from "./calibration";
 
-export type { LightParameters } from "@rawer/shared";
+export type { LightParameters, EffectsParameters } from "@rawer/shared";
 export type ColorParameters = {
   whiteBalance: "as-shot" | "custom";
   temperatureScale: "kelvin" | "relative";
@@ -29,15 +29,6 @@ export type ColorParameters = {
     temperatureKelvin?: number;
     tintAbsolute?: number;
   };
-};
-export type EffectsParameters = {
-  texture: number;
-  clarity: number;
-  dehaze: number;
-  vignette: number;
-  grain: number;
-  grainSize: number;
-  grainRoughness: number;
 };
 
 /** One object per editor component. Flat PhotoAdjustments is a render/legacy adapter. */
@@ -353,6 +344,7 @@ export function applyPhotoParameterEdit(
               ? {
                   ...state.values,
                   light: { ...state.values.light, ...action.changes.light },
+                  effects: { ...state.values.effects, ...action.changes.effects },
                   color: action.changes.color
                     ? applyColorChanges(
                         state.values.color,

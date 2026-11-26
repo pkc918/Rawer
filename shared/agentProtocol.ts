@@ -1,9 +1,11 @@
 import type { LightParameters } from "./lightParameters.ts";
 import type { ColorChanges } from "./colorParameters.ts";
+import type { EffectsChanges } from "./effectsParameters.ts";
 
 export type AgentParameterChanges = {
   light?: Partial<LightParameters>;
   color?: ColorChanges;
+  effects?: EffectsChanges;
 };
 
 export const MAX_AGENT_ATTACHMENT_BYTES = 32 * 1024 * 1024;
@@ -49,6 +51,7 @@ export type AgentReply = {
   model: AgentModelSelection;
   lightChanges?: Partial<LightParameters>;
   colorChanges?: ColorChanges;
+  effectsChanges?: EffectsChanges;
 };
 
 /** Native-to-Node only. Never returned to the WebView or retained in conversation history. */

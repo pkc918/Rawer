@@ -162,7 +162,7 @@ export function AiColorWorkspace({
     );
     void delivery
       .then((reply) => {
-        if (reply.lightChanges || reply.colorChanges)
+        if (reply.lightChanges || reply.colorChanges || reply.effectsChanges)
           onAgentChanges(photo.id, prepareAgentParameterChanges(reply, photo));
         updateResponse({ status: "completed", reply });
       })

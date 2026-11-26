@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { colorParameterRanges, isColorChanges } from "@rawer/shared";
+import {
+  colorParameterRanges,
+  isColorChanges,
+  effectsParameterRanges,
+  isEffectsChanges,
+} from "@rawer/shared";
 
 const level = z.number().finite().min(-100).max(100).optional();
 
@@ -33,3 +38,21 @@ export const colorSchema = z
   })
   .strict()
   .refine(isColorChanges);
+
+const effectsNumber = (key: keyof typeof effectsParameterRanges) => {
+  const [min, max] = effectsParameterRanges[key];
+  return z.number().finite().min(min).max(max).optional();
+};
+
+export const effectsSchema = z
+  .object({
+    texture: effectsNumber("texture"),
+    clarity: effectsNumber("clarity"),
+    dehaze: effectsNumber("dehaze"),
+    vignette: effectsNumber("vignette"),
+    grain: effectsNumber("grain"),
+    grainSize: effectsNumber("grainSize"),
+    grainRoughness: effectsNumber("grainRoughness"),
+  })
+  .strict()
+  .refine(isEffectsChanges);

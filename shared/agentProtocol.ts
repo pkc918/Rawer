@@ -10,10 +10,13 @@ import type { DetailChanges } from "./detailsParameters.ts";
 
 import type { OpticsChanges } from "./opticsParameters.ts";
 
+import type { LensBlurChanges } from "./lensBlurParameters.ts";
+
 export type AgentParameterChanges = {
   grading?: GradingChanges;
   details?: DetailChanges;
   optics?: OpticsChanges;
+  lensBlur?: LensBlurChanges;
   light?: Partial<LightParameters>;
   color?: ColorChanges;
   effects?: EffectsChanges;
@@ -65,6 +68,7 @@ export type AgentReply = {
   gradingChanges?: GradingChanges;
   detailChanges?: DetailChanges;
   opticsChanges?: OpticsChanges;
+  lensBlurChanges?: LensBlurChanges;
   lightChanges?: Partial<LightParameters>;
   colorChanges?: ColorChanges;
   effectsChanges?: EffectsChanges;

@@ -7,3 +7,4 @@ export type { ToolContext } from "./context.ts";
 export { gradingTool } from "./grading.ts";
 export { detailsTool } from "./details.ts";
 export { opticsTool } from "./optics.ts";
+export { lensBlurTool } from "./lensBlur.ts";

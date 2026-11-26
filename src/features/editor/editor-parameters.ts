@@ -350,6 +350,7 @@ export function applyPhotoParameterEdit(
                     : state.values.grading,
                   details: { ...state.values.details, ...action.changes.details },
                   optics: { ...state.values.optics, ...action.changes.optics },
+                  lensBlur: { ...state.values.lensBlur, ...action.changes.lensBlur },
                   light: { ...state.values.light, ...action.changes.light },
                   effects: { ...state.values.effects, ...action.changes.effects },
                   mixer: action.changes.mixer

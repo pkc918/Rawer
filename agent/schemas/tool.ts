@@ -1,3 +1,4 @@
+import { isLensBlurChanges, bokehShapes } from "@rawer/shared";
 import { isOpticsChanges, opticsLimits, type OpticsKey } from "@rawer/shared";
 import { isDetailChanges, detailLimits, type DetailKey } from "@rawer/shared";
 import { isGradingChanges } from "@rawer/shared";
@@ -193,3 +194,46 @@ export const opticsSchema = z
   })
   .strict()
   .refine(isOpticsChanges);
+
+const blurLevel = z.number().finite().min(0).max(100).optional();
+const blurAngle = z.number().finite().min(-180).max(180).optional();
+const depthPointSchema = z
+  .object({ x: z.number().finite().min(0).max(1), y: z.number().finite().min(0).max(1) })
+  .strict();
+const depthStrokeSchema = z
+  .object({
+    mode: z.enum(["focus", "blur"]),
+    size: z.number().finite().min(1).max(100),
+    feather: z.number().finite().min(0).max(100),
+    points: z.array(depthPointSchema).min(1).max(256),
+  })
+  .strict();
+const depthMapSchema = z
+  .object({
+    width: z.number().int().min(1).max(256),
+    height: z.number().int().min(1).max(256),
+    values: z.array(z.number().finite().min(0).max(1)).min(1).max(65536),
+  })
+  .strict();
+export const lensBlurSchema = z
+  .object({
+    enabled: z.boolean().optional(),
+    amount: blurLevel,
+    source: z.enum(["radial", "linear", "map"]).optional(),
+    centerX: blurLevel,
+    centerY: blurLevel,
+    angle: blurAngle,
+    focusNear: blurLevel,
+    focusFar: blurLevel,
+    transition: blurLevel,
+    shape: z.enum(bokehShapes).optional(),
+    rotation: blurAngle,
+    boost: blurLevel,
+    threshold: blurLevel,
+    catEye: blurLevel,
+    invert: z.boolean().optional(),
+    depthMap: depthMapSchema.optional(),
+    strokes: z.array(depthStrokeSchema).max(64).optional(),
+  })
+  .strict()
+  .refine(isLensBlurChanges);

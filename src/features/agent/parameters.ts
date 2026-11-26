@@ -10,6 +10,7 @@ export function prepareAgentParameterChanges(
     | "gradingChanges"
     | "detailChanges"
     | "opticsChanges"
+    | "lensBlurChanges"
     | "lightChanges"
     | "colorChanges"
     | "effectsChanges"
@@ -26,6 +27,7 @@ export function prepareAgentParameterChanges(
     grading: reply.gradingChanges,
     details: reply.detailChanges,
     optics: reply.opticsChanges,
+    lensBlur: reply.lensBlurChanges,
     light: reply.lightChanges,
     color: reply.colorChanges,
     effects: reply.effectsChanges,

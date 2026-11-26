@@ -18,6 +18,7 @@ function completedReply(
   const gradingChanges = context.parameters.grading;
   const detailChanges = context.parameters.details;
   const opticsChanges = context.parameters.optics;
+  const lensBlurChanges = context.parameters.lensBlur;
   const lightChanges = context.parameters.light;
   const colorChanges = context.parameters.color;
   const effectsChanges = context.parameters.effects;
@@ -33,6 +34,7 @@ function completedReply(
     ...(gradingChanges ? { gradingChanges } : {}),
     ...(detailChanges ? { detailChanges } : {}),
     ...(opticsChanges ? { opticsChanges } : {}),
+    ...(lensBlurChanges ? { lensBlurChanges } : {}),
     ...(Object.keys(lightChanges).length > 0 ? { lightChanges } : {}),
     ...(colorChanges ? { colorChanges } : {}),
     ...(effectsChanges ? { effectsChanges } : {}),

@@ -54,6 +54,36 @@ beforeEach(() => {
 });
 
 describe("Agent send snapshots", () => {
+  it("returns validated lensBlur changes", async () => {
+    const request = await prepareAgentRequest(draft());
+    const reply = {
+      ...completed(request),
+      lensBlurChanges: { amount: 40, shape: "pentagon", focusNear: 10, focusFar: 60 },
+    };
+    vi.mocked(invoke).mockResolvedValueOnce(reply);
+    expect(await publishToAgent(request)).toEqual(reply);
+  });
+  it.each([
+    null,
+    [],
+    {},
+    { enabled: null },
+    { amount: 101 },
+    { angle: 181 },
+    { shape: "square" },
+    { source: "other" },
+    { source: "map" },
+    { focusNear: 10 },
+    { focusFar: 60 },
+    { focusNear: 60, focusFar: 10 },
+    { depthMap: { width: 2, height: 2, values: [0] } },
+    { strokes: [{ mode: "focus", size: 0, feather: 50, points: [{ x: 0, y: 0 }] }] },
+    { exposure: 1 },
+  ])("rejects invalid lensBlur responses: %j", async (changes) => {
+    const request = await prepareAgentRequest(draft());
+    vi.mocked(invoke).mockResolvedValueOnce({ ...completed(request), lensBlurChanges: changes });
+    await expect(publishToAgent(request)).rejects.toThrow("无效的镜头模糊参数");
+  });
   it("returns validated optics changes", async () => {
     const request = await prepareAgentRequest(draft());
     const reply = {

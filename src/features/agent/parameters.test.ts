@@ -7,6 +7,50 @@ import {
 import { linearCurve } from "@rawer/shared";
 
 it.each([false, true])(
+  "retains depth resources and latest blur controls with atomic undo (raw: %s)",
+  (isRaw) => {
+    const photo = attachPhotoEditorState({ id: "p", name: "photo", isRaw });
+    const changes = prepareAgentParameterChanges(
+      {
+        lightChanges: { exposure: 1 },
+        lensBlurChanges: { amount: 40, focusNear: 10, focusFar: 60 },
+      },
+      photo,
+    );
+    const depthMap = { width: 2, height: 2, values: [0, 0.5, 0.5, 1] };
+    const manual = applyPhotoParameterEdit(photo, undefined, {
+      type: "agent",
+      changes: {
+        lensBlur: {
+          enabled: false,
+          source: "map",
+          depthMap,
+          centerX: 70,
+          shape: "ring",
+          strokes: [{ mode: "blur", size: 10, feather: 50, points: [{ x: 0, y: 1 }] }],
+        },
+      },
+    })!;
+    const applied = applyPhotoParameterEdit(manual.photo, manual.history, {
+      type: "agent",
+      changes,
+    })!;
+    expect(applied.photo.editorState.values.lensBlur).toEqual({
+      ...manual.photo.editorState.values.lensBlur,
+      amount: 40,
+      focusNear: 10,
+      focusFar: 60,
+    });
+    const undone = applyPhotoParameterEdit(applied.photo, applied.history, { type: "undo" })!;
+    expect(undone.photo.editorState.values).toEqual(manual.photo.editorState.values);
+    expect(
+      applyPhotoParameterEdit(undone.photo, undone.history, { type: "redo" })!.photo.editorState
+        .values,
+    ).toEqual(applied.photo.editorState.values);
+  },
+);
+
+it.each([false, true])(
   "preserves optics profile and latest axes with atomic undo (raw: %s)",
   (isRaw) => {
     const photo = attachPhotoEditorState({ id: "p", name: "photo", isRaw });

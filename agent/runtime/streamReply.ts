@@ -19,6 +19,7 @@ function completedReply(
   const detailChanges = context.parameters.details;
   const opticsChanges = context.parameters.optics;
   const lensBlurChanges = context.parameters.lensBlur;
+  const calibrationChanges = context.parameters.calibration;
   const lightChanges = context.parameters.light;
   const colorChanges = context.parameters.color;
   const effectsChanges = context.parameters.effects;
@@ -35,6 +36,7 @@ function completedReply(
     ...(detailChanges ? { detailChanges } : {}),
     ...(opticsChanges ? { opticsChanges } : {}),
     ...(lensBlurChanges ? { lensBlurChanges } : {}),
+    ...(calibrationChanges ? { calibrationChanges } : {}),
     ...(Object.keys(lightChanges).length > 0 ? { lightChanges } : {}),
     ...(colorChanges ? { colorChanges } : {}),
     ...(effectsChanges ? { effectsChanges } : {}),

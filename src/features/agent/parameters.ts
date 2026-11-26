@@ -11,6 +11,7 @@ export function prepareAgentParameterChanges(
     | "detailChanges"
     | "opticsChanges"
     | "lensBlurChanges"
+    | "calibrationChanges"
     | "lightChanges"
     | "colorChanges"
     | "effectsChanges"
@@ -28,6 +29,7 @@ export function prepareAgentParameterChanges(
     details: reply.detailChanges,
     optics: reply.opticsChanges,
     lensBlur: reply.lensBlurChanges,
+    calibration: reply.calibrationChanges,
     light: reply.lightChanges,
     color: reply.colorChanges,
     effects: reply.effectsChanges,

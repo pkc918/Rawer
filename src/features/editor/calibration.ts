@@ -1,42 +1,14 @@
+import { calibrationKeys, resolveCalibration, type CalibrationSettings } from "@rawer/shared";
+export {
+  calibrationKeys,
+  resolveCalibration,
+  validateCalibration,
+  type CalibrationKey,
+  type CalibrationSettings,
+  type CalibrationChanges,
+} from "@rawer/shared";
 import { hslToRgb } from "./color-mixer";
 
-export const calibrationKeys = [
-  "shadowTint",
-  "redHue",
-  "redSaturation",
-  "greenHue",
-  "greenSaturation",
-  "blueHue",
-  "blueSaturation",
-] as const;
-export type CalibrationKey = (typeof calibrationKeys)[number];
-export type CalibrationSettings = { enabled: boolean } & Record<CalibrationKey, number>;
-export type CalibrationChanges = Partial<CalibrationSettings>;
-export function resolveCalibration(value?: CalibrationSettings): CalibrationSettings {
-  return {
-    enabled: value?.enabled ?? true,
-    ...Object.fromEntries(calibrationKeys.map((key) => [key, value?.[key] ?? 0])),
-  } as CalibrationSettings;
-}
-export function validateCalibration(value: CalibrationSettings) {
-  if (
-    !value ||
-    typeof value !== "object" ||
-    Array.isArray(value) ||
-    Object.keys(value).some(
-      (key) => key !== "enabled" && !calibrationKeys.includes(key as CalibrationKey),
-    )
-  )
-    throw new Error("无效的校准参数");
-  if (typeof value.enabled !== "boolean") throw new Error("校准启用状态必须是布尔值");
-  for (const key of calibrationKeys)
-    if (
-      typeof value[key] !== "number" ||
-      !Number.isFinite(value[key]) ||
-      Math.abs(value[key]) > 100
-    )
-      throw new Error(`校准参数 ${key} 必须在 -100 到 100 之间`);
-}
 export const hasCalibrationEdits = (value?: CalibrationSettings) =>
   Boolean(value && (!value.enabled || calibrationKeys.some((key) => value[key] !== 0)));
 export const hasActiveCalibration = (value?: CalibrationSettings) =>

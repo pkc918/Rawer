@@ -1,3 +1,4 @@
+import { isCalibrationChanges } from "@rawer/shared";
 import { isLensBlurChanges, bokehShapes } from "@rawer/shared";
 import { isOpticsChanges, opticsLimits, type OpticsKey } from "@rawer/shared";
 import { isDetailChanges, detailLimits, type DetailKey } from "@rawer/shared";
@@ -237,3 +238,17 @@ export const lensBlurSchema = z
   })
   .strict()
   .refine(isLensBlurChanges);
+
+export const calibrationSchema = z
+  .object({
+    enabled: z.boolean().optional(),
+    shadowTint: level,
+    redHue: level,
+    redSaturation: level,
+    greenHue: level,
+    greenSaturation: level,
+    blueHue: level,
+    blueSaturation: level,
+  })
+  .strict()
+  .refine(isCalibrationChanges);

@@ -54,6 +54,34 @@ beforeEach(() => {
 });
 
 describe("Agent send snapshots", () => {
+  it("returns validated calibration changes", async () => {
+    const request = await prepareAgentRequest(draft());
+    const reply = {
+      ...completed(request),
+      calibrationChanges: { shadowTint: 0, redSaturation: -20, blueSaturation: 10 },
+    };
+    vi.mocked(invoke).mockResolvedValueOnce(reply);
+    expect(await publishToAgent(request)).toEqual(reply);
+  });
+  it.each([
+    null,
+    [],
+    {},
+    { enabled: null },
+    { enabled: 1 },
+    { shadowTint: -101 },
+    { redHue: 101 },
+    { redSaturation: "20" },
+    { greenHue: -101 },
+    { greenSaturation: 101 },
+    { blueHue: -101 },
+    { blueSaturation: 101 },
+    { exposure: 1 },
+  ])("rejects invalid calibration responses: %j", async (changes) => {
+    const request = await prepareAgentRequest(draft());
+    vi.mocked(invoke).mockResolvedValueOnce({ ...completed(request), calibrationChanges: changes });
+    await expect(publishToAgent(request)).rejects.toThrow("无效的校准参数");
+  });
   it("returns validated lensBlur changes", async () => {
     const request = await prepareAgentRequest(draft());
     const reply = {

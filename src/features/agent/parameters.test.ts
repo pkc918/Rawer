@@ -7,6 +7,37 @@ import {
 import { linearCurve } from "@rawer/shared";
 
 it.each([false, true])(
+  "preserves latest calibration primaries and supports atomic undo (raw: %s)",
+  (isRaw) => {
+    const photo = attachPhotoEditorState({ id: "p", name: "photo", isRaw });
+    const changes = prepareAgentParameterChanges(
+      { lightChanges: { exposure: 1 }, calibrationChanges: { shadowTint: 0, redSaturation: -20 } },
+      photo,
+    );
+    const manual = applyPhotoParameterEdit(photo, undefined, {
+      type: "agent",
+      changes: { calibration: { enabled: false, shadowTint: 8, redHue: 20, blueHue: 10 } },
+    })!;
+    const applied = applyPhotoParameterEdit(manual.photo, manual.history, {
+      type: "agent",
+      changes,
+    })!;
+    expect(applied.photo.editorState.values.calibration).toEqual({
+      ...manual.photo.editorState.values.calibration,
+      shadowTint: 0,
+      redSaturation: -20,
+    });
+    expect(applied.photo.adjustments.exposure).toBe(1);
+    const undone = applyPhotoParameterEdit(applied.photo, applied.history, { type: "undo" })!;
+    expect(undone.photo.editorState.values).toEqual(manual.photo.editorState.values);
+    expect(
+      applyPhotoParameterEdit(undone.photo, undone.history, { type: "redo" })!.photo.editorState
+        .values,
+    ).toEqual(applied.photo.editorState.values);
+  },
+);
+
+it.each([false, true])(
   "retains depth resources and latest blur controls with atomic undo (raw: %s)",
   (isRaw) => {
     const photo = attachPhotoEditorState({ id: "p", name: "photo", isRaw });

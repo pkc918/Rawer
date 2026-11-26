@@ -167,6 +167,7 @@ export function AiColorWorkspace({
           reply.detailChanges ||
           reply.opticsChanges ||
           reply.lensBlurChanges ||
+          reply.calibrationChanges ||
           reply.lightChanges ||
           reply.colorChanges ||
           reply.effectsChanges ||

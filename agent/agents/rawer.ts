@@ -7,6 +7,7 @@ import {
   effectsTool,
   curvesTool,
   mixerTool,
+  calibrationTool,
   lensBlurTool,
   opticsTool,
   detailsTool,
@@ -39,6 +40,7 @@ export function createRawer(request: RawerOptions) {
       detailsTool,
       opticsTool,
       lensBlurTool,
+      calibrationTool,
     ],
     modelSettings: {
       maxTokens: 2048,

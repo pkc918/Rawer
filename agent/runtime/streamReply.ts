@@ -12,46 +12,8 @@ import type { ToolContext } from "../tools/index.ts";
 import { getConversation } from "./conversations.ts";
 import { modelInput, photoInput, trimPhotoHistory } from "./input.ts";
 import { createModelRunner } from "./modelRunner.ts";
+import { collectParameterChanges, toReplyChanges } from "./parameters.ts";
 import { consumeTextStream } from "./textStream.ts";
-
-/** 校验最终文本、递增成功消息计数，并将本轮收集的调色变更加入完成响应。 */
-function completedReply(
-  request: AgentGenerateRequest["request"],
-  conversation: ReturnType<typeof getConversation>,
-  context: ToolContext,
-  output: string | undefined,
-): AgentReply {
-  const text = output?.trim();
-  if (!text) throw new Error("Model returned no text");
-  const gradingChanges = context.parameters.grading;
-  const detailChanges = context.parameters.details;
-  const opticsChanges = context.parameters.optics;
-  const lensBlurChanges = context.parameters.lensBlur;
-  const calibrationChanges = context.parameters.calibration;
-  const lightChanges = context.parameters.light;
-  const colorChanges = context.parameters.color;
-  const effectsChanges = context.parameters.effects;
-  const curveChanges = context.parameters.curves;
-  const mixerChanges = context.parameters.mixer;
-  return {
-    type: "completed",
-    requestId: request.requestId,
-    conversationId: request.conversationId,
-    messageCount: ++conversation.messageCount,
-    text,
-    model: request.model,
-    ...(gradingChanges ? { gradingChanges } : {}),
-    ...(detailChanges ? { detailChanges } : {}),
-    ...(opticsChanges ? { opticsChanges } : {}),
-    ...(lensBlurChanges ? { lensBlurChanges } : {}),
-    ...(calibrationChanges ? { calibrationChanges } : {}),
-    ...(Object.keys(lightChanges).length > 0 ? { lightChanges } : {}),
-    ...(colorChanges ? { colorChanges } : {}),
-    ...(effectsChanges ? { effectsChanges } : {}),
-    ...(curveChanges ? { curveChanges } : {}),
-    ...(mixerChanges ? { mixerChanges } : {}),
-  };
-}
 
 /** 在已有会话历史上执行本轮请求，转发文本流，并在执行完成后返回文本和参数变更。 */
 export async function streamReply(
@@ -61,23 +23,24 @@ export async function streamReply(
   preview?: (changes: AgentParameterChanges) => Promise<AgentPhotoSnapshot>,
 ): Promise<AgentReply> {
   const conversation = getConversation(request);
-  updateRawer(conversation.agent, request);
+  const { agent, session } = conversation;
+  updateRawer(agent, request);
   const context: ToolContext = { parameters: { light: {} } };
   const runner = createModelRunner(connection);
-  const settings = { ...conversation.agent.modelSettings };
+  const settings = { ...agent.modelSettings };
   const signal = AbortSignal.timeout(180_000);
   let input = modelInput(request);
   let rendered = "{}";
   try {
     for (let round = 0; round <= MAX_AGENT_PREVIEW_ROUNDS; round++) {
-      if (request.photo) await trimPhotoHistory(conversation.session);
-      conversation.agent.modelSettings = {
+      if (request.photo) await trimPhotoHistory(session);
+      agent.modelSettings = {
         ...settings,
         toolChoice: round === MAX_AGENT_PREVIEW_ROUNDS ? "none" : "auto",
       };
-      const result = await runner.run(conversation.agent, input, {
+      const result = await runner.run(agent, input, {
         context,
-        session: conversation.session,
+        session,
         stream: true,
         signal,
         maxTurns: 12,
@@ -87,12 +50,21 @@ export async function streamReply(
         result.completed,
         onChunk,
       );
-      const changes = Object.fromEntries(
-        Object.entries(context.parameters).filter(([, v]) => v && Object.keys(v).length),
-      );
+      const changes = collectParameterChanges(context.parameters);
       const key = JSON.stringify(changes);
-      if (!request.photo || key === rendered)
-        return completedReply(request, conversation, context, result.finalOutput);
+      if (!request.photo || key === rendered) {
+        const text = result.finalOutput?.trim();
+        if (!text) throw new Error("Model returned no text");
+        return {
+          type: "completed",
+          requestId: request.requestId,
+          conversationId: request.conversationId,
+          messageCount: ++conversation.messageCount,
+          text,
+          model: request.model,
+          ...toReplyChanges(changes),
+        };
+      }
       if (!preview || !isAgentParameterChanges(changes)) throw new Error("Preview unavailable");
       if (round === MAX_AGENT_PREVIEW_ROUNDS) throw new Error("Preview limit exceeded");
       const snapshot = await preview(changes);
@@ -105,6 +77,6 @@ export async function streamReply(
     }
     throw new Error("Preview limit exceeded");
   } finally {
-    conversation.agent.modelSettings = settings;
+    agent.modelSettings = settings;
   }
 }

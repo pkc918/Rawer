@@ -265,7 +265,8 @@ mod tests {
                 "lightChanges": {"exposure": 0.3},
                 "colorChanges": {"temperatureKelvin": 5300, "saturation": -10},
                 "effectsChanges": {"texture": 15, "grain": 0, "grainSize": 40},
-                "curveChanges": {"red": [{"x": 0, "y": 10}, {"x": 255, "y": 245}], "parametric": {"lights": 25}}
+                "curveChanges": {"red": [{"x": 0, "y": 10}, {"x": 255, "y": 245}], "parametric": {"lights": 25}},
+                "mixerChanges": {"enabled": false, "red": {"saturation": -30}}
             }),
         );
         assert_eq!(receiver.recv().unwrap().unwrap()["text"], "a");
@@ -284,6 +285,10 @@ mod tests {
         assert_eq!(
             completed["curveChanges"],
             json!({"red": [{"x": 0, "y": 10}, {"x": 255, "y": 245}], "parametric": {"lights": 25}})
+        );
+        assert_eq!(
+            completed["mixerChanges"],
+            json!({"enabled": false, "red": {"saturation": -30}})
         );
         assert!(pending.lock().unwrap().is_empty());
     }

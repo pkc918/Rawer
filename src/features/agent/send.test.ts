@@ -54,6 +54,40 @@ beforeEach(() => {
 });
 
 describe("Agent send snapshots", () => {
+  it("returns validated mixer changes including a disabled state and zero values", async () => {
+    const request = await prepareAgentRequest(draft());
+    const reply = {
+      ...completed(request),
+      mixerChanges: { enabled: false, red: { hue: 0, saturation: -100 }, aqua: { luminance: 100 } },
+    };
+    vi.mocked(invoke).mockResolvedValueOnce(reply);
+    expect(await publishToAgent(request)).toEqual(reply);
+  });
+
+  it.each([
+    null,
+    [],
+    {},
+    { enabled: undefined },
+    { enabled: "false" },
+    { red: {} },
+    { red: null },
+    { red: [] },
+    { red: { hue: null } },
+    { blue: { saturation: NaN } },
+    { green: { luminance: Infinity } },
+    { red: { hue: undefined } },
+    { aqua: { hue: 101 } },
+    { purple: { luminance: -101 } },
+    { yellow: { saturation: "20" } },
+    { cyan: { hue: 10 } },
+    { magenta: { extra: 1 } },
+  ])("rejects malformed mixer changes from native IPC: %j", async (mixerChanges) => {
+    const request = await prepareAgentRequest(draft());
+    vi.mocked(invoke).mockResolvedValueOnce({ ...completed(request), mixerChanges });
+    await expect(publishToAgent(request)).rejects.toThrow("无效的混色器参数");
+  });
+
   it("returns validated curve channels and partial parametric changes", async () => {
     const request = await prepareAgentRequest(draft());
     const reply = {

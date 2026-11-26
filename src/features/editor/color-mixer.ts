@@ -1,3 +1,23 @@
+import {
+  mixerAxes,
+  resolveMixer,
+  type MixerColor,
+  type MixerAxis,
+  type ColorMix,
+  type MixerSettings,
+} from "@rawer/shared";
+export {
+  mixerAxes,
+  neutralMix,
+  resolveMixer,
+  validateMixer,
+  type MixerColor,
+  type MixerAxis,
+  type ColorMix,
+  type MixerSettings,
+  type MixerChanges,
+} from "@rawer/shared";
+
 export const mixerColors = [
   { key: "red", label: "红色", hue: 0, color: "#e76a68" },
   { key: "orange", label: "橙色", hue: 30, color: "#e9a35e" },
@@ -8,40 +28,8 @@ export const mixerColors = [
   { key: "purple", label: "紫色", hue: 270, color: "#9b78ce" },
   { key: "magenta", label: "洋红色", hue: 300, color: "#cd77b4" },
 ] as const;
-export type MixerColor = (typeof mixerColors)[number]["key"];
 export type MixerColorSample = { color: MixerColor };
-export const mixerAxes = ["hue", "saturation", "luminance"] as const;
-export type MixerAxis = (typeof mixerAxes)[number];
 export const mixerAxisLabels = { hue: "色相", saturation: "饱和度", luminance: "明亮度" };
-export type ColorMix = Record<MixerAxis, number>;
-export type MixerSettings = { enabled: boolean } & Record<MixerColor, ColorMix>;
-export type MixerChanges = { enabled?: boolean } & Partial<Record<MixerColor, Partial<ColorMix>>>;
-export const neutralMix = (): ColorMix => ({ hue: 0, saturation: 0, luminance: 0 });
-export function resolveMixer(value?: MixerSettings): MixerSettings {
-  return {
-    enabled: value?.enabled ?? true,
-    ...Object.fromEntries(
-      mixerColors.map(({ key }) => [key, { ...neutralMix(), ...value?.[key] }]),
-    ),
-  } as MixerSettings;
-}
-export function validateMixer(value: MixerSettings) {
-  if (!value || typeof value !== "object" || Array.isArray(value))
-    throw new Error("无效的混色器参数");
-  if (
-    Object.keys(value).some((key) => key !== "enabled" && !mixerColors.some((c) => c.key === key))
-  )
-    throw new Error("不支持的混色器色域");
-  if (typeof value.enabled !== "boolean") throw new Error("混色器启用状态必须是布尔值");
-  for (const { key } of mixerColors) {
-    const mix = value[key];
-    if (!mix || Object.keys(mix).some((axis) => !mixerAxes.includes(axis as MixerAxis)))
-      throw new Error("无效的混色器色域参数");
-    for (const axis of mixerAxes)
-      if (!Number.isFinite(mix[axis]) || Math.abs(mix[axis]) > 100)
-        throw new Error("混色器参数必须在 -100 到 100 之间");
-  }
-}
 export const hasColorMix = (mix: ColorMix) => mixerAxes.some((axis) => mix[axis] !== 0);
 export const hasMixerEdits = (value?: MixerSettings) =>
   Boolean(value && mixerColors.some(({ key }) => hasColorMix(value[key])));

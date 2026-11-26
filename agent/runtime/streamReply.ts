@@ -19,6 +19,7 @@ function completedReply(
   const colorChanges = context.parameters.color;
   const effectsChanges = context.parameters.effects;
   const curveChanges = context.parameters.curves;
+  const mixerChanges = context.parameters.mixer;
   return {
     type: "completed",
     requestId: request.requestId,
@@ -30,6 +31,7 @@ function completedReply(
     ...(colorChanges ? { colorChanges } : {}),
     ...(effectsChanges ? { effectsChanges } : {}),
     ...(curveChanges ? { curveChanges } : {}),
+    ...(mixerChanges ? { mixerChanges } : {}),
   };
 }
 

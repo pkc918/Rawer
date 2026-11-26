@@ -1,6 +1,20 @@
 export * from "./agentProtocol.ts";
 export type { LightParameters } from "./lightParameters.ts";
 export {
+  mixerColorKeys,
+  mixerAxes,
+  neutralMix,
+  resolveMixer,
+  validateMixer,
+  isMixerChanges,
+  mergeMixerChanges,
+  type MixerColor,
+  type MixerAxis,
+  type ColorMix,
+  type MixerSettings,
+  type MixerChanges,
+} from "./mixerParameters.ts";
+export {
   curveChannels,
   curveRegions,
   linearCurve,

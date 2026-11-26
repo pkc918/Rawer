@@ -5,7 +5,10 @@ import { applyColorChanges } from "@/features/editor/color-parameters";
 
 /** Validate photo-specific units before handing edits to the state updater. */
 export function prepareAgentParameterChanges(
-  reply: Pick<AgentReply, "lightChanges" | "colorChanges" | "effectsChanges" | "curveChanges">,
+  reply: Pick<
+    AgentReply,
+    "lightChanges" | "colorChanges" | "effectsChanges" | "curveChanges" | "mixerChanges"
+  >,
   photo: ProjectPhoto,
 ): AgentParameterChanges {
   if (reply.colorChanges) {
@@ -17,5 +20,6 @@ export function prepareAgentParameterChanges(
     color: reply.colorChanges,
     effects: reply.effectsChanges,
     curves: reply.curveChanges,
+    mixer: reply.mixerChanges,
   };
 }

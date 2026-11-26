@@ -7,6 +7,69 @@ import {
 import { linearCurve } from "@rawer/shared";
 
 it.each([false, true])(
+  "merges mixer axes into the latest values without enabling and supports undo (raw: %s)",
+  (isRaw) => {
+    const photo = attachPhotoEditorState({
+      id: "photo",
+      name: isRaw ? "photo.ARW" : "photo.jpg",
+      isRaw,
+    });
+    const red = { saturation: -30 };
+    const changes = prepareAgentParameterChanges(
+      {
+        lightChanges: { exposure: 0.3 },
+        colorChanges: { saturation: -10 },
+        effectsChanges: { grain: 20 },
+        curveChanges: { refineSaturation: 50 },
+        mixerChanges: { red },
+      },
+      photo,
+    );
+    const manual = applyPhotoParameterEdit(photo, undefined, {
+      type: "agent",
+      changes: {
+        mixer: { enabled: false, red: { hue: 12, luminance: 15 }, blue: { saturation: 25 } },
+      },
+    })!;
+    const applied = applyPhotoParameterEdit(manual.photo, manual.history, {
+      type: "agent",
+      changes,
+    })!;
+    const expected = {
+      ...manual.photo.editorState.values.mixer,
+      red: { hue: 12, saturation: -30, luminance: 15 },
+    };
+    expect(applied.photo.editorState.values.mixer).toEqual(expected);
+    expect(applied.photo.adjustments).toMatchObject({
+      exposure: 0.3,
+      saturation: -10,
+      grain: 20,
+      curves: { refineSaturation: 50 },
+      mixer: expected,
+    });
+    red.saturation = 99;
+    expect(applied.photo.editorState.values.mixer.red.saturation).toBe(-30);
+    const undone = applyPhotoParameterEdit(applied.photo, applied.history, { type: "undo" })!;
+    expect(undone.photo.editorState.values).toEqual(manual.photo.editorState.values);
+    const redone = applyPhotoParameterEdit(undone.photo, undone.history, { type: "redo" })!;
+    expect(redone.photo.editorState.values).toEqual(applied.photo.editorState.values);
+    const enabled = applyPhotoParameterEdit(redone.photo, redone.history, {
+      type: "agent",
+      changes: { mixer: { enabled: true } },
+    })!;
+    expect(enabled.photo.editorState.values.mixer).toEqual({ ...expected, enabled: true });
+    const reset = applyPhotoParameterEdit(enabled.photo, enabled.history, {
+      type: "agent",
+      changes: { mixer: { red: { hue: 0, saturation: 0, luminance: 0 } } },
+    })!;
+    expect(reset.photo.editorState.values).toEqual({
+      ...enabled.photo.editorState.values,
+      mixer: { ...expected, enabled: true, red: { hue: 0, saturation: 0, luminance: 0 } },
+    });
+  },
+);
+
+it.each([false, true])(
   "merges curve channels and regions with the latest values in one undoable edit (raw: %s)",
   (isRaw) => {
     const photo = attachPhotoEditorState({

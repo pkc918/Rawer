@@ -2,12 +2,14 @@ import type { LightParameters } from "./lightParameters.ts";
 import type { ColorChanges } from "./colorParameters.ts";
 import type { EffectsChanges } from "./effectsParameters.ts";
 import type { CurveChanges } from "./curveParameters.ts";
+import type { MixerChanges } from "./mixerParameters.ts";
 
 export type AgentParameterChanges = {
   light?: Partial<LightParameters>;
   color?: ColorChanges;
   effects?: EffectsChanges;
   curves?: CurveChanges;
+  mixer?: MixerChanges;
 };
 
 export const MAX_AGENT_ATTACHMENT_BYTES = 32 * 1024 * 1024;
@@ -55,6 +57,7 @@ export type AgentReply = {
   colorChanges?: ColorChanges;
   effectsChanges?: EffectsChanges;
   curveChanges?: CurveChanges;
+  mixerChanges?: MixerChanges;
 };
 
 /** Native-to-Node only. Never returned to the WebView or retained in conversation history. */

@@ -1,4 +1,5 @@
 import type { AgentParameterChanges, LightParameters, EffectsParameters } from "@rawer/shared";
+import { mergeMixerChanges } from "@rawer/shared";
 import { applyColorChanges } from "./color-parameters";
 import { resolveCrop, type CropSettings } from "./crop";
 import type { PhotoAdjustments, ProjectPhoto } from "@/features/projects/types";
@@ -345,6 +346,9 @@ export function applyPhotoParameterEdit(
                   ...state.values,
                   light: { ...state.values.light, ...action.changes.light },
                   effects: { ...state.values.effects, ...action.changes.effects },
+                  mixer: action.changes.mixer
+                    ? mergeMixerChanges(state.values.mixer, action.changes.mixer)
+                    : state.values.mixer,
                   curves: {
                     ...state.values.curves,
                     ...action.changes.curves,

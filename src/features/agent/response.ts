@@ -1,5 +1,5 @@
 import type { AgentReply, AgentSendRequest } from "@rawer/shared";
-import { isColorChanges, isEffectsChanges, isCurveChanges } from "@rawer/shared";
+import { isColorChanges, isEffectsChanges, isCurveChanges, isMixerChanges } from "@rawer/shared";
 import { changeLightAdjustments, type LightChanges } from "@/features/editor/adjustment-commands";
 
 function matchesRequest(value: Record<string, unknown>, request: AgentSendRequest): boolean {
@@ -54,5 +54,7 @@ export function parseAgentReply(value: unknown, request: AgentSendRequest): Agen
     throw new Error("Agent 返回了无效的效果参数");
   if (value.curveChanges !== undefined && !isCurveChanges(value.curveChanges))
     throw new Error("Agent 返回了无效的曲线参数");
+  if (value.mixerChanges !== undefined && !isMixerChanges(value.mixerChanges))
+    throw new Error("Agent 返回了无效的混色器参数");
   return value as AgentReply;
 }

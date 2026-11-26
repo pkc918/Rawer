@@ -5,6 +5,7 @@ import {
   effectsParameterRanges,
   isEffectsChanges,
   isCurveChanges,
+  isMixerChanges,
 } from "@rawer/shared";
 
 const level = z.number().finite().min(-100).max(100).optional();
@@ -86,3 +87,23 @@ export const curvesSchema = z
   })
   .strict()
   .refine(isCurveChanges);
+
+const colorMixSchema = z
+  .object({ hue: level, saturation: level, luminance: level })
+  .strict()
+  .optional();
+
+export const mixerSchema = z
+  .object({
+    enabled: z.boolean().optional(),
+    red: colorMixSchema,
+    orange: colorMixSchema,
+    yellow: colorMixSchema,
+    green: colorMixSchema,
+    aqua: colorMixSchema,
+    blue: colorMixSchema,
+    purple: colorMixSchema,
+    magenta: colorMixSchema,
+  })
+  .strict()
+  .refine(isMixerChanges);

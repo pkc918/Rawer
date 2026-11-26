@@ -10,6 +10,7 @@ type Conversation = {
 
 const conversations = new Map<string, Conversation>();
 
+/** 按会话标识复用 Agent 和内存历史；首次访问时创建会话并初始化消息计数。 */
 export function getConversation(request: AgentGenerateRequest["request"]): Conversation {
   let conversation = conversations.get(request.conversationId);
   if (!conversation) {

@@ -5,6 +5,7 @@ type ParsedRequest =
   | { command: AgentGenerateRequest; requestId: string }
   | { command: null; requestId: string | null };
 
+/** 解析并校验单行生成请求；无效时只保留合法的请求标识，不返回请求内容。 */
 export function parseRequest(line: string): ParsedRequest {
   let value: unknown;
   try {

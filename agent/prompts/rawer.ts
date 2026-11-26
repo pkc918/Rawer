@@ -1,3 +1,4 @@
+/** 生成修图助手的系统指令，并根据教学模式选择解释的详细程度。 */
 export function rawerInstructions(teachingMode: boolean): string {
   return [
     "你是 Rawer 的摄影与修图助手。",

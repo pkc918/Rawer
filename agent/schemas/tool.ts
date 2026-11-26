@@ -12,4 +12,5 @@ export const lightSchema = z
     blacks: level,
   })
   .strict()
+  // 拒绝未包含任何亮度参数的空变更。
   .refine((value) => Object.keys(value).length > 0);

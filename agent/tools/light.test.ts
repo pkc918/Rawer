@@ -3,6 +3,7 @@ import { RunContext } from "@openai/agents";
 import { createRawer } from "../agents/rawer.ts";
 import { lightTool } from "./index.ts";
 
+// 验证 Agent 注册亮度工具，合法变更仅更新指定参数，越界和空变更被拒绝。
 it("updates only the requested light parameters and rejects invalid changes", async () => {
   const parameters = {
     light: { exposure: 0.1, contrast: 15, highlights: 0, shadows: 5, whites: 0, blacks: 0 },

@@ -6,6 +6,7 @@ import { modelInput } from "./input.ts";
 import { createModelRunner } from "./modelRunner.ts";
 import { consumeTextStream } from "./textStream.ts";
 
+/** 校验最终文本、递增成功消息计数，并将本轮收集的亮度变更加入完成响应。 */
 function completedReply(
   request: AgentGenerateRequest["request"],
   conversation: ReturnType<typeof getConversation>,
@@ -26,6 +27,7 @@ function completedReply(
   };
 }
 
+/** 在已有会话历史上执行本轮请求，转发文本流，并在执行完成后返回文本和参数变更。 */
 export async function streamReply(
   request: AgentGenerateRequest["request"],
   connection: AgentConnection,

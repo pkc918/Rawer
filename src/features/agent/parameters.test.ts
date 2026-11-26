@@ -4,6 +4,75 @@ import {
   applyPhotoParameterEdit,
   attachPhotoEditorState,
 } from "@/features/editor/editor-parameters";
+import { linearCurve } from "@rawer/shared";
+
+it.each([false, true])(
+  "merges curve channels and regions with the latest values in one undoable edit (raw: %s)",
+  (isRaw) => {
+    const photo = attachPhotoEditorState({
+      id: "photo",
+      name: isRaw ? "photo.ARW" : "photo.jpg",
+      isRaw,
+    });
+    const points = [
+      { x: 0, y: 10 },
+      { x: 128, y: 150 },
+      { x: 255, y: 245 },
+    ];
+    const changes = prepareAgentParameterChanges(
+      {
+        lightChanges: { exposure: 0.3 },
+        colorChanges: { saturation: -10 },
+        effectsChanges: { grain: 20 },
+        curveChanges: { rgb: points, parametric: { lights: 30 }, refineSaturation: 50 },
+      },
+      photo,
+    );
+    const manual = applyPhotoParameterEdit(photo, undefined, {
+      type: "agent",
+      changes: {
+        curves: {
+          red: [
+            { x: 0, y: 0 },
+            { x: 255, y: 240 },
+          ],
+          parametric: { shadows: -25, splits: [32, 128, 224] },
+        },
+      },
+    })!;
+    const applied = applyPhotoParameterEdit(manual.photo, manual.history, {
+      type: "agent",
+      changes,
+    })!;
+    const expected = {
+      ...manual.photo.editorState.values.curves,
+      rgb: structuredClone(points),
+      parametric: { ...manual.photo.editorState.values.curves.parametric, lights: 30 },
+      refineSaturation: 50,
+    };
+    expect(applied.photo.editorState.values.curves).toEqual(expected);
+    expect(applied.photo.adjustments).toMatchObject({
+      exposure: 0.3,
+      saturation: -10,
+      grain: 20,
+      curves: expected,
+    });
+    points[0].y = 99;
+    expect(applied.photo.editorState.values.curves.rgb[0].y).toBe(10);
+    const undone = applyPhotoParameterEdit(applied.photo, applied.history, { type: "undo" })!;
+    expect(undone.photo.editorState.values).toEqual(manual.photo.editorState.values);
+    const redone = applyPhotoParameterEdit(undone.photo, undone.history, { type: "redo" })!;
+    expect(redone.photo.editorState.values).toEqual(applied.photo.editorState.values);
+    const reset = applyPhotoParameterEdit(redone.photo, redone.history, {
+      type: "agent",
+      changes: { curves: { rgb: linearCurve() } },
+    })!;
+    expect(reset.photo.editorState.values).toEqual({
+      ...applied.photo.editorState.values,
+      curves: { ...expected, rgb: linearCurve() },
+    });
+  },
+);
 
 it("applies light and color to the latest photo values in one undoable edit", () => {
   const photo = attachPhotoEditorState({ id: "photo", name: "photo.jpg", isRaw: false });

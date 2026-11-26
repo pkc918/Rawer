@@ -345,6 +345,14 @@ export function applyPhotoParameterEdit(
                   ...state.values,
                   light: { ...state.values.light, ...action.changes.light },
                   effects: { ...state.values.effects, ...action.changes.effects },
+                  curves: {
+                    ...state.values.curves,
+                    ...action.changes.curves,
+                    parametric: {
+                      ...state.values.curves.parametric,
+                      ...action.changes.curves?.parametric,
+                    },
+                  },
                   color: action.changes.color
                     ? applyColorChanges(
                         state.values.color,

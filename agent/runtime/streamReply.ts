@@ -18,6 +18,7 @@ function completedReply(
   const lightChanges = context.parameters.light;
   const colorChanges = context.parameters.color;
   const effectsChanges = context.parameters.effects;
+  const curveChanges = context.parameters.curves;
   return {
     type: "completed",
     requestId: request.requestId,
@@ -28,6 +29,7 @@ function completedReply(
     ...(Object.keys(lightChanges).length > 0 ? { lightChanges } : {}),
     ...(colorChanges ? { colorChanges } : {}),
     ...(effectsChanges ? { effectsChanges } : {}),
+    ...(curveChanges ? { curveChanges } : {}),
   };
 }
 

@@ -4,6 +4,7 @@ import {
   isColorChanges,
   effectsParameterRanges,
   isEffectsChanges,
+  isCurveChanges,
 } from "@rawer/shared";
 
 const level = z.number().finite().min(-100).max(100).optional();
@@ -56,3 +57,32 @@ export const effectsSchema = z
   })
   .strict()
   .refine(isEffectsChanges);
+
+const curvePointSchema = z
+  .object({
+    x: z.number().int().min(0).max(255),
+    y: z.number().int().min(0).max(255),
+  })
+  .strict();
+const curvePoints = z.array(curvePointSchema).min(2).max(32).optional();
+
+export const curvesSchema = z
+  .object({
+    rgb: curvePoints,
+    red: curvePoints,
+    green: curvePoints,
+    blue: curvePoints,
+    parametric: z
+      .object({
+        shadows: level,
+        darks: level,
+        lights: level,
+        highlights: level,
+        splits: z.array(z.number().int().min(1).max(254)).length(3).optional(),
+      })
+      .strict()
+      .optional(),
+    refineSaturation: z.number().finite().min(0).max(100).optional(),
+  })
+  .strict()
+  .refine(isCurveChanges);

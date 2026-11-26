@@ -54,6 +54,68 @@ beforeEach(() => {
 });
 
 describe("Agent send snapshots", () => {
+  it("returns validated curve channels and partial parametric changes", async () => {
+    const request = await prepareAgentRequest(draft());
+    const reply = {
+      ...completed(request),
+      curveChanges: {
+        red: [
+          { x: 0, y: 10 },
+          { x: 255, y: 245 },
+        ],
+        parametric: { shadows: -20, splits: [32, 128, 224] as [number, number, number] },
+        refineSaturation: 0,
+      },
+    };
+    vi.mocked(invoke).mockResolvedValueOnce(reply);
+    expect(await publishToAgent(request)).toEqual(reply);
+  });
+
+  it.each([
+    null,
+    [],
+    {},
+    { parametric: {} },
+    { parametric: null },
+    { rgb: null },
+    { rgb: [] },
+    {
+      red: [
+        { x: 0, y: 0 },
+        { x: 0, y: 255 },
+      ],
+    },
+    {
+      blue: [
+        { x: 0, y: 0 },
+        { x: 255, y: Infinity },
+      ],
+    },
+    {
+      green: [
+        { x: 0, y: NaN },
+        { x: 255, y: 255 },
+      ],
+    },
+    {
+      rgb: [
+        { x: 0, y: 0 },
+        { x: 255.5, y: 255 },
+      ],
+    },
+    { parametric: { splits: [32, 32, 224] } },
+    { parametric: { shadows: -101 } },
+    { parametric: { lights: undefined } },
+    { parametric: { exposure: 1 } },
+    { refineSaturation: 101 },
+    { refineSaturation: undefined },
+    { exposure: 1 },
+  ])("rejects malformed curve changes from native IPC: %j", async (curveChanges) => {
+    const request = await prepareAgentRequest(draft());
+    vi.mocked(invoke).mockResolvedValueOnce({ ...completed(request), curveChanges });
+    await expect(publishToAgent(request)).rejects.toThrow("无效的曲线参数");
+  });
+
   it("returns validated effects changes alongside light and color changes", async () => {
     const request = await prepareAgentRequest(draft());
     const reply = {

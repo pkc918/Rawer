@@ -1,3 +1,13 @@
+import { resolveGrading, type ColorGrade, type GradingSettings } from "@rawer/shared";
+export {
+  neutralGrade,
+  resolveGrading,
+  validateGrading,
+  type GradingRange,
+  type ColorGrade,
+  type GradingSettings,
+  type GradingChanges,
+} from "@rawer/shared";
 import { hslToRgb } from "./color-mixer";
 
 export const gradingRanges = [
@@ -6,58 +16,6 @@ export const gradingRanges = [
   { key: "highlights", label: "高光" },
   { key: "global", label: "全局" },
 ] as const;
-export type GradingRange = (typeof gradingRanges)[number]["key"];
-export type ColorGrade = { hue: number; saturation: number; luminance: number };
-export type GradingSettings = {
-  enabled: boolean;
-  amount: number;
-  blending: number;
-  balance: number;
-} & Record<GradingRange, ColorGrade>;
-export type GradingChanges = Partial<
-  Pick<GradingSettings, "enabled" | "amount" | "blending" | "balance">
-> &
-  Partial<Record<GradingRange, Partial<ColorGrade>>>;
-export const neutralGrade = (): ColorGrade => ({ hue: 0, saturation: 0, luminance: 0 });
-export function resolveGrading(value?: GradingSettings): GradingSettings {
-  return {
-    enabled: value?.enabled ?? true,
-    amount: value?.amount ?? 100,
-    blending: value?.blending ?? 50,
-    balance: value?.balance ?? 0,
-    ...Object.fromEntries(
-      gradingRanges.map(({ key }) => [key, { ...neutralGrade(), ...value?.[key] }]),
-    ),
-  } as GradingSettings;
-}
-export function validateGrading(value: GradingSettings) {
-  if (!value || typeof value !== "object" || Array.isArray(value))
-    throw new Error("无效的颜色分级参数");
-  const keys = ["enabled", "amount", "blending", "balance", ...gradingRanges.map(({ key }) => key)];
-  if (Object.keys(value).some((key) => !keys.includes(key)))
-    throw new Error("不支持的颜色分级参数");
-  if (typeof value.enabled !== "boolean") throw new Error("颜色分级启用状态必须是布尔值");
-  const check = (n: number, min: number, max: number) => {
-    if (!Number.isFinite(n) || n < min || n > max)
-      throw new Error(`颜色分级参数必须在 ${min} 到 ${max} 之间`);
-  };
-  check(value.amount, 0, 100);
-  check(value.blending, 0, 100);
-  check(value.balance, -100, 100);
-  for (const { key } of gradingRanges) {
-    const grade = value[key];
-    if (
-      !grade ||
-      typeof grade !== "object" ||
-      Array.isArray(grade) ||
-      Object.keys(grade).some((axis) => !["hue", "saturation", "luminance"].includes(axis))
-    )
-      throw new Error("无效的颜色分级范围参数");
-    check(grade.hue, 0, 359);
-    check(grade.saturation, 0, 100);
-    check(grade.luminance, -100, 100);
-  }
-}
 export const hasGrade = (grade: ColorGrade) => grade.saturation !== 0 || grade.luminance !== 0;
 export const hasGradingEdits = (value?: GradingSettings) =>
   Boolean(

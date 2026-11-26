@@ -15,6 +15,7 @@ function completedReply(
 ): AgentReply {
   const text = output?.trim();
   if (!text) throw new Error("Model returned no text");
+  const gradingChanges = context.parameters.grading;
   const lightChanges = context.parameters.light;
   const colorChanges = context.parameters.color;
   const effectsChanges = context.parameters.effects;
@@ -27,6 +28,7 @@ function completedReply(
     messageCount: ++conversation.messageCount,
     text,
     model: request.model,
+    ...(gradingChanges ? { gradingChanges } : {}),
     ...(Object.keys(lightChanges).length > 0 ? { lightChanges } : {}),
     ...(colorChanges ? { colorChanges } : {}),
     ...(effectsChanges ? { effectsChanges } : {}),

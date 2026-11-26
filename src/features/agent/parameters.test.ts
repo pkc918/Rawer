@@ -7,6 +7,42 @@ import {
 import { linearCurve } from "@rawer/shared";
 
 it.each([false, true])(
+  "preserves latest grading axes and supports atomic undo (raw: %s)",
+  (isRaw) => {
+    const photo = attachPhotoEditorState({ id: "p", name: "photo", isRaw });
+    const changes = prepareAgentParameterChanges(
+      {
+        lightChanges: { exposure: 1 },
+        gradingChanges: { shadows: { saturation: 0 }, enabled: false },
+      },
+      photo,
+    );
+    const manual = applyPhotoParameterEdit(photo, undefined, {
+      type: "agent",
+      changes: {
+        grading: { shadows: { hue: 210, saturation: 30 }, highlights: { luminance: 20 } },
+      },
+    })!;
+    const applied = applyPhotoParameterEdit(manual.photo, manual.history, {
+      type: "agent",
+      changes,
+    })!;
+    expect(applied.photo.editorState.values.grading).toEqual({
+      ...manual.photo.editorState.values.grading,
+      enabled: false,
+      shadows: { ...manual.photo.editorState.values.grading.shadows, saturation: 0 },
+    });
+    expect(applied.photo.adjustments.exposure).toBe(1);
+    const undone = applyPhotoParameterEdit(applied.photo, applied.history, { type: "undo" })!;
+    expect(undone.photo.editorState.values).toEqual(manual.photo.editorState.values);
+    expect(
+      applyPhotoParameterEdit(undone.photo, undone.history, { type: "redo" })!.photo.editorState
+        .values,
+    ).toEqual(applied.photo.editorState.values);
+  },
+);
+
+it.each([false, true])(
   "merges mixer axes into the latest values without enabling and supports undo (raw: %s)",
   (isRaw) => {
     const photo = attachPhotoEditorState({

@@ -7,7 +7,12 @@ import { applyColorChanges } from "@/features/editor/color-parameters";
 export function prepareAgentParameterChanges(
   reply: Pick<
     AgentReply,
-    "lightChanges" | "colorChanges" | "effectsChanges" | "curveChanges" | "mixerChanges"
+    | "gradingChanges"
+    | "lightChanges"
+    | "colorChanges"
+    | "effectsChanges"
+    | "curveChanges"
+    | "mixerChanges"
   >,
   photo: ProjectPhoto,
 ): AgentParameterChanges {
@@ -16,6 +21,7 @@ export function prepareAgentParameterChanges(
     applyColorChanges(state.values.color, state.defaults.color, reply.colorChanges);
   }
   return {
+    grading: reply.gradingChanges,
     light: reply.lightChanges,
     color: reply.colorChanges,
     effects: reply.effectsChanges,

@@ -54,6 +54,35 @@ beforeEach(() => {
 });
 
 describe("Agent send snapshots", () => {
+  it("returns validated grading changes", async () => {
+    const request = await prepareAgentRequest(draft());
+    const reply = {
+      ...completed(request),
+      gradingChanges: { enabled: false, shadows: { saturation: 0 }, balance: -20 },
+    };
+    vi.mocked(invoke).mockResolvedValueOnce(reply);
+    expect(await publishToAgent(request)).toEqual(reply);
+  });
+  it.each([
+    null,
+    [],
+    {},
+    { enabled: null },
+    { enabled: 1 },
+    { shadows: {} },
+    { shadows: { hue: 360 } },
+    { shadows: { saturation: -1 } },
+    { global: { luminance: 101 } },
+    { amount: 101 },
+    { blending: -1 },
+    { balance: -101 },
+    { exposure: 1 },
+    { midtones: { extra: 1 } },
+  ])("rejects invalid grading responses: %j", async (changes) => {
+    const request = await prepareAgentRequest(draft());
+    vi.mocked(invoke).mockResolvedValueOnce({ ...completed(request), gradingChanges: changes });
+    await expect(publishToAgent(request)).rejects.toThrow("无效的颜色分级参数");
+  });
   it("returns validated mixer changes including a disabled state and zero values", async () => {
     const request = await prepareAgentRequest(draft());
     const reply = {

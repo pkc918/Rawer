@@ -7,6 +7,7 @@ import {
   effectsTool,
   curvesTool,
   mixerTool,
+  gradingTool,
   type ToolContext,
 } from "../tools/index.ts";
 
@@ -25,7 +26,7 @@ export function createRawer(request: RawerOptions) {
   return new Agent<ToolContext>({
     name: "rawer",
     ...rawerConfig(request),
-    tools: [lightTool, colorTool, effectsTool, curvesTool, mixerTool],
+    tools: [lightTool, colorTool, effectsTool, curvesTool, mixerTool, gradingTool],
     modelSettings: {
       maxTokens: 2048,
     },

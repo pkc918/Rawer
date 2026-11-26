@@ -4,7 +4,10 @@ import type { EffectsChanges } from "./effectsParameters.ts";
 import type { CurveChanges } from "./curveParameters.ts";
 import type { MixerChanges } from "./mixerParameters.ts";
 
+import type { GradingChanges } from "./gradingParameters.ts";
+
 export type AgentParameterChanges = {
+  grading?: GradingChanges;
   light?: Partial<LightParameters>;
   color?: ColorChanges;
   effects?: EffectsChanges;
@@ -53,6 +56,7 @@ export type AgentReply = {
   messageCount: number;
   text: string;
   model: AgentModelSelection;
+  gradingChanges?: GradingChanges;
   lightChanges?: Partial<LightParameters>;
   colorChanges?: ColorChanges;
   effectsChanges?: EffectsChanges;

@@ -41,3 +41,5 @@ export {
   mergeColorChanges,
   type ColorChanges,
 } from "./colorParameters.ts";
+
+export * from "./gradingParameters.ts";

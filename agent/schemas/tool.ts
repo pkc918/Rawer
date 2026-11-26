@@ -1,3 +1,4 @@
+import { isGradingChanges } from "@rawer/shared";
 import { z } from "zod";
 import {
   colorParameterRanges,
@@ -107,3 +108,25 @@ export const mixerSchema = z
   })
   .strict()
   .refine(isMixerChanges);
+
+const gradeSchema = z
+  .object({
+    hue: z.number().finite().min(0).max(359).optional(),
+    saturation: z.number().finite().min(0).max(100).optional(),
+    luminance: level,
+  })
+  .strict()
+  .optional();
+export const gradingSchema = z
+  .object({
+    enabled: z.boolean().optional(),
+    amount: z.number().finite().min(0).max(100).optional(),
+    blending: z.number().finite().min(0).max(100).optional(),
+    balance: level,
+    shadows: gradeSchema,
+    midtones: gradeSchema,
+    highlights: gradeSchema,
+    global: gradeSchema,
+  })
+  .strict()
+  .refine(isGradingChanges);

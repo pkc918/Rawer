@@ -1,3 +1,4 @@
+import { mergeGradingChanges } from "@rawer/shared";
 import type { AgentParameterChanges, LightParameters, EffectsParameters } from "@rawer/shared";
 import { mergeMixerChanges } from "@rawer/shared";
 import { applyColorChanges } from "./color-parameters";
@@ -344,6 +345,9 @@ export function applyPhotoParameterEdit(
             : action.type === "agent"
               ? {
                   ...state.values,
+                  grading: action.changes.grading
+                    ? mergeGradingChanges(state.values.grading, action.changes.grading)
+                    : state.values.grading,
                   light: { ...state.values.light, ...action.changes.light },
                   effects: { ...state.values.effects, ...action.changes.effects },
                   mixer: action.changes.mixer

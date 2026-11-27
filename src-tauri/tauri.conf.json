@@ -4,9 +4,9 @@
   "version": "0.1.0",
   "identifier": "com.jiangjunchen.rawer",
   "build": {
-    "beforeDevCommand": "pnpm dev",
+    "beforeDevCommand": "vp pack && vp run dev",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "pnpm build",
+    "beforeBuildCommand": "vp pack && vp run build",
     "frontendDist": "../dist"
   },
   "app": {
@@ -40,6 +40,10 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "externalBin": ["binaries/rawer-agent"],
+    "macOS": {
+      "entitlements": "Entitlements.plist"
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

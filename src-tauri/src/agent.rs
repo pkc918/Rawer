@@ -7,7 +7,6 @@ use serde_json::Value;
 use std::{
     collections::HashMap,
     io::{self, BufRead, BufReader, Write},
-    path::Path,
     process::{Child, ChildStdin, Command, Stdio},
     sync::{
         Arc, Mutex,
@@ -112,13 +111,11 @@ pub struct AgentProcess {
 
 impl AgentProcess {
     pub fn start() -> io::Result<Self> {
-        Self::start_command(Command::new("node"))
-    }
-
-    fn start_command(mut command: Command) -> io::Result<Self> {
-        let entry = Path::new(env!("CARGO_MANIFEST_DIR")).join("../agent/index.ts");
+        let executable = tauri::utils::platform::current_exe()?;
+        let sidecar =
+            executable.with_file_name(format!("rawer-agent{}", std::env::consts::EXE_SUFFIX));
+        let mut command = Command::new(sidecar);
         command
-            .arg(entry)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit());
@@ -128,10 +125,7 @@ impl AgentProcess {
             command.creation_flags(0x08000000);
         }
         let mut child = command.spawn().map_err(|error| {
-            io::Error::new(
-                error.kind(),
-                format!("无法启动 Agent：{error}。请安装 Node.js >=22.18，并从终端启动 Tauri。"),
-            )
+            io::Error::new(error.kind(), format!("无法启动 Rawer Agent：{error}"))
         })?;
         let stdin = child.stdin.take().expect("agent stdin is piped");
         let stdout = child.stdout.take().expect("agent stdout is piped");

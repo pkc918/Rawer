@@ -1,68 +1,72 @@
 ---
 name: guidelines
-description: 减少大语言模型编程时的常见错误。编写、审查或重构代码时使用，避免过度设计，将改动限制在必要范围内，明确假设，并设定可验证的验收标准。
+description: Behavioral guidelines to reduce common LLM coding mistakes. Use when writing, reviewing, or refactoring code to avoid overcomplication, make surgical changes, surface assumptions, and define verifiable success criteria.
+license: MIT
 ---
 
-# 编程准则
+# Karpathy Guidelines
 
-这套准则用于约束大语言模型编程常见问题的观察，旨在减少这类错误。
+Behavioral guidelines to reduce common LLM coding mistakes, derived from [Andrej Karpathy's observations](https://x.com/karpathy/status/2015883857489522876) on LLM coding pitfalls.
 
-**取舍**：这套准则优先考虑稳妥性。遇到简单任务时，按实际情况取舍。
+**Tradeoff:** These guidelines bias toward caution over speed. For trivial tasks, use judgment.
 
-## 1. 动手写代码前先想清楚
+## 1. Think Before Coding
 
-**把假设、疑问和取舍说清楚。**
+**Don't assume. Don't hide confusion. Surface tradeoffs.**
 
-开始实现前，先厘清需求。
+Before implementing:
 
-- 明确说明你的假设。拿不准时，主动询问。
-- 如果需求有多种合理的理解，列出这些理解，让用户知道有哪些选择。
-- 如果有更简单的做法，指出来。确有理由时，说明你对原方案的异议。
-- 如果某处含义不清，先停下来，指出具体疑问并请求澄清。
+- State your assumptions explicitly. If uncertain, ask.
+- If multiple interpretations exist, present them - don't pick silently.
+- If a simpler approach exists, say so. Push back when warranted.
+- If something is unclear, stop. Name what's confusing. Ask.
 
-## 2. 简单优先
+## 2. Simplicity First
 
-**用足以解决问题的最少代码，只处理当前需求。**
+**Minimum code that solves the problem. Nothing speculative.**
 
-- 只实现用户要求的功能。
-- 只用一次的代码保持直接，省去额外抽象。
-- 只在用户要求时增加灵活性或可配置性。
-- 只处理实际可能发生的错误。
-- 如果写了 200 行，而 50 行就能解决问题，就重写。
+- No features beyond what was asked.
+- No abstractions for single-use code.
+- No "flexibility" or "configurability" that wasn't requested.
+- No error handling for impossible scenarios.
+- If you write 200 lines and it could be 50, rewrite it.
 
-问自己“资深工程师会觉得这太复杂吗？”如果会，就简化。
+Ask yourself: "Would a senior engineer say this is overcomplicated?" If yes, simplify.
 
-## 3. 只做必要的改动
+## 3. Surgical Changes
 
-**把修改范围控制在当前任务内，只清理本次改动产生的遗留项。**
+**Touch only what you must. Clean up only your own mess.**
 
-修改现有代码时应遵循以下原则。
+When editing existing code:
 
-- 保留相邻代码、注释和格式，除非任务需要修改它们。
-- 只重构当前任务需要处理的代码。
-- 沿用已有风格，即使你个人会采用不同的写法。
-- 发现无关的死代码时，指出它并留在原处。
+- Don't "improve" adjacent code, comments, or formatting.
+- Don't refactor things that aren't broken.
+- Match existing style, even if you'd do it differently.
+- If you notice unrelated dead code, mention it - don't delete it.
 
-删除因本次修改而不再使用的导入、变量和函数。只有用户要求时，才清理原有的死代码。
+When your changes create orphans:
 
-检查每一行改动，确认它都能直接对应到用户的需求。
+- Remove imports/variables/functions that YOUR changes made unused.
+- Don't remove pre-existing dead code unless asked.
 
-## 4. 以目标驱动执行
+The test: Every changed line should trace directly to the user's request.
 
-**先定义验收标准，再反复检查和调整，直到验证通过。**
+## 4. Goal-Driven Execution
 
-将任务转化为可验证的目标。按项目的 `AGENTS.md` 选择验证方式，以下涉及编写测试的示例仅在项目约定允许时适用。
+**Define success criteria. Loop until verified.**
 
-- “添加校验” → “为无效输入编写测试，再让测试通过。”
-- “修复这个缺陷” → “编写能复现缺陷的测试，再让测试通过。”
-- “重构 X” → “确认重构前后测试都通过。”
+Transform tasks into verifiable goals:
 
-对于多步骤任务，列出简短计划，为每一步明确验证方法。
+- "Add validation" → "Write tests for invalid inputs, then make them pass"
+- "Fix the bug" → "Write a test that reproduces it, then make it pass"
+- "Refactor X" → "Ensure tests pass before and after"
+
+For multi-step tasks, state a brief plan:
 
 ```
-1. [步骤] → 验证：[检查项]
-2. [步骤] → 验证：[检查项]
-3. [步骤] → 验证：[检查项]
+1. [Step] → verify: [check]
+2. [Step] → verify: [check]
+3. [Step] → verify: [check]
 ```
 
-明确的验收标准让你可以独立验证并迭代。像“让它能用”这样含糊的标准会导致反复确认。
+Strong success criteria let you loop independently. Weak criteria ("make it work") require constant clarification.

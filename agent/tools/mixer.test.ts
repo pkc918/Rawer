@@ -1,7 +1,7 @@
 import { expect, it } from "vite-plus/test";
 import { RunContext } from "@openai/agents";
 import { mixerColorKeys, mixerAxes, resolveMixer } from "@rawer/shared";
-import { createRawer } from "../agents/rawer.ts";
+import { adjustmentAgent } from "../agents/adjustments.ts";
 import { mixerTool, type ToolContext } from "./index.ts";
 
 it("registers set_mixer and accumulates axes without enabling or losing other edits", async () => {
@@ -14,12 +14,7 @@ it("registers set_mixer and accumulates axes without enabling or losing other ed
     mixer: previous,
   };
   const context = new RunContext({ parameters });
-  expect(
-    createRawer({
-      model: { providerId: "test", accountId: "test", modelId: "test-model" },
-      teachingMode: false,
-    }).tools,
-  ).toContain(mixerTool);
+  expect(adjustmentAgent.tools).toContain(mixerTool);
   await expect(
     mixerTool.invoke(
       context,

@@ -17,13 +17,19 @@ const replyFields = {
 
 export function createToolContext(photo?: AgentPhotoSnapshot): ToolContext {
   const context: ToolContext = { parameters: { light: {} } };
-  if (photo) {
-    const base = photo.parameters.crop;
-    const sourceAspect =
-      photo.sourceAspect ?? (photo.image.width * base.height) / (photo.image.height * base.width);
-    if (Number.isFinite(sourceAspect) && sourceAspect > 0) context.crop = { base, sourceAspect };
-  }
+  if (photo) setPhotoPreview(context, photo);
   return context;
+}
+
+export function setPhotoPreview(context: ToolContext, photo: AgentPhotoSnapshot): void {
+  context.photo = photo;
+  const crop = photo.parameters.crop;
+  const sourceAspect =
+    photo.sourceAspect ?? (photo.image.width * crop.height) / (photo.image.height * crop.width);
+  context.crop =
+    Number.isFinite(sourceAspect) && sourceAspect > 0
+      ? { sourceAspect, applied: false }
+      : undefined;
 }
 
 /** 预览和最终响应共用同一份非空变更，忽略工具上下文中的初始空对象。 */

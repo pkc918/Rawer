@@ -1,20 +1,9 @@
 import { Agent } from "@openai/agents";
-import { rawerInstructions } from "../prompts/rawer.ts";
 import type { AgentGenerateRequest } from "@rawer/shared";
-import {
-  lightTool,
-  colorTool,
-  effectsTool,
-  curvesTool,
-  mixerTool,
-  calibrationTool,
-  cropTool,
-  lensBlurTool,
-  opticsTool,
-  detailsTool,
-  gradingTool,
-  type ToolContext,
-} from "../tools/index.ts";
+import { rawerInstructions } from "../prompts/rawer.ts";
+import type { ToolContext } from "../tools/context.ts";
+import { adjustmentAgentTool } from "./adjustments.ts";
+import { cropAgentTool } from "./crop.ts";
 
 type RawerOptions = Pick<AgentGenerateRequest["request"], "model" | "teachingMode">;
 
@@ -26,24 +15,12 @@ function rawerConfig(request: RawerOptions) {
   };
 }
 
-/** 创建注册调色工具的 Rawer 助手，并设置本轮模型、提示词和输出长度。 */
+/** 创建负责分析和委派编辑任务的 Rawer 助手。 */
 export function createRawer(request: RawerOptions) {
   return new Agent<ToolContext>({
     name: "rawer",
     ...rawerConfig(request),
-    tools: [
-      lightTool,
-      colorTool,
-      effectsTool,
-      curvesTool,
-      mixerTool,
-      gradingTool,
-      detailsTool,
-      opticsTool,
-      lensBlurTool,
-      calibrationTool,
-      cropTool,
-    ],
+    tools: [adjustmentAgentTool, cropAgentTool],
     modelSettings: {
       maxTokens: 2048,
     },

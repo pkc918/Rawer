@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 import { RunContext } from "@openai/agents";
-import { createRawer } from "../agents/rawer.ts";
+import { adjustmentAgent } from "../agents/adjustments.ts";
 import { opticsTool, type ToolContext } from "./index.ts";
 import { opticsLimits } from "@rawer/shared";
 it.each(Object.entries(opticsLimits))("validates both limits for %s", async (key, [min, max]) => {
@@ -49,12 +49,7 @@ it("registers set_optics and merges only specified parameters", async () => {
     optics: { enabled: false, vignette: 20, profileEnabled: false },
   };
   const context = new RunContext({ parameters });
-  expect(
-    createRawer({
-      model: { providerId: "test", accountId: "test", modelId: "test" },
-      teachingMode: false,
-    }).tools,
-  ).toContain(opticsTool);
+  expect(adjustmentAgent.tools).toContain(opticsTool);
   await expect(
     opticsTool.invoke(
       context,

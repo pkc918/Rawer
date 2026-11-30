@@ -3,6 +3,34 @@ import { expect, it, vi } from "vite-plus/test";
 import { serveStdio } from "./stdio.ts";
 import { agentPhoto } from "../../tests/fixtures/agentPhoto.ts";
 
+function adjustmentReply(message: object, finishReason: "tool_calls" | "stop") {
+  return Response.json({
+    id: "adjustment-response",
+    object: "chat.completion",
+    created: 1,
+    model: "test-model",
+    choices: [
+      { index: 0, message: { role: "assistant", ...message }, finish_reason: finishReason },
+    ],
+  });
+}
+
+function adjustmentToolCall(name: string, args: object) {
+  return adjustmentReply(
+    {
+      content: null,
+      tool_calls: [
+        {
+          id: `adjust_${name}`,
+          type: "function",
+          function: { name, arguments: JSON.stringify(args) },
+        },
+      ],
+    },
+    "tool_calls",
+  );
+}
+
 it("round-trips a rendered preview through IPC before the SDK makes its visual review call", async () => {
   const input = new PassThrough();
   const model = { providerId: "openai", accountId: "test", modelId: "test-model" };
@@ -33,7 +61,7 @@ it("round-trips a rendered preview through IPC before the SDK makes its visual r
                 index: 0,
                 id: "light-visual",
                 type: "function",
-                function: { name: "set_light", arguments: '{"exposure":0.7}' },
+                function: { name: "adjust_photo", arguments: '{"input":"曝光设为 0.7"}' },
               },
             ],
           },
@@ -42,6 +70,8 @@ it("round-trips a rendered preview through IPC before the SDK makes its visual r
         { delta: {}, finish_reason: "tool_calls" },
       ]),
     )
+    .mockResolvedValueOnce(adjustmentToolCall("set_light", { exposure: 0.7 }))
+    .mockResolvedValueOnce(adjustmentReply({ content: "曝光设为 0.7。" }, "stop"))
     .mockResolvedValueOnce(text("正在检查效果。"))
     .mockResolvedValueOnce(text("效果符合需求。"));
   vi.stubGlobal("fetch", fetch);
@@ -66,8 +96,9 @@ it("round-trips a rendered preview through IPC before the SDK makes its visual r
       `${JSON.stringify({ type: "generate", request: { type: "send", requestId: "visual-stdio", conversationId: "visual-chat", photoId: "photo", prompt: "调成暖色胶片风格", model, teachingMode: false, attachments: [], photo: agentPhoto() }, connection: { apiKey: "test-only-key", baseURL: "https://example.test/v1" } })}\n`,
     );
     await vi.waitFor(() => expect(messages.some((m) => m.type === "completed")).toBe(true));
-    expect(fetch).toHaveBeenCalledTimes(3);
-    const body = String(fetch.mock.calls[2][1]?.body);
+    expect(fetch).toHaveBeenCalledTimes(5);
+    const body = fetch.mock.calls[4][1]?.body;
+    expect(typeof body).toBe("string");
     expect(body).toContain("/9j/AAAA/9k=");
     expect(body).toContain('\\"exposure\\":0.7');
     expect(messages.at(-1)).toMatchObject({
@@ -218,7 +249,10 @@ it.each([
                     index: 0,
                     id: `call_${toolName}`,
                     type: "function",
-                    function: { name: toolName, arguments: JSON.stringify(args) },
+                    function: {
+                      name: "adjust_photo",
+                      arguments: JSON.stringify({ input: `设置 ${toolName} 的指定参数` }),
+                    },
                   },
                 ],
               },
@@ -229,7 +263,9 @@ it.each([
           { headers: { "content-type": "text/event-stream" } },
         ),
     )
-    // 第二次调用返回工具执行后的文本确认，模拟模型完成回复。
+    .mockResolvedValueOnce(adjustmentToolCall(toolName, args))
+    .mockResolvedValueOnce(adjustmentReply({ content: "调整已准备。" }, "stop"))
+    // 主助手收到子任务结果后完成用户回复。
     .mockImplementationOnce(
       async () =>
         new Response(
@@ -271,7 +307,7 @@ it.each([
     ]);
     expect(JSON.stringify(messages)).not.toContain("test-only-key");
     expect(messages[2][field]).toEqual(args);
-    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenCalledTimes(4);
   } finally {
     write.mockRestore();
     vi.unstubAllGlobals();

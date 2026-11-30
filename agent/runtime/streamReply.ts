@@ -11,7 +11,12 @@ import { updateRawer } from "../agents/rawer.ts";
 import { getConversation } from "./conversations.ts";
 import { modelInput, photoInput, trimPhotoHistory } from "./input.ts";
 import { createModelRunner } from "./modelRunner.ts";
-import { collectParameterChanges, createToolContext, toReplyChanges } from "./parameters.ts";
+import {
+  collectParameterChanges,
+  createToolContext,
+  setPhotoPreview,
+  toReplyChanges,
+} from "./parameters.ts";
 import { consumeTextStream } from "./textStream.ts";
 
 /** 在已有会话历史上执行本轮请求，转发文本流，并在执行完成后返回文本和参数变更。 */
@@ -25,7 +30,7 @@ export async function streamReply(
   const { agent, session } = conversation;
   updateRawer(agent, request);
   const context = createToolContext(request.photo);
-  const runner = createModelRunner(connection);
+  const runner = createModelRunner(connection, request.model.modelId);
   const settings = { ...agent.modelSettings };
   const signal = AbortSignal.timeout(180_000);
   let input = modelInput(request);
@@ -67,6 +72,7 @@ export async function streamReply(
       if (!preview || !isAgentParameterChanges(changes)) throw new Error("Preview unavailable");
       if (round === MAX_AGENT_PREVIEW_ROUNDS) throw new Error("Preview limit exceeded");
       const snapshot = await preview(changes);
+      setPhotoPreview(context, snapshot);
       rendered = key;
       input = photoInput(
         snapshot,

@@ -1,7 +1,7 @@
 import { expect, it } from "vite-plus/test";
 import { RunContext } from "@openai/agents";
 import { curveChannels, linearCurve, resolveCurves } from "@rawer/shared";
-import { createRawer } from "../agents/rawer.ts";
+import { adjustmentAgent } from "../agents/adjustments.ts";
 import { curvesTool, type ToolContext } from "./index.ts";
 
 it("registers set_curves and merges partial regions without losing other tool edits", async () => {
@@ -11,12 +11,7 @@ it("registers set_curves and merges partial regions without losing other tool ed
     effects: { grain: 30 },
   };
   const context = new RunContext({ parameters });
-  expect(
-    createRawer({
-      model: { providerId: "test", accountId: "test", modelId: "test-model" },
-      teachingMode: false,
-    }).tools,
-  ).toContain(curvesTool);
+  expect(adjustmentAgent.tools).toContain(curvesTool);
   const points = [
     { x: 0, y: 10 },
     { x: 128, y: 150 },

@@ -3,6 +3,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { sendAgentMessage } from "./send";
 import { prepareAgentRequest } from "./request";
 import { publishToAgent } from "./transport";
+import { defaultCrop } from "@rawer/shared";
 import type { AgentReply, AgentSendRequest } from "@rawer/shared";
 import { agentPhoto } from "../../../tests/fixtures/agentPhoto";
 
@@ -134,6 +135,15 @@ describe("Agent send snapshots", () => {
     };
     vi.mocked(invoke).mockResolvedValueOnce(reply);
     expect(await publishToAgent(request)).toEqual(reply);
+  });
+  it("accepts complete crop changes and rejects a crop outside the image", async () => {
+    const request = await prepareAgentRequest(draft());
+    const crop = { ...defaultCrop, x: 0.1, width: 0.8 };
+    const reply = { ...completed(request), cropChanges: crop };
+    vi.mocked(invoke).mockResolvedValueOnce(reply);
+    await expect(publishToAgent(request)).resolves.toEqual(reply);
+    vi.mocked(invoke).mockResolvedValueOnce({ ...reply, cropChanges: { ...crop, x: 0.5 } });
+    await expect(publishToAgent(request)).rejects.toThrow("Agent 返回了无效的裁剪参数");
   });
   it.each([
     null,

@@ -8,11 +8,10 @@ import {
   type AgentParameterChanges,
 } from "@rawer/shared";
 import { updateRawer } from "../agents/rawer.ts";
-import type { ToolContext } from "../tools/index.ts";
 import { getConversation } from "./conversations.ts";
 import { modelInput, photoInput, trimPhotoHistory } from "./input.ts";
 import { createModelRunner } from "./modelRunner.ts";
-import { collectParameterChanges, toReplyChanges } from "./parameters.ts";
+import { collectParameterChanges, createToolContext, toReplyChanges } from "./parameters.ts";
 import { consumeTextStream } from "./textStream.ts";
 
 /** 在已有会话历史上执行本轮请求，转发文本流，并在执行完成后返回文本和参数变更。 */
@@ -25,7 +24,7 @@ export async function streamReply(
   const conversation = getConversation(request);
   const { agent, session } = conversation;
   updateRawer(agent, request);
-  const context: ToolContext = { parameters: { light: {} } };
+  const context = createToolContext(request.photo);
   const runner = createModelRunner(connection);
   const settings = { ...agent.modelSettings };
   const signal = AbortSignal.timeout(180_000);

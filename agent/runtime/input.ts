@@ -33,7 +33,7 @@ export function photoInput(photo: AgentPhotoSnapshot, text: string): AgentInputI
       content: [
         {
           type: "input_text",
-          text: `${previewMarker}\n${text}\n照片类型：${photo.isRaw ? "RAW" : "普通图片"}。当前参数：${parameters}`,
+          text: `${previewMarker}\n${text}\n照片类型：${photo.isRaw ? "RAW" : "普通图片"}。${photo.sourceAspect === undefined ? "" : `完整图像裁剪前的宽高比：${photo.sourceAspect}。`}当前参数：${parameters}`,
         },
         {
           type: "input_image",

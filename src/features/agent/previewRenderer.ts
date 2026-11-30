@@ -25,6 +25,7 @@ function encode(canvas: HTMLCanvasElement, photo: ProjectPhoto): AgentPhotoSnaps
     throw new Error("Agent 预览图片过大");
   return {
     isRaw: Boolean(photo.isRaw),
+    sourceAspect: canvas.width / canvas.height,
     parameters: structuredClone(createPhotoEditorState(photo).values),
     image: { mimeType: "image/jpeg", width: output.width, height: output.height, dataBase64 },
   };

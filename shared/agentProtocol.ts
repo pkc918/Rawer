@@ -13,6 +13,7 @@ import type { OpticsChanges } from "./opticsParameters.ts";
 import type { LensBlurChanges } from "./lensBlurParameters.ts";
 
 import type { CalibrationChanges } from "./calibrationParameters.ts";
+import type { CropSettings } from "./cropParameters.ts";
 import type { AgentPhotoSnapshot } from "./agentPhoto.ts";
 
 export type AgentParameterChanges = {
@@ -26,6 +27,7 @@ export type AgentParameterChanges = {
   effects?: EffectsChanges;
   curves?: CurveChanges;
   mixer?: MixerChanges;
+  crop?: CropSettings;
 };
 
 export const MAX_AGENT_ATTACHMENT_BYTES = 32 * 1024 * 1024;
@@ -99,6 +101,7 @@ export type AgentReply = {
   effectsChanges?: EffectsChanges;
   curveChanges?: CurveChanges;
   mixerChanges?: MixerChanges;
+  cropChanges?: CropSettings;
 };
 
 /** Native-to-Node only. Never returned to the WebView or retained in conversation history. */

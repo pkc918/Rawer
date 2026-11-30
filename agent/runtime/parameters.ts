@@ -1,4 +1,5 @@
-import type { AgentParameterChanges, AgentReply } from "@rawer/shared";
+import type { AgentParameterChanges, AgentPhotoSnapshot, AgentReply } from "@rawer/shared";
+import type { ToolContext } from "../tools/context.ts";
 
 const replyFields = {
   light: "lightChanges",
@@ -11,7 +12,19 @@ const replyFields = {
   optics: "opticsChanges",
   lensBlur: "lensBlurChanges",
   calibration: "calibrationChanges",
+  crop: "cropChanges",
 } as const satisfies Record<keyof AgentParameterChanges, keyof AgentReply>;
+
+export function createToolContext(photo?: AgentPhotoSnapshot): ToolContext {
+  const context: ToolContext = { parameters: { light: {} } };
+  if (photo) {
+    const base = photo.parameters.crop;
+    const sourceAspect =
+      photo.sourceAspect ?? (photo.image.width * base.height) / (photo.image.height * base.width);
+    if (Number.isFinite(sourceAspect) && sourceAspect > 0) context.crop = { base, sourceAspect };
+  }
+  return context;
+}
 
 /** 预览和最终响应共用同一份非空变更，忽略工具上下文中的初始空对象。 */
 export function collectParameterChanges(parameters: AgentParameterChanges): AgentParameterChanges {

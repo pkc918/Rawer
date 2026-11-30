@@ -43,16 +43,20 @@ it("renders cumulative drafts without saving and commits all iterations as one u
     { photo: base, getPhoto: () => current, onPreview: preview, onCommit: commit },
     renderer,
   );
+  const crop = { x: 0.1, y: 0, width: 0.8, height: 1, angle: 0, aspect: 0.8, locked: true };
   await session.initial();
   expect((await session.preview({ light: { exposure: 0.5 } })).parameters.light.exposure).toBe(0.5);
-  expect((await session.preview({ light: { exposure: 0.7 } })).parameters.light.exposure).toBe(0.7);
+  const rendered = await session.preview({ light: { exposure: 0.7 }, crop });
+  expect(rendered.parameters.light.exposure).toBe(0.7);
+  expect(rendered.parameters.crop).toEqual(crop);
   expect(current).toBe(base);
   expect(commit).not.toHaveBeenCalled();
-  session.commit(reply(0.7));
+  session.commit({ ...reply(0.7), cropChanges: crop });
   session.dispose();
   expect(commit).toHaveBeenCalledOnce();
   expect(history?.past).toHaveLength(1);
   expect(current.editorState!.values.light.exposure).toBe(0.7);
+  expect(current.editorState!.values.crop).toEqual(crop);
   expect(
     applyPhotoParameterEdit(current, history, { type: "undo" })!.photo.editorState.values,
   ).toEqual(base.editorState!.values);

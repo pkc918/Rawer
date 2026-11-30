@@ -6,6 +6,7 @@ import { parseRequest } from "../agent/ipc/parseRequest.ts";
 it("accepts complete bitmap and RAW parameter snapshots", () => {
   const photo = agentPhoto();
   expect(isAgentPhotoSnapshot(photo)).toBe(true);
+  photo.sourceAspect = 1.5;
   photo.isRaw = true;
   photo.parameters.color.temperatureScale = "kelvin";
   photo.parameters.color.temperature = null;
@@ -58,6 +59,9 @@ it.each([
   (p) => {
     p.parameters.crop.width = 0;
   },
+  (p) => {
+    p.sourceAspect = 0;
+  },
 ])("rejects invalid photo inputs before a generation request is accepted", (mutate) => {
   const photo = agentPhoto();
   mutate(photo);
@@ -86,6 +90,7 @@ it("rejects unknown, empty and non-finite patches before rendering", () => {
     {},
     { light: {} },
     { crop: {} },
+    { crop: { ...agentPhoto().parameters.crop, x: 0.1 } },
     { light: { exposure: NaN } },
     { mixer: { red: {} } },
     { color: { saturation: 101 } },
@@ -94,4 +99,5 @@ it("rejects unknown, empty and non-finite patches before rendering", () => {
   expect(isAgentParameterChanges({ light: { exposure: 1 }, details: { enabled: false } })).toBe(
     true,
   );
+  expect(isAgentParameterChanges({ crop: agentPhoto().parameters.crop })).toBe(true);
 });

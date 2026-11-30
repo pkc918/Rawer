@@ -331,6 +331,7 @@ export function applyPhotoParameterEdit(
                   optics: { ...state.values.optics, ...action.changes.optics },
                   lensBlur: { ...state.values.lensBlur, ...action.changes.lensBlur },
                   calibration: { ...state.values.calibration, ...action.changes.calibration },
+                  crop: action.changes.crop ?? state.values.crop,
                   light: { ...state.values.light, ...action.changes.light },
                   effects: { ...state.values.effects, ...action.changes.effects },
                   mixer: action.changes.mixer

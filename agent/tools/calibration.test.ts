@@ -16,7 +16,7 @@ it.each(calibrationKeys)("validates both limits for %s", async (key) => {
     );
   expect(parameters.calibration).toEqual({ [key]: 100 });
 });
-it("registers exactly the ten manual adjustment tools", () => {
+it("registers the manual adjustment and crop tools", () => {
   const agent = createRawer({
     model: { providerId: "test", accountId: "test", modelId: "test" },
     teachingMode: false,
@@ -33,6 +33,7 @@ it("registers exactly the ten manual adjustment tools", () => {
       "set_optics",
       "set_lens_blur",
       "set_calibration",
+      "set_crop",
     ].sort(),
   );
 });

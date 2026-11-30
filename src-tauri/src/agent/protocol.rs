@@ -56,6 +56,8 @@ pub struct AgentPreviewImage {
 pub struct AgentPhotoSnapshot {
     pub(super) is_raw: bool,
     pub(super) parameters: serde_json::Value,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) source_aspect: Option<f64>,
     pub(super) image: AgentPreviewImage,
 }
 

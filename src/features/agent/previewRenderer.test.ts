@@ -51,7 +51,12 @@ function environment() {
     createElement: () => ({
       width: 0,
       height: 0,
-      getContext: () => ({ drawImage: (source: unknown) => sources.push(source) }),
+      getContext: () => ({
+        drawImage: (source: unknown) => sources.push(source),
+        scale: vi.fn(),
+        translate: vi.fn(),
+        rotate: vi.fn(),
+      }),
       toDataURL: () => "data:image/jpeg;base64,/9j/2Q==",
     }),
   });
@@ -105,5 +110,26 @@ it("renders each bitmap edit from its original source and sends matching paramet
   expect(renders.mock.calls[1][0].exposure).toBe(1);
   expect(snapshot.parameters.light.exposure).toBe(1);
   expect(sources).toEqual([newFrame, newFrame]);
+  renderer.dispose();
+});
+
+it("renders a cropped bitmap while sending the full frame aspect", async () => {
+  environment();
+  const renderer = new AgentPreviewRenderer();
+  const photo = attachPhotoEditorState({
+    id: "jpg",
+    name: "photo.jpg",
+    previewUrl: "blob:original",
+  });
+  const crop = { x: 0.275, y: 0, width: 0.45, height: 1, angle: 0, aspect: 0.8, locked: true };
+  const edited = applyPhotoParameterEdit(photo, undefined, {
+    type: "agent",
+    changes: { crop },
+  })!.photo;
+  const snapshot = await renderer.render(edited);
+  expect(snapshot.image).toMatchObject({ width: 864, height: 1080 });
+  expect(snapshot.sourceAspect).toBe(1920 / 1080);
+  expect(snapshot.parameters.crop).toEqual(crop);
+  expect(sources[0]).toBe(newFrame);
   renderer.dispose();
 });

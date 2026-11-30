@@ -1,13 +1,23 @@
 /** Normalized coordinates in the oriented, lens-corrected image, before cropping. */
-import { defaultCrop, validateCrop, type CropSettings } from "@rawer/shared";
-export { defaultCrop, validateCrop, type CropRect, type CropSettings } from "@rawer/shared";
+import {
+  defaultCrop,
+  normalizeCropAngle,
+  rotateCropPoint,
+  validateCrop,
+  type CropSettings,
+} from "@rawer/shared";
+export {
+  defaultCrop,
+  fitCropRotation,
+  normalizeCropAngle,
+  rotateCropPoint,
+  setCropAspect,
+  validateCrop,
+  type CropRect,
+  type CropSettings,
+} from "@rawer/shared";
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 
-/** Crop angles use -180..180 internally; the dial exposes the same turn as 0..360. */
-export function normalizeCropAngle(angle: number) {
-  const turn = ((angle % 360) + 360) % 360;
-  return turn > 180 ? turn - 360 : turn;
-}
 export function dialAngle(angle: number) {
   const normalized = normalizeCropAngle(angle);
   return normalized < 0 ? normalized + 360 : normalized;
@@ -94,31 +104,6 @@ function dragCropRect(
   return { ...base, x: left, y: top, width: right - left, height: bottom - top };
 }
 
-/** A preset is a pixel aspect ratio, so normalization must include source aspect. */
-export function setCropAspect(
-  base: CropSettings,
-  aspect: number | null,
-  imageAspect: number,
-): CropSettings {
-  if (aspect === null) return { ...base, aspect: null, locked: false };
-  const ratio = aspect / imageAspect;
-  const width = Math.sqrt(base.width * base.height * ratio),
-    height = width / ratio;
-  return fitCropRotation(
-    {
-      ...base,
-      x: base.x + (base.width - width) / 2,
-      y: base.y + (base.height - height) / 2,
-      width,
-      height,
-      aspect,
-      locked: true,
-    },
-    base.angle,
-    imageAspect,
-  );
-}
-
 /** Apply framing last, after all full-image adjustments. The source is immutable. */
 export function cropCanvas(source: HTMLCanvasElement, value?: CropSettings): HTMLCanvasElement {
   if (!hasCrop(value)) return source;
@@ -140,18 +125,6 @@ export function cropCanvas(source: HTMLCanvasElement, value?: CropSettings): HTM
   return output;
 }
 
-export function rotateCropPoint(
-  point: { x: number; y: number },
-  angle: number,
-  imageAspect: number,
-) {
-  const rad = (angle * Math.PI) / 180,
-    c = Math.cos(rad),
-    s = Math.sin(rad);
-  const x = (point.x - 0.5) * imageAspect,
-    y = point.y - 0.5;
-  return { x: 0.5 + (c * x - s * y) / imageAspect, y: 0.5 + s * x + c * y };
-}
 export function cropFitsImage(value: CropSettings, imageAspect: number) {
   return [value.x, value.x + value.width].every((x) =>
     [value.y, value.y + value.height].every((y) => {
@@ -159,33 +132,6 @@ export function cropFitsImage(value: CropSettings, imageAspect: number) {
       return p.x >= -1e-8 && p.x <= 1 + 1e-8 && p.y >= -1e-8 && p.y <= 1 + 1e-8;
     }),
   );
-}
-/** Uniformly contract about the image center until every output corner has source pixels. */
-export function fitCropRotation(
-  base: CropSettings,
-  angle: number,
-  imageAspect: number,
-): CropSettings {
-  const next = { ...base, angle: normalizeCropAngle(angle) };
-  let factor = 1;
-  for (const x of [next.x, next.x + next.width])
-    for (const y of [next.y, next.y + next.height]) {
-      const p = rotateCropPoint({ x, y }, -next.angle, imageAspect);
-      factor = Math.min(
-        factor,
-        0.5 / Math.max(1e-20, Math.abs(x - 0.5)),
-        0.5 / Math.max(1e-20, Math.abs(y - 0.5)),
-        0.5 / Math.max(1e-20, Math.abs(p.x - 0.5)),
-        0.5 / Math.max(1e-20, Math.abs(p.y - 0.5)),
-      );
-    }
-  return {
-    ...next,
-    x: 0.5 + (next.x - 0.5) * factor,
-    y: 0.5 + (next.y - 0.5) * factor,
-    width: next.width * factor,
-    height: next.height * factor,
-  };
 }
 export function dragCrop(
   base: CropSettings,

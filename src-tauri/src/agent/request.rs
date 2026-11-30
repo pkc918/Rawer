@@ -8,6 +8,9 @@ fn valid_photo(photo: &AgentPhotoSnapshot) -> bool {
         && image.data_base64.starts_with("/9j/")
         && image.data_base64.len() <= (2 * 1024 * 1024_usize).div_ceil(3) * 4
         && photo.parameters.as_object().is_some_and(|p| p.len() == 11)
+        && photo
+            .source_aspect
+            .is_none_or(|aspect| aspect.is_finite() && aspect > 0.0)
 }
 
 pub(super) fn prepare_preview(result: AgentPreviewResult) -> Result<AgentPreviewResult, String> {
@@ -65,6 +68,23 @@ mod tests {
             serde_json::to_value(prepare(request).unwrap()).unwrap(),
             input
         );
+    }
+
+    #[test]
+    fn preview_preserves_the_uncropped_aspect() {
+        let mut result = json!({
+            "type":"preview_result", "requestId":"r", "conversationId":"c", "photoId":"p", "previewId":"frame",
+            "snapshot": {
+                "isRaw":false,
+                "parameters":{"light":{},"color":{},"effects":{},"curves":{},"mixer":{},"grading":{},"details":{},"optics":{},"lensBlur":{},"calibration":{},"crop":{}},
+                "sourceAspect":1.5,
+                "image":{"mimeType":"image/jpeg","width":800,"height":1000,"dataBase64":"/9j/2Q=="}
+            }
+        });
+        let prepared = prepare_preview(serde_json::from_value(result.clone()).unwrap()).unwrap();
+        assert_eq!(serde_json::to_value(prepared).unwrap(), result);
+        result["snapshot"]["sourceAspect"] = json!(0);
+        assert!(prepare_preview(serde_json::from_value(result).unwrap()).is_err());
     }
 
     #[test]

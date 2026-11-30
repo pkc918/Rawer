@@ -16,7 +16,7 @@ import {
   isCalibrationChanges,
   type CalibrationSettings,
 } from "./calibrationParameters.ts";
-import { validateCrop, type CropSettings } from "./cropParameters.ts";
+import { isCropSettings, type CropSettings } from "./cropParameters.ts";
 import type { AgentParameterChanges } from "./agentProtocol.ts";
 
 export type AgentPhotoParameters = {
@@ -37,6 +37,8 @@ export const MAX_AGENT_PREVIEW_ROUNDS = 3;
 export type AgentPhotoSnapshot = {
   isRaw: boolean;
   parameters: AgentPhotoParameters;
+  /** Aspect ratio of the full rendered frame before applying the crop. */
+  sourceAspect?: number;
   image: { mimeType: "image/jpeg"; width: number; height: number; dataBase64: string };
 };
 const record = (v: unknown): v is Record<string, unknown> =>
@@ -67,6 +69,7 @@ export function isAgentParameterChanges(v: unknown): v is AgentParameterChanges 
     optics: isOpticsChanges,
     lensBlur: isLensBlurChanges,
     calibration: isCalibrationChanges,
+    crop: isCropSettings,
   };
   return (
     record(v) &&
@@ -143,13 +146,7 @@ export function isAgentPhotoParameters(v: unknown): v is AgentPhotoParameters {
     validateOptics(v.optics as OpticsSettings);
     validateLensBlur(v.lensBlur as LensBlurSettings);
     validateCalibration(v.calibration as CalibrationSettings);
-    if (
-      !record(v.crop) ||
-      Object.keys(v.crop).sort().join() !== "angle,aspect,height,locked,width,x,y"
-    )
-      return false;
-    validateCrop(v.crop as CropSettings);
-    return true;
+    return isCropSettings(v.crop);
   } catch {
     return false;
   }
@@ -157,7 +154,13 @@ export function isAgentPhotoParameters(v: unknown): v is AgentPhotoParameters {
 export function isAgentPhotoSnapshot(v: unknown): v is AgentPhotoSnapshot {
   if (
     !record(v) ||
-    Object.keys(v).sort().join() !== "image,isRaw,parameters" ||
+    !["image,isRaw,parameters", "image,isRaw,parameters,sourceAspect"].includes(
+      Object.keys(v).sort().join(),
+    ) ||
+    (v.sourceAspect !== undefined &&
+      (typeof v.sourceAspect !== "number" ||
+        !Number.isFinite(v.sourceAspect) ||
+        v.sourceAspect <= 0)) ||
     typeof v.isRaw !== "boolean" ||
     !isAgentPhotoParameters(v.parameters) ||
     v.parameters.color.temperatureScale !== (v.isRaw ? "kelvin" : "relative") ||

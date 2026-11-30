@@ -97,9 +97,13 @@ function App() {
             onBack={() => {}}
             onAdjustmentsChange={(_, adjustments) => apply({ type: "adjust", adjustments })}
             onParametersChange={(_, state) => apply({ type: "parameters", state })}
+            onAgentChanges={(_, changes, baseValues) =>
+              apply({ type: "agent", changes, baseValues })
+            }
             editorActions={{
               canUndo: Boolean(history?.past.length),
               canRedo: Boolean(history?.future.length),
+              canReset: Boolean(history?.past.length),
               onUndo: () => apply({ type: "undo" }),
               onRedo: () => apply({ type: "redo" }),
               onReset: () => apply({ type: "reset" }),

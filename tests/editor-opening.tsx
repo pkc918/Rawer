@@ -83,7 +83,7 @@ let prepares = 0,
   nativeRenders = 0;
 let recoveryPixels: ArrayBuffer | undefined;
 mockConvertFileSrc("asset");
-(window as Window & { isTauri: boolean }).isTauri = true;
+Object.defineProperty(globalThis, "isTauri", { value: true, configurable: true });
 mockIPC(async (command, payload) => {
   if (command === "load_workspace")
     return [
@@ -109,7 +109,8 @@ mockIPC(async (command, payload) => {
       editDocument: saved,
     };
   if (command === "save_workspace") {
-    const projects = payload?.projects as ReturnType<typeof useProjects>["projects"];
+    if (!payload || !("projects" in payload)) throw new Error("Missing workspace projects");
+    const projects = payload.projects as ReturnType<typeof useProjects>["projects"];
     const state = projects[0].photos[0].editorState;
     if (state) {
       saved = JSON.parse(JSON.stringify({ version: 1, editorState: state }));
@@ -160,7 +161,7 @@ mockIPC(async (command, payload) => {
   throw new Error(`Unexpected command ${command}`);
 });
 let current: ReturnType<typeof useProjects> | undefined;
-let restart: () => void;
+let restart: (() => void) | undefined;
 function Session() {
   const library = useProjects();
   current = library;
@@ -179,6 +180,9 @@ function Session() {
         onInitializePhoto={(id, info) => library.initializePhoto("opening-project", id, info)}
         onParametersChange={(id, state) =>
           library.updatePhotoParameters("opening-project", id, state)
+        }
+        onAgentChanges={(id, changes, baseValues) =>
+          library.updatePhotoAgentParameters("opening-project", id, changes, baseValues)
         }
         onAdjustmentsChange={(id, values) =>
           library.updatePhotoAdjustments("opening-project", id, values)
@@ -417,6 +421,7 @@ void (async () => {
     );
     check(editedHash !== initialHash, "The user edit did not affect the displayed pixels");
     const expected = JSON.stringify(saved.editorState);
+    if (!restart) throw new Error("The editor session is not mounted");
     restart();
     await wait(
       () => current?.ready && canvas() && transfers === 2,

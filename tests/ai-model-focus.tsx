@@ -26,10 +26,18 @@ mockIPC((command) => {
   ];
 });
 
+const photo = { id: "photo", name: "test.ARW" };
 createRoot(document.getElementById("root")!).render(
   <TooltipProvider>
     <div className="relative h-[600px] w-[360px] [--editor-panel-size:22rem]">
-      <AiColorWorkspace id="test-chat" open photo={{ id: "photo", name: "test.ARW" }} />
+      <AiColorWorkspace
+        id="test-chat"
+        open
+        photo={photo}
+        onAgentChanges={() => {}}
+        getPhoto={(id) => (id === photo.id ? photo : undefined)}
+        onPhotoPreview={() => {}}
+      />
     </div>
   </TooltipProvider>,
 );

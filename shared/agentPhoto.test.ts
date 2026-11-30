@@ -36,7 +36,7 @@ it.each([
     p.parameters.color.temperature = NaN;
   },
   (p) => {
-    p.parameters.optics.profileEnabled = true;
+    p.parameters.optics = { ...p.parameters.optics, profileEnabled: true };
   },
   (p) => {
     p.parameters.lensBlur.source = "map";
@@ -51,7 +51,7 @@ it.each([
     p.parameters.grading.shadows.hue = 360;
   },
   (p) => {
-    p.parameters.details.radius = 0;
+    p.parameters.details = { ...p.parameters.details, radius: 0 };
   },
   (p) => {
     p.parameters.calibration.shadowTint = Infinity;

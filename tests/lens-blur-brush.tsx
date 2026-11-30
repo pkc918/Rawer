@@ -245,6 +245,7 @@ function Harness() {
               activePhotoId={photo.id}
               onBack={() => {}}
               onSelect={() => {}}
+              onAgentChanges={() => {}}
               onAdjustmentsChange={(_, adjustments) => {
                 commits++;
                 latest = adjustments;

@@ -21,8 +21,13 @@ import { applyBitmapCurves, resolveCurves } from "@/features/editor/curves";
 import { applyBitmapMixer, mixerColors, resolveMixer } from "@/features/editor/color-mixer";
 import { drawBitmapEffects, disposeBitmapEffects } from "@/features/editor/bitmap-effects-renderer";
 import { useProjects } from "@/features/projects/use-projects";
+import type { PhotoAdjustments } from "@/features/projects/types";
 import type referenceFixture from "../src-tauri/crates/rawer-engine/tests/fixtures/gpu-reference.json";
 import "@/App.css";
+
+type ReferenceFixture = Omit<typeof referenceFixture, "cases"> & {
+  cases: { settings: PhotoAdjustments; expected: number[] }[];
+};
 
 const result = document.querySelector("#result")!;
 const metrics = {
@@ -109,7 +114,7 @@ try {
     new URLSearchParams(location.search).has("coordinates")
       ? "/src-tauri/crates/rawer-engine/tests/fixtures/white-balance-reference.json"
       : `/src-tauri/crates/rawer-engine/tests/fixtures/gpu-reference.json?t=${Date.now()}`,
-  ).then((r) => r.json())) as typeof referenceFixture;
+  ).then((r) => r.json())) as ReferenceFixture;
   const fragmentShader = reference.fragmentShader;
   const pixels = new Float32Array(reference.pixels.flat());
   const source = { width: reference.width, height: reference.height, pixels };
@@ -332,7 +337,7 @@ try {
     }),
   ];
   for (const patch of previewSettings.filter((p) => !uiOnly && (!focusedOptics || "optics" in p))) {
-    const settings = { exposure: 0, contrast: 0, saturation: 0, ...patch };
+    const settings: PhotoAdjustments = { exposure: 0, contrast: 0, saturation: 0, ...patch };
     effectsContext.putImageData(basePixels, 0, 0);
     if (drawBitmapEffects(effectsContext, basePixels.data, settings)) metrics.bitmapGpuRenders++;
     else throw new Error("Bitmap GPU effects unexpectedly unavailable");
@@ -355,7 +360,7 @@ try {
   disposeBitmapEffects(effectsCanvas);
   if (metrics.maxBitmapChannelError > 2)
     throw new Error(`Bitmap GPU/CPU effects differ: ${metrics.maxBitmapChannelError}`);
-  (window as Window & { isTauri: boolean }).isTauri = true;
+  Object.defineProperty(globalThis, "isTauri", { value: true, configurable: true });
   mockConvertFileSrc("macos");
   const catalog = [
     {
@@ -385,10 +390,12 @@ try {
   mockIPC(async (command, payload) => {
     if (command === "load_workspace") return catalog;
     if (command === "save_workspace") return;
-    if (command === "load_photo")
+    if (command === "load_photo") {
+      if (!payload || !("id" in payload)) throw new Error("Missing photo ID");
+      const id = payload.id;
       return {
-        id: payload?.id,
-        name: catalog[0].photos.find((p) => p.id === payload?.id)?.name,
+        id,
+        name: catalog[0].photos.find((p) => p.id === id)?.name,
         originalPath: "/test.CR3",
         previewPath: "/thumbnail.png",
         previewKind: "none",
@@ -397,6 +404,7 @@ try {
         metadataStatus: "ready",
         metadata: { make: "Canon", model: "EOS R6" },
       };
+    }
     if (command === "prepare_raw_photo") {
       metrics.prepare++;
       report();
@@ -415,8 +423,10 @@ try {
       };
     }
     if (command === "load_raw_detail_pixels") {
+      if (!payload || !("centerX" in payload) || !("centerY" in payload))
+        throw new Error("Missing detail coordinates");
       metrics.detailRequests++;
-      metrics.detailPoint = [Number(payload?.centerX), Number(payload?.centerY)];
+      metrics.detailPoint = [Number(payload.centerX), Number(payload.centerY)];
       report();
       const delay = Math.min(
         5000,
@@ -454,6 +464,7 @@ try {
       projects,
       ready,
       updatePhotoAdjustments,
+      updatePhotoAgentParameters,
       updatePhotoParameters,
       initializePhoto,
       editHistories,
@@ -547,6 +558,9 @@ try {
             onExport: () => {},
           }}
           onInitializePhoto={(photoId, info) => initializePhoto("isolation-test", photoId, info)}
+          onAgentChanges={(photoId, changes, baseValues) =>
+            updatePhotoAgentParameters("isolation-test", photoId, changes, baseValues)
+          }
           onParametersChange={(photoId, state) => {
             editAt = performance.now();
             metrics.edits++;

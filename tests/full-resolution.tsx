@@ -118,7 +118,7 @@ try {
   check(equal(pixels(source), original), "Blur modified the next edit's source");
   blur.dispose();
 
-  (window as Window & { isTauri: boolean }).isTauri = true;
+  Object.defineProperty(globalThis, "isTauri", { value: true, configurable: true });
   mockConvertFileSrc("macos");
   const packet = new ArrayBuffer(16 + linear.byteLength);
   const header = new DataView(packet);
@@ -177,7 +177,6 @@ try {
             photo={rawPreview.photo ?? photo}
             frame={rawPreview.frame ?? bitmapFrame}
             adjustments={values}
-            original={false}
             loadingMessage={rawPreview.loadingMessage}
             errorMessage={rawPreview.error}
             onZoomChange={setZoom}

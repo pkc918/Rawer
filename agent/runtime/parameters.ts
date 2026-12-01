@@ -18,6 +18,7 @@ const replyFields = {
   lensBlur: "lensBlurChanges",
   calibration: "calibrationChanges",
   crop: "cropChanges",
+  geometry: "geometryChanges",
 } as const satisfies Record<keyof AgentParameterChanges, keyof AgentReply>;
 
 export function createToolContext(photo?: AgentPhotoSnapshot): ToolContext {

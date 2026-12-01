@@ -1,72 +1,83 @@
 import { RunContext } from "@openai/agents";
-import { defaultCrop } from "@rawer/shared";
+import { defaultCrop, defaultGeometry } from "@rawer/shared";
 import { expect, it } from "vite-plus/test";
-import { cropTool } from "./index.ts";
-import { createToolContext } from "../runtime/parameters.ts";
+import { cropTool, orientationTool } from "./index.ts";
+import { resolveFramingChanges } from "../runtime/framing.ts";
+import { parseFramingCommands } from "../schemas/framing.ts";
 import { agentPhoto } from "../../tests/fixtures/agentPhoto.ts";
 
-it("computes crop settings without modifying the request draft", async () => {
+const run = new RunContext({});
+const invoke = (tool: typeof cropTool | typeof orientationTool, command: object) =>
+  tool.invoke(run, JSON.stringify(command));
+
+it("validates crop parameters and leaves the input photo untouched", async () => {
   const photo = agentPhoto();
-  photo.sourceAspect = 2;
-  const context = createToolContext(photo);
-  const run = new RunContext(context);
   const rect = { x: 0.25, y: 0.125, width: 0.5, height: 0.75 };
-  await expect(cropTool.invoke(run, JSON.stringify({ rect, angle: 15 }))).resolves.toEqual({
-    ...defaultCrop,
-    ...rect,
-    angle: 15,
+  const result = await invoke(cropTool, { rect, angle: 15 });
+  expect(result).toEqual({ type: "crop", command: { rect, angle: 15 } });
+  expect(resolveFramingChanges(parseFramingCommands([result]).data!, photo, 2)).toEqual({
+    crop: { ...defaultCrop, ...rect, angle: 15 },
   });
-  await expect(cropTool.invoke(run, '{"reset":true}')).resolves.toEqual(defaultCrop);
-  expect(context.parameters).toEqual({ light: {} });
+  const reset = await invoke(cropTool, { reset: true });
+  expect(resolveFramingChanges(parseFramingCommands([reset]).data!, photo, 2)).toEqual({
+    crop: defaultCrop,
+  });
   expect(photo.parameters.crop).toEqual(defaultCrop);
 });
 
-it("rejects invalid or conflicting commands before changing the crop", async () => {
-  const context = createToolContext(agentPhoto());
-  const run = new RunContext(context);
+it("rejects parameters that are invalid or belong to another framing tool", async () => {
   for (const input of [
-    "{}",
-    '{"rect":{"x":0.75,"y":0,"width":0.5,"height":1}}',
-    '{"rect":{"x":0,"y":0,"width":0.5}}',
-    '{"angle":181}',
-    '{"aspect":0}',
-    '{"reset":true,"angle":0}',
+    {},
+    { rect: { x: 0.75, y: 0, width: 0.5, height: 1 } },
+    { rect: { x: 0, y: 0, width: 0.5 } },
+    { angle: 181 },
+    { aspect: 0 },
+    { reset: true, angle: 0 },
+    { actions: ["right"] },
+    { upright: "level" },
+    { straighten: { start: { x: 0, y: 0 }, end: { x: 0, y: 0 } } },
   ])
-    await expect(cropTool.invoke(run, input)).resolves.toBe(
-      "Invalid crop parameters or tool execution failed",
-    );
-  expect(context.parameters.crop).toBeUndefined();
-  await expect(cropTool.invoke(new RunContext(createToolContext()), '{"aspect":1}')).resolves.toBe(
-    "Invalid crop parameters or tool execution failed",
+    await expect(invoke(cropTool, input)).resolves.toBe("Invalid crop parameters");
+  await expect(invoke(orientationTool, { actions: ["clockwise"] })).resolves.toBe(
+    "Invalid orientation parameters",
   );
 });
 
-it("supports the original ratio, swapping the ratio and unlocking the crop", async () => {
+it("applies rotation and flipping without losing the selected pixels", async () => {
   const photo = agentPhoto();
-  photo.sourceAspect = 2;
-  photo.parameters.crop = { ...defaultCrop, width: 0.625, aspect: 1.25, locked: true };
-  const run = new RunContext(createToolContext(photo));
-  await expect(cropTool.invoke(run, '{"aspect":"original"}')).resolves.toMatchObject({
-    aspect: 2,
+  photo.parameters.crop = {
+    ...defaultCrop,
+    x: 0.1,
+    y: 0.15,
+    width: 0.5,
+    height: 0.6,
+    aspect: 5 / 3,
     locked: true,
-  });
-  await expect(cropTool.invoke(run, '{"locked":false}')).resolves.toMatchObject({
-    aspect: null,
-    locked: false,
-  });
-  await expect(cropTool.invoke(run, '{"swapAspect":true}')).resolves.toMatchObject({
-    aspect: 0.8,
-    locked: true,
+    angle: 5,
+  };
+  photo.geometry = { ...defaultGeometry, vertical: 20 };
+  const orientation = await invoke(orientationTool, { actions: ["right", "flipX"] });
+  expect(resolveFramingChanges(parseFramingCommands([orientation]).data!, photo, 2)).toMatchObject({
+    crop: {
+      x: expect.closeTo(0.15),
+      y: 0.1,
+      width: 0.6,
+      height: 0.5,
+      aspect: 0.6,
+      angle: -5,
+      locked: true,
+    },
+    geometry: { vertical: 20, orientation: { turns: 1, flipX: true, flipY: false } },
   });
 });
 
-it("uses the effective crop when straightening from a reference line", async () => {
+it("straightens a reference line using the effective crop", async () => {
   const photo = agentPhoto();
-  photo.sourceAspect = 2;
   photo.renderedCrop = { ...defaultCrop, x: 0.2, y: 0.1, width: 0.6, height: 0.8 };
-  const run = new RunContext(createToolContext(photo));
-  const straighten = { start: { x: 0, y: 0 }, end: { x: 1, y: 0.2 } };
-  await expect(cropTool.invoke(run, JSON.stringify({ straighten }))).resolves.toMatchObject({
-    angle: expect.closeTo((-Math.atan2(0.2, 1.5) * 180) / Math.PI),
+  const crop = await invoke(cropTool, {
+    straighten: { start: { x: 0, y: 0 }, end: { x: 1, y: 0.2 } },
+  });
+  expect(resolveFramingChanges(parseFramingCommands([crop]).data!, photo, 2)).toMatchObject({
+    crop: { angle: expect.closeTo((-Math.atan2(0.2, 1.5) * 180) / Math.PI) },
   });
 });

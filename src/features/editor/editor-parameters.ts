@@ -388,7 +388,9 @@ export function applyPhotoParameterEdit(
           ? action.state.geometry
           : action.type === "adjust"
             ? (action.adjustments.geometry ?? state.geometry)
-            : state.geometry;
+            : action.type === "agent"
+              ? (action.changes.geometry ?? state.geometry)
+              : state.geometry;
     editorParametersToAdjustments(values, geometry);
     const present = editSnapshot(values, geometry);
     if (JSON.stringify(previous.present) !== JSON.stringify(present))

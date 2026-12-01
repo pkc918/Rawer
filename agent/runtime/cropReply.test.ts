@@ -1,5 +1,9 @@
 import { OpenAIProvider, Usage, type ModelRequest, type ModelResponse } from "@openai/agents";
-import type { AgentGenerateRequest, AgentParameterChanges } from "@rawer/shared";
+import {
+  defaultGeometry,
+  type AgentGenerateRequest,
+  type AgentParameterChanges,
+} from "@rawer/shared";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { agentPhoto } from "../../tests/fixtures/agentPhoto.ts";
 import { streamReply } from "./streamReply.ts";
@@ -100,8 +104,8 @@ it("delegates crop and adjustment to the selected model with the newest rendered
     "crop_photo",
   ]);
   expect(delegatedInputs.slice(0, 2).map(({ tools }) => tools.map(({ name }) => name))).toEqual([
-    ["set_crop"],
-    ["set_crop"],
+    ["set_crop", "orient_photo"],
+    ["set_crop", "orient_photo"],
   ]);
   const adjustmentTools = delegatedInputs[2].tools.map(({ name }) => name);
   expect(adjustmentTools).toHaveLength(10);
@@ -139,13 +143,50 @@ it("discards a specialist draft when its run fails after calling an adjustment t
   expect(preview).not.toHaveBeenCalled();
 });
 
-it("discards an invalid crop returned by the specialist", async () => {
+it("discards all proposals if a framing tool returns invalid parameters", async () => {
   mockModel(
     [[toolCall("crop", "crop_photo", '{"input":"裁剪"}')], [message("请明确裁剪比例。")]],
-    [[toolCall("invalid", "set_crop", '{"aspect":0}')]],
+    [
+      [
+        toolCall("valid", "orient_photo", '{"actions":["right"]}'),
+        toolCall("invalid", "set_crop", '{"aspect":0}'),
+      ],
+    ],
   );
   const preview = vi.fn();
   const reply = await streamReply(request(), connection, () => {}, preview);
   expect(reply.cropChanges).toBeUndefined();
+  expect(reply.geometryChanges).toBeUndefined();
   expect(preview).not.toHaveBeenCalled();
+});
+
+it("renders rotation and an original-ratio crop together", async () => {
+  const input = request();
+  const photo = input.photo!;
+  photo.sourceAspect = 2;
+  mockModel(
+    [
+      [toolCall("orientation", "crop_photo", '{"input":"向右旋转，保留原始比例"}')],
+      [message("检查旋转效果。")],
+      [message("完成。")],
+    ],
+    [
+      [
+        toolCall("crop", "set_crop", '{"aspect":"original"}'),
+        toolCall("right", "orient_photo", '{"actions":["right"]}'),
+      ],
+    ],
+  );
+  const preview = vi.fn(async (changes: AgentParameterChanges) => ({
+    ...photo,
+    geometry: changes.geometry,
+    parameters: { ...photo.parameters, crop: changes.crop ?? photo.parameters.crop },
+  }));
+  const reply = await streamReply(input, connection, () => {}, preview);
+  expect(preview).toHaveBeenCalledTimes(1);
+  expect(reply.geometryChanges).toEqual({
+    ...defaultGeometry,
+    orientation: { turns: 1, flipX: false, flipY: false },
+  });
+  expect(reply.cropChanges).toMatchObject({ aspect: 0.5 });
 });

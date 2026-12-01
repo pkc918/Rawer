@@ -10,6 +10,7 @@ import {
   isCurveChanges,
   isMixerChanges,
   isCropSettings,
+  isGeometrySettings,
 } from "@rawer/shared";
 import { changeLightAdjustments, type LightChanges } from "@/features/editor/adjustment-commands";
 
@@ -79,5 +80,7 @@ export function parseAgentReply(value: unknown, request: AgentSendRequest): Agen
     throw new Error("Agent 返回了无效的校准参数");
   if (value.cropChanges !== undefined && !isCropSettings(value.cropChanges))
     throw new Error("Agent 返回了无效的裁剪参数");
+  if (value.geometryChanges !== undefined && !isGeometrySettings(value.geometryChanges))
+    throw new Error("Agent 返回了无效的几何参数");
   return value as AgentReply;
 }

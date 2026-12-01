@@ -74,6 +74,7 @@ export function isAgentParameterChanges(v: unknown): v is AgentParameterChanges 
     lensBlur: isLensBlurChanges,
     calibration: isCalibrationChanges,
     crop: isCropSettings,
+    geometry: isGeometrySettings,
   };
   return (
     record(v) &&

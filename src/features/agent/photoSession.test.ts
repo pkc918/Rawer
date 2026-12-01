@@ -6,7 +6,7 @@ import {
   createPhotoEditorState,
 } from "@/features/editor/editor-parameters";
 import { agentPhoto } from "../../../tests/fixtures/agentPhoto";
-import type { AgentReply } from "@rawer/shared";
+import { defaultGeometry, type AgentReply } from "@rawer/shared";
 
 const reply = (exposure: number): AgentReply => ({
   type: "completed",
@@ -112,4 +112,20 @@ it("captures parameter values synchronously and rejects removed photos", async (
   await expect(session.initial()).rejects.toThrow("移除");
   expect(renderer.render).not.toHaveBeenCalled();
   session.dispose();
+});
+
+it("commits orientation and crop as one undoable change", () => {
+  const photo = attachPhotoEditorState({ id: "p", name: "photo.jpg" });
+  const state = createPhotoEditorState(photo);
+  const geometry = { ...defaultGeometry, orientation: { turns: 1, flipX: true, flipY: false } };
+  const crop = { ...state.values.crop, x: 0.2, width: 0.6 };
+  const edit = applyPhotoParameterEdit(photo, undefined, {
+    type: "agent",
+    changes: { geometry, crop },
+  })!;
+  expect(edit.photo.adjustments?.geometry).toEqual(geometry);
+  expect(edit.photo.adjustments?.crop).toEqual(crop);
+  expect(
+    applyPhotoParameterEdit(edit.photo, edit.history, { type: "undo" })!.photo.editorState,
+  ).toEqual(state);
 });

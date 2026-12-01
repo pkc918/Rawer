@@ -3,7 +3,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { sendAgentMessage } from "./send";
 import { prepareAgentRequest } from "./request";
 import { publishToAgent } from "./transport";
-import { defaultCrop } from "@rawer/shared";
+import { defaultCrop, defaultGeometry } from "@rawer/shared";
 import type { AgentReply, AgentSendRequest } from "@rawer/shared";
 import { agentPhoto } from "../../../tests/fixtures/agentPhoto";
 
@@ -144,6 +144,18 @@ describe("Agent send snapshots", () => {
     await expect(publishToAgent(request)).resolves.toEqual(reply);
     vi.mocked(invoke).mockResolvedValueOnce({ ...reply, cropChanges: { ...crop, x: 0.5 } });
     await expect(publishToAgent(request)).rejects.toThrow("Agent 返回了无效的裁剪参数");
+  });
+  it("accepts geometry changes and rejects out-of-range orientation", async () => {
+    const request = await prepareAgentRequest(draft());
+    const geometry = { ...defaultGeometry, orientation: { turns: 1, flipX: true, flipY: false } };
+    const reply = { ...completed(request), geometryChanges: geometry };
+    vi.mocked(invoke).mockResolvedValueOnce(reply);
+    await expect(publishToAgent(request)).resolves.toEqual(reply);
+    vi.mocked(invoke).mockResolvedValueOnce({
+      ...reply,
+      geometryChanges: { ...geometry, orientation: { ...geometry.orientation, turns: 4 } },
+    });
+    await expect(publishToAgent(request)).rejects.toThrow("Agent 返回了无效的几何参数");
   });
   it.each([
     null,

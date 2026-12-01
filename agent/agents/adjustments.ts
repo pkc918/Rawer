@@ -50,6 +50,7 @@ adjustmentAgent.on("agent_start", (runContext) => {
   const parent = runContext.context;
   const parameters = structuredClone(parent.parameters);
   delete parameters.crop;
+  delete parameters.geometry;
   const draft = { photo: parent.photo, parameters };
   parentByDraft.set(draft, parent);
   runContext.context = draft;

@@ -18,6 +18,7 @@ export function prepareAgentParameterChanges(
     | "curveChanges"
     | "mixerChanges"
     | "cropChanges"
+    | "geometryChanges"
   >,
   photo: ProjectPhoto,
 ): AgentParameterChanges {
@@ -37,5 +38,6 @@ export function prepareAgentParameterChanges(
     curves: reply.curveChanges,
     mixer: reply.mixerChanges,
     crop: reply.cropChanges,
+    geometry: reply.geometryChanges,
   };
 }

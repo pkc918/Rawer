@@ -58,14 +58,10 @@ export function useProjects() {
   const loaded = useRef(false);
   const [saveQueue] = useState(
     () =>
-      new LatestSaveQueue<Project[]>(
-        async (value) => {
-          await saveProjects(value);
-          setStorageError("");
-        },
-        250,
-        () => setStorageError("照片库保存失败，请检查可用存储空间后重试"),
-      ),
+      new LatestSaveQueue<Project[]>(async (value) => {
+        await saveProjects(value);
+        setStorageError("");
+      }),
   );
   const importing = useRef(false);
   const projectsRef = useRef(projects);

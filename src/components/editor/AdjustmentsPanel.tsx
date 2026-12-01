@@ -1,5 +1,6 @@
 import { GeometryPanel } from "./GeometryPanel";
 import { CropPanel } from "./CropPanel";
+import { EditorSidebar } from "./EditorSidebar";
 import { orientCrop, type CropSettings } from "@/features/editor/crop";
 import {
   changeOrientation,
@@ -17,6 +18,7 @@ import type { GradingSettings } from "@/features/editor/color-grading";
 import {
   Bandage,
   Brush,
+  Check,
   CircleDot,
   Crop,
   Download,
@@ -247,18 +249,7 @@ export function AdjustmentsPanel({
     storeParameters(next);
   }
   return (
-    <aside
-      id={id}
-      aria-label="编辑侧栏"
-      aria-hidden={!open}
-      inert={!open}
-      className={cn(
-        "island absolute inset-y-1 right-1 z-20 w-(--editor-panel-size) overflow-hidden motion-safe:transition-[translate,opacity] motion-safe:duration-300 motion-safe:ease-in-out",
-        open
-          ? "translate-x-0 opacity-100"
-          : "pointer-events-none translate-x-[calc(100%+0.5rem)] opacity-0",
-      )}
-    >
+    <EditorSidebar id={id} label="编辑侧栏" open={open}>
       <Tabs
         value={tool}
         onValueChange={onToolChange}
@@ -333,10 +324,15 @@ export function AdjustmentsPanel({
           <TabsContent
             key={value}
             value={value}
-            className="min-h-0 min-w-0 overflow-y-auto [scrollbar-gutter:stable]"
+            className={cn(
+              "min-h-0 min-w-0",
+              value === "crop"
+                ? "grid-cols-1 grid-rows-[auto_minmax(0,1fr)_auto] data-[state=active]:grid"
+                : "overflow-y-auto [scrollbar-gutter:stable]",
+            )}
           >
             {value === "crop" && (
-              <div className="sticky top-0 z-10 border-b border-border/60 bg-background px-2.5 pt-2">
+              <div className="border-b border-foreground/8 px-2.5 pt-2">
                 <PhotoHistogram
                   key={photoKey}
                   photo={photo}
@@ -361,7 +357,6 @@ export function AdjustmentsPanel({
                 onChange={(value) =>
                   onCropChange ? onCropChange(value) : changeComponent("crop", value)
                 }
-                onDone={() => onToolChange?.("adjust")}
                 grid={cropGrid}
                 onGridChange={(value) => onCropGridChange?.(value)}
               >
@@ -380,6 +375,19 @@ export function AdjustmentsPanel({
                   onChange={(geometry) => storeParameters({ ...state, geometry })}
                 />
               </CropPanel>
+            )}
+            {value === "crop" && (
+              <div className="border-t border-foreground/8 px-4 py-3">
+                <Button
+                  type="button"
+                  disabled={!editingEnabled}
+                  onClick={() => onToolChange?.("adjust")}
+                  className="h-8 w-full rounded-lg text-[11px]"
+                >
+                  <Check className="size-3.5" />
+                  完成裁剪
+                </Button>
+              </div>
             )}
             {value === "adjust" && (
               <div className="space-y-2.5 p-2.5">
@@ -532,6 +540,6 @@ export function AdjustmentsPanel({
           </TabsContent>
         ))}
       </Tabs>
-    </aside>
+    </EditorSidebar>
   );
 }

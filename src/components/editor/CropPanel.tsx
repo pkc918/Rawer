@@ -1,7 +1,6 @@
 import { useRef, type ReactNode } from "react";
 import {
   ArrowLeftRight,
-  Check,
   ChevronDown,
   FlipHorizontal2,
   FlipVertical2,
@@ -62,7 +61,6 @@ export function CropPanel({
   disabled,
   onChange,
   onOrient,
-  onDone,
   grid,
   onGridChange,
   children,
@@ -74,7 +72,6 @@ export function CropPanel({
   disabled: boolean;
   onChange: (values: CropSettings) => void;
   onOrient: (action: OrientationAction) => void;
-  onDone: () => void;
   grid: boolean;
   onGridChange: (value: boolean) => void;
   children: ReactNode;
@@ -105,7 +102,7 @@ export function CropPanel({
   }
 
   return (
-    <section aria-label="裁剪设置" className="flex min-h-full flex-col">
+    <section aria-label="裁剪设置" className="min-h-0 overflow-y-auto [scrollbar-gutter:stable]">
       <div className="space-y-3 px-4 py-3">
         <header className="flex items-center justify-between">
           <h2 className="text-xs font-semibold">裁剪</h2>
@@ -302,7 +299,7 @@ export function CropPanel({
         </label>
       </div>
 
-      <section aria-label="旋转和翻转" className="space-y-2 border-t border-border/60 px-4 py-3">
+      <section aria-label="旋转和翻转" className="space-y-2 border-t border-foreground/8 px-4 py-3">
         <h3 className="text-xs font-semibold">旋转和翻转</h3>
         <div className="grid grid-cols-4 gap-0.5 rounded-full bg-foreground/5 p-0.5">
           {orientationButtons.map(([action, label, Icon]) => (
@@ -324,18 +321,6 @@ export function CropPanel({
       </section>
 
       {children}
-
-      <div className="sticky bottom-0 mt-auto bg-linear-to-t from-background via-background/95 to-transparent px-4 pt-3 pb-3">
-        <Button
-          type="button"
-          disabled={disabled}
-          onClick={onDone}
-          className="h-8 w-full rounded-lg text-[11px]"
-        >
-          <Check className="size-3.5" />
-          完成裁剪
-        </Button>
-      </div>
     </section>
   );
 }

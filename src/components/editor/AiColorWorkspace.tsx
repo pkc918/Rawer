@@ -25,6 +25,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Switch } from "@/components/ui/switch";
 import { AiModelSelect, automaticModel } from "@/components/editor/AiModelSelect";
 import { AnswerMarkdown } from "@/components/editor/AnswerMarkdown";
+import { EditorSidebar } from "@/components/editor/EditorSidebar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { ProjectPhoto } from "@/features/projects/types";
 import { sendAgentMessage } from "@/features/agent/send";
@@ -195,18 +196,7 @@ export function AiColorWorkspace({
   }
 
   return (
-    <aside
-      id={id}
-      aria-label="AI 侧栏"
-      aria-hidden={!open}
-      inert={!open}
-      className={cn(
-        "island absolute inset-y-1 right-1 z-20 flex w-(--editor-panel-size) min-w-0 flex-col overflow-hidden motion-safe:transition-[translate,opacity] motion-safe:duration-300 motion-safe:ease-in-out",
-        open
-          ? "translate-x-0 opacity-100"
-          : "pointer-events-none translate-x-[calc(100%+0.5rem)] opacity-0",
-      )}
-    >
+    <EditorSidebar id={id} label="AI 侧栏" open={open}>
       <div className="shrink-0 border-b border-foreground/[0.07] px-4 pt-3 pb-3">
         <div className="flex h-9 items-center gap-2 pr-12">
           <div className="flex items-center gap-2 text-xs font-semibold">
@@ -485,6 +475,6 @@ export function AiColorWorkspace({
           }}
         />
       </form>
-    </aside>
+    </EditorSidebar>
   );
 }

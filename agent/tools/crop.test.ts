@@ -40,3 +40,22 @@ it("rejects invalid or conflicting commands before changing the crop", async () 
     "Invalid crop parameters or tool execution failed",
   );
 });
+
+it("supports the original ratio, swapping the ratio and unlocking the crop", async () => {
+  const photo = agentPhoto();
+  photo.sourceAspect = 2;
+  photo.parameters.crop = { ...defaultCrop, width: 0.625, aspect: 1.25, locked: true };
+  const run = new RunContext(createToolContext(photo));
+  await expect(cropTool.invoke(run, '{"aspect":"original"}')).resolves.toMatchObject({
+    aspect: 2,
+    locked: true,
+  });
+  await expect(cropTool.invoke(run, '{"locked":false}')).resolves.toMatchObject({
+    aspect: null,
+    locked: false,
+  });
+  await expect(cropTool.invoke(run, '{"swapAspect":true}')).resolves.toMatchObject({
+    aspect: 0.8,
+    locked: true,
+  });
+});

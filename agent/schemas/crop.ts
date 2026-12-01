@@ -7,9 +7,8 @@ import {
 } from "@rawer/shared";
 import { z } from "zod";
 
-const coordinate = z.number().finite().min(0).max(1);
-const size = z.number().finite().gt(0).max(1);
-
+const coordinate = z.number().min(0).max(1);
+const size = z.number().gt(0).max(1);
 export const cropSchema = z
   .object({
     rect: z
@@ -17,30 +16,45 @@ export const cropSchema = z
       .strict()
       .refine((rect) => isCropSettings({ ...defaultCrop, ...rect }))
       .optional(),
-    aspect: z.number().finite().gt(0).optional(),
-    angle: z.number().finite().min(-180).max(180).optional(),
+    aspect: z.union([z.number().gt(0), z.enum(["original", "free"])]).optional(),
+    angle: z.number().min(-180).max(180).optional(),
+    locked: z.boolean().optional(),
+    swapAspect: z.literal(true).optional(),
     reset: z.literal(true).optional(),
   })
   .strict()
-  .refine(({ rect, aspect, angle, reset }) => {
-    const hasEdit = rect !== undefined || aspect !== undefined || angle !== undefined;
-    return reset ? !hasEdit : hasEdit;
+  .refine(({ reset, angle, aspect, swapAspect, ...rest }) => {
+    const edit = [aspect, angle, swapAspect, rest.rect, rest.locked].some(
+      (value) => value !== undefined,
+    );
+    return reset ? !edit : edit && !(aspect !== undefined && swapAspect);
   });
 
 export function resolveCropCommand(
   command: z.infer<typeof cropSchema>,
   current: CropSettings,
-  sourceAspect: number,
+  imageAspect: number,
 ): CropSettings {
-  if (command.reset) return { ...defaultCrop };
-  const { rect, aspect, angle = current.angle } = command;
-  const base = rect ? { ...defaultCrop, ...rect, angle } : { ...current, angle };
-  const crop =
-    aspect !== undefined
-      ? setCropAspect(base, aspect, sourceAspect)
-      : angle === 0
-        ? base
-        : fitCropRotation(base, angle, sourceAspect);
-  if (!isCropSettings(crop)) throw new Error("Invalid crop geometry");
-  return crop;
+  const { rect, reset, swapAspect, locked, angle = current.angle } = command;
+  if (reset) return { ...defaultCrop };
+  let next = rect ? { ...defaultCrop, ...rect, angle } : { ...current, angle };
+  const aspect = swapAspect
+    ? 1 / (next.aspect ?? (next.width * imageAspect) / next.height)
+    : command.aspect === "original"
+      ? imageAspect
+      : command.aspect === "free"
+        ? null
+        : command.aspect;
+  if (aspect !== undefined) next = setCropAspect(next, aspect, imageAspect);
+  if (angle !== 0 && (rect || command.angle !== undefined) && typeof aspect !== "number")
+    next = fitCropRotation(next, angle, imageAspect);
+  if (locked !== undefined) {
+    next = {
+      ...next,
+      locked,
+      aspect: locked ? (next.aspect ?? (next.width * imageAspect) / next.height) : null,
+    };
+  }
+  if (!isCropSettings(next)) throw new Error("Invalid crop settings");
+  return next;
 }

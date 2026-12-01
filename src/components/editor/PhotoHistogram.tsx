@@ -10,17 +10,18 @@ import type { ProjectPhoto } from "@/features/projects/types";
 
 export function PhotoHistogram({
   photo,
+  compact = false,
   ...graphProps
-}: { photo: ProjectPhoto } & HistogramGraphProps) {
+}: { photo: ProjectPhoto; compact?: boolean } & HistogramGraphProps) {
   return (
     <section aria-label="照片直方图与拍摄信息" className="shrink-0 px-1 pt-1 pb-2">
       <HistogramGraph {...graphProps} />
-      <PhotoInfo key={photo.id} photo={photo} />
+      <PhotoInfo key={photo.id} photo={photo} compact={compact} />
     </section>
   );
 }
 
-function PhotoInfo({ photo }: { photo: ProjectPhoto }) {
+function PhotoInfo({ photo, compact }: { photo: ProjectPhoto; compact: boolean }) {
   const source = photo.file ?? photo.previewUrl;
   const [result, setResult] = useState<{ source: typeof source; metadata: PhotoMetadata }>();
 
@@ -62,22 +63,24 @@ function PhotoInfo({ photo }: { photo: ProjectPhoto }) {
           </div>
         ))}
       </dl>
-      <div className="border-t border-foreground/[0.06] pt-2.5">
-        <p className="mb-2 text-[10px] font-medium text-muted-foreground">照片信息</p>
-        <dl
-          aria-label="照片信息"
-          className="space-y-1.5 text-[10px] leading-4 text-muted-foreground"
-        >
-          {details.map(({ label, value }) => (
-            <div key={label} className="flex min-w-0 items-start justify-between gap-3">
-              <dt className="shrink-0">{label}</dt>
-              <dd className="min-w-0 truncate text-right" title={value}>
-                {value}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </div>
+      {!compact && (
+        <div className="border-t border-foreground/[0.06] pt-2.5">
+          <p className="mb-2 text-[10px] font-medium text-muted-foreground">照片信息</p>
+          <dl
+            aria-label="照片信息"
+            className="space-y-1.5 text-[10px] leading-4 text-muted-foreground"
+          >
+            {details.map(({ label, value }) => (
+              <div key={label} className="flex min-w-0 items-start justify-between gap-3">
+                <dt className="shrink-0">{label}</dt>
+                <dd className="min-w-0 truncate text-right" title={value}>
+                  {value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
     </div>
   );
 }

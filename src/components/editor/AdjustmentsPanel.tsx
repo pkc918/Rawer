@@ -310,6 +310,18 @@ export function AdjustmentsPanel({
             className="min-h-0 min-w-0 overflow-y-auto [scrollbar-gutter:stable]"
           >
             {value === "crop" && (
+              <div className="sticky top-0 z-10 border-b border-border/60 bg-background px-2.5 pt-2">
+                <PhotoHistogram
+                  key={photoKey}
+                  photo={photo}
+                  {...histogram}
+                  compact
+                  linesOnly
+                  onPreview={undefined}
+                />
+              </div>
+            )}
+            {value === "crop" && (
               <CropPanel
                 straightening={straightening}
                 onStraighteningChange={(value) => onStraighteningChange?.(value)}

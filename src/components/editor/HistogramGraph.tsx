@@ -13,6 +13,7 @@ import type { PhotoAdjustments } from "@/features/projects/types";
 
 export type HistogramGraphProps = {
   analysis?: PhotoAnalysis;
+  linesOnly?: boolean;
   values?: PhotoAdjustments;
   disabled?: boolean;
   loading?: boolean;
@@ -27,6 +28,7 @@ export type HistogramGraphProps = {
 
 export function HistogramGraph({
   analysis,
+  linesOnly = false,
   values,
   disabled = false,
   loading = false,
@@ -140,7 +142,9 @@ export function HistogramGraph({
         >
           {analysis && (
             <>
-              <path d={analysis.paths.luminance} fill="#a1a1aa" fillOpacity="0.35" />
+              {!linesOnly && (
+                <path d={analysis.paths.luminance} fill="#a1a1aa" fillOpacity="0.35" />
+              )}
               <g className="isolate">
                 {(
                   [
@@ -151,12 +155,18 @@ export function HistogramGraph({
                 ).map(([channel, color]) => (
                   <path
                     key={channel}
-                    d={analysis.paths[channel]}
-                    fill={color}
+                    d={
+                      linesOnly
+                        ? analysis.paths[channel]
+                            .replace(/^M0,100 L/, "M")
+                            .replace(/ L255,100 Z$/, "")
+                        : analysis.paths[channel]
+                    }
+                    fill={linesOnly ? "none" : color}
                     fillOpacity="0.55"
                     stroke={color}
                     strokeOpacity="0.9"
-                    strokeWidth="0.8"
+                    strokeWidth={linesOnly ? 1.25 : 0.8}
                     vectorEffect="non-scaling-stroke"
                     className="mix-blend-screen"
                   />
@@ -311,7 +321,9 @@ export function HistogramGraph({
               ? (loadingText ?? "正在加载原尺寸图像…")
               : disabled
                 ? "当前照片暂不可调"
-                : "左右拖动调节 · 双击重置"}
+                : linesOnly
+                  ? null
+                  : "左右拖动调节 · 双击重置"}
           </span>
         )}
       </div>

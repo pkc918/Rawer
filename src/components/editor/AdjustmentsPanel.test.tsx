@@ -1,6 +1,7 @@
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { analyzePixels } from "@/features/editor/photo-analysis";
 import { AdjustmentsPanel } from "./AdjustmentsPanel";
 
 describe("editor adjustment panels", () => {
@@ -36,6 +37,34 @@ describe("editor adjustment panels", () => {
       expect(markup.match(/aria-expanded="false"/g)).toHaveLength(10);
     }
   });
+  it("shows three unfilled RGB lines above crop even in RAW editing", () => {
+    const pixels = {
+      width: 1,
+      height: 1,
+      data: new Uint8ClampedArray([0, 128, 255, 255]),
+    } as ImageData;
+    const crop = renderToString(
+      <TooltipProvider>
+        <AdjustmentsPanel
+          tool="crop"
+          id="adjustments"
+          open
+          photo={{ id: "photo", name: "photo.ARW", isRaw: true }}
+          histogram={{ analysis: analyzePixels(pixels) }}
+          original={false}
+          onToggleOriginal={() => {}}
+          onAdjustmentsChange={() => {}}
+        />
+      </TooltipProvider>,
+    );
+    for (const color of ["#f87171", "#4ade80", "#60a5fa"]) {
+      expect(crop).toMatch(new RegExp('<path[^>]*fill="none"[^>]*stroke="' + color + '"'));
+    }
+    expect(crop).toContain("暗部溢出警告");
+    expect(crop).toContain("高光溢出警告");
+    expect(crop).toContain("拍摄参数");
+  });
+
   it("keeps original comparison available when a RAW preview has no URL", () => {
     const markup = renderToString(
       <TooltipProvider>

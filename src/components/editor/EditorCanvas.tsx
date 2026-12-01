@@ -662,8 +662,9 @@ export function EditorCanvas({
               ? "grabbing"
               : "grab"
           : "default",
-        backgroundImage:
-          "linear-gradient(to right, var(--canvas-grid) 1px, transparent 1px), linear-gradient(to bottom, var(--canvas-grid) 1px, transparent 1px)",
+        backgroundImage: cropTool
+          ? "none"
+          : "linear-gradient(to right, var(--canvas-grid) 1px, transparent 1px), linear-gradient(to bottom, var(--canvas-grid) 1px, transparent 1px)",
         backgroundSize: `${40 * 2 ** (((Math.log2(view.scale) % 1) + 1) % 1)}px ${40 * 2 ** (((Math.log2(view.scale) % 1) + 1) % 1)}px`,
         backgroundPosition: `${view.x}px ${view.y}px`,
       }}
@@ -778,21 +779,19 @@ export function EditorCanvas({
                 surface={imageSurface}
               />
             )}
-            {cropTool && (
-              <div className="pointer-events-none absolute inset-0 overflow-hidden">
-                <CropOverlay
-                  value={cropTool.value}
-                  grid={cropTool.grid}
-                  scale={view.scale}
-                  onChange={cropTool.onChange}
-                  panning={spaceHeld}
-                  imageAspect={size.width / size.height}
-                  straighten={cropTool.straighten}
-                  onStraightenDone={cropTool.onStraightenDone}
-                />
-              </div>
-            )}
           </div>
+          {cropTool && (
+            <CropOverlay
+              value={cropTool.value}
+              grid={cropTool.grid}
+              scale={view.scale}
+              onChange={cropTool.onChange}
+              panning={spaceHeld}
+              imageAspect={size.width / size.height}
+              straighten={cropTool.straighten}
+              onStraightenDone={cropTool.onStraightenDone}
+            />
+          )}
         </div>
       ) : (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-muted-foreground">

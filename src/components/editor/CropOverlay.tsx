@@ -59,7 +59,7 @@ export function CropOverlay({
   }
   useEffect(() => {
     cancel();
-  }, [value]);
+  }, [value.x, value.y, value.width, value.height, value.angle, value.aspect, value.locked]);
   useEffect(() => {
     window.addEventListener("blur", cancel);
     const escape = (event: KeyboardEvent) => {
@@ -160,17 +160,17 @@ export function CropOverlay({
     >
       <div aria-hidden="true" className="pointer-events-none absolute inset-0">
         <div
-          className="absolute bg-black/55"
+          className="absolute bg-black/45"
           style={{ inset: "0 0 auto", height: `${shown.y * 100}%` }}
         />
         <div
-          className="absolute bg-black/55"
+          className="absolute bg-black/45"
           style={{
             inset: `${(shown.y + shown.height) * 100}% 0 0`,
           }}
         />
         <div
-          className="absolute bg-black/55"
+          className="absolute bg-black/45"
           style={{
             left: 0,
             top: `${shown.y * 100}%`,
@@ -179,7 +179,7 @@ export function CropOverlay({
           }}
         />
         <div
-          className="absolute bg-black/55"
+          className="absolute bg-black/45"
           style={{
             right: 0,
             top: `${shown.y * 100}%`,
@@ -190,13 +190,13 @@ export function CropOverlay({
       </div>
       <div
         aria-label="裁剪选区"
-        className="absolute border-white"
+        className="absolute"
         style={{
           left: `${shown.x * 100}%`,
           top: `${shown.y * 100}%`,
           width: `${shown.width * 100}%`,
           height: `${shown.height * 100}%`,
-          borderWidth: 1 / scale,
+          boxShadow: `inset 0 0 0 ${1 / scale}px rgb(255 255 255 / 0.25)`,
         }}
       >
         <button
@@ -205,6 +205,7 @@ export function CropOverlay({
           data-crop-handle="move"
           className="absolute inset-0 size-full cursor-move outline-none focus-visible:ring-2 focus-visible:ring-white"
           style={{ pointerEvents: panning || straighten ? "none" : "auto" }}
+          tabIndex={straighten ? -1 : undefined}
           onKeyDown={(event) => {
             if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
             event.preventDefault();
@@ -227,7 +228,7 @@ export function CropOverlay({
         {grid && (
           <svg
             aria-label="三分线"
-            className="pointer-events-none absolute inset-0 size-full"
+            className="pointer-events-none absolute inset-0 size-full text-zinc-300"
             viewBox="0 0 100 100"
             preserveAspectRatio="none"
           >
@@ -235,16 +236,15 @@ export function CropOverlay({
               d="M 33.333 0 V 100 M 66.667 0 V 100 M 0 33.333 H 100 M 0 66.667 H 100"
               fill="none"
               stroke="black"
-              strokeOpacity=".4"
-              strokeWidth="2.5"
+              strokeOpacity=".65"
+              strokeWidth={2.6 / scale}
               vectorEffect="non-scaling-stroke"
             />
             <path
               d="M 33.333 0 V 100 M 66.667 0 V 100 M 0 33.333 H 100 M 0 66.667 H 100"
               fill="none"
-              stroke="white"
-              strokeOpacity=".8"
-              strokeWidth="1"
+              stroke="currentColor"
+              strokeWidth={1.2 / scale}
               vectorEffect="non-scaling-stroke"
             />
           </svg>
@@ -255,13 +255,13 @@ export function CropOverlay({
             type="button"
             aria-label={`调整裁剪${label}边界`}
             data-crop-handle={handle}
-            className="absolute -translate-1/2 rounded-xs border border-black/60 bg-white outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+            className="absolute -translate-1/2 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-white"
+            tabIndex={straighten ? -1 : undefined}
             style={{
               left: `${x}%`,
               top: `${y}%`,
-              width: 10 / scale,
-              height: 10 / scale,
-              borderWidth: 1 / scale,
+              width: 28 / scale,
+              height: 28 / scale,
               cursor: `${handle === "n" || handle === "s" ? "ns" : handle === "w" || handle === "e" ? "ew" : handle === "ne" || handle === "sw" ? "nesw" : "nwse"}-resize`,
               pointerEvents: panning || straighten ? "none" : "auto",
             }}
@@ -283,13 +283,29 @@ export function CropOverlay({
                 ),
               );
             }}
-          />
+          >
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute border-zinc-500 dark:border-zinc-300 drop-shadow-[0_1px_1px_#000] rounded-[2px]"
+              style={{
+                left: `calc(50% + ${x === 0 ? -4 / scale : x === 100 ? 4 / scale : 0}px)`,
+                top: `calc(50% + ${y === 0 ? -4 / scale : y === 100 ? 4 / scale : 0}px)`,
+                width: (x === 50 ? 22 : 11) / scale,
+                height: (y === 50 ? 22 : 11) / scale,
+                translate: `${x === 0 ? "0" : x === 100 ? "-100%" : "-50%"} ${y === 0 ? "0" : y === 100 ? "-100%" : "-50%"}`,
+                borderLeftWidth: x === 0 ? 2 / scale : 0,
+                borderRightWidth: x === 100 ? 2 / scale : 0,
+                borderTopWidth: y === 0 ? 2 / scale : 0,
+                borderBottomWidth: y === 100 ? 2 / scale : 0,
+              }}
+            />
+          </button>
         ))}
       </div>
       {line && (
         <svg
           aria-label="拉直参考线"
-          className="pointer-events-none absolute inset-0 size-full"
+          className="pointer-events-none absolute inset-0 size-full text-zinc-300"
           viewBox="0 0 100 100"
           preserveAspectRatio="none"
         >
@@ -298,9 +314,10 @@ export function CropOverlay({
             y1={line.y1 * 100}
             x2={line.x2 * 100}
             y2={line.y2 * 100}
-            stroke="white"
-            strokeWidth="2"
+            stroke="currentColor"
+            strokeWidth={1.8 / scale}
             vectorEffect="non-scaling-stroke"
+            style={{ filter: `drop-shadow(0 0 ${1 / scale}px black)` }}
           />
         </svg>
       )}

@@ -31,15 +31,22 @@ import {
 } from "@/features/editor/crop";
 
 import type { OrientationAction } from "@/features/editor/geometry";
+import { cn } from "@/lib/utils";
 
-const ratios = [
+const quickRatios = [
   ["1:1", 1],
   ["4:3", 4 / 3],
+  ["16:9", 16 / 9],
+] as const;
+const otherRatios = [
   ["3:2", 3 / 2],
   ["5:4", 5 / 4],
   ["5:7", 5 / 7],
-  ["16:9", 16 / 9],
 ] as const;
+const pressedStyle =
+  "aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-xs";
+const toolButtonStyle =
+  "rounded-full text-muted-foreground aria-pressed:bg-foreground/10 aria-pressed:text-foreground aria-pressed:ring-1 aria-pressed:ring-foreground/15";
 const orientationButtons = [
   ["left", "逆时针旋转 90°", RotateCcw],
   ["right", "顺时针旋转 90°", RotateCw],
@@ -74,14 +81,16 @@ export function CropPanel({
 }) {
   const angleBase = useRef<CropSettings>(undefined);
   const angleLimit = Math.abs(angleBase.current?.angle ?? values.angle) > 45 ? 180 : 45;
-  const presets = [["原始比例", imageAspect], ...ratios] as const;
+  const presets = [...quickRatios, ["原始比例", imageAspect] as const, ...otherRatios];
   const full = values.width === 1 && values.height === 1 && values.angle === 0;
+  const aspect = values.aspect;
   const preset =
-    values.aspect === null
+    aspect === null
       ? full
-        ? "完全"
+        ? "原始比例"
         : "自由"
-      : (presets.find(([, ratio]) => Math.abs(ratio - values.aspect!) < 1e-6)?.[0] ?? "自定义");
+      : (presets.find(([, ratio]) => Math.abs(ratio - aspect) < 1e-6)?.[0] ?? "自定义");
+  const quickSelected = quickRatios.some(([label]) => label === preset);
   const changeAngle = (angle: number) =>
     onChange(fitCropRotation(angleBase.current ?? values, angle, imageAspect));
 
@@ -117,82 +126,118 @@ export function CropPanel({
             </Button>
           </IconTooltip>
         </header>
-        <div className="flex items-center gap-1.5">
-          <span className="shrink-0 text-[11px] text-muted-foreground">预设</span>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
+        <div className="space-y-1">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] text-muted-foreground">预设</span>
+            <div className="flex items-center gap-1">
+              <IconTooltip label="切换横竖比例">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="切换横竖比例"
+                  className={toolButtonStyle}
+                  disabled={disabled}
+                  onClick={() =>
+                    onChange(
+                      setCropAspect(
+                        values,
+                        1 / (aspect ?? (values.width * imageAspect) / values.height),
+                        imageAspect,
+                      ),
+                    )
+                  }
+                >
+                  <ArrowLeftRight className="size-3.5" />
+                </Button>
+              </IconTooltip>
+              <IconTooltip label={values.locked ? "解锁裁剪比例" : "锁定裁剪比例"}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="锁定裁剪比例"
+                  aria-pressed={values.locked}
+                  className={toolButtonStyle}
+                  disabled={disabled}
+                  onClick={() =>
+                    onChange({
+                      ...values,
+                      locked: !values.locked,
+                      aspect: values.locked ? null : (values.width * imageAspect) / values.height,
+                    })
+                  }
+                >
+                  {values.locked ? <Lock className="size-3.5" /> : <Unlock className="size-3.5" />}
+                </Button>
+              </IconTooltip>
+            </div>
+          </div>
+          <div
+            role="group"
+            aria-label="裁剪比例预设"
+            className="grid grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.75fr)] gap-0.5 rounded-full bg-foreground/5 p-0.5"
+          >
+            {quickRatios.map(([label, ratio]) => (
               <Button
+                key={label}
                 type="button"
-                variant="outline"
+                variant="ghost"
                 size="sm"
-                aria-label="裁剪宽高比"
+                aria-label={label}
+                aria-pressed={preset === label}
                 disabled={disabled}
-                className="h-7 min-w-0 flex-1 justify-between px-2 text-[11px]"
-              >
-                <span className="truncate">{preset}</span>
-                <ChevronDown aria-hidden="true" className="size-3.5 text-muted-foreground" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-40">
-              <DropdownMenuRadioGroup value={preset} onValueChange={selectPreset}>
-                {["完全", "自由", "原始比例"].map((label) => (
-                  <DropdownMenuRadioItem key={label} value={label}>
-                    {label}
-                  </DropdownMenuRadioItem>
-                ))}
-                <DropdownMenuSeparator />
-                {ratios.map(([label]) => (
-                  <DropdownMenuRadioItem key={label} value={label}>
-                    {label}
-                  </DropdownMenuRadioItem>
-                ))}
-                {preset === "自定义" && (
-                  <DropdownMenuRadioItem value={preset} disabled>
-                    {preset}
-                  </DropdownMenuRadioItem>
+                className={cn(
+                  "h-7 rounded-full px-1 text-[11px] text-muted-foreground tabular-nums",
+                  pressedStyle,
                 )}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <IconTooltip label="切换横竖比例">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label="切换横竖比例"
-              disabled={disabled}
-              onClick={() =>
-                onChange(
-                  setCropAspect(
-                    values,
-                    1 / (values.aspect ?? (values.width * imageAspect) / values.height),
-                    imageAspect,
-                  ),
-                )
-              }
-            >
-              <ArrowLeftRight className="size-3.5" />
-            </Button>
-          </IconTooltip>
-          <IconTooltip label="锁定裁剪比例">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label="锁定裁剪比例"
-              aria-pressed={values.locked}
-              disabled={disabled}
-              onClick={() =>
-                onChange({
-                  ...values,
-                  locked: !values.locked,
-                  aspect: values.locked ? null : (values.width * imageAspect) / values.height,
-                })
-              }
-            >
-              {values.locked ? <Lock className="size-3.5" /> : <Unlock className="size-3.5" />}
-            </Button>
-          </IconTooltip>
+                onClick={() => onChange(setCropAspect(values, ratio, imageAspect))}
+              >
+                {label}
+              </Button>
+            ))}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label="裁剪宽高比"
+                  disabled={disabled}
+                  className={cn(
+                    "h-7 min-w-0 gap-1 rounded-full px-1.5 text-[11px] text-muted-foreground",
+                    !quickSelected && "bg-background text-foreground shadow-xs",
+                  )}
+                >
+                  <span className="truncate">{quickSelected ? "更多比例" : preset}</span>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="size-3 shrink-0 text-muted-foreground"
+                  />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-36">
+                <DropdownMenuRadioGroup value={preset} onValueChange={selectPreset}>
+                  {["原始比例", "自由", "完全"].map((label) => (
+                    <DropdownMenuRadioItem key={label} value={label}>
+                      {label}
+                    </DropdownMenuRadioItem>
+                  ))}
+                  <DropdownMenuSeparator />
+                  {otherRatios.map(([label]) => (
+                    <DropdownMenuRadioItem key={label} value={label}>
+                      {label}
+                    </DropdownMenuRadioItem>
+                  ))}
+                  {preset === "自定义" && (
+                    <DropdownMenuRadioItem value={preset} disabled>
+                      {preset}
+                    </DropdownMenuRadioItem>
+                  )}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </div>
 
         <div className="flex items-center gap-2">

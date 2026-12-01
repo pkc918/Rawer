@@ -64,6 +64,10 @@ describe("editor adjustment panels", () => {
     expect(crop).toContain("高光溢出警告");
     expect(crop).toContain("拍摄参数");
     expect(crop).toContain('aria-label="裁剪宽高比"');
+    expect(crop).toContain(">原始比例<");
+    for (const ratio of ["1:1", "4:3", "16:9"]) {
+      expect(crop).toContain(`aria-label="${ratio}" aria-pressed="false"`);
+    }
     expect(crop).toContain('aria-label="裁剪角度数值"');
     expect(crop).not.toContain('aria-label="矫正"');
     expect(crop).toContain("限制裁切");

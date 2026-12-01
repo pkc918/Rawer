@@ -59,3 +59,14 @@ it("supports the original ratio, swapping the ratio and unlocking the crop", asy
     locked: true,
   });
 });
+
+it("uses the effective crop when straightening from a reference line", async () => {
+  const photo = agentPhoto();
+  photo.sourceAspect = 2;
+  photo.renderedCrop = { ...defaultCrop, x: 0.2, y: 0.1, width: 0.6, height: 0.8 };
+  const run = new RunContext(createToolContext(photo));
+  const straighten = { start: { x: 0, y: 0 }, end: { x: 1, y: 0.2 } };
+  await expect(cropTool.invoke(run, JSON.stringify({ straighten }))).resolves.toMatchObject({
+    angle: expect.closeTo((-Math.atan2(0.2, 1.5) * 180) / Math.PI),
+  });
+});

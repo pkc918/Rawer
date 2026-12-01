@@ -9,6 +9,12 @@ import { z } from "zod";
 
 const coordinate = z.number().min(0).max(1);
 const size = z.number().gt(0).max(1);
+const point = z.object({ x: coordinate, y: coordinate }).strict();
+export const cropGuideSchema = z
+  .object({ start: point, end: point })
+  .strict()
+  .refine(({ start, end }) => Math.hypot(end.x - start.x, end.y - start.y) >= 0.015);
+
 export const cropSchema = z
   .object({
     rect: z
@@ -18,20 +24,23 @@ export const cropSchema = z
       .optional(),
     aspect: z.union([z.number().gt(0), z.enum(["original", "free"])]).optional(),
     angle: z.number().min(-180).max(180).optional(),
+    straighten: cropGuideSchema.optional(),
     locked: z.boolean().optional(),
     swapAspect: z.literal(true).optional(),
     reset: z.literal(true).optional(),
   })
   .strict()
-  .refine(({ reset, angle, aspect, swapAspect, ...rest }) => {
-    const edit = [aspect, angle, swapAspect, rest.rect, rest.locked].some(
+  .refine(({ reset, angle, straighten, aspect, swapAspect, ...rest }) => {
+    const edit = [aspect, angle, straighten, swapAspect, rest.rect, rest.locked].some(
       (value) => value !== undefined,
     );
-    return reset ? !edit : edit && !(aspect !== undefined && swapAspect);
+    return reset
+      ? !edit
+      : edit && !(angle !== undefined && straighten) && !(aspect !== undefined && swapAspect);
   });
 
 export function resolveCropCommand(
-  command: z.infer<typeof cropSchema>,
+  command: Omit<z.infer<typeof cropSchema>, "straighten">,
   current: CropSettings,
   imageAspect: number,
 ): CropSettings {

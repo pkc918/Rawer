@@ -1,6 +1,7 @@
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import type { PhotoAdjustments, ProjectPhoto } from "@/features/projects/types";
 import { geometryMatrix, hasGeometry, invertGeometry, transposePhoto } from "./geometry";
+import { constrainGeometryCrop, resolveCrop } from "./crop";
 import { engineAdjustments } from "./adjustments";
 import type { RawParameters } from "./raw-parameters";
 import type { RawWhiteBalanceCalibration } from "./white-balance";
@@ -86,6 +87,12 @@ export const rawEngine = {
       const { width, height } = await rawEngine.prepare(assetId);
       const matrix = geometryMatrix(geometry, width / height);
       inverse = matrix && invertGeometry(matrix);
+      if (inverse && geometry?.constrainCrop)
+        native.crop = constrainGeometryCrop(
+          resolveCrop(native.crop),
+          inverse,
+          transpose ? height / width : width / height,
+        );
     }
     return invoke<string>("export_raw_photo", {
       assetId,

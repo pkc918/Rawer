@@ -65,7 +65,29 @@ describe("editor adjustment panels", () => {
     expect(crop).toContain("拍摄参数");
     expect(crop).toContain('aria-label="裁剪宽高比"');
     expect(crop).toContain('aria-label="裁剪角度数值"');
-    for (const label of ["顺时针旋转 90°", "逆时针旋转 90°", "水平翻转", "垂直翻转"]) {
+    expect(crop).not.toContain('aria-label="矫正"');
+    expect(crop).toContain("限制裁切");
+    expect(crop.indexOf('aria-label="旋转和翻转"')).toBeLessThan(crop.indexOf('aria-label="几何"'));
+    for (const label of [
+      "顺时针旋转 90°",
+      "逆时针旋转 90°",
+      "水平翻转",
+      "垂直翻转",
+      "关闭",
+      "自动",
+      "水平校正",
+      "垂直校正",
+      "完全校正",
+      "引导式",
+      "预览几何效果",
+      "垂直数值",
+      "水平数值",
+      "旋转数值",
+      "长宽比数值",
+      "缩放数值",
+      "横向补正数值",
+      "纵向补正数值",
+    ]) {
       expect(crop).toContain(`aria-label="${label}"`);
     }
   });

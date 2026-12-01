@@ -16,6 +16,7 @@ export {
   type CropRect,
   type CropSettings,
 } from "@rawer/shared";
+import type { Point } from "./canvas-viewport";
 import {
   geometryMatrix,
   invertGeometry,
@@ -128,6 +129,90 @@ function dragCropRect(
   return { ...base, x: left, y: top, width: right - left, height: bottom - top };
 }
 
+/** Fit the selected aspect inside the part of the transformed photo that has pixels. */
+export function constrainGeometryCrop(
+  crop: CropSettings,
+  inverse: Matrix,
+  aspect: number,
+): CropSettings {
+  const pixels = ({ x, y }: Point) => {
+    const point = rotateCropPoint({ x, y }, -crop.angle, aspect);
+    const [a, b, c, d, e, f, g, h, i] = inverse;
+    const w = g * point.x + h * point.y + i;
+    const u = a * point.x + b * point.y + c;
+    const v = d * point.x + e * point.y + f;
+    return [u, v, w - u, w - v, w - 1e-8];
+  };
+  const corners = (box: CropSettings): Point[] => [
+    { x: box.x, y: box.y },
+    { x: box.x + box.width, y: box.y },
+    { x: box.x + box.width, y: box.y + box.height },
+    { x: box.x, y: box.y + box.height },
+  ];
+  const fits = (box: CropSettings) =>
+    corners(box).every((point) => pixels(point).every((n) => n >= -1e-9));
+  if (fits(crop)) return crop;
+
+  // Each projective image edge defines a half-plane in crop coordinates.
+  function intersection(box: CropSettings) {
+    let polygon = corners(box);
+    for (let edge = 0; edge < 5 && polygon.length; edge++) {
+      const clipped: Point[] = [];
+      for (const [index, start] of polygon.entries()) {
+        const end = polygon[(index + 1) % polygon.length];
+        const a = pixels(start)[edge],
+          b = pixels(end)[edge];
+        if (a >= 0) clipped.push(start);
+        if (a >= 0 !== b >= 0) {
+          const t = a / (a - b);
+          clipped.push({ x: start.x + (end.x - start.x) * t, y: start.y + (end.y - start.y) * t });
+        }
+      }
+      polygon = clipped;
+    }
+    return polygon;
+  }
+
+  let bounds = crop;
+  let polygon = intersection(bounds);
+  if (polygon.length < 3) {
+    bounds = { ...defaultCrop, angle: crop.angle };
+    polygon = intersection(bounds);
+  }
+  if (polygon.length < 3) return crop;
+  const center = polygon.reduce(
+    (sum, point) => ({
+      x: sum.x + point.x / polygon.length,
+      y: sum.y + point.y / polygon.length,
+    }),
+    { x: 0, y: 0 },
+  );
+  const boxAt = (factor: number) => ({
+    ...crop,
+    x: center.x - (crop.width * factor) / 2,
+    y: center.y - (crop.height * factor) / 2,
+    width: crop.width * factor,
+    height: crop.height * factor,
+  });
+  let low = 0,
+    high = 1;
+  for (let step = 0; step < 36; step++) {
+    const middle = (low + high) / 2;
+    const box = boxAt(middle);
+    if (
+      box.x >= bounds.x &&
+      box.y >= bounds.y &&
+      box.x + box.width <= bounds.x + bounds.width &&
+      box.y + box.height <= bounds.y + bounds.height &&
+      cropFitsImage(box, aspect) &&
+      fits(box)
+    )
+      low = middle;
+    else high = middle;
+  }
+  return low < 1e-5 ? crop : boxAt(low * (1 - 1e-7));
+}
+
 /** Apply framing last, after all full-image adjustments. The source is immutable. */
 export function cropCanvas(
   source: HTMLCanvasElement,
@@ -137,11 +222,13 @@ export function cropCanvas(
 ): HTMLCanvasElement {
   const matrix = geometryMatrix(geometry, source.width / source.height);
   if (!matrix && !hasCrop(value)) return source;
-  const crop = resolveCrop(value);
+  let crop = resolveCrop(value);
   validateCrop(crop);
   const inverse = matrix && invertGeometry(matrix);
   if (inverse) {
     const transposed = transposePhoto(geometry);
+    const aspect = transposed ? source.height / source.width : source.width / source.height;
+    if (geometry?.constrainCrop) crop = constrainGeometryCrop(crop, inverse, aspect);
     return sampleGeometry(source, crop, inverse, transposed, maxDimension);
   }
   const output = document.createElement("canvas");

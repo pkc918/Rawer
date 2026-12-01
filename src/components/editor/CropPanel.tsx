@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, type ReactNode } from "react";
 import {
   ArrowLeftRight,
   Check,
@@ -58,6 +58,7 @@ export function CropPanel({
   onDone,
   grid,
   onGridChange,
+  children,
 }: {
   straightening?: boolean;
   onStraighteningChange?: (value: boolean) => void;
@@ -69,6 +70,7 @@ export function CropPanel({
   onDone: () => void;
   grid: boolean;
   onGridChange: (value: boolean) => void;
+  children: ReactNode;
 }) {
   const angleBase = useRef<CropSettings>(undefined);
   const angleLimit = Math.abs(angleBase.current?.angle ?? values.angle) > 45 ? 180 : 45;
@@ -279,6 +281,8 @@ export function CropPanel({
           ))}
         </div>
       </section>
+
+      {children}
 
       <div className="sticky bottom-0 mt-auto bg-linear-to-t from-background via-background/95 to-transparent px-4 pt-3 pb-3">
         <Button

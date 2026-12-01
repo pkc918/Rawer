@@ -62,7 +62,7 @@ describe("native binary image transfer", () => {
     expect(publish).toHaveBeenCalledExactlyOnceWith(bytes);
   });
 
-  it("exports a rotated crop in oriented coordinates", async () => {
+  it("exports a rotated, constrained crop in oriented coordinates", async () => {
     const calls = vi.fn((command: string, _args: unknown) =>
       command === "prepare_raw_photo" ? info : "edited.png",
     );
@@ -70,6 +70,8 @@ describe("native binary image transfer", () => {
     const geometry = {
       ...defaultGeometry,
       orientation: changeOrientation(undefined, "right"),
+      constrainCrop: true,
+      scale: 75,
     };
     await expect(
       rawEngine.export("photo", { ...baseline, crop: defaultCrop, geometry }),
@@ -79,8 +81,11 @@ describe("native binary image transfer", () => {
       assetId: "photo",
       adjustments: expect.objectContaining({
         transpose: true,
-        crop: defaultCrop,
-        geometry: expect.arrayContaining([1, -1]),
+        crop: expect.objectContaining({
+          width: expect.closeTo(0.75),
+          height: expect.closeTo(0.75),
+        }),
+        geometry: expect.arrayContaining([expect.closeTo(1 / 0.75)]),
       }),
     });
   });

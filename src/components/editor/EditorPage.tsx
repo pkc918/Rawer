@@ -1,6 +1,8 @@
 import type { AgentParameterChanges, AgentPhotoParameters } from "@rawer/shared";
 import { matchesPhotoValues, type AgentPhotoPreview } from "@/features/agent/photoSession";
 import { updateEditorComponent } from "@/features/editor/editor-parameters";
+import { defaultGeometry, type GeometryGuide } from "@/features/editor/geometry";
+import { orientedUpright } from "@/features/editor/upright";
 import type { CropSettings } from "@/features/editor/crop";
 import { PreviewFrameQueue } from "@/features/editor/preview-frame-queue";
 import { useSliderEdit } from "@/features/editor/use-slider-edit";
@@ -121,6 +123,8 @@ export function EditorPage({
     height: number;
   }>();
   const [straightening, setStraightening] = useState(false);
+  const [guiding, setGuiding] = useState(false);
+  const [hiddenGeometry, setHiddenGeometry] = useState(false);
   const [cropGrid, setCropGrid] = useState(true);
   const [panelOpen, setPanelOpen] = useState(true);
   const [aiPanelOpen, setAiPanelOpen] = useState(true);
@@ -253,6 +257,8 @@ export function EditorPage({
       : undefined;
   useEffect(() => {
     setStraightening(false);
+    setGuiding(false);
+    setHiddenGeometry(false);
     curveGesture.current = undefined;
     setCurveTool(undefined);
     setCurveTargetPoint(undefined);
@@ -274,6 +280,8 @@ export function EditorPage({
   }, [selected?.id]);
   useEffect(() => {
     if (!showPanel || original) {
+      setGuiding(false);
+      setHiddenGeometry(false);
       lensUpdates.cancel();
       lensGesture.current = undefined;
       setLensWorkspace((current) => ({ ...current, tool: undefined, depth: false }));
@@ -671,6 +679,11 @@ export function EditorPage({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
+      if (cropping && guiding && event.key === "Escape") {
+        event.preventDefault();
+        setGuiding(false);
+        return;
+      }
       if (
         cropping &&
         (event.key === "Escape" ||
@@ -771,6 +784,7 @@ export function EditorPage({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [
     cropping,
+    guiding,
     photos,
     index,
     onSelect,
@@ -796,6 +810,22 @@ export function EditorPage({
         </div>
       </PageLayout>
     );
+
+  const sourceAspect =
+    cropImageSize?.photoId === active.id ? cropImageSize.width / cropImageSize.height : 1;
+  function addGeometryGuide(guide: GeometryGuide) {
+    const geometry = parameters?.geometry;
+    if (!parameters || !active || geometry?.upright !== "guided") return;
+    const previous = geometry.guides ?? [];
+    if (
+      previous.length >= 4 ||
+      Math.hypot((guide.start.x - guide.end.x) * sourceAspect, guide.start.y - guide.end.y) < 0.02
+    )
+      return;
+    const guides = [...previous, guide];
+    const correction = orientedUpright("guided", geometry, sourceAspect, undefined, guides);
+    onParametersChange(active.id, { ...parameters, geometry: { ...geometry, guides, correction } });
+  }
 
   return (
     <div
@@ -828,13 +858,32 @@ export function EditorPage({
                 }
               : undefined
           }
+          geometryGuides={
+            cropping &&
+            showPanel &&
+            guiding &&
+            editingEnabled &&
+            parameters?.geometry?.upright === "guided"
+              ? { values: parameters.geometry.guides ?? [], onAdd: addGeometryGuide }
+              : undefined
+          }
           className={
             cropping || mode === "ai"
               ? `${sidebarOpen ? "mr-[calc(var(--editor-panel-size)+0.5rem)]" : ""} ${filmstrip.open ? "mb-(--editor-filmstrip-size)" : "mb-14"}`
               : undefined
           }
           frame={frame}
-          adjustments={active.adjustments ?? defaultAdjustments}
+          adjustments={
+            cropping && hiddenGeometry && active.adjustments.geometry
+              ? {
+                  ...active.adjustments,
+                  geometry: {
+                    ...defaultGeometry,
+                    orientation: active.adjustments.geometry.orientation,
+                  },
+                }
+              : active.adjustments
+          }
           comparison={
             original ? { position: comparePosition, onChange: setComparePosition } : undefined
           }
@@ -915,6 +964,8 @@ export function EditorPage({
           onToolChange={(next) => {
             setTool(next);
             setStraightening(false);
+            setGuiding(false);
+            setHiddenGeometry(false);
             setOriginal(false);
             setCurveTool(undefined);
             setMixerTool(undefined);
@@ -926,9 +977,14 @@ export function EditorPage({
             setLensWorkspace((current) => ({ ...current, tool: undefined, depth: false }));
             setPreviewEdit(undefined);
           }}
-          cropAspect={
-            cropImageSize?.photoId === active.id ? cropImageSize.width / cropImageSize.height : 1
-          }
+          cropAspect={sourceAspect}
+          geometryPreview={!hiddenGeometry}
+          onToggleGeometryPreview={() => setHiddenGeometry((hidden) => !hidden)}
+          guiding={guiding}
+          onGuidingChange={(value) => {
+            if (value) setHiddenGeometry(false);
+            setGuiding(value);
+          }}
           straightening={straightening}
           onStraighteningChange={setStraightening}
           cropGrid={cropGrid}
@@ -941,7 +997,10 @@ export function EditorPage({
           open={showPanel}
           photo={displayed}
           parameters={parameters}
-          onParametersChange={(state) => onParametersChange(active.id, state)}
+          onParametersChange={(state) => {
+            if (state.geometry !== parameters?.geometry) setHiddenGeometry(false);
+            onParametersChange(active.id, state);
+          }}
           original={original}
           onToggleOriginal={() => {
             if (!original) setComparePosition(0.5);

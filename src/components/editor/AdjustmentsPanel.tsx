@@ -1,3 +1,4 @@
+import { GeometryPanel } from "./GeometryPanel";
 import { CropPanel } from "./CropPanel";
 import { orientCrop, type CropSettings } from "@/features/editor/crop";
 import {
@@ -85,6 +86,10 @@ export function AdjustmentsPanel({
   cropGrid = true,
   onCropGridChange,
   onCropChange,
+  guiding = false,
+  onGuidingChange,
+  geometryPreview = true,
+  onToggleGeometryPreview,
   id,
   open,
   photo,
@@ -153,6 +158,10 @@ export function AdjustmentsPanel({
   cropGrid?: boolean;
   onCropGridChange?: (grid: boolean) => void;
   onCropChange?: (value: CropSettings) => void;
+  guiding?: boolean;
+  onGuidingChange?: (value: boolean) => void;
+  geometryPreview?: boolean;
+  onToggleGeometryPreview?: () => void;
   id: string;
   open: boolean;
   photo: ProjectPhoto;
@@ -341,7 +350,10 @@ export function AdjustmentsPanel({
             {value === "crop" && (
               <CropPanel
                 straightening={straightening}
-                onStraighteningChange={onStraighteningChange}
+                onStraighteningChange={(value) => {
+                  if (value) onGuidingChange?.(false);
+                  onStraighteningChange?.(value);
+                }}
                 imageAspect={orientedAspect(state.geometry, cropAspect)}
                 onOrient={orient}
                 values={values.crop}
@@ -352,7 +364,22 @@ export function AdjustmentsPanel({
                 onDone={() => onToolChange?.("adjust")}
                 grid={cropGrid}
                 onGridChange={(value) => onCropGridChange?.(value)}
-              />
+              >
+                <GeometryPanel
+                  values={state.geometry}
+                  sourceAspect={cropAspect}
+                  disabled={!editingEnabled}
+                  pixels={histogram?.analysis?.pixels}
+                  guiding={guiding}
+                  preview={geometryPreview}
+                  onTogglePreview={() => onToggleGeometryPreview?.()}
+                  onGuidingChange={(value) => {
+                    if (value) onStraighteningChange?.(false);
+                    onGuidingChange?.(value);
+                  }}
+                  onChange={(geometry) => storeParameters({ ...state, geometry })}
+                />
+              </CropPanel>
             )}
             {value === "adjust" && (
               <div className="space-y-2.5 p-2.5">

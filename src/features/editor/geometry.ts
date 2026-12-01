@@ -179,13 +179,37 @@ export function sameGeometry(a?: GeometrySettings, b?: GeometrySettings) {
   );
 }
 
+/** Composes the Upright correction and the manual controls in centered normalized coordinates. */
 export function geometryMatrix(
   value: GeometrySettings | undefined,
   sourceAspect: number,
 ): Matrix | undefined {
   if (!value || !hasGeometry(value) || !Number.isFinite(sourceAspect) || sourceAspect <= 0) return;
+  const imageAspect = orientedAspect(value, sourceAspect);
+  const radians = (value.rotate * Math.PI) / 180;
+  const c = Math.cos(radians),
+    s = Math.sin(radians);
+  const xScale = (value.scale / 100) * 2 ** (value.aspect / 200);
+  const yScale = (value.scale / 100) * 2 ** (-value.aspect / 200);
+  const perspective: Matrix = [1, 0, 0, 0, 1, 0, value.horizontal / 140, value.vertical / 140, 1];
+  const manual: Matrix = [
+    c * xScale,
+    (-s * yScale) / imageAspect,
+    value.offsetX / 100,
+    s * xScale * imageAspect,
+    c * yScale,
+    value.offsetY / 100,
+    0,
+    0,
+    1,
+  ];
+  const upright = value.upright !== "off" ? value.correction : undefined;
+  const centered = multiplyGeometry(
+    multiplyGeometry(manual, perspective),
+    multiplyGeometry(centeredOrientation(value.orientation), upright ?? identityGeometry),
+  );
   return multiplyGeometry(
-    multiplyGeometry([1, 0, 0.5, 0, 1, 0.5, 0, 0, 1], centeredOrientation(value.orientation)),
+    multiplyGeometry([1, 0, 0.5, 0, 1, 0.5, 0, 0, 1], centered),
     [1, 0, -0.5, 0, 1, -0.5, 0, 0, 1],
   );
 }

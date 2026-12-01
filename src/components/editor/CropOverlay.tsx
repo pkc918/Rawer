@@ -21,6 +21,8 @@ export function CropOverlay({
   grid,
   scale,
   onChange,
+  constrain,
+  guiding = false,
   panning = false,
   imageAspect = 1,
   straighten = false,
@@ -30,6 +32,8 @@ export function CropOverlay({
   grid: boolean;
   scale: number;
   onChange: (value: CropSettings) => void;
+  constrain?: (value: CropSettings) => CropSettings;
+  guiding?: boolean;
   panning?: boolean;
   imageAspect?: number;
   straighten?: boolean;
@@ -76,6 +80,7 @@ export function CropOverlay({
     };
   }, []);
   const shown = draft ?? value;
+  const constrained = (crop: CropSettings) => constrain?.(crop) ?? crop;
   function move(event: PointerEvent) {
     const edit = drag.current;
     if (!edit || edit.pointerId !== event.pointerId) return;
@@ -105,7 +110,7 @@ export function CropOverlay({
       (event.clientY - edit.startY) / edit.height,
       imageAspect,
     );
-    setDraft(edit.last);
+    setDraft(constrained(edit.last));
   }
   function end(event: PointerEvent) {
     const edit = drag.current;
@@ -113,7 +118,7 @@ export function CropOverlay({
     event.stopPropagation();
     if (event.type === "pointerup") {
       move(event);
-      callback.current(edit.last);
+      callback.current(constrained(edit.last));
       if (edit.handle === "straighten") onStraightenDone?.();
     }
     cancel();
@@ -134,7 +139,7 @@ export function CropOverlay({
       onLostPointerCapture={end}
       onDoubleClick={(event) => event.stopPropagation()}
       onPointerDown={(event) => {
-        if (panning || event.button !== 0 || drag.current) return;
+        if (guiding || panning || event.button !== 0 || drag.current) return;
         const target = (event.target as Element).closest("[data-crop-handle]");
         const bounds = surface.current?.getBoundingClientRect();
         if ((!target && !straighten) || !bounds?.width || !bounds.height) return;
@@ -204,8 +209,8 @@ export function CropOverlay({
           aria-label="移动裁剪选区"
           data-crop-handle="move"
           className="absolute inset-0 size-full cursor-move outline-none focus-visible:ring-2 focus-visible:ring-white"
-          style={{ pointerEvents: panning || straighten ? "none" : "auto" }}
-          tabIndex={straighten ? -1 : undefined}
+          style={{ pointerEvents: panning || guiding || straighten ? "none" : "auto" }}
+          tabIndex={guiding || straighten ? -1 : undefined}
           onKeyDown={(event) => {
             if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
             event.preventDefault();
@@ -213,14 +218,16 @@ export function CropOverlay({
             const bounds = surface.current!.getBoundingClientRect();
             const step = event.shiftKey ? 10 : 1;
             onChange(
-              dragCrop(
-                value,
-                "move",
-                (event.key === "ArrowRight" ? step : event.key === "ArrowLeft" ? -step : 0) /
-                  bounds.width,
-                (event.key === "ArrowDown" ? step : event.key === "ArrowUp" ? -step : 0) /
-                  bounds.height,
-                imageAspect,
+              constrained(
+                dragCrop(
+                  value,
+                  "move",
+                  (event.key === "ArrowRight" ? step : event.key === "ArrowLeft" ? -step : 0) /
+                    bounds.width,
+                  (event.key === "ArrowDown" ? step : event.key === "ArrowUp" ? -step : 0) /
+                    bounds.height,
+                  imageAspect,
+                ),
               ),
             );
           }}
@@ -256,14 +263,14 @@ export function CropOverlay({
             aria-label={`调整裁剪${label}边界`}
             data-crop-handle={handle}
             className="absolute -translate-1/2 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-white"
-            tabIndex={straighten ? -1 : undefined}
+            tabIndex={guiding || straighten ? -1 : undefined}
             style={{
               left: `${x}%`,
               top: `${y}%`,
               width: 28 / scale,
               height: 28 / scale,
               cursor: `${handle === "n" || handle === "s" ? "ns" : handle === "w" || handle === "e" ? "ew" : handle === "ne" || handle === "sw" ? "nesw" : "nwse"}-resize`,
-              pointerEvents: panning || straighten ? "none" : "auto",
+              pointerEvents: panning || guiding || straighten ? "none" : "auto",
             }}
             onKeyDown={(event) => {
               if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
@@ -272,14 +279,16 @@ export function CropOverlay({
               const bounds = surface.current!.getBoundingClientRect(),
                 step = event.shiftKey ? 10 : 1;
               onChange(
-                dragCrop(
-                  value,
-                  handle,
-                  (event.key === "ArrowRight" ? step : event.key === "ArrowLeft" ? -step : 0) /
-                    bounds.width,
-                  (event.key === "ArrowDown" ? step : event.key === "ArrowUp" ? -step : 0) /
-                    bounds.height,
-                  imageAspect,
+                constrained(
+                  dragCrop(
+                    value,
+                    handle,
+                    (event.key === "ArrowRight" ? step : event.key === "ArrowLeft" ? -step : 0) /
+                      bounds.width,
+                    (event.key === "ArrowDown" ? step : event.key === "ArrowUp" ? -step : 0) /
+                      bounds.height,
+                    imageAspect,
+                  ),
                 ),
               );
             }}

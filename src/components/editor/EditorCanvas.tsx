@@ -1,12 +1,15 @@
+import { GeometryGuides } from "./GeometryGuides";
 import {
   geometryCss,
   geometryMatrix,
   invertGeometry,
   projectGeometry,
   transposePhoto,
+  type GeometryGuide,
 } from "@/features/editor/geometry";
 import { CropOverlay } from "./CropOverlay";
 import {
+  constrainGeometryCrop,
   defaultCrop,
   resolveCrop,
   rotateCropPoint,
@@ -46,6 +49,7 @@ import {
 export function EditorCanvas({
   onImageSize,
   cropTool,
+  geometryGuides,
   photo,
   frame,
   adjustments,
@@ -71,6 +75,7 @@ export function EditorCanvas({
     straighten?: boolean;
     onStraightenDone?: () => void;
   };
+  geometryGuides?: { values: GeometryGuide[]; onAdd: (guide: GeometryGuide) => void };
   photo: ProjectPhoto;
   loadingMessage?: string;
   errorMessage?: string;
@@ -117,7 +122,12 @@ export function EditorCanvas({
   const transform = geometryCss(geometry, size.width, size.height, displayWidth, displayHeight);
   const savedCrop = cropTool?.value ?? resolveCrop(adjustments.crop);
   const angle = savedCrop.angle;
-  const crop = cropTool ? defaultCrop : savedCrop;
+  const constrain =
+    adjustments.geometry?.constrainCrop && inverseGeometry
+      ? (box: CropSettings) => constrainGeometryCrop(box, inverseGeometry, aspect)
+      : undefined;
+  const selectedCrop = constrain?.(savedCrop) ?? savedCrop;
+  const crop = cropTool ? defaultCrop : selectedCrop;
   const cropBox = useRef(crop);
   cropBox.current = crop;
   const transposeRef = useRef(transposed);
@@ -812,13 +822,24 @@ export function EditorCanvas({
                 surface={imageSurface}
               />
             )}
+            {geometryGuides && !spaceHeld && (
+              <GeometryGuides
+                guides={geometryGuides.values}
+                scale={view.scale}
+                onAdd={geometryGuides.onAdd}
+                toSource={sourcePoint}
+                toCanvas={canvasPoint}
+              />
+            )}
           </div>
           {cropTool && (
             <CropOverlay
-              value={savedCrop}
+              value={selectedCrop}
               grid={cropTool.grid}
               scale={view.scale}
               onChange={cropTool.onChange}
+              constrain={constrain}
+              guiding={Boolean(geometryGuides)}
               panning={spaceHeld}
               imageAspect={aspect}
               straighten={cropTool.straighten}

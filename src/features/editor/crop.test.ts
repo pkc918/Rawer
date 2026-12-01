@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
-  cropAngleFromDial,
   defaultCrop,
-  dialAngle,
   hasCrop,
-  normalizeCropAngle,
   validateCrop,
   dragCrop,
   setCropAspect,
@@ -32,18 +29,6 @@ describe("non-destructive crop parameters", () => {
     ])
       expect(() => validateCrop({ ...defaultCrop, ...patch })).toThrow("裁剪");
     expect(hasCrop()).toBe(false);
-  });
-  it("maps the full dial turn without a jump between 0 and 360", () => {
-    expect(dialAngle(0)).toBe(0);
-    expect(dialAngle(-0.1)).toBe(359.9);
-    expect(dialAngle(-90)).toBe(270);
-    expect(dialAngle(180)).toBe(180);
-    expect(cropAngleFromDial(0)).toBe(0);
-    expect(cropAngleFromDial(180)).toBe(180);
-    expect(cropAngleFromDial(180.1)).toBeCloseTo(-179.9);
-    expect(cropAngleFromDial(359.9)).toBeCloseTo(-0.1);
-    expect(normalizeCropAngle(360)).toBe(0);
-    expect(normalizeCropAngle(-360)).toBe(0);
   });
   it("persists crop independently and supports undo, redo and reset", () => {
     const photo = attachPhotoEditorState({ id: "jpg", name: "photo.jpg" });

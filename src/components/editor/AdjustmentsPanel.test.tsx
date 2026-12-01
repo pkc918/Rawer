@@ -63,6 +63,8 @@ describe("editor adjustment panels", () => {
     expect(crop).toContain("暗部溢出警告");
     expect(crop).toContain("高光溢出警告");
     expect(crop).toContain("拍摄参数");
+    expect(crop).toContain('aria-label="裁剪宽高比"');
+    expect(crop).toContain('aria-label="裁剪角度数值"');
   });
 
   it("keeps original comparison available when a RAW preview has no URL", () => {

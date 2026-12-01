@@ -1,11 +1,5 @@
 /** Normalized coordinates in the oriented, lens-corrected image, before cropping. */
-import {
-  defaultCrop,
-  normalizeCropAngle,
-  rotateCropPoint,
-  validateCrop,
-  type CropSettings,
-} from "@rawer/shared";
+import { defaultCrop, rotateCropPoint, validateCrop, type CropSettings } from "@rawer/shared";
 export {
   defaultCrop,
   fitCropRotation,
@@ -18,13 +12,6 @@ export {
 } from "@rawer/shared";
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 
-export function dialAngle(angle: number) {
-  const normalized = normalizeCropAngle(angle);
-  return normalized < 0 ? normalized + 360 : normalized;
-}
-export function cropAngleFromDial(angle: number) {
-  return normalizeCropAngle(angle);
-}
 export function resolveCrop(value?: CropSettings): CropSettings {
   return { ...defaultCrop, ...value };
 }

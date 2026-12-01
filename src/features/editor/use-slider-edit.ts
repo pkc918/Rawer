@@ -85,11 +85,11 @@ export function useSliderEdit(
       edit.draft = {
         ...edit.photo,
         editorState: state,
-        adjustments: editorParametersToAdjustments(state.values),
+        adjustments: editorParametersToAdjustments(state.values, state.geometry),
       };
       setDraft(edit.draft);
     } else if (commitParameters) commitParameters(id, state);
-    else commitAdjustments(id, editorParametersToAdjustments(state.values));
+    else commitAdjustments(id, editorParametersToAdjustments(state.values, state.geometry));
   }
   return {
     photo: draft && draft.id === photo?.id && draft.assetId === photo.assetId ? draft : photo,

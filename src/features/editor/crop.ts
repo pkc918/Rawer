@@ -1,5 +1,11 @@
 /** Normalized coordinates in the oriented, lens-corrected image, before cropping. */
-import { defaultCrop, rotateCropPoint, validateCrop, type CropSettings } from "@rawer/shared";
+import {
+  defaultCrop,
+  normalizeCropAngle,
+  rotateCropPoint,
+  validateCrop,
+  type CropSettings,
+} from "@rawer/shared";
 export {
   defaultCrop,
   fitCropRotation,
@@ -10,7 +16,38 @@ export {
   type CropRect,
   type CropSettings,
 } from "@rawer/shared";
+import {
+  geometryMatrix,
+  invertGeometry,
+  projectGeometry,
+  transposePhoto,
+  type OrientationAction,
+  type GeometrySettings,
+  type Matrix,
+} from "./geometry";
+
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
+
+/** Keep the same selection when the whole photo turns or flips. */
+export function orientCrop(crop: CropSettings, action: OrientationAction): CropSettings {
+  const { x, y, width, height } = crop;
+  if (action === "flipX" || action === "flipY") {
+    return {
+      ...crop,
+      angle: normalizeCropAngle(-crop.angle),
+      x: action === "flipX" ? Math.max(0, 1 - x - width) : x,
+      y: action === "flipY" ? Math.max(0, 1 - y - height) : y,
+    };
+  }
+  return {
+    ...crop,
+    x: action === "right" ? Math.max(0, 1 - y - height) : y,
+    y: action === "left" ? Math.max(0, 1 - x - width) : x,
+    width: height,
+    height: width,
+    aspect: crop.aspect === null ? null : 1 / crop.aspect,
+  };
+}
 
 export function resolveCrop(value?: CropSettings): CropSettings {
   return { ...defaultCrop, ...value };
@@ -92,10 +129,21 @@ function dragCropRect(
 }
 
 /** Apply framing last, after all full-image adjustments. The source is immutable. */
-export function cropCanvas(source: HTMLCanvasElement, value?: CropSettings): HTMLCanvasElement {
-  if (!hasCrop(value)) return source;
+export function cropCanvas(
+  source: HTMLCanvasElement,
+  value?: CropSettings,
+  geometry?: GeometrySettings,
+  maxDimension = Infinity,
+): HTMLCanvasElement {
+  const matrix = geometryMatrix(geometry, source.width / source.height);
+  if (!matrix && !hasCrop(value)) return source;
   const crop = resolveCrop(value);
   validateCrop(crop);
+  const inverse = matrix && invertGeometry(matrix);
+  if (inverse) {
+    const transposed = transposePhoto(geometry);
+    return sampleGeometry(source, crop, inverse, transposed, maxDimension);
+  }
   const output = document.createElement("canvas");
   output.width = Math.max(1, Math.round(source.width * crop.width));
   output.height = Math.max(1, Math.round(source.height * crop.height));
@@ -109,6 +157,62 @@ export function cropCanvas(source: HTMLCanvasElement, value?: CropSettings): HTM
   context.translate(source.width / 2, source.height / 2);
   context.rotate((crop.angle * Math.PI) / 180);
   context.drawImage(source, -source.width / 2, -source.height / 2);
+  return output;
+}
+
+function sampleGeometry(
+  source: HTMLCanvasElement,
+  crop: CropSettings,
+  inverse: Matrix,
+  transposed: boolean,
+  maxDimension: number,
+) {
+  const aspect = transposed ? source.height / source.width : source.width / source.height;
+  const scale = Math.min(1, maxDimension / Math.max(source.width, source.height));
+  const buffer = document.createElement("canvas");
+  const width = (buffer.width = Math.max(1, Math.round(source.width * scale)));
+  const height = (buffer.height = Math.max(1, Math.round(source.height * scale)));
+  const input = buffer.getContext("2d", { willReadFrequently: true })!;
+  input.drawImage(source, 0, 0, width, height);
+  const pixels = input.getImageData(0, 0, width, height).data;
+  const output = document.createElement("canvas");
+  const w = (output.width = Math.max(1, Math.round((transposed ? height : width) * crop.width)));
+  const h = (output.height = Math.max(1, Math.round((transposed ? width : height) * crop.height)));
+  const context = output.getContext("2d")!;
+  const result = context.createImageData(w, h);
+  const angle = (-crop.angle * Math.PI) / 180;
+  const c = Math.cos(angle),
+    s = Math.sin(angle);
+  for (let y = 0; y < h; y++) {
+    const dy = crop.y + ((y + 0.5) / h) * crop.height - 0.5;
+    for (let x = 0; x < w; x++) {
+      const dx = crop.x + ((x + 0.5) / w) * crop.width - 0.5;
+      const point = projectGeometry(inverse, {
+        x: 0.5 + c * dx - (s / aspect) * dy,
+        y: 0.5 + s * aspect * dx + c * dy,
+      });
+      if (!(point.x >= 0 && point.x <= 1 && point.y >= 0 && point.y <= 1)) continue;
+      const sx = clamp(point.x * width - 0.5, 0, width - 1);
+      const sy = clamp(point.y * height - 0.5, 0, height - 1);
+      const x0 = Math.floor(sx),
+        y0 = Math.floor(sy);
+      const x1 = Math.min(width - 1, x0 + 1),
+        y1 = Math.min(height - 1, y0 + 1);
+      const tx = sx - x0,
+        ty = sy - y0;
+      const offset = (y * w + x) * 4;
+      for (let channel = 0; channel < 4; channel++) {
+        const top =
+          pixels[(y0 * width + x0) * 4 + channel] * (1 - tx) +
+          pixels[(y0 * width + x1) * 4 + channel] * tx;
+        const bottom =
+          pixels[(y1 * width + x0) * 4 + channel] * (1 - tx) +
+          pixels[(y1 * width + x1) * 4 + channel] * tx;
+        result.data[offset + channel] = top * (1 - ty) + bottom * ty;
+      }
+    }
+  }
+  context.putImageData(result, 0, 0);
   return output;
 }
 

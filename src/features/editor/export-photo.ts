@@ -19,7 +19,7 @@ export async function exportPhoto(photo: ProjectPhoto): Promise<string | undefin
   const context = canvas.getContext("2d");
   if (!context) throw new Error("无法生成导出图片");
   drawBitmapAdjustments(context, image, photo.adjustments);
-  const output = cropCanvas(canvas, photo.adjustments?.crop);
+  const output = cropCanvas(canvas, photo.adjustments?.crop, photo.adjustments?.geometry);
   const blob = await new Promise<Blob>((resolve, reject) => {
     output.toBlob(
       (result) => (result ? resolve(result) : reject(new Error("无法生成导出图片"))),

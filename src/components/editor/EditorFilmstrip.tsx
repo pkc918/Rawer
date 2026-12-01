@@ -1,3 +1,4 @@
+import { orientedAspect } from "@/features/editor/geometry";
 import { resolveCrop } from "@/features/editor/crop";
 import { hasActiveOptics } from "@/features/editor/optics";
 import { useEffect, useId, useRef } from "react";
@@ -29,7 +30,10 @@ function thumbnailAspect(photo: ProjectPhoto) {
     return 4 / 3;
   const crop = resolveCrop(photo.adjustments?.crop);
   return (
-    ((orientation && orientation >= 5 && orientation <= 8 ? height / width : width / height) *
+    (orientedAspect(
+      photo.adjustments?.geometry,
+      orientation && orientation >= 5 && orientation <= 8 ? height / width : width / height,
+    ) *
       crop.width) /
     crop.height
   );
@@ -201,7 +205,8 @@ function FilmstripImage({ photo, frame }: { photo: ProjectPhoto; frame?: RawPrev
   const bitmapFrame = useBitmapPreview(!frame && needsProcessing ? photo : undefined, false, 320);
   return (
     <ThumbnailPreview
-      crop={photo.adjustments?.crop}
+      crop={values?.crop}
+      geometry={values?.geometry}
       frame={frame ?? bitmapFrame}
       src={photo.thumbnailUrl ?? photo.previewUrl}
       filter={

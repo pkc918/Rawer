@@ -10,8 +10,10 @@ const clamp = (value: number) => Math.max(0, Math.min(1, value));
 export function OriginalCompare({
   photo,
   size,
+  sourceSize,
   crop,
   angle,
+  geometryTransform,
   scale,
   position,
   onPositionChange,
@@ -19,8 +21,10 @@ export function OriginalCompare({
 }: {
   photo: ProjectPhoto;
   size: { width: number; height: number };
+  sourceSize: { width: number; height: number };
   crop: CropSettings;
   angle: number;
+  geometryTransform?: string;
   scale: number;
   position: number;
   onPositionChange: (position: number) => void;
@@ -85,7 +89,7 @@ export function OriginalCompare({
         style={{ clipPath: `inset(0 ${(1 - position) * 100}% 0 0)` }}
       >
         <div
-          className="absolute"
+          className="absolute overflow-hidden"
           style={{
             width: size.width,
             height: size.height,
@@ -102,7 +106,13 @@ export function OriginalCompare({
             alt=""
             draggable={false}
             className="pointer-events-none block size-full max-w-none"
-            style={{ imageRendering: scale >= 1 ? "pixelated" : "auto" }}
+            style={{
+              width: sourceSize.width,
+              height: sourceSize.height,
+              imageRendering: scale >= 1 ? "pixelated" : "auto",
+              transform: geometryTransform,
+              transformOrigin: "top left",
+            }}
           />
         </div>
       </div>

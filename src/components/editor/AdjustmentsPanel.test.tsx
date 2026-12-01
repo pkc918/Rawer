@@ -65,6 +65,9 @@ describe("editor adjustment panels", () => {
     expect(crop).toContain("拍摄参数");
     expect(crop).toContain('aria-label="裁剪宽高比"');
     expect(crop).toContain('aria-label="裁剪角度数值"');
+    for (const label of ["顺时针旋转 90°", "逆时针旋转 90°", "水平翻转", "垂直翻转"]) {
+      expect(crop).toContain(`aria-label="${label}"`);
+    }
   });
 
   it("keeps original comparison available when a RAW preview has no URL", () => {

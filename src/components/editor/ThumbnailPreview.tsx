@@ -1,4 +1,5 @@
 import { cropCanvas, resolveCrop, type CropSettings } from "@/features/editor/crop";
+import { hasGeometry, type GeometrySettings } from "@/features/editor/geometry";
 import { memo, useLayoutEffect, useRef, useState } from "react";
 import type { RawPreviewFrame } from "@/features/editor/raw-preview-renderer";
 import { cn } from "@/lib/utils";
@@ -9,26 +10,41 @@ export const ThumbnailPreview = memo(function ThumbnailPreview({
   frame,
   filter,
   crop,
+  geometry,
 }: {
   src?: string;
   frame?: RawPreviewFrame;
   filter?: string;
   crop?: CropSettings;
+  geometry?: GeometrySettings;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const image = useRef<HTMLImageElement>(null);
+  const [loadedSource, setLoadedSource] = useState<string>();
   const [painted, setPainted] = useState<{ src: string | undefined }>();
   useLayoutEffect(() => {
     const target = canvas.current;
     if (!target) return;
-    if (!frame) {
-      target.width = target.height = 1;
-      setPainted(undefined);
-      return;
-    }
+    let input = frame?.canvas;
+    const fallback = loadedSource === src ? image.current : null;
     const context = target.getContext("2d");
     if (!context) return;
     try {
-      const source = cropCanvas(frame.canvas, crop);
+      if (!input && fallback?.complete && fallback.naturalWidth && hasGeometry(geometry)) {
+        input = document.createElement("canvas");
+        const scale = Math.min(1, 320 / Math.max(fallback.naturalWidth, fallback.naturalHeight));
+        input.width = Math.max(1, Math.round(fallback.naturalWidth * scale));
+        input.height = Math.max(1, Math.round(fallback.naturalHeight * scale));
+        const staging = input.getContext("2d")!;
+        staging.filter = filter ?? "none";
+        staging.drawImage(fallback, 0, 0, input.width, input.height);
+      }
+      if (!input) {
+        target.width = target.height = 1;
+        setPainted(undefined);
+        return;
+      }
+      const source = cropCanvas(input, crop, geometry, 320);
       if (target.width !== source.width) target.width = source.width;
       if (target.height !== source.height) target.height = source.height;
       context.globalCompositeOperation = "copy";
@@ -38,13 +54,15 @@ export const ThumbnailPreview = memo(function ThumbnailPreview({
       // The original thumbnail remains underneath if a source is temporarily unreadable.
       setPainted(undefined);
     }
-  }, [src, frame, crop]);
+  }, [src, frame, crop, geometry, loadedSource, filter]);
   const box = resolveCrop(crop);
-  const visible = Boolean(frame && painted && painted.src === src);
+  const visible = Boolean(painted && painted.src === src);
   return (
     <div className="relative block size-full overflow-hidden rounded-lg">
       <img
+        ref={image}
         src={src}
+        onLoad={() => setLoadedSource(src)}
         alt=""
         loading="lazy"
         draggable={false}

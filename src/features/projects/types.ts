@@ -1,3 +1,4 @@
+import type { GeometrySettings } from "@/features/editor/geometry";
 import type { CropSettings } from "@/features/editor/crop";
 import type { CalibrationSettings } from "@/features/editor/calibration";
 import type { LensBlurSettings } from "@/features/editor/lens-blur";
@@ -10,6 +11,7 @@ import type { MixerSettings } from "@/features/editor/color-mixer";
 export type PhotoAdjustments = {
   engineVersion?: number;
   crop?: CropSettings;
+  geometry?: GeometrySettings;
   exposure: number;
   contrast: number;
   saturation: number;

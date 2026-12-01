@@ -1,5 +1,16 @@
 import { useRef } from "react";
-import { ArrowLeftRight, Check, ChevronDown, Lock, RotateCcw, Ruler, Unlock } from "lucide-react";
+import {
+  ArrowLeftRight,
+  Check,
+  ChevronDown,
+  FlipHorizontal2,
+  FlipVertical2,
+  Lock,
+  RotateCcw,
+  RotateCw,
+  Ruler,
+  Unlock,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { IconTooltip } from "@/components/ui/icon-tooltip";
 import {
@@ -19,6 +30,8 @@ import {
   type CropSettings,
 } from "@/features/editor/crop";
 
+import type { OrientationAction } from "@/features/editor/geometry";
+
 const ratios = [
   ["1:1", 1],
   ["4:3", 4 / 3],
@@ -27,6 +40,13 @@ const ratios = [
   ["5:7", 5 / 7],
   ["16:9", 16 / 9],
 ] as const;
+const orientationButtons = [
+  ["left", "逆时针旋转 90°", RotateCcw],
+  ["right", "顺时针旋转 90°", RotateCw],
+  ["flipX", "水平翻转", FlipVertical2],
+  ["flipY", "垂直翻转", FlipHorizontal2],
+] as const;
+
 export function CropPanel({
   straightening = false,
   onStraighteningChange,
@@ -34,6 +54,7 @@ export function CropPanel({
   values,
   disabled,
   onChange,
+  onOrient,
   onDone,
   grid,
   onGridChange,
@@ -44,6 +65,7 @@ export function CropPanel({
   values: CropSettings;
   disabled: boolean;
   onChange: (values: CropSettings) => void;
+  onOrient: (action: OrientationAction) => void;
   onDone: () => void;
   grid: boolean;
   onGridChange: (value: boolean) => void;
@@ -236,6 +258,27 @@ export function CropPanel({
           />
         </label>
       </div>
+
+      <section aria-label="旋转和翻转" className="space-y-2 border-t border-border/60 px-4 py-3">
+        <h3 className="text-xs font-semibold">旋转和翻转</h3>
+        <div className="grid grid-cols-4 gap-1 rounded-lg bg-foreground/[0.04] p-0.5">
+          {orientationButtons.map(([action, label, Icon]) => (
+            <IconTooltip key={action} label={label}>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                aria-label={label}
+                className="h-8 w-full"
+                disabled={disabled}
+                onClick={() => onOrient(action)}
+              >
+                <Icon aria-hidden="true" className="size-4" />
+              </Button>
+            </IconTooltip>
+          ))}
+        </div>
+      </section>
 
       <div className="sticky bottom-0 mt-auto bg-linear-to-t from-background via-background/95 to-transparent px-4 pt-3 pb-3">
         <Button

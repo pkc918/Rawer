@@ -1,5 +1,11 @@
 import { CropPanel } from "./CropPanel";
-import type { CropSettings } from "@/features/editor/crop";
+import { orientCrop, type CropSettings } from "@/features/editor/crop";
+import {
+  changeOrientation,
+  defaultGeometry,
+  orientedAspect,
+  type OrientationAction,
+} from "@/features/editor/geometry";
 import type { CalibrationSettings } from "@/features/editor/calibration";
 import type { LensBlurSettings } from "@/features/editor/lens-blur";
 import type { LensBlurWorkspace } from "./LensBlurPanel";
@@ -212,13 +218,24 @@ export function AdjustmentsPanel({
   const photoKey = `${photo.id}:${photo.assetId ?? ""}`;
   const state = parameters ?? createPhotoEditorState(photo, { whiteBalance, cameraLook });
   const values = state.values;
+  function storeParameters(next: PhotoEditorState) {
+    if (onParametersChange) onParametersChange(next);
+    else onAdjustmentsChange(editorParametersToAdjustments(next.values, next.geometry));
+  }
+  function orient(action: OrientationAction) {
+    const geometry = state.geometry ?? defaultGeometry;
+    const next = updateEditorComponent(state, "crop", orientCrop(values.crop, action));
+    storeParameters({
+      ...next,
+      geometry: { ...geometry, orientation: changeOrientation(geometry.orientation, action) },
+    });
+  }
   function changeComponent<K extends keyof EditorParameters>(
     component: K,
     patch: Partial<EditorParameters[K]>,
   ) {
     const next = updateEditorComponent(state, component, { ...values[component], ...patch });
-    if (onParametersChange) onParametersChange(next);
-    else onAdjustmentsChange(editorParametersToAdjustments(next.values));
+    storeParameters(next);
   }
   return (
     <aside
@@ -324,8 +341,9 @@ export function AdjustmentsPanel({
             {value === "crop" && (
               <CropPanel
                 straightening={straightening}
-                onStraighteningChange={(value) => onStraighteningChange?.(value)}
-                imageAspect={cropAspect}
+                onStraighteningChange={onStraighteningChange}
+                imageAspect={orientedAspect(state.geometry, cropAspect)}
+                onOrient={orient}
                 values={values.crop}
                 disabled={!editingEnabled}
                 onChange={(value) =>

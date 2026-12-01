@@ -1,4 +1,5 @@
 import type { ProjectPhoto } from "@/features/projects/types";
+import { validateGeometry } from "./geometry";
 import { createPhotoEditorState, type PhotoEditorState } from "./editor-parameters";
 
 export const editorComponentKeys = [
@@ -53,5 +54,6 @@ export function readPhotoEditDocument(
     )
   )
     throw new Error("照片配置文件包含未知组件参数");
+  if (state.geometry !== undefined) validateGeometry(state.geometry);
   return createPhotoEditorState({ ...photo, editorState: state });
 }

@@ -54,37 +54,28 @@ impl CropSettings {
         }
         Ok(())
     }
-    /// Bilinear interpolation in display space, keeping 16-bit precision until PNG encoding.
-    pub fn sample(
-        &self,
-        pixels: &[[u16; 3]],
-        width: u32,
-        height: u32,
-        x: u32,
-        y: u32,
-        output_width: u32,
-        output_height: u32,
-    ) -> [f32; 3] {
-        let (sx, sy) = self.source_point(
-            self.x + (x as f64 + 0.5) * self.width / output_width as f64,
-            self.y + (y as f64 + 0.5) * self.height / output_height as f64,
-            width,
-            height,
-        );
-        let sx = (sx * width as f64 - 0.5).clamp(0.0, width.saturating_sub(1) as f64);
-        let sy = (sy * height as f64 - 0.5).clamp(0.0, height.saturating_sub(1) as f64);
-        let x0 = sx.floor() as u32;
-        let x1 = (x0 + 1).min(width - 1);
-        let y0 = sy.floor() as u32;
-        let y1 = (y0 + 1).min(height - 1);
-        let tx = (sx - x0 as f64) as f32;
-        let ty = (sy - y0 as f64) as f32;
-        std::array::from_fn(|ch| {
-            let p = |x: u32, y: u32| pixels[(y * width + x) as usize][ch] as f32 / 65535.0;
-            (p(x0, y0) * (1.0 - tx) + p(x1, y0) * tx) * (1.0 - ty)
-                + (p(x0, y1) * (1.0 - tx) + p(x1, y1) * tx) * ty
-        })
-    }
+}
+
+/// Bilinear interpolation in display space, keeping 16-bit precision until PNG encoding.
+pub(crate) fn sample_display(
+    pixels: &[[u16; 3]],
+    width: u32,
+    height: u32,
+    (sx, sy): (f64, f64),
+) -> [f32; 3] {
+    let sx = (sx * width as f64 - 0.5).clamp(0.0, width.saturating_sub(1) as f64);
+    let sy = (sy * height as f64 - 0.5).clamp(0.0, height.saturating_sub(1) as f64);
+    let x0 = sx.floor() as u32;
+    let x1 = (x0 + 1).min(width - 1);
+    let y0 = sy.floor() as u32;
+    let y1 = (y0 + 1).min(height - 1);
+    let tx = (sx - x0 as f64) as f32;
+    let ty = (sy - y0 as f64) as f32;
+    std::array::from_fn(|ch| {
+        let p = |x: u32, y: u32| pixels[(y * width + x) as usize][ch] as f32 / 65535.0;
+        (p(x0, y0) * (1.0 - tx) + p(x1, y0) * tx) * (1.0 - ty)
+            + (p(x0, y1) * (1.0 - tx) + p(x1, y1) * tx) * ty
+    })
 }
 
 #[cfg(test)]
@@ -111,7 +102,8 @@ mod tests {
                 ]
             })
             .collect();
-        let pixel = crop.sample(&pixels, 9, 9, 0, 2, 5, 5);
+        let point = crop.source_point(0.3, 0.5, 9, 9);
+        let pixel = sample_display(&pixels, 9, 9, point);
         assert!((pixel[0] - 0.32679492).abs() < 0.00002);
         assert!((pixel[1] - 0.6).abs() < 0.00002);
         assert!((pixel[2] - 0.5).abs() < 0.00002);

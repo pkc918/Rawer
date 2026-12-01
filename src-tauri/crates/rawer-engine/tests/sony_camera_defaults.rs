@@ -1,4 +1,4 @@
-use rawer_engine::{Adjustments, OutputDepth, decode_raw, render_png};
+use rawer_engine::{Adjustments, OutputDepth, decode_raw, render_png, write_export_png};
 use std::{fs, path::Path};
 
 #[test]
@@ -66,5 +66,23 @@ fn sony_base_development_keeps_source_and_user_adjustments_separate() {
         baseline,
         render_png(&preview, &Default::default(), OutputDepth::Eight).unwrap()
     );
+    let mut rotated_png = Vec::new();
+    write_export_png(
+        &decoded.image,
+        &Adjustments {
+            geometry: Some([0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, 0.0, 1.0]),
+            transpose: true,
+            ..Default::default()
+        },
+        OutputDepth::Sixteen,
+        &mut rotated_png,
+    )
+    .unwrap();
+    let rotated = png::Decoder::new(std::io::Cursor::new(rotated_png))
+        .read_info()
+        .unwrap();
+    assert_eq!(rotated.info().width, decoded.image.height);
+    assert_eq!(rotated.info().height, decoded.image.width);
+    assert_eq!(rotated.info().bit_depth, png::BitDepth::Sixteen);
     assert_eq!(fs::read(path).unwrap(), original);
 }

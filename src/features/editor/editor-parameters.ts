@@ -2,6 +2,7 @@ import { mergeGradingChanges } from "@rawer/shared";
 import type { AgentParameterChanges, LightParameters, AgentPhotoParameters } from "@rawer/shared";
 import { mergeMixerChanges } from "@rawer/shared";
 import { applyColorChanges } from "./color-parameters";
+import type { GeometrySettings } from "./geometry";
 import { resolveCrop } from "./crop";
 import type { PhotoAdjustments, ProjectPhoto } from "@/features/projects/types";
 import type { RawPreviewInfo } from "./raw-engine";
@@ -37,6 +38,7 @@ export type PhotoEditorState = {
   };
   defaults: EditorParameters;
   values: EditorParameters;
+  geometry?: GeometrySettings;
 };
 type PhotoSource = Pick<ProjectPhoto, "id" | "assetId" | "isRaw" | "adjustments" | "editorState">;
 type Parsed = Pick<RawPreviewInfo, "whiteBalance" | "cameraLook" | "rawParameters">;
@@ -168,8 +170,10 @@ export function createPhotoEditorState(photo: PhotoSource, parsed?: Parsed): Pho
       tint: coordinates?.tint ?? null,
     };
   const rawParameters = parsed?.rawParameters ?? previous?.source.rawParameters;
+  const geometry = previous ? previous.geometry : photo.adjustments?.geometry;
   const state: PhotoEditorState = {
     schemaVersion: 2,
+    ...(geometry ? { geometry } : {}),
     source: {
       assetKey,
       initialized: !photo.isRaw || Boolean(rawParameters) || Boolean(coordinates),
@@ -198,7 +202,10 @@ export function createPhotoEditorState(photo: PhotoSource, parsed?: Parsed): Pho
   return state;
 }
 
-export function editorParametersToAdjustments(values: EditorParameters): PhotoAdjustments {
+export function editorParametersToAdjustments(
+  values: EditorParameters,
+  geometry?: GeometrySettings,
+): PhotoAdjustments {
   const { color } = values;
   let wb: Partial<PhotoAdjustments> = { temperature: 0, tint: 0 };
   if (color.whiteBalance === "custom") {
@@ -226,6 +233,7 @@ export function editorParametersToAdjustments(values: EditorParameters): PhotoAd
     lensBlur: values.lensBlur,
     calibration: values.calibration,
     crop: resolveCrop(values.crop),
+    ...(geometry ? { geometry } : {}),
   });
 }
 
@@ -247,7 +255,8 @@ export function updatePhotoEditorState(
     values.color.temperature = adjustments.temperatureKelvin ?? state.values.color.temperature;
     values.color.tint = adjustments.tintAbsolute ?? state.values.color.tint;
   }
-  return { ...state, values };
+  const geometry = adjustments.geometry ?? state.geometry;
+  return { ...state, values, ...(geometry ? { geometry } : {}) };
 }
 
 export function updateEditorComponent<K extends keyof EditorParameters>(
@@ -256,19 +265,29 @@ export function updateEditorComponent<K extends keyof EditorParameters>(
   values: EditorParameters[K],
 ): PhotoEditorState {
   const next = { ...state, values: { ...state.values, [component]: structuredClone(values) } };
-  editorParametersToAdjustments(next.values);
+  editorParametersToAdjustments(next.values, next.geometry);
   return next;
 }
 
 export function attachPhotoEditorState(photo: ProjectPhoto): ProjectPhoto {
   const editorState = createPhotoEditorState(photo);
-  return { ...photo, editorState, adjustments: editorParametersToAdjustments(editorState.values) };
+  return {
+    ...photo,
+    editorState,
+    adjustments: editorParametersToAdjustments(editorState.values, editorState.geometry),
+  };
+}
+
+type EditSnapshot = EditorParameters & { geometry?: GeometrySettings };
+
+function editSnapshot(values: EditorParameters, geometry?: GeometrySettings): EditSnapshot {
+  return geometry ? { ...values, geometry } : values;
 }
 
 export type ParameterHistory = {
-  past: EditorParameters[];
-  present: EditorParameters;
-  future: EditorParameters[];
+  past: EditSnapshot[];
+  present: EditSnapshot;
+  future: EditSnapshot[];
 };
 export type ParameterAction =
   | { type: "adjust"; adjustments: PhotoAdjustments }
@@ -290,7 +309,11 @@ export function applyPhotoParameterEdit(
     JSON.stringify(state.values) !== JSON.stringify(action.baseValues)
   )
     return undefined;
-  const previous = history ?? { past: [], present: state.values, future: [] };
+  const previous = history ?? {
+    past: [],
+    present: editSnapshot(state.values, state.geometry),
+    future: [],
+  };
   let next = previous;
   if (action.type === "undo") {
     const value = previous.past[previous.past.length - 1];
@@ -312,7 +335,7 @@ export function applyPhotoParameterEdit(
     if (action.type === "parameters") {
       if (action.state.source.assetKey !== state.source.assetKey)
         throw new Error("编辑参数不能跨原片初始化");
-      state = { ...action.state, values: state.values };
+      state = { ...state, source: action.state.source, defaults: action.state.defaults };
     }
     const values =
       action.type === "reset"
@@ -354,22 +377,34 @@ export function applyPhotoParameterEdit(
                     : state.values.color,
                 }
               : updatePhotoEditorState(state, action.adjustments).values;
-    editorParametersToAdjustments(values);
-    if (JSON.stringify(previous.present) !== JSON.stringify(values))
+    const geometry =
+      action.type === "reset"
+        ? undefined
+        : action.type === "parameters"
+          ? action.state.geometry
+          : action.type === "adjust"
+            ? (action.adjustments.geometry ?? state.geometry)
+            : state.geometry;
+    editorParametersToAdjustments(values, geometry);
+    const present = editSnapshot(values, geometry);
+    if (JSON.stringify(previous.present) !== JSON.stringify(present))
       next = {
         past: [...previous.past, previous.present],
-        present: structuredClone(values),
+        present: structuredClone(present),
         future: [],
       };
   }
   if (next === previous) return undefined;
-  state = { ...state, values: next.present };
+  const { geometry, ...values } = next.present;
+  state = { ...state, values };
+  if (geometry) state.geometry = geometry;
+  else delete state.geometry;
   return {
     history: next,
     photo: {
       ...photo,
       editorState: state,
-      adjustments: editorParametersToAdjustments(state.values),
+      adjustments: editorParametersToAdjustments(state.values, state.geometry),
     },
   };
 }
@@ -383,14 +418,16 @@ export function initializePhotoEditor(
   const next = createPhotoEditorState({ ...photo, editorState: old }, parsed);
   if (JSON.stringify(old) === JSON.stringify(next) && photo.editorState) return undefined;
   return {
-    photo: { ...photo, editorState: next, adjustments: editorParametersToAdjustments(next.values) },
+    photo: {
+      ...photo,
+      editorState: next,
+      adjustments: editorParametersToAdjustments(next.values, next.geometry),
+    },
     history: history
       ? {
-          past: history.past.map((v) => rebase(old.defaults, v, next.defaults) as EditorParameters),
-          present: next.values,
-          future: history.future.map(
-            (v) => rebase(old.defaults, v, next.defaults) as EditorParameters,
-          ),
+          past: history.past.map((v) => rebase(old.defaults, v, next.defaults) as EditSnapshot),
+          present: editSnapshot(next.values, next.geometry),
+          future: history.future.map((v) => rebase(old.defaults, v, next.defaults) as EditSnapshot),
         }
       : undefined,
   };

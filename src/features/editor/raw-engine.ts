@@ -1,5 +1,6 @@
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import type { PhotoAdjustments, ProjectPhoto } from "@/features/projects/types";
+import { geometryMatrix, hasGeometry, invertGeometry, transposePhoto } from "./geometry";
 import { engineAdjustments } from "./adjustments";
 import type { RawParameters } from "./raw-parameters";
 import type { RawWhiteBalanceCalibration } from "./white-balance";
@@ -42,6 +43,12 @@ export function invokeRawBytes(
   });
 }
 
+function nativeAdjustments(adjustments?: PhotoAdjustments) {
+  const values = engineAdjustments(adjustments);
+  delete values.geometry;
+  return values;
+}
+
 export const rawEngine = {
   prepare: (assetId: string) => invoke<RawPreviewInfo>("prepare_raw_photo", { assetId }),
   detailPixels: (
@@ -58,20 +65,33 @@ export const rawEngine = {
       centerY,
       width,
       height,
-      adjustments: engineAdjustments(adjustments),
+      adjustments: nativeAdjustments(adjustments),
     }),
   pixels: (assetId: string, adjustments?: PhotoAdjustments) =>
     invokeRawBytes("load_raw_preview_pixels", {
       assetId,
-      adjustments: engineAdjustments(adjustments),
+      adjustments: nativeAdjustments(adjustments),
     }),
   render: (assetId: string, adjustments: PhotoAdjustments) =>
     invokeRawBytes("render_raw_preview", {
       assetId,
-      adjustments: engineAdjustments(adjustments),
+      adjustments: nativeAdjustments(adjustments),
     }),
-  export: (assetId: string, adjustments?: PhotoAdjustments) =>
-    invoke<string>("export_raw_photo", { assetId, adjustments: engineAdjustments(adjustments) }),
+  export: async (assetId: string, adjustments?: PhotoAdjustments) => {
+    const native = nativeAdjustments(adjustments);
+    let inverse;
+    const geometry = adjustments?.geometry;
+    const transpose = transposePhoto(geometry);
+    if (hasGeometry(geometry)) {
+      const { width, height } = await rawEngine.prepare(assetId);
+      const matrix = geometryMatrix(geometry, width / height);
+      inverse = matrix && invertGeometry(matrix);
+    }
+    return invoke<string>("export_raw_photo", {
+      assetId,
+      adjustments: { ...native, ...(inverse ? { geometry: inverse, transpose } : {}) },
+    });
+  },
 };
 
 export type RawPreviewState = {

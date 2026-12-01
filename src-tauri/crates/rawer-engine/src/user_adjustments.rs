@@ -256,30 +256,37 @@ fn write_image_png(
         crate::lens_blur::LensBlur::new(source, width, image.height as usize, settings)
     });
     let crop = p.crop.as_ref().filter(|_| crop_output);
+    let geometry = p.geometry.filter(|_| crop_output);
+    let (frame_width, frame_height) = if crop_output && p.transpose {
+        (image.height, image.width)
+    } else {
+        (image.width, image.height)
+    };
     if let Some(crop) = crop {
-        crop.validate_bounds(image.width, image.height)?;
+        crop.validate_bounds(frame_width, frame_height)?;
     }
     let (left, top, width, height) = if let Some(crop) = crop {
         (
-            (crop.x * image.width as f64).round() as u32,
-            (crop.y * image.height as f64).round() as u32,
-            (crop.width * image.width as f64).round().max(1.0) as u32,
-            (crop.height * image.height as f64).round().max(1.0) as u32,
+            (crop.x * frame_width as f64).round() as u32,
+            (crop.y * frame_height as f64).round() as u32,
+            (crop.width * frame_width as f64).round().max(1.0) as u32,
+            (crop.height * frame_height as f64).round().max(1.0) as u32,
         )
     } else {
-        (0, 0, image.width, image.height)
+        (0, 0, frame_width, frame_height)
     };
-    let resample = crop.is_some_and(|p| {
-        p.angle != 0.0
-            || [
-                p.x * image.width as f64,
-                p.y * image.height as f64,
-                p.width * image.width as f64,
-                p.height * image.height as f64,
-            ]
-            .iter()
-            .any(|v| (v - v.round()).abs() > 1e-7)
-    });
+    let resample = geometry.is_some()
+        || crop.is_some_and(|p| {
+            p.angle != 0.0
+                || [
+                    p.x * frame_width as f64,
+                    p.y * frame_height as f64,
+                    p.width * frame_width as f64,
+                    p.height * frame_height as f64,
+                ]
+                .iter()
+                .any(|v| (v - v.round()).abs() > 1e-7)
+        });
     // Only transformed exports allocate a display buffer; ordinary crop streams stripes.
     let mut developed = if resample {
         vec![[0u16; 3]; image.pixels.len()]
@@ -287,7 +294,11 @@ fn write_image_png(
         Vec::new()
     };
     let mut encoder = png::Encoder::new(out, width, height);
-    encoder.set_color(png::ColorType::Rgb);
+    encoder.set_color(if geometry.is_some() {
+        png::ColorType::Rgba
+    } else {
+        png::ColorType::Rgb
+    });
     encoder.set_depth(match depth {
         OutputDepth::Eight => png::BitDepth::Eight,
         OutputDepth::Sixteen => png::BitDepth::Sixteen,
@@ -344,13 +355,41 @@ fn write_image_png(
             }
         }
         if resample {
-            let crop = crop.unwrap();
             for y in 0..height {
                 row.clear();
                 for x in 0..width {
-                    for channel in
-                        crop.sample(&developed, image.width, image.height, x, y, width, height)
-                    {
+                    let u = (x as f64 + 0.5) / width as f64;
+                    let v = (y as f64 + 0.5) / height as f64;
+                    let mut point = crop.map_or((u, v), |crop| {
+                        crop.source_point(
+                            crop.x + u * crop.width,
+                            crop.y + v * crop.height,
+                            frame_width,
+                            frame_height,
+                        )
+                    });
+                    if let Some(m) = geometry {
+                        let (x, y) = point;
+                        let w = m[6] * x + m[7] * y + m[8];
+                        point = if w > 1e-8 {
+                            (
+                                (m[0] * x + m[1] * y + m[2]) / w,
+                                (m[3] * x + m[4] * y + m[5]) / w,
+                            )
+                        } else {
+                            (f64::NAN, f64::NAN)
+                        };
+                    }
+                    let visible = geometry.is_none()
+                        || ((0.0..=1.0).contains(&point.0) && (0.0..=1.0).contains(&point.1));
+                    let pixel = if visible {
+                        crate::crop::sample_display(&developed, image.width, image.height, point)
+                    } else {
+                        [0.0; 3]
+                    };
+                    let alpha = [if visible { 1.0 } else { 0.0 }];
+                    let alpha = if geometry.is_some() { &alpha[..] } else { &[] };
+                    for channel in pixel.into_iter().chain(alpha.iter().copied()) {
                         match depth {
                             OutputDepth::Eight => row.push((channel * 255.0).round() as u8),
                             OutputDepth::Sixteen => row.extend_from_slice(
@@ -463,6 +502,35 @@ mod tests {
             // Entering crop again requires a full preview, independent of export bounds.
             let (preview, _) = read(render_png(&image, &p, depth).unwrap());
             assert_eq!((preview.width, preview.height), (9, 7));
+        }
+    }
+    #[test]
+    fn geometry_export_applies_offsets_and_writes_transparent_edges_at_full_depth() {
+        let image = LinearImage::new(4, 1, vec![[0.02; 3], [0.1; 3], [0.3; 3], [0.6; 3]]).unwrap();
+        let mut bytes = Vec::new();
+        let adjustments = Adjustments {
+            geometry: Some([1.0, 0.0, -0.25, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]),
+            ..Default::default()
+        };
+        write_export_png(&image, &adjustments, OutputDepth::Sixteen, &mut bytes).unwrap();
+        let read = |bytes| {
+            let mut reader = png::Decoder::new(std::io::Cursor::new(bytes))
+                .read_info()
+                .unwrap();
+            let mut data = vec![0; reader.output_buffer_size().unwrap()];
+            let info = reader.next_frame(&mut data).unwrap();
+            (info, data)
+        };
+        let (info, mut transformed) = read(bytes);
+        let (_, original) = read(render_png(&image, &adjustments, OutputDepth::Sixteen).unwrap());
+        assert_eq!(
+            (info.width, info.color_type, info.bit_depth),
+            (4, png::ColorType::Rgba, png::BitDepth::Sixteen)
+        );
+        assert_eq!(transformed.drain(..8).collect::<Vec<_>>(), [0; 8]);
+        for (pixel, source) in transformed.chunks_exact(8).zip(original.chunks_exact(6)) {
+            assert_eq!(&pixel[..6], source);
+            assert_eq!(&pixel[6..], [255, 255]);
         }
     }
     #[test]

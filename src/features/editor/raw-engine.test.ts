@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import type { Channel } from "@tauri-apps/api/core";
+import { changeOrientation, defaultGeometry } from "./geometry";
+import { defaultCrop } from "./crop";
 import { engineAdjustments, hasAdjustments } from "./adjustments";
 import {
   invokeRawBytes,
+  rawEngine,
   RawPreviewSession,
   type RawPreviewInfo,
   type RawPreviewState,
@@ -57,6 +60,29 @@ describe("native binary image transfer", () => {
     channel.onmessage(bytes);
     await pending;
     expect(publish).toHaveBeenCalledExactlyOnceWith(bytes);
+  });
+
+  it("exports a rotated crop in oriented coordinates", async () => {
+    const calls = vi.fn((command: string, _args: unknown) =>
+      command === "prepare_raw_photo" ? info : "edited.png",
+    );
+    mockIPC(calls);
+    const geometry = {
+      ...defaultGeometry,
+      orientation: changeOrientation(undefined, "right"),
+    };
+    await expect(
+      rawEngine.export("photo", { ...baseline, crop: defaultCrop, geometry }),
+    ).resolves.toBe("edited.png");
+    expect(calls).toHaveBeenNthCalledWith(1, "prepare_raw_photo", { assetId: "photo" });
+    expect(calls).toHaveBeenNthCalledWith(2, "export_raw_photo", {
+      assetId: "photo",
+      adjustments: expect.objectContaining({
+        transpose: true,
+        crop: defaultCrop,
+        geometry: expect.arrayContaining([1, -1]),
+      }),
+    });
   });
 
   it("delivers binary pixels before acknowledgement and propagates native failures", async () => {

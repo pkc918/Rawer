@@ -10,6 +10,10 @@ pub struct Adjustments {
     pub engine_version: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub crop: Option<crate::CropSettings>,
+    /// Inverse projective transform from normalized geometry output to source.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub geometry: Option<[f64; 9]>,
+    pub transpose: bool,
     pub exposure: f32,
     pub contrast: f32,
     pub highlights: f32,
@@ -52,6 +56,8 @@ impl Default for Adjustments {
         Self {
             engine_version: ENGINE_VERSION,
             crop: None,
+            geometry: None,
+            transpose: false,
             exposure: 0.0,
             contrast: 0.0,
             highlights: 0.0,
@@ -84,6 +90,20 @@ impl Default for Adjustments {
 
 impl Adjustments {
     pub fn validate(&self) -> crate::Result<()> {
+        if self.transpose && self.geometry.is_none() {
+            return Err("图像旋转缺少几何变换".into());
+        }
+        if let Some(m) = self.geometry {
+            let determinant = m[0] * (m[4] * m[8] - m[5] * m[7])
+                - m[1] * (m[3] * m[8] - m[5] * m[6])
+                + m[2] * (m[3] * m[7] - m[4] * m[6]);
+            if !m.iter().all(|n| n.is_finite() && n.abs() <= 1e6)
+                || !determinant.is_finite()
+                || determinant.abs() < 1e-8
+            {
+                return Err("几何变换参数无效".into());
+            }
+        }
         if let Some(crop) = &self.crop {
             crop.validate()?;
         }

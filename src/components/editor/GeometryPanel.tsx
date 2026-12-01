@@ -115,7 +115,7 @@ export function GeometryPanel({
       </header>
       <div role="group" aria-label="Upright 透视校正" className="flex items-center gap-2">
         <span className="shrink-0 text-[11px] text-muted-foreground">Upright</span>
-        <div className="grid min-w-0 flex-1 grid-cols-6 gap-0.5 rounded-lg bg-foreground/5 p-0.5">
+        <div className="grid min-w-0 flex-1 grid-cols-6 gap-0.5 rounded-full bg-foreground/5 p-0.5">
           {modes.map(([mode, label, Icon]) => (
             <IconTooltip key={mode} label={label} className="min-w-0">
               <Button
@@ -127,7 +127,7 @@ export function GeometryPanel({
                 aria-pressed={values.upright === mode}
                 onClick={() => select(mode)}
                 className={cn(
-                  "h-8 w-full text-muted-foreground",
+                  "h-8 w-full rounded-full text-muted-foreground",
                   values.upright === mode && "bg-background text-foreground shadow-xs",
                 )}
               >

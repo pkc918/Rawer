@@ -304,7 +304,7 @@ export function CropPanel({
 
       <section aria-label="旋转和翻转" className="space-y-2 border-t border-border/60 px-4 py-3">
         <h3 className="text-xs font-semibold">旋转和翻转</h3>
-        <div className="grid grid-cols-4 gap-1 rounded-lg bg-foreground/[0.04] p-0.5">
+        <div className="grid grid-cols-4 gap-0.5 rounded-full bg-foreground/5 p-0.5">
           {orientationButtons.map(([action, label, Icon]) => (
             <IconTooltip key={action} label={label}>
               <Button
@@ -312,7 +312,7 @@ export function CropPanel({
                 size="sm"
                 variant="ghost"
                 aria-label={label}
-                className="h-8 w-full"
+                className="h-8 w-full rounded-full"
                 disabled={disabled}
                 onClick={() => onOrient(action)}
               >

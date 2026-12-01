@@ -141,6 +141,25 @@ it("renders manual orientation and reports the effective constrained crop", asyn
   renderer.dispose();
 });
 
+it("computes Upright with the real geometry algorithm from the rendered frame", async () => {
+  environment();
+  const renderer = new AgentPreviewRenderer();
+  const photo = attachPhotoEditorState({
+    id: "raw",
+    name: "photo.ARW",
+    isRaw: true,
+    assetId: "original",
+  });
+  const edited = applyPhotoParameterEdit(photo, undefined, {
+    type: "agent",
+    changes: { geometry: { ...defaultGeometry, upright: "level" } },
+  })!.photo;
+  const snapshot = await renderer.render(edited, true);
+  expect(snapshot.geometry?.upright).toBe("level");
+  expect(Math.abs(snapshot.geometry?.correction?.[3] ?? 0)).toBeGreaterThan(0.1);
+  expect(sources[0]).toBe(newFrame);
+  renderer.dispose();
+});
 it("renders each bitmap edit from its original source and sends matching parameters", async () => {
   environment();
   const renderer = new AgentPreviewRenderer();

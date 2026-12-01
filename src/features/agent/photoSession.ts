@@ -1,6 +1,7 @@
 import {
   isAgentPhotoSnapshot,
   type AgentParameterChanges,
+  type AgentPreviewChanges,
   type AgentPhotoSnapshot,
   type AgentReply,
 } from "@rawer/shared";
@@ -57,13 +58,23 @@ export function createAgentPhotoSession(
       if (!isAgentPhotoSnapshot(snapshot)) throw new Error("当前照片预览无效");
       return snapshot;
     },
-    async preview(changes: AgentParameterChanges): Promise<AgentPhotoSnapshot> {
+    async preview({
+      resolveUpright,
+      ...changes
+    }: AgentPreviewChanges): Promise<AgentPhotoSnapshot> {
       check();
-      const next =
+      let next =
         applyPhotoParameterEdit(base, undefined, { type: "agent", changes })?.photo ?? base;
-      const snapshot = await renderer.render(next);
+      const snapshot = await renderer.render(next, resolveUpright);
       check();
-      if (!isAgentPhotoSnapshot(snapshot)) throw new Error("调色预览无效");
+      if (!isAgentPhotoSnapshot(snapshot) || (resolveUpright && !snapshot.geometry))
+        throw new Error("调色预览无效");
+      if (resolveUpright)
+        next =
+          applyPhotoParameterEdit(base, undefined, {
+            type: "agent",
+            changes: { ...changes, geometry: snapshot.geometry },
+          })?.photo ?? base;
       options.onPreview?.({ photoId: base.id, requestId, baseValues, photo: next });
       return snapshot;
     },

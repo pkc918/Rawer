@@ -18,7 +18,7 @@ import {
 } from "./calibrationParameters.ts";
 import { isCropSettings, type CropSettings } from "./cropParameters.ts";
 import { isGeometrySettings, type GeometrySettings } from "./geometryParameters.ts";
-import type { AgentParameterChanges } from "./agentProtocol.ts";
+import type { AgentParameterChanges, AgentPreviewChanges } from "./agentProtocol.ts";
 
 export type AgentPhotoParameters = {
   light: LightParameters;
@@ -84,6 +84,19 @@ export function isAgentParameterChanges(v: unknown): v is AgentParameterChanges 
         Object.prototype.hasOwnProperty.call(guards, key) &&
         guards[key as keyof typeof guards](value),
     )
+  );
+}
+export function isAgentPreviewChanges(v: unknown): v is AgentPreviewChanges {
+  if (!record(v)) return false;
+  const { resolveUpright, ...changes } = v;
+  return (
+    isAgentParameterChanges(changes) &&
+    (resolveUpright === undefined ||
+      (resolveUpright === true &&
+        changes.geometry !== undefined &&
+        changes.geometry.upright !== "off" &&
+        (changes.geometry.upright !== "guided" || (changes.geometry.guides?.length ?? 0) >= 2) &&
+        changes.geometry.correction === undefined))
   );
 }
 export function isAgentPhotoParameters(v: unknown): v is AgentPhotoParameters {

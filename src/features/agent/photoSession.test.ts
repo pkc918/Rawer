@@ -6,7 +6,7 @@ import {
   createPhotoEditorState,
 } from "@/features/editor/editor-parameters";
 import { agentPhoto } from "../../../tests/fixtures/agentPhoto";
-import { defaultGeometry, type AgentReply } from "@rawer/shared";
+import { defaultGeometry, type AgentReply, type GeometrySettings } from "@rawer/shared";
 
 const reply = (exposure: number): AgentReply => ({
   type: "completed",
@@ -114,18 +114,48 @@ it("captures parameter values synchronously and rejects removed photos", async (
   session.dispose();
 });
 
-it("commits orientation and crop as one undoable change", () => {
-  const photo = attachPhotoEditorState({ id: "p", name: "photo.jpg" });
-  const state = createPhotoEditorState(photo);
-  const geometry = { ...defaultGeometry, orientation: { turns: 1, flipX: true, flipY: false } };
-  const crop = { ...state.values.crop, x: 0.2, width: 0.6 };
-  const edit = applyPhotoParameterEdit(photo, undefined, {
-    type: "agent",
-    changes: { geometry, crop },
-  })!;
-  expect(edit.photo.adjustments?.geometry).toEqual(geometry);
-  expect(edit.photo.adjustments?.crop).toEqual(crop);
-  expect(
-    applyPhotoParameterEdit(edit.photo, edit.history, { type: "undo" })!.photo.editorState,
-  ).toEqual(state);
+it("previews the resolved geometry, saves it with the crop and protects it from late manual edits", async () => {
+  const base = attachPhotoEditorState({ id: "p", name: "photo.jpg" });
+  const baseState = createPhotoEditorState(base);
+  let current = base;
+  const geometry: GeometrySettings = { ...defaultGeometry, upright: "level", vertical: 15 };
+  const resolved: GeometrySettings = { ...geometry, correction: [1, 0.1, 0, 0, 1, 0, 0, 0, 1] };
+  const crop = { ...baseState.values.crop, x: 0.2, width: 0.6 };
+  const onPreview = vi.fn();
+  const onCommit = vi.fn((changes, baseValues) => {
+    const edit = applyPhotoParameterEdit(current, undefined, {
+      type: "agent",
+      changes,
+      baseValues,
+    })!;
+    expect(edit.photo.adjustments!.geometry).toEqual(resolved);
+    expect(edit.photo.adjustments!.crop).toEqual(crop);
+    expect(
+      applyPhotoParameterEdit(edit.photo, edit.history, { type: "undo" })!.photo.editorState,
+    ).toEqual(baseState);
+  });
+  const renderer = {
+    render: vi.fn(async (photo, analyze) => ({
+      ...agentPhoto(),
+      parameters: photo.editorState.values,
+      geometry: analyze ? resolved : photo.editorState.geometry,
+    })),
+    dispose: vi.fn(),
+  };
+  const session = createAgentPhotoSession(
+    "r",
+    { photo: base, getPhoto: () => current, onPreview, onCommit },
+    renderer,
+  );
+  await session.preview({ crop, geometry, resolveUpright: true });
+  expect(onPreview.mock.calls[0][0].photo.editorState.geometry).toEqual(resolved);
+  session.commit({ ...reply(0), cropChanges: crop, geometryChanges: resolved });
+  expect(onCommit).toHaveBeenCalledOnce();
+  current = applyPhotoParameterEdit(base, undefined, {
+    type: "parameters",
+    state: { ...baseState, geometry: { ...defaultGeometry, vertical: 10 } },
+  })!.photo;
+  expect(() => session.commit(reply(1))).toThrow("照片已被修改");
+  expect(onCommit).toHaveBeenCalledOnce();
+  session.dispose();
 });

@@ -1,5 +1,5 @@
 import {
-  isAgentParameterChanges,
+  isAgentPreviewChanges,
   isAgentPhotoSnapshot,
   type AgentPhotoSnapshot,
   type AgentPreviewRequest,
@@ -24,7 +24,7 @@ export function parsePreviewRequest(
   )
     return null;
   if (
-    !isAgentParameterChanges(v.changes) ||
+    !isAgentPreviewChanges(v.changes) ||
     Object.keys(v).sort().join() !== "changes,conversationId,photoId,previewId,requestId,type"
   )
     return null;

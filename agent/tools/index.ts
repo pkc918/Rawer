@@ -11,3 +11,4 @@ export { lensBlurTool } from "./lensBlur.ts";
 export { calibrationTool } from "./calibration.ts";
 export { cropTool } from "./crop.ts";
 export { orientationTool } from "./orientation.ts";
+export { geometryTool } from "./geometry.ts";

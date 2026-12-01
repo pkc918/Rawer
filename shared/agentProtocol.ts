@@ -32,6 +32,8 @@ export type AgentParameterChanges = {
   geometry?: GeometrySettings;
 };
 
+export type AgentPreviewChanges = AgentParameterChanges & { resolveUpright?: true };
+
 export const MAX_AGENT_ATTACHMENT_BYTES = 32 * 1024 * 1024;
 
 export type AgentModelSelection = {
@@ -66,7 +68,7 @@ export type AgentPreviewRequest = {
   conversationId: string;
   photoId: string;
   previewId: string;
-  changes: AgentParameterChanges;
+  changes: AgentPreviewChanges;
 };
 export type AgentPreviewResult = {
   type: "preview_result";

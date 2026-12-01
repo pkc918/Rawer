@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type {
   AgentPhotoSnapshot,
   AgentPreviewRequest,
-  AgentParameterChanges,
+  AgentPreviewChanges,
   AgentSendRequest,
 } from "@rawer/shared";
 import { parsePreviewLine } from "./previewParameters.ts";
@@ -40,7 +40,7 @@ export function createPreviewInbox(
   respond: (event: AgentPreviewRequest) => void,
 ) {
   return {
-    preview(changes: AgentParameterChanges): Promise<AgentPhotoSnapshot> {
+    preview(changes: AgentPreviewChanges): Promise<AgentPhotoSnapshot> {
       const event: AgentPreviewRequest = {
         type: "preview",
         requestId: request.requestId,

@@ -2,7 +2,7 @@ import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import {
   MAX_AGENT_PREVIEW_ROUNDS,
   type AgentPhotoSnapshot,
-  type AgentParameterChanges,
+  type AgentPreviewChanges,
   type AgentReply,
   type AgentSendRequest,
   type AgentPreviewResult,
@@ -13,7 +13,7 @@ import { parseAgentDelta, parseAgentReply } from "./response";
 export async function publishToAgent(
   request: AgentSendRequest,
   onChunk?: (text: string) => void,
-  preview?: (changes: AgentParameterChanges) => Promise<AgentPhotoSnapshot>,
+  preview?: (changes: AgentPreviewChanges) => Promise<AgentPhotoSnapshot>,
 ): Promise<AgentReply> {
   if (!isTauri()) throw new Error("请在 Rawer 桌面端发送到 Agent");
   const onEvent = new Channel<unknown>();

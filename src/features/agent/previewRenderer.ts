@@ -4,19 +4,38 @@ import type { ProjectPhoto } from "@/features/projects/types";
 import { BitmapPreviewRenderer } from "@/features/editor/bitmap-preview-renderer";
 import { RawPreviewResource } from "@/features/editor/raw-preview-cache";
 import { renderCropCanvas, sameCrop } from "@/features/editor/crop";
+import { orientedUpright } from "@/features/editor/upright";
 import {
   editorParametersToAdjustments,
   createPhotoEditorState,
   type PhotoEditorState,
 } from "@/features/editor/editor-parameters";
 
+function uprightPixels(canvas: HTMLCanvasElement) {
+  const buffer = document.createElement("canvas");
+  const scale = Math.min(1, 512 / Math.max(canvas.width, canvas.height));
+  buffer.width = Math.max(1, Math.round(canvas.width * scale));
+  buffer.height = Math.max(1, Math.round(canvas.height * scale));
+  const context = buffer.getContext("2d", { willReadFrequently: true })!;
+  context.drawImage(canvas, 0, 0, buffer.width, buffer.height);
+  return context.getImageData(0, 0, buffer.width, buffer.height);
+}
+
 function encode(
   canvas: HTMLCanvasElement,
   state: PhotoEditorState,
   isRaw: boolean,
+  resolveUpright: boolean,
 ): AgentPhotoSnapshot {
   const sourceAspect = canvas.width / canvas.height;
-  const geometry = state.geometry;
+  let geometry = state.geometry;
+  if (resolveUpright && geometry && geometry.upright !== "off") {
+    const pixels = geometry.upright === "guided" ? undefined : uprightPixels(canvas);
+    geometry = {
+      ...geometry,
+      correction: orientedUpright(geometry.upright, geometry, sourceAspect, pixels),
+    };
+  }
   const { canvas: cropped, crop } = renderCropCanvas(canvas, state.values.crop, geometry, 1600);
   const scale = Math.min(1, 1600 / Math.max(cropped.width, cropped.height));
   const output = document.createElement("canvas");
@@ -49,14 +68,15 @@ export class AgentPreviewRenderer {
   private disposed = false;
   private cancel?: () => void;
 
-  async render(photo: ProjectPhoto): Promise<AgentPhotoSnapshot> {
+  async render(photo: ProjectPhoto, resolveUpright = false): Promise<AgentPhotoSnapshot> {
     if (this.disposed) throw new Error("预览已结束");
     const state = createPhotoEditorState(photo);
     const values = editorParametersToAdjustments(state.values, state.geometry);
-    const key = JSON.stringify(values);
+    const key = JSON.stringify([values, resolveUpright]);
     if (this.last?.key === key)
       return { ...this.last.snapshot, parameters: structuredClone(state.values) };
-    const encodeFrame = (canvas: HTMLCanvasElement) => encode(canvas, state, Boolean(photo.isRaw));
+    const encodeFrame = (canvas: HTMLCanvasElement) =>
+      encode(canvas, state, Boolean(photo.isRaw), resolveUpright);
     let snapshot: AgentPhotoSnapshot;
     if (photo.isRaw) {
       if (!photo.assetId) throw new Error("此 RAW 缺少原片");

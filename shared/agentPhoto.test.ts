@@ -1,5 +1,9 @@
 import { expect, it } from "vite-plus/test";
-import { isAgentPhotoSnapshot, isAgentParameterChanges } from "./agentPhoto.ts";
+import {
+  isAgentPhotoSnapshot,
+  isAgentParameterChanges,
+  isAgentPreviewChanges,
+} from "./agentPhoto.ts";
 import { defaultGeometry } from "./geometryParameters.ts";
 import { agentPhoto } from "../tests/fixtures/agentPhoto.ts";
 import { parseRequest } from "../agent/ipc/parseRequest.ts";
@@ -94,6 +98,14 @@ it.each([
   expect(parsed).toEqual({ command: null, requestId: "r" });
 });
 
+it("allows Upright analysis only for an active geometry preview", () => {
+  const geometry = { ...defaultGeometry, upright: "auto" };
+  expect(isAgentPreviewChanges({ geometry, resolveUpright: true })).toBe(true);
+  expect(isAgentPreviewChanges({ geometry: defaultGeometry, resolveUpright: true })).toBe(false);
+  expect(isAgentPreviewChanges({ resolveUpright: true })).toBe(false);
+  expect(isAgentParameterChanges({ geometry, resolveUpright: true })).toBe(false);
+  expect(isAgentParameterChanges({ geometry: { ...geometry, rotate: 11 } })).toBe(false);
+});
 it("rejects unknown, empty and non-finite patches before rendering", () => {
   for (const value of [
     {},

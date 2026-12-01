@@ -6,18 +6,20 @@ import {
   orientedAspect,
   straightenAngle,
   type AgentPhotoSnapshot,
-  type AgentParameterChanges,
+  type AgentPreviewChanges,
 } from "@rawer/shared";
 import { resolveCropCommand } from "../schemas/crop.ts";
 import type { FramingCommand } from "../schemas/framing.ts";
+import { resolveGeometryCommand } from "../schemas/geometry.ts";
 
 export function resolveFramingChanges(
   commands: FramingCommand[],
   photo: AgentPhotoSnapshot,
   sourceAspect: number,
-): AgentParameterChanges {
+): AgentPreviewChanges {
   const cropEdit = commands.find((edit) => edit.type === "crop")?.command;
   const orientation = commands.find((edit) => edit.type === "orientation")?.command;
+  const geometryEdit = commands.find((edit) => edit.type === "geometry")?.command;
   let crop = photo.parameters.crop;
   let geometry = photo.geometry ?? defaultGeometry;
 
@@ -44,6 +46,10 @@ export function resolveFramingChanges(
 
   return {
     ...(cropEdit || orientation ? { crop } : {}),
-    ...(orientation ? { geometry } : {}),
+    ...(geometryEdit
+      ? resolveGeometryCommand(geometryEdit, geometry, photo, sourceAspect)
+      : orientation
+        ? { geometry }
+        : {}),
   };
 }

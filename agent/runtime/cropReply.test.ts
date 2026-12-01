@@ -3,6 +3,8 @@ import {
   defaultGeometry,
   type AgentGenerateRequest,
   type AgentParameterChanges,
+  type AgentPreviewChanges,
+  type Matrix,
 } from "@rawer/shared";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { agentPhoto } from "../../tests/fixtures/agentPhoto.ts";
@@ -104,8 +106,8 @@ it("delegates crop and adjustment to the selected model with the newest rendered
     "crop_photo",
   ]);
   expect(delegatedInputs.slice(0, 2).map(({ tools }) => tools.map(({ name }) => name))).toEqual([
-    ["set_crop", "orient_photo"],
-    ["set_crop", "orient_photo"],
+    ["set_crop", "orient_photo", "set_geometry"],
+    ["set_crop", "orient_photo", "set_geometry"],
   ]);
   const adjustmentTools = delegatedInputs[2].tools.map(({ name }) => name);
   expect(adjustmentTools).toHaveLength(10);
@@ -160,33 +162,43 @@ it("discards all proposals if a framing tool returns invalid parameters", async 
   expect(preview).not.toHaveBeenCalled();
 });
 
-it("renders rotation and an original-ratio crop together", async () => {
+it("renders three framing tools as one preview and keeps resolved Upright for the next crop round", async () => {
   const input = request();
   const photo = input.photo!;
   photo.sourceAspect = 2;
   mockModel(
     [
-      [toolCall("orientation", "crop_photo", '{"input":"向右旋转，保留原始比例"}')],
-      [message("检查旋转效果。")],
+      [toolCall("geometry", "crop_photo", '{"input":"向右旋转并自动校正，保留原始比例"}')],
+      [message("检查几何效果。")],
+      [toolCall("ratio", "crop_photo", '{"input":"再拉直 5 度"}')],
+      [message("检查比例。")],
       [message("完成。")],
     ],
     [
       [
         toolCall("crop", "set_crop", '{"aspect":"original"}'),
+        toolCall("upright", "set_geometry", '{"upright":"auto","constrainCrop":true}'),
         toolCall("right", "orient_photo", '{"actions":["right"]}'),
       ],
+      [toolCall("straighten", "set_crop", '{"angle":5}')],
     ],
   );
-  const preview = vi.fn(async (changes: AgentParameterChanges) => ({
+  const correction: Matrix = [1, 0.1, 0, 0, 1, 0, 0, 0, 1];
+  const preview = vi.fn(async (changes: AgentPreviewChanges) => ({
     ...photo,
-    geometry: changes.geometry,
+    geometry: changes.geometry && { ...changes.geometry, correction },
     parameters: { ...photo.parameters, crop: changes.crop ?? photo.parameters.crop },
   }));
   const reply = await streamReply(input, connection, () => {}, preview);
-  expect(preview).toHaveBeenCalledTimes(1);
+  expect(preview).toHaveBeenCalledTimes(2);
+  expect(preview.mock.calls[0][0]).toMatchObject({ resolveUpright: true, crop: { aspect: 0.5 } });
+  expect(preview.mock.calls[1][0]).not.toHaveProperty("resolveUpright");
   expect(reply.geometryChanges).toEqual({
     ...defaultGeometry,
+    upright: "auto",
     orientation: { turns: 1, flipX: false, flipY: false },
+    correction,
+    constrainCrop: true,
   });
-  expect(reply.cropChanges).toMatchObject({ aspect: 0.5 });
+  expect(reply.cropChanges).toMatchObject({ aspect: 0.5, angle: 5 });
 });

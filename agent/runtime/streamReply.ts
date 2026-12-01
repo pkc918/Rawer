@@ -1,11 +1,11 @@
 import {
-  isAgentParameterChanges,
+  isAgentPreviewChanges,
   MAX_AGENT_PREVIEW_ROUNDS,
   type AgentConnection,
   type AgentGenerateRequest,
   type AgentReply,
   type AgentPhotoSnapshot,
-  type AgentParameterChanges,
+  type AgentPreviewChanges,
 } from "@rawer/shared";
 import { updateRawer } from "../agents/rawer.ts";
 import { getConversation } from "./conversations.ts";
@@ -24,7 +24,7 @@ export async function streamReply(
   request: AgentGenerateRequest["request"],
   connection: AgentConnection,
   onChunk: (text: string) => void,
-  preview?: (changes: AgentParameterChanges) => Promise<AgentPhotoSnapshot>,
+  preview?: (changes: AgentPreviewChanges) => Promise<AgentPhotoSnapshot>,
 ): Promise<AgentReply> {
   const conversation = getConversation(request);
   const { agent, session } = conversation;
@@ -56,7 +56,7 @@ export async function streamReply(
       );
       const changes = collectParameterChanges(context.parameters);
       const key = JSON.stringify(changes);
-      if (!request.photo || key === rendered) {
+      if (!request.photo || (!context.resolveUpright && key === rendered)) {
         const text = result.finalOutput?.trim();
         if (!text) throw new Error("Model returned no text");
         return {
@@ -69,11 +69,17 @@ export async function streamReply(
           ...toReplyChanges(changes),
         };
       }
-      if (!preview || !isAgentParameterChanges(changes)) throw new Error("Preview unavailable");
+      const edit = context.resolveUpright ? { ...changes, resolveUpright: true as const } : changes;
+      if (!preview || !isAgentPreviewChanges(edit)) throw new Error("Preview unavailable");
       if (round === MAX_AGENT_PREVIEW_ROUNDS) throw new Error("Preview limit exceeded");
-      const snapshot = await preview(changes);
+      const snapshot = await preview(edit);
+      if (context.resolveUpright) {
+        if (!snapshot.geometry) throw new Error("Preview unavailable");
+        context.parameters.geometry = snapshot.geometry;
+        delete context.resolveUpright;
+      }
       setPhotoPreview(context, snapshot);
-      rendered = key;
+      rendered = JSON.stringify(collectParameterChanges(context.parameters));
       input = photoInput(
         snapshot,
         `这是第 ${round + 1} 次调整后的真实效果预览，参数已用于本次渲染。请检查是否符合最初需求。${round + 1 === MAX_AGENT_PREVIEW_ROUNDS ? "已达到调整上限，请直接给出最终结论，不再修改。" : "若无需再调整，直接给出最终结论；如需微调，只修改必要的目标值。"}`,

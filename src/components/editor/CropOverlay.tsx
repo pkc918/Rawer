@@ -201,6 +201,7 @@ export function CropOverlay({
           top: `${shown.y * 100}%`,
           width: `${shown.width * 100}%`,
           height: `${shown.height * 100}%`,
+          borderRadius: 2 / scale,
           boxShadow: `inset 0 0 0 ${1 / scale}px rgb(255 255 255 / 0.25)`,
         }}
       >
@@ -235,7 +236,8 @@ export function CropOverlay({
         {grid && (
           <svg
             aria-label="三分线"
-            className="pointer-events-none absolute inset-0 size-full text-zinc-300"
+            className="pointer-events-none absolute inset-0 size-full overflow-visible text-zinc-300"
+            strokeLinecap="round"
             viewBox="0 0 100 100"
             preserveAspectRatio="none"
           >
@@ -295,12 +297,13 @@ export function CropOverlay({
           >
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute border-zinc-500 dark:border-zinc-300 drop-shadow-[0_1px_1px_#000] rounded-[2px]"
+              className="pointer-events-none absolute border-zinc-500 dark:border-zinc-300 drop-shadow-[0_1px_1px_#000]"
               style={{
                 left: `calc(50% + ${x === 0 ? -4 / scale : x === 100 ? 4 / scale : 0}px)`,
                 top: `calc(50% + ${y === 0 ? -4 / scale : y === 100 ? 4 / scale : 0}px)`,
                 width: (x === 50 ? 22 : 11) / scale,
                 height: (y === 50 ? 22 : 11) / scale,
+                borderRadius: 4 / scale,
                 translate: `${x === 0 ? "0" : x === 100 ? "-100%" : "-50%"} ${y === 0 ? "0" : y === 100 ? "-100%" : "-50%"}`,
                 borderLeftWidth: x === 0 ? 2 / scale : 0,
                 borderRightWidth: x === 100 ? 2 / scale : 0,
@@ -324,6 +327,7 @@ export function CropOverlay({
             x2={line.x2 * 100}
             y2={line.y2 * 100}
             stroke="currentColor"
+            strokeLinecap="round"
             strokeWidth={1.8 / scale}
             vectorEffect="non-scaling-stroke"
             style={{ filter: `drop-shadow(0 0 ${1 / scale}px black)` }}

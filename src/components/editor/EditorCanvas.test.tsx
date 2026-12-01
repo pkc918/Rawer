@@ -35,4 +35,12 @@ describe("RAW canvas loading and errors", () => {
     expect(markup).toContain('aria-valuenow="50"');
     expect(markup).toContain("clip-path:inset(0 50% 0 0)");
   });
+
+  it("reserves space for floating panels only when fitting the photo", () => {
+    const markup = renderToString(<EditorCanvas {...props} fitAreaClassName="mr-80 mb-14" />);
+    expect(markup).not.toMatch(/aria-label="图片画布"[^>]*mr-80/);
+    expect(markup).toContain(
+      'aria-hidden="true" class="pointer-events-none invisible absolute inset-0 mr-80 mb-14"',
+    );
+  });
 });

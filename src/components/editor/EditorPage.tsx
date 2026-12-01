@@ -868,7 +868,7 @@ export function EditorPage({
               ? { values: parameters.geometry.guides ?? [], onAdd: addGeometryGuide }
               : undefined
           }
-          className={
+          fitAreaClassName={
             cropping || mode === "ai"
               ? `${sidebarOpen ? "mr-[calc(var(--editor-panel-size)+0.5rem)]" : ""} ${filmstrip.open ? "mb-(--editor-filmstrip-size)" : "mb-14"}`
               : undefined

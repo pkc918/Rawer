@@ -58,6 +58,7 @@ export function EditorCanvas({
   errorMessage,
   onZoomChange,
   className,
+  fitAreaClassName,
   analysis,
   warnings = { shadows: false, highlights: false },
   onSample,
@@ -95,6 +96,7 @@ export function EditorCanvas({
   };
   onZoomChange: (scale: number) => void;
   className?: string;
+  fitAreaClassName?: string;
   analysis?: PhotoAnalysis;
   warnings?: ClippingWarnings;
   onSample?: (point?: PhotoSample) => void;
@@ -192,6 +194,7 @@ export function EditorCanvas({
     | undefined
   >(undefined);
   const viewport = useRef<HTMLDivElement>(null);
+  const fitArea = useRef<HTMLDivElement>(null);
   const imageSurface = useRef<HTMLDivElement>(null);
   const lastSample = useRef<PhotoSample | undefined>(undefined);
   const sampleCallback = useRef(onSample);
@@ -274,20 +277,24 @@ export function EditorCanvas({
   const fit = useCallback(() => {
     const bounds = viewport.current?.getBoundingClientRect();
     if (!bounds) return;
+    const available = fitArea.current?.getBoundingClientRect() ?? bounds;
     fitted.current = true;
-    updateView(
-      fitCanvas(
-        {
-          width:
-            (transposeRef.current ? imageSize.current.height : imageSize.current.width) *
-            cropBox.current.width,
-          height:
-            (transposeRef.current ? imageSize.current.width : imageSize.current.height) *
-            cropBox.current.height,
-        },
-        bounds,
-      ),
+    const { scale } = fitCanvas(
+      {
+        width:
+          (transposeRef.current ? imageSize.current.height : imageSize.current.width) *
+          cropBox.current.width,
+        height:
+          (transposeRef.current ? imageSize.current.width : imageSize.current.height) *
+          cropBox.current.height,
+      },
+      available,
     );
+    updateView({
+      x: available.left - bounds.left + (available.width - bounds.width) / 2,
+      y: available.top - bounds.top + (available.height - bounds.height) / 2,
+      scale,
+    });
   }, [updateView]);
 
   useLayoutEffect(() => {
@@ -321,6 +328,7 @@ export function EditorCanvas({
       if (fitted.current) fit();
     });
     observer.observe(element);
+    if (fitArea.current) observer.observe(fitArea.current);
     const onWheel = (event: WheelEvent) => {
       if (!hasPreview || !imageSize.current.width) return;
       event.preventDefault();
@@ -702,6 +710,11 @@ export function EditorCanvas({
         backgroundPosition: `${view.x}px ${view.y}px`,
       }}
     >
+      <div
+        ref={fitArea}
+        aria-hidden="true"
+        className={cn("pointer-events-none invisible absolute inset-0", fitAreaClassName)}
+      />
       {hasPreview ? (
         <div
           ref={imageSurface}

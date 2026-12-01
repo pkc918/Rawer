@@ -1,4 +1,9 @@
-import type { AgentParameterChanges, AgentPhotoSnapshot, AgentReply } from "@rawer/shared";
+import {
+  orientedAspect,
+  type AgentParameterChanges,
+  type AgentPhotoSnapshot,
+  type AgentReply,
+} from "@rawer/shared";
 import type { ToolContext } from "../tools/context.ts";
 
 const replyFields = {
@@ -23,9 +28,13 @@ export function createToolContext(photo?: AgentPhotoSnapshot): ToolContext {
 
 export function setPhotoPreview(context: ToolContext, photo: AgentPhotoSnapshot): void {
   context.photo = photo;
-  const crop = photo.parameters.crop;
+  const crop = photo.renderedCrop ?? photo.parameters.crop;
   const sourceAspect =
-    photo.sourceAspect ?? (photo.image.width * crop.height) / (photo.image.height * crop.width);
+    photo.sourceAspect ??
+    orientedAspect(
+      photo.geometry,
+      (photo.image.width * crop.height) / (photo.image.height * crop.width),
+    );
   context.crop =
     Number.isFinite(sourceAspect) && sourceAspect > 0
       ? { sourceAspect, applied: false }

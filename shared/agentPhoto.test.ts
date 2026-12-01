@@ -1,5 +1,6 @@
 import { expect, it } from "vite-plus/test";
 import { isAgentPhotoSnapshot, isAgentParameterChanges } from "./agentPhoto.ts";
+import { defaultGeometry } from "./geometryParameters.ts";
 import { agentPhoto } from "../tests/fixtures/agentPhoto.ts";
 import { parseRequest } from "../agent/ipc/parseRequest.ts";
 
@@ -7,6 +8,7 @@ it("accepts complete bitmap and RAW parameter snapshots", () => {
   const photo = agentPhoto();
   expect(isAgentPhotoSnapshot(photo)).toBe(true);
   photo.sourceAspect = 1.5;
+  photo.geometry = { ...defaultGeometry, orientation: { turns: 1, flipX: true, flipY: false } };
   photo.isRaw = true;
   photo.parameters.color.temperatureScale = "kelvin";
   photo.parameters.color.temperature = null;
@@ -62,6 +64,12 @@ it.each([
   (p) => {
     p.sourceAspect = 0;
   },
+  (p) => {
+    p.geometry = { ...defaultGeometry, scale: 151 };
+  },
+  (p) => {
+    p.renderedCrop = { ...p.parameters.crop, x: 0.5 };
+  },
 ])("rejects invalid photo inputs before a generation request is accepted", (mutate) => {
   const photo = agentPhoto();
   mutate(photo);
@@ -85,6 +93,7 @@ it.each([
   );
   expect(parsed).toEqual({ command: null, requestId: "r" });
 });
+
 it("rejects unknown, empty and non-finite patches before rendering", () => {
   for (const value of [
     {},

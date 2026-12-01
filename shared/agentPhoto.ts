@@ -17,6 +17,7 @@ import {
   type CalibrationSettings,
 } from "./calibrationParameters.ts";
 import { isCropSettings, type CropSettings } from "./cropParameters.ts";
+import { isGeometrySettings, type GeometrySettings } from "./geometryParameters.ts";
 import type { AgentParameterChanges } from "./agentProtocol.ts";
 
 export type AgentPhotoParameters = {
@@ -37,8 +38,11 @@ export const MAX_AGENT_PREVIEW_ROUNDS = 3;
 export type AgentPhotoSnapshot = {
   isRaw: boolean;
   parameters: AgentPhotoParameters;
-  /** Aspect ratio of the full rendered frame before applying the crop. */
+  /** Aspect ratio of the full frame before orientation and crop. */
   sourceAspect?: number;
+  geometry?: GeometrySettings;
+  /** Effective frame when the geometry constraint changes the stored crop. */
+  renderedCrop?: CropSettings;
   image: { mimeType: "image/jpeg"; width: number; height: number; dataBase64: string };
 };
 const record = (v: unknown): v is Record<string, unknown> =>
@@ -154,9 +158,12 @@ export function isAgentPhotoParameters(v: unknown): v is AgentPhotoParameters {
 export function isAgentPhotoSnapshot(v: unknown): v is AgentPhotoSnapshot {
   if (
     !record(v) ||
-    !["image,isRaw,parameters", "image,isRaw,parameters,sourceAspect"].includes(
-      Object.keys(v).sort().join(),
+    Object.keys(v).some(
+      (key) =>
+        !["image", "isRaw", "parameters", "sourceAspect", "geometry", "renderedCrop"].includes(key),
     ) ||
+    (v.geometry !== undefined && !isGeometrySettings(v.geometry)) ||
+    (v.renderedCrop !== undefined && !isCropSettings(v.renderedCrop)) ||
     (v.sourceAspect !== undefined &&
       (typeof v.sourceAspect !== "number" ||
         !Number.isFinite(v.sourceAspect) ||

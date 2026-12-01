@@ -1,3 +1,4 @@
+import type { PhotoEditSnapshot } from "@/features/editor/editor-parameters";
 import { createId } from "@/lib/id";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
@@ -29,7 +30,7 @@ import type { ProjectPhoto } from "@/features/projects/types";
 import { sendAgentMessage } from "@/features/agent/send";
 import type { AgentPhotoPreview } from "@/features/agent/photoSession";
 import { cn } from "@/lib/utils";
-import type { AgentParameterChanges, AgentReply, AgentPhotoParameters } from "@rawer/shared";
+import type { AgentParameterChanges, AgentReply } from "@rawer/shared";
 
 type MessageResponse =
   | { status: "sending" }
@@ -76,7 +77,7 @@ export function AiColorWorkspace({
   onAgentChanges: (
     photoId: string,
     changes: AgentParameterChanges,
-    baseValues?: AgentPhotoParameters,
+    baseValues?: PhotoEditSnapshot,
   ) => void;
   getPhoto: (photoId: string) => ProjectPhoto | undefined;
   onPhotoPreview: (event: AgentPhotoPreview) => void;

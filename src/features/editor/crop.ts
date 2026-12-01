@@ -194,16 +194,25 @@ export function cropCanvas(
   geometry?: GeometrySettings,
   maxDimension = Infinity,
 ): HTMLCanvasElement {
+  return renderCropCanvas(source, value, geometry, maxDimension).canvas;
+}
+
+export function renderCropCanvas(
+  source: HTMLCanvasElement,
+  value?: CropSettings,
+  geometry?: GeometrySettings,
+  maxDimension = Infinity,
+): { canvas: HTMLCanvasElement; crop: CropSettings } {
   const matrix = geometryMatrix(geometry, source.width / source.height);
-  if (!matrix && !hasCrop(value)) return source;
   let crop = resolveCrop(value);
+  if (!matrix && !hasCrop(value)) return { canvas: source, crop };
   validateCrop(crop);
   const inverse = matrix && invertGeometry(matrix);
   if (inverse) {
     const transposed = transposePhoto(geometry);
     const aspect = transposed ? source.height / source.width : source.width / source.height;
     if (geometry?.constrainCrop) crop = constrainGeometryCrop(crop, inverse, aspect);
-    return sampleGeometry(source, crop, inverse, transposed, maxDimension);
+    return { canvas: sampleGeometry(source, crop, inverse, transposed, maxDimension), crop };
   }
   const output = document.createElement("canvas");
   output.width = Math.max(1, Math.round(source.width * crop.width));
@@ -218,7 +227,7 @@ export function cropCanvas(
   context.translate(source.width / 2, source.height / 2);
   context.rotate((crop.angle * Math.PI) / 180);
   context.drawImage(source, -source.width / 2, -source.height / 2);
-  return output;
+  return { canvas: output, crop };
 }
 
 function sampleGeometry(

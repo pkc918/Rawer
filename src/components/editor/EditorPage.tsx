@@ -1,4 +1,4 @@
-import type { AgentParameterChanges, AgentPhotoParameters } from "@rawer/shared";
+import type { AgentParameterChanges } from "@rawer/shared";
 import { matchesPhotoValues, type AgentPhotoPreview } from "@/features/agent/photoSession";
 import { updateEditorComponent } from "@/features/editor/editor-parameters";
 import { defaultGeometry, type GeometryGuide } from "@/features/editor/geometry";
@@ -42,6 +42,7 @@ import {
   createPhotoEditorState,
   updatePhotoEditorState,
   type PhotoEditorState,
+  type PhotoEditSnapshot,
 } from "@/features/editor/editor-parameters";
 import type { RawPreviewInfo } from "@/features/editor/raw-engine";
 import type { EditorToolbarProps } from "@/components/editor/EditorToolbar";
@@ -101,7 +102,7 @@ export function EditorPage({
   onAgentChanges: (
     photoId: string,
     changes: AgentParameterChanges,
-    baseValues?: AgentPhotoParameters,
+    baseValues?: PhotoEditSnapshot,
   ) => void;
 }) {
   const [tool, setTool] = useState("adjust");

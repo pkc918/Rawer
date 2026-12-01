@@ -1,8 +1,10 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import { AgentPreviewRenderer } from "./previewRenderer";
+import { defaultGeometry, type GeometrySettings } from "@rawer/shared";
 import {
   attachPhotoEditorState,
   applyPhotoParameterEdit,
+  createPhotoEditorState,
 } from "@/features/editor/editor-parameters";
 
 const { renders, sources, oldFrame, newFrame } = vi.hoisted(() => ({
@@ -56,6 +58,22 @@ function environment() {
         scale: vi.fn(),
         translate: vi.fn(),
         rotate: vi.fn(),
+        getImageData: (_x: number, _y: number, width: number, height: number) => {
+          const data = new Uint8ClampedArray(width * height * 4);
+          for (let y = 0; y < height; y++)
+            for (let x = 0; x < width; x++) {
+              const offset = (y * width + x) * 4;
+              data.fill(y > height * 0.24 + 0.2 * x ? 230 : 20, offset, offset + 3);
+              data[offset + 3] = 255;
+            }
+          return { width, height, data };
+        },
+        createImageData: (width: number, height: number) => ({
+          width,
+          height,
+          data: new Uint8ClampedArray(width * height * 4),
+        }),
+        putImageData: vi.fn(),
       }),
       toDataURL: () => "data:image/jpeg;base64,/9j/2Q==",
     }),
@@ -91,6 +109,38 @@ it("waits for the requested RAW frame instead of sending a stale published frame
   expect(snapshot.parameters).toEqual(photo.editorState!.values);
   renderer.dispose();
 });
+
+it("renders manual orientation and reports the effective constrained crop", async () => {
+  environment();
+  const renderer = new AgentPreviewRenderer();
+  const geometry: GeometrySettings = {
+    ...defaultGeometry,
+    orientation: { turns: 1, flipX: false, flipY: false },
+    scale: 80,
+    constrainCrop: true,
+  };
+  const photo = attachPhotoEditorState({
+    id: "jpg",
+    name: "photo.jpg",
+    previewUrl: "blob:original",
+  });
+  const state = createPhotoEditorState(photo);
+  const edited = applyPhotoParameterEdit(photo, undefined, {
+    type: "parameters",
+    state: { ...state, geometry },
+  })!.photo;
+  const snapshot = await renderer.render(edited);
+  expect(snapshot.geometry).toEqual(geometry);
+  expect(snapshot.sourceAspect).toBe(1920 / 1080);
+  expect(snapshot.image).toMatchObject({ width: 720, height: 1280 });
+  expect(snapshot.parameters.crop).toEqual(state.values.crop);
+  expect(snapshot.renderedCrop).toMatchObject({
+    width: expect.closeTo(0.8),
+    height: expect.closeTo(0.8),
+  });
+  renderer.dispose();
+});
+
 it("renders each bitmap edit from its original source and sends matching parameters", async () => {
   environment();
   const renderer = new AgentPreviewRenderer();

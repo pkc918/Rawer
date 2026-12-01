@@ -3,14 +3,21 @@ import { MAX_AGENT_PREVIEW_BYTES } from "@rawer/shared";
 import type { ProjectPhoto } from "@/features/projects/types";
 import { BitmapPreviewRenderer } from "@/features/editor/bitmap-preview-renderer";
 import { RawPreviewResource } from "@/features/editor/raw-preview-cache";
-import { cropCanvas } from "@/features/editor/crop";
+import { renderCropCanvas, sameCrop } from "@/features/editor/crop";
 import {
   editorParametersToAdjustments,
   createPhotoEditorState,
+  type PhotoEditorState,
 } from "@/features/editor/editor-parameters";
 
-function encode(canvas: HTMLCanvasElement, photo: ProjectPhoto): AgentPhotoSnapshot {
-  const cropped = cropCanvas(canvas, photo.adjustments?.crop);
+function encode(
+  canvas: HTMLCanvasElement,
+  state: PhotoEditorState,
+  isRaw: boolean,
+): AgentPhotoSnapshot {
+  const sourceAspect = canvas.width / canvas.height;
+  const geometry = state.geometry;
+  const { canvas: cropped, crop } = renderCropCanvas(canvas, state.values.crop, geometry, 1600);
   const scale = Math.min(1, 1600 / Math.max(cropped.width, cropped.height));
   const output = document.createElement("canvas");
   output.width = Math.max(1, Math.round(cropped.width * scale));
@@ -24,9 +31,11 @@ function encode(canvas: HTMLCanvasElement, photo: ProjectPhoto): AgentPhotoSnaps
   if (dataBase64.length > Math.ceil(MAX_AGENT_PREVIEW_BYTES / 3) * 4)
     throw new Error("Agent 预览图片过大");
   return {
-    isRaw: Boolean(photo.isRaw),
-    sourceAspect: canvas.width / canvas.height,
-    parameters: structuredClone(createPhotoEditorState(photo).values),
+    isRaw,
+    sourceAspect,
+    parameters: structuredClone(state.values),
+    ...(geometry ? { geometry: structuredClone(geometry) } : {}),
+    ...(!sameCrop(crop, state.values.crop) ? { renderedCrop: crop } : {}),
     image: { mimeType: "image/jpeg", width: output.width, height: output.height, dataBase64 },
   };
 }
@@ -43,11 +52,11 @@ export class AgentPreviewRenderer {
   async render(photo: ProjectPhoto): Promise<AgentPhotoSnapshot> {
     if (this.disposed) throw new Error("预览已结束");
     const state = createPhotoEditorState(photo);
-    const values = editorParametersToAdjustments(state.values);
-    const current = { ...photo, adjustments: values };
+    const values = editorParametersToAdjustments(state.values, state.geometry);
     const key = JSON.stringify(values);
     if (this.last?.key === key)
       return { ...this.last.snapshot, parameters: structuredClone(state.values) };
+    const encodeFrame = (canvas: HTMLCanvasElement) => encode(canvas, state, Boolean(photo.isRaw));
     let snapshot: AgentPhotoSnapshot;
     if (photo.isRaw) {
       if (!photo.assetId) throw new Error("此 RAW 缺少原片");
@@ -71,7 +80,7 @@ export class AgentPreviewRenderer {
           if (value.error) finish(new Error("无法显影 Agent 预览"));
           else if (!value.busy && value.frame) {
             try {
-              finish(undefined, encode(value.frame.canvas, current));
+              finish(undefined, encodeFrame(value.frame.canvas));
             } catch {
               finish(new Error("无法生成 Agent 预览"));
             }
@@ -86,7 +95,7 @@ export class AgentPreviewRenderer {
                 const context = canvas.getContext("2d");
                 if (!context) throw new Error("无法生成 Agent 预览");
                 context.drawImage(image, 0, 0);
-                finish(undefined, encode(canvas, current));
+                finish(undefined, encodeFrame(canvas));
               })
               .catch(() => finish(new Error("无法生成 Agent 预览")));
           }
@@ -101,7 +110,7 @@ export class AgentPreviewRenderer {
       if (this.disposed) throw new Error("预览已结束");
       this.image = image;
       this.bitmap ??= new BitmapPreviewRenderer();
-      snapshot = encode(this.bitmap.render(this.image, values, Infinity, false).canvas, current);
+      snapshot = encodeFrame(this.bitmap.render(this.image, values, Infinity, false).canvas);
     }
     if (this.disposed) throw new Error("预览已结束");
     this.last = { key, snapshot };

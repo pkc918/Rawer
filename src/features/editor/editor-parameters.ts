@@ -278,22 +278,26 @@ export function attachPhotoEditorState(photo: ProjectPhoto): ProjectPhoto {
   };
 }
 
-type EditSnapshot = EditorParameters & { geometry?: GeometrySettings };
+export type PhotoEditSnapshot = EditorParameters & { geometry?: GeometrySettings };
 
-function editSnapshot(values: EditorParameters, geometry?: GeometrySettings): EditSnapshot {
+function editSnapshot(values: EditorParameters, geometry?: GeometrySettings): PhotoEditSnapshot {
   return geometry ? { ...values, geometry } : values;
 }
 
+export function photoEditSnapshot(state: PhotoEditorState): PhotoEditSnapshot {
+  return editSnapshot(state.values, state.geometry);
+}
+
 export type ParameterHistory = {
-  past: EditSnapshot[];
-  present: EditSnapshot;
-  future: EditSnapshot[];
+  past: PhotoEditSnapshot[];
+  present: PhotoEditSnapshot;
+  future: PhotoEditSnapshot[];
 };
 export type ParameterAction =
   | { type: "adjust"; adjustments: PhotoAdjustments }
   | { type: "parameters"; state: PhotoEditorState }
   | { type: "light"; changes: Partial<LightParameters> }
-  | { type: "agent"; changes: AgentParameterChanges; baseValues?: EditorParameters }
+  | { type: "agent"; changes: AgentParameterChanges; baseValues?: PhotoEditSnapshot }
   | { type: "undo" }
   | { type: "redo" }
   | { type: "reset" };
@@ -306,12 +310,12 @@ export function applyPhotoParameterEdit(
   if (
     action.type === "agent" &&
     action.baseValues &&
-    JSON.stringify(state.values) !== JSON.stringify(action.baseValues)
+    JSON.stringify(photoEditSnapshot(state)) !== JSON.stringify(action.baseValues)
   )
     return undefined;
   const previous = history ?? {
     past: [],
-    present: editSnapshot(state.values, state.geometry),
+    present: photoEditSnapshot(state),
     future: [],
   };
   let next = previous;
@@ -425,9 +429,13 @@ export function initializePhotoEditor(
     },
     history: history
       ? {
-          past: history.past.map((v) => rebase(old.defaults, v, next.defaults) as EditSnapshot),
-          present: editSnapshot(next.values, next.geometry),
-          future: history.future.map((v) => rebase(old.defaults, v, next.defaults) as EditSnapshot),
+          past: history.past.map(
+            (v) => rebase(old.defaults, v, next.defaults) as PhotoEditSnapshot,
+          ),
+          present: photoEditSnapshot(next),
+          future: history.future.map(
+            (v) => rebase(old.defaults, v, next.defaults) as PhotoEditSnapshot,
+          ),
         }
       : undefined,
   };

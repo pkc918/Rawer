@@ -1,5 +1,6 @@
 import type { AgentInputItem, MemorySession } from "@openai/agents";
 import type { AgentSendRequest, AgentPhotoSnapshot } from "@rawer/shared";
+import { orientedAspect } from "@rawer/shared";
 
 const previewMarker = "[Rawer photo preview]";
 
@@ -33,7 +34,19 @@ export function photoInput(photo: AgentPhotoSnapshot, text: string): AgentInputI
       content: [
         {
           type: "input_text",
-          text: `${previewMarker}\n${text}\n照片类型：${photo.isRaw ? "RAW" : "普通图片"}。${photo.sourceAspect === undefined ? "" : `完整图像裁剪前的宽高比：${photo.sourceAspect}。`}当前参数：${parameters}`,
+          text: [
+            previewMarker,
+            text,
+            `照片类型：${photo.isRaw ? "RAW" : "普通图片"}。`,
+            photo.sourceAspect === undefined
+              ? ""
+              : `按当前朝向、裁剪前的完整画面宽高比：${orientedAspect(photo.geometry, photo.sourceAspect)}。`,
+            `当前参数：${parameters}`,
+            photo.geometry ? `当前几何参数：${JSON.stringify(photo.geometry)}。` : "",
+            photo.renderedCrop ? `预览实际裁剪框：${JSON.stringify(photo.renderedCrop)}。` : "",
+          ]
+            .filter(Boolean)
+            .join("\n"),
         },
         {
           type: "input_image",

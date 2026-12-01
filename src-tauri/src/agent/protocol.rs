@@ -58,6 +58,10 @@ pub struct AgentPhotoSnapshot {
     pub(super) parameters: serde_json::Value,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) source_aspect: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) geometry: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) rendered_crop: Option<serde_json::Value>,
     pub(super) image: AgentPreviewImage,
 }
 

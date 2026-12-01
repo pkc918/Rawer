@@ -9,6 +9,14 @@ fn valid_photo(photo: &AgentPhotoSnapshot) -> bool {
         && image.data_base64.len() <= (2 * 1024 * 1024_usize).div_ceil(3) * 4
         && photo.parameters.as_object().is_some_and(|p| p.len() == 11)
         && photo
+            .geometry
+            .as_ref()
+            .is_none_or(serde_json::Value::is_object)
+        && photo
+            .rendered_crop
+            .as_ref()
+            .is_none_or(serde_json::Value::is_object)
+        && photo
             .source_aspect
             .is_none_or(|aspect| aspect.is_finite() && aspect > 0.0)
 }
@@ -71,18 +79,23 @@ mod tests {
     }
 
     #[test]
-    fn preview_preserves_the_uncropped_aspect() {
+    fn preview_preserves_geometry_and_the_uncropped_aspect() {
         let mut result = json!({
             "type":"preview_result", "requestId":"r", "conversationId":"c", "photoId":"p", "previewId":"frame",
             "snapshot": {
                 "isRaw":false,
                 "parameters":{"light":{},"color":{},"effects":{},"curves":{},"mixer":{},"grading":{},"details":{},"optics":{},"lensBlur":{},"calibration":{},"crop":{}},
                 "sourceAspect":1.5,
+                "geometry":{"upright":"off","vertical":0,"horizontal":0,"rotate":0,"aspect":0,"scale":100,"offsetX":0,"offsetY":0,"orientation":{"turns":1,"flipX":true,"flipY":false}},
+                "renderedCrop":{"x":0,"y":0.1,"width":1,"height":0.8,"angle":0,"aspect":null,"locked":false},
                 "image":{"mimeType":"image/jpeg","width":800,"height":1000,"dataBase64":"/9j/2Q=="}
             }
         });
         let prepared = prepare_preview(serde_json::from_value(result.clone()).unwrap()).unwrap();
         assert_eq!(serde_json::to_value(prepared).unwrap(), result);
+        let mut invalid = result.clone();
+        invalid["snapshot"]["geometry"] = json!(false);
+        assert!(prepare_preview(serde_json::from_value(invalid).unwrap()).is_err());
         result["snapshot"]["sourceAspect"] = json!(0);
         assert!(prepare_preview(serde_json::from_value(result).unwrap()).is_err());
     }

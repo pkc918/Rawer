@@ -1,7 +1,6 @@
 import {
   isAgentPhotoSnapshot,
   type AgentParameterChanges,
-  type AgentPhotoParameters,
   type AgentPhotoSnapshot,
   type AgentReply,
 } from "@rawer/shared";
@@ -10,6 +9,8 @@ import {
   applyPhotoParameterEdit,
   createPhotoEditorState,
   editorParametersToAdjustments,
+  photoEditSnapshot,
+  type PhotoEditSnapshot,
 } from "@/features/editor/editor-parameters";
 import { prepareAgentParameterChanges } from "./parameters";
 import { AgentPreviewRenderer } from "./previewRenderer";
@@ -17,17 +18,19 @@ import { AgentPreviewRenderer } from "./previewRenderer";
 export type AgentPhotoPreview = {
   photoId: string;
   requestId: string;
-  baseValues: AgentPhotoParameters;
+  baseValues: PhotoEditSnapshot;
   photo?: ProjectPhoto;
 };
 export type AgentPhotoOptions = {
   photo: ProjectPhoto;
   getPhoto: (id: string) => ProjectPhoto | undefined;
   onPreview?: (event: AgentPhotoPreview) => void;
-  onCommit: (changes: AgentParameterChanges, baseValues: AgentPhotoParameters) => void;
+  onCommit: (changes: AgentParameterChanges, baseValues: PhotoEditSnapshot) => void;
 };
-export function matchesPhotoValues(photo: ProjectPhoto, values: AgentPhotoParameters): boolean {
-  return JSON.stringify(createPhotoEditorState(photo).values) === JSON.stringify(values);
+export function matchesPhotoValues(photo: ProjectPhoto, values: PhotoEditSnapshot): boolean {
+  return (
+    JSON.stringify(photoEditSnapshot(createPhotoEditorState(photo))) === JSON.stringify(values)
+  );
 }
 export function createAgentPhotoSession(
   requestId: string,
@@ -35,14 +38,15 @@ export function createAgentPhotoSession(
   renderer: Pick<AgentPreviewRenderer, "render" | "dispose"> = new AgentPreviewRenderer(),
 ) {
   const state = structuredClone(createPhotoEditorState(options.photo));
+  const baseValues = photoEditSnapshot(state);
   const base = {
     ...options.photo,
     editorState: state,
-    adjustments: editorParametersToAdjustments(state.values),
+    adjustments: editorParametersToAdjustments(state.values, state.geometry),
   };
   const check = () => {
     const current = options.getPhoto(base.id);
-    if (!current || current.assetId !== base.assetId || !matchesPhotoValues(current, state.values))
+    if (!current || current.assetId !== base.assetId || !matchesPhotoValues(current, baseValues))
       throw new Error("照片已被修改或移除，请基于最新效果重新发送");
   };
   return {
@@ -60,17 +64,17 @@ export function createAgentPhotoSession(
       const snapshot = await renderer.render(next);
       check();
       if (!isAgentPhotoSnapshot(snapshot)) throw new Error("调色预览无效");
-      options.onPreview?.({ photoId: base.id, requestId, baseValues: state.values, photo: next });
+      options.onPreview?.({ photoId: base.id, requestId, baseValues, photo: next });
       return snapshot;
     },
     commit(reply: AgentReply) {
       check();
       const changes = prepareAgentParameterChanges(reply, base);
-      if (Object.values(changes).some(Boolean)) options.onCommit(changes, state.values);
+      if (Object.values(changes).some(Boolean)) options.onCommit(changes, baseValues);
     },
     dispose() {
       renderer.dispose();
-      options.onPreview?.({ photoId: base.id, requestId, baseValues: state.values });
+      options.onPreview?.({ photoId: base.id, requestId, baseValues });
     },
   };
 }

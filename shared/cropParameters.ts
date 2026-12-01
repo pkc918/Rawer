@@ -1,3 +1,5 @@
+import type { OrientationAction } from "./geometryParameters.ts";
+
 export type CropRect = { x: number; y: number; width: number; height: number };
 export type CropSettings = CropRect & {
   angle: number;
@@ -115,4 +117,35 @@ export function setCropAspect(
     base.angle,
     imageAspect,
   );
+}
+
+/** Keep the same selection when the whole photo turns or flips. */
+export function orientCrop(crop: CropSettings, action: OrientationAction): CropSettings {
+  const { x, y, width, height } = crop;
+  if (action === "flipX" || action === "flipY") {
+    return {
+      ...crop,
+      angle: normalizeCropAngle(-crop.angle),
+      x: action === "flipX" ? Math.max(0, 1 - x - width) : x,
+      y: action === "flipY" ? Math.max(0, 1 - y - height) : y,
+    };
+  }
+  return {
+    ...crop,
+    x: action === "right" ? Math.max(0, 1 - y - height) : y,
+    y: action === "left" ? Math.max(0, 1 - x - width) : x,
+    width: height,
+    height: width,
+    aspect: crop.aspect === null ? null : 1 / crop.aspect,
+  };
+}
+
+/** Choose the closest horizontal or vertical direction. */
+export function straightenAngle(
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+  imageAspect: number,
+) {
+  const direction = (Math.atan2(to.y - from.y, (to.x - from.x) * imageAspect) * 180) / Math.PI;
+  return -(((((direction + 225) % 90) + 90) % 90) - 45);
 }

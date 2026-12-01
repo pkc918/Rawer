@@ -1,17 +1,13 @@
 /** Normalized coordinates in the oriented, lens-corrected image, before cropping. */
-import {
-  defaultCrop,
-  normalizeCropAngle,
-  rotateCropPoint,
-  validateCrop,
-  type CropSettings,
-} from "@rawer/shared";
+import { defaultCrop, rotateCropPoint, validateCrop, type CropSettings } from "@rawer/shared";
 export {
   defaultCrop,
   fitCropRotation,
   normalizeCropAngle,
   rotateCropPoint,
   setCropAspect,
+  orientCrop,
+  straightenAngle,
   validateCrop,
   type CropRect,
   type CropSettings,
@@ -22,33 +18,11 @@ import {
   invertGeometry,
   projectGeometry,
   transposePhoto,
-  type OrientationAction,
   type GeometrySettings,
   type Matrix,
 } from "./geometry";
 
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
-
-/** Keep the same selection when the whole photo turns or flips. */
-export function orientCrop(crop: CropSettings, action: OrientationAction): CropSettings {
-  const { x, y, width, height } = crop;
-  if (action === "flipX" || action === "flipY") {
-    return {
-      ...crop,
-      angle: normalizeCropAngle(-crop.angle),
-      x: action === "flipX" ? Math.max(0, 1 - x - width) : x,
-      y: action === "flipY" ? Math.max(0, 1 - y - height) : y,
-    };
-  }
-  return {
-    ...crop,
-    x: action === "right" ? Math.max(0, 1 - y - height) : y,
-    y: action === "left" ? Math.max(0, 1 - x - width) : x,
-    width: height,
-    height: width,
-    aspect: crop.aspect === null ? null : 1 / crop.aspect,
-  };
-}
 
 export function resolveCrop(value?: CropSettings): CropSettings {
   return { ...defaultCrop, ...value };
@@ -369,13 +343,4 @@ function moveCrop(base: CropSettings, dx: number, dy: number, imageAspect: numbe
     next = translateCropAxis(next, axis, target - next[axis], imageAspect);
   }
   return next;
-}
-/** Choose the nearest horizontal/vertical direction so a vertical line also works. */
-export function straightenAngle(
-  from: { x: number; y: number },
-  to: { x: number; y: number },
-  imageAspect: number,
-) {
-  const direction = (Math.atan2(to.y - from.y, (to.x - from.x) * imageAspect) * 180) / Math.PI;
-  return -(((((direction + 225) % 90) + 90) % 90) - 45);
 }

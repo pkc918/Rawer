@@ -55,3 +55,4 @@ export * from "./calibrationParameters.ts";
 
 export * from "./agentPhoto.ts";
 export * from "./cropParameters.ts";
+export * from "./geometryParameters.ts";

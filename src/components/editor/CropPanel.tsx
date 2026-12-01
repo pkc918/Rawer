@@ -278,10 +278,11 @@ export function CropPanel({
           <IconTooltip label={straightening ? "取消拉直" : "拉直工具"}>
             <Button
               type="button"
-              variant={straightening ? "secondary" : "ghost"}
+              variant="ghost"
               size="icon-sm"
-              aria-label={straightening ? "取消拉直" : "拉直工具"}
+              aria-label="拉直工具"
               aria-pressed={straightening}
+              className={toolButtonStyle}
               disabled={disabled}
               onClick={() => onStraighteningChange?.(!straightening)}
             >
@@ -289,11 +290,6 @@ export function CropPanel({
             </Button>
           </IconTooltip>
         </div>
-        {straightening && (
-          <p role="status" className="text-[10px] text-muted-foreground">
-            沿水平线或垂直线拖动以拉直。
-          </p>
-        )}
         <label className="flex items-center justify-between text-[11px] text-muted-foreground">
           三分线
           <Switch

@@ -37,6 +37,33 @@ describe("editor adjustment panels", () => {
       expect(markup.match(/aria-expanded="false"/g)).toHaveLength(10);
     }
   });
+  it("keeps preview implementation details out of the photo information", () => {
+    for (const previewKind of ["embedded", "developed"] as const) {
+      const markup = renderToString(
+        <TooltipProvider>
+          <AdjustmentsPanel
+            id="adjustments"
+            open
+            photo={{
+              id: "raw",
+              name: "photo.CR3",
+              isRaw: true,
+              previewKind,
+              metadataStatus: "unavailable",
+              metadata: {},
+            }}
+            original={false}
+            onToggleOriginal={() => {}}
+            onAdjustmentsChange={() => {}}
+          />
+        </TooltipProvider>,
+      );
+      expect(markup).toContain('aria-label="照片信息"');
+      expect(markup).not.toContain("RAW 显影预览");
+      expect(markup).not.toContain("当前显示相机内嵌预览");
+      expect(markup).not.toContain("这张照片的部分信息暂时无法读取");
+    }
+  });
   it("shows three unfilled RGB lines above crop even in RAW editing", () => {
     const pixels = {
       width: 1,

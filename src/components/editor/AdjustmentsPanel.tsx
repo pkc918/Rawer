@@ -24,7 +24,7 @@ import { Button } from "@/components/ui/button";
 import { IconTooltip } from "@/components/ui/icon-tooltip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { PhotoHistogram } from "@/components/editor/PhotoHistogram";
+import { PhotoHistogram, PhotoInfo, usePhotoMetadata } from "@/components/editor/PhotoHistogram";
 import { LightPanel } from "@/components/editor/LightPanel";
 import { ColorPanel } from "@/components/editor/ColorPanel";
 import { EffectsPanel } from "@/components/editor/EffectsPanel";
@@ -221,6 +221,7 @@ export function AdjustmentsPanel({
   const photoKey = `${photo.id}:${photo.assetId ?? ""}`;
   const state = parameters ?? createPhotoEditorState(photo, { whiteBalance, cameraLook });
   const values = state.values;
+  const metadata = usePhotoMetadata(photo);
   function storeParameters(next: PhotoEditorState) {
     if (onParametersChange) onParametersChange(next);
     else onAdjustmentsChange(editorParametersToAdjustments(next.values, next.geometry));
@@ -321,9 +322,8 @@ export function AdjustmentsPanel({
             <div className="border-b border-foreground/8 px-2.5 pt-2">
               <PhotoHistogram
                 key={photoKey}
-                photo={photo}
+                metadata={metadata}
                 {...histogram}
-                compact={value !== "adjust"}
                 linesOnly={value !== "adjust"}
                 onPreview={value === "adjust" ? histogram?.onPreview : undefined}
                 values={value === "adjust" ? (photo.adjustments ?? defaultAdjustments) : undefined}
@@ -407,6 +407,7 @@ export function AdjustmentsPanel({
                     {previewNotice.text}
                   </p>
                 )}
+                <PhotoInfo metadata={metadata} />
                 <LightPanel
                   key={`light:${photoKey}`}
                   values={values.light}

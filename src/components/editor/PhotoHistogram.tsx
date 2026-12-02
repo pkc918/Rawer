@@ -9,19 +9,28 @@ import {
 import type { ProjectPhoto } from "@/features/projects/types";
 
 export function PhotoHistogram({
-  photo,
-  compact = false,
+  metadata,
   ...graphProps
-}: { photo: ProjectPhoto; compact?: boolean } & HistogramGraphProps) {
+}: { metadata: PhotoMetadata } & HistogramGraphProps) {
   return (
     <section aria-label="照片直方图与拍摄信息" className="shrink-0 px-1 pt-1 pb-2">
       <HistogramGraph {...graphProps} />
-      <PhotoInfo key={photo.id} photo={photo} compact={compact} />
+      <dl
+        aria-label="拍摄参数"
+        className="mt-2.5 flex items-center justify-between gap-2 text-[11px] leading-5 whitespace-nowrap text-muted-foreground tabular-nums"
+      >
+        {formatPhotoMetadata(metadata).map(({ label, value }) => (
+          <div key={label} className="min-w-0">
+            <dt className="sr-only">{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
     </section>
   );
 }
 
-function PhotoInfo({ photo, compact }: { photo: ProjectPhoto; compact: boolean }) {
+export function usePhotoMetadata(photo: ProjectPhoto) {
   const source = photo.file ?? photo.previewUrl;
   const [result, setResult] = useState<{ source: typeof source; metadata: PhotoMetadata }>();
 
@@ -36,8 +45,10 @@ function PhotoInfo({ photo, compact }: { photo: ProjectPhoto; compact: boolean }
     };
   }, [source, photo.metadata]);
 
-  const metadata =
-    photo.metadata ?? (result?.source === source ? result?.metadata : undefined) ?? {};
+  return photo.metadata ?? (result?.source === source ? result?.metadata : undefined) ?? {};
+}
+
+export function PhotoInfo({ metadata }: { metadata: PhotoMetadata }) {
   const camera = [metadata.make, metadata.model].filter(Boolean).join(" ");
   const details = [
     { label: "相机", value: camera || "—" },
@@ -51,36 +62,18 @@ function PhotoInfo({ photo, compact }: { photo: ProjectPhoto; compact: boolean }
   ];
 
   return (
-    <div className="mt-2.5 space-y-2.5">
-      <dl
-        aria-label="拍摄参数"
-        className="flex items-center justify-between gap-2 text-[11px] leading-5 whitespace-nowrap text-muted-foreground tabular-nums"
-      >
-        {formatPhotoMetadata(metadata).map(({ label, value }) => (
-          <div key={label} className="min-w-0">
-            <dt className="sr-only">{label}</dt>
-            <dd>{value}</dd>
+    <div className="px-1 pb-2">
+      <p className="mb-2 text-[10px] font-medium text-muted-foreground">照片信息</p>
+      <dl aria-label="照片信息" className="space-y-1.5 text-[10px] leading-4 text-muted-foreground">
+        {details.map(({ label, value }) => (
+          <div key={label} className="flex min-w-0 items-start justify-between gap-3">
+            <dt className="shrink-0">{label}</dt>
+            <dd className="min-w-0 truncate text-right" title={value}>
+              {value}
+            </dd>
           </div>
         ))}
       </dl>
-      {!compact && (
-        <div className="border-t border-foreground/[0.06] pt-2.5">
-          <p className="mb-2 text-[10px] font-medium text-muted-foreground">照片信息</p>
-          <dl
-            aria-label="照片信息"
-            className="space-y-1.5 text-[10px] leading-4 text-muted-foreground"
-          >
-            {details.map(({ label, value }) => (
-              <div key={label} className="flex min-w-0 items-start justify-between gap-3">
-                <dt className="shrink-0">{label}</dt>
-                <dd className="min-w-0 truncate text-right" title={value}>
-                  {value}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      )}
     </div>
   );
 }

@@ -53,7 +53,7 @@ export function RemovePanel({
       <div
         role="group"
         aria-label="修图工具"
-        className="flex w-fit gap-1 rounded-lg bg-foreground/[0.04] p-0.5"
+        className="flex w-fit gap-0.5 rounded-full bg-foreground/5 p-0.5"
       >
         {modes.map(({ value, label, Icon }) => (
           <IconTooltip key={value} label={label}>
@@ -65,7 +65,7 @@ export function RemovePanel({
               aria-pressed={mode === value}
               disabled={disabled}
               onClick={() => onWorkspaceChange?.({ mode: value })}
-              className="text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground dark:aria-pressed:bg-white/10"
+              className="h-7 w-9 rounded-full text-muted-foreground aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-xs dark:aria-pressed:bg-white/10"
             >
               <Icon />
             </Button>

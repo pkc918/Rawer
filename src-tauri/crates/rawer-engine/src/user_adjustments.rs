@@ -239,7 +239,8 @@ fn write_image_png(
             None
         },
     };
-    let blur = p.lens_blur.as_ref().filter(|b| b.active()).map(|settings| {
+    let blur_settings = p.lens_blur.as_ref().filter(|b| b.active());
+    let render_developed = || {
         let width = image.width as usize;
         let mut source = Vec::with_capacity(width * image.height as usize);
         for y in (0..image.height as usize).step_by(64) {
@@ -253,7 +254,27 @@ fn write_image_png(
                 source.push(effects.apply(c, i % width, y + i / width));
             }
         }
-        crate::lens_blur::LensBlur::new(source, width, image.height as usize, settings)
+        source
+    };
+    let blur = blur_settings.map(|settings| {
+        crate::lens_blur::LensBlur::new(
+            render_developed(),
+            image.width as usize,
+            image.height as usize,
+            settings,
+        )
+    });
+    let retouched = (!p.retouch.is_empty()).then(|| {
+        let width = image.width as usize;
+        let height = image.height as usize;
+        let mut pixels = render_developed();
+        if let Some(blur) = &blur {
+            for (i, color) in pixels.iter_mut().enumerate() {
+                *color = blur.pixel(i % width, i / width, *color);
+            }
+        }
+        crate::retouch::apply(&mut pixels, width, height, &p.retouch);
+        pixels
     });
     let crop = p.crop.as_ref().filter(|_| crop_output);
     let geometry = p.geometry.filter(|_| crop_output);
@@ -316,7 +337,7 @@ fn write_image_png(
             top as usize..(top + height) as usize
         };
         for y in y_range {
-            if details.is_some() && (stripe.is_empty() || y % 64 == 0) {
+            if retouched.is_none() && details.is_some() && (stripe.is_empty() || y % 64 == 0) {
                 let start = y / 64 * 64;
                 stripe = detail_rows(start, (start + 64).min(image.height as usize));
             }
@@ -327,13 +348,18 @@ fn write_image_png(
                 left as usize..(left + width) as usize
             };
             for x in x_range {
-                let c = if details.is_some() {
-                    stripe[(y % 64) * image.width as usize + x]
+                let index = y * image.width as usize + x;
+                let result = if let Some(pixels) = &retouched {
+                    pixels[index]
                 } else {
-                    display_pixel(y * image.width as usize + x)
+                    let c = if details.is_some() {
+                        stripe[(y % 64) * image.width as usize + x]
+                    } else {
+                        display_pixel(index)
+                    };
+                    let result = effects.apply(c, x, y);
+                    blur.as_ref().map_or(result, |b| b.pixel(x, y, result))
                 };
-                let result = effects.apply(c, x, y);
-                let result = blur.as_ref().map_or(result, |b| b.pixel(x, y, result));
                 if result.iter().any(|v| !v.is_finite()) {
                     return Err("调色结果超出可计算范围".into());
                 }
@@ -566,6 +592,40 @@ mod tests {
             let full = u16::from_be_bytes([export[i * 2], export[i * 2 + 1]]) as f32 / 257.0;
             assert!((full - *value as f32).abs() <= 0.51);
         }
+    }
+
+    #[test]
+    fn retouch_changes_sixteen_bit_raw_export_at_the_selected_pixel() {
+        let size = 64;
+        let center = (32 * size + 32) * 3 * 2;
+        let mut pixels = vec![[0.4; 3]; size * size];
+        pixels[32 * size + 32] = [0.04; 3];
+        let image = LinearImage::new(size as u32, size as u32, pixels).unwrap();
+        let adjustments: Adjustments = serde_json::from_value(serde_json::json!({
+            "retouch": [{
+                "mode": "remove",
+                "radius": 0.04,
+                "points": [{"x": 32.0 / 63.0, "y": 32.0 / 63.0}],
+                "feather": 0.3,
+                "opacity": 1.0
+            }]
+        }))
+        .unwrap();
+        let export = |settings: &Adjustments| {
+            let mut bytes = Vec::new();
+            write_export_png(&image, settings, OutputDepth::Sixteen, &mut bytes).unwrap();
+            let mut reader = png::Decoder::new(std::io::Cursor::new(bytes))
+                .read_info()
+                .unwrap();
+            let mut output = vec![0; reader.output_buffer_size().unwrap()];
+            reader.next_frame(&mut output).unwrap();
+            output
+        };
+        let original = export(&Adjustments::default());
+        let repaired = export(&adjustments);
+        assert_ne!(&original[center..center + 6], &repaired[center..center + 6]);
+        assert_eq!(&original[0..6], &repaired[center..center + 6]);
+        assert_eq!(&original[0..6], &repaired[0..6]);
     }
 
     #[test]

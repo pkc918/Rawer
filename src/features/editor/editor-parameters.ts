@@ -15,12 +15,16 @@ import { resolveGrading } from "./color-grading";
 import { resolveDetails } from "./details";
 import { resolveOptics } from "./optics";
 import { resolveLensBlur } from "./lens-blur";
+import { resolveRetouch, type RetouchSettings } from "./retouch";
 import { resolveCalibration } from "./calibration";
 
 export type { LightParameters, EffectsParameters } from "@rawer/shared";
 export type { ColorParameters } from "@rawer/shared";
 /** One object per editor component. Flat PhotoAdjustments is a render/legacy adapter. */
-export type EditorParameters = AgentPhotoParameters;
+export type EditorParameters = AgentPhotoParameters & {
+  retouch: RetouchSettings;
+  blemishes: RetouchSettings;
+};
 export type PhotoEditorState = {
   schemaVersion: 1 | 2;
   source: {
@@ -79,6 +83,8 @@ function groups(values?: PhotoAdjustments): EditorParameters {
     lensBlur: resolveLensBlur(p.lensBlur),
     calibration: resolveCalibration(p.calibration),
     crop: resolveCrop(p.crop),
+    retouch: resolveRetouch(p.retouch),
+    blemishes: resolveRetouch(p.blemishes),
   };
 }
 
@@ -155,7 +161,11 @@ export function createPhotoEditorState(photo: PhotoSource, parsed?: Parsed): Pho
     !inferred &&
     !parsed &&
     previous.values.crop &&
-    previous.defaults.crop
+    previous.defaults.crop &&
+    previous.values.retouch &&
+    previous.defaults.retouch &&
+    previous.values.blemishes &&
+    previous.defaults.blemishes
   )
     return previous;
   const defaults = groups();
@@ -233,6 +243,8 @@ export function editorParametersToAdjustments(
     lensBlur: values.lensBlur,
     calibration: values.calibration,
     crop: resolveCrop(values.crop),
+    retouch: resolveRetouch(values.retouch),
+    blemishes: resolveRetouch(values.blemishes),
     ...(geometry ? { geometry } : {}),
   });
 }

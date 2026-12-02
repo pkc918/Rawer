@@ -1,3 +1,4 @@
+import { RetouchPreview } from "./retouch-renderer";
 import type { PhotoAdjustments } from "@/features/projects/types";
 import { drawBitmapAdjustments } from "./bitmap-adjustments";
 import { disposeBitmapEffects } from "./bitmap-effects-renderer";
@@ -12,6 +13,7 @@ export class BitmapPreviewRenderer {
   get canvas() {
     return this.output;
   }
+  private retouch = new RetouchPreview();
   private blur = new LensBlurPreview();
   private source?: HTMLImageElement;
   private baseKey?: string;
@@ -29,6 +31,8 @@ export class BitmapPreviewRenderer {
     const key = JSON.stringify({
       ...values,
       lensBlur: undefined,
+      retouch: undefined,
+      blemishes: undefined,
       crop: undefined,
       geometry: undefined,
     });
@@ -48,16 +52,18 @@ export class BitmapPreviewRenderer {
         { ...values, lensBlur: undefined },
         { gpuEffects: true, detail: { scale } },
       );
+      this.retouch.invalidate();
       this.baseKey = key;
       this.source = image;
     }
     const output = hasActiveLensBlur(values.lensBlur)
       ? this.blur.render(this.base, values.lensBlur!, { lensBlurInteractive: interactive })
       : this.base;
-    this.output = output;
-    return { canvas: output, revision: ++this.revision, aberration: this.aberration };
+    this.output = this.retouch.render(output, values, !hasActiveLensBlur(values.lensBlur));
+    return { canvas: this.output, revision: ++this.revision, aberration: this.aberration };
   }
   dispose() {
+    this.retouch.dispose();
     this.blur.dispose();
     disposeBitmapEffects(this.base);
     this.source = undefined;

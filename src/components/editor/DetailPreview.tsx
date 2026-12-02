@@ -1,3 +1,4 @@
+import { activeRetouch } from "@/features/editor/retouch";
 import { hasActiveLensBlur, lensBlurSamplingHalo } from "@/features/editor/lens-blur";
 import { hasOpticsGeometry, opticsSamplingHalo } from "@/features/editor/optics";
 import {
@@ -116,11 +117,17 @@ export function DetailPreview({
   const request = { point, width: size.width / zoom, height: size.height / zoom, halo: margin };
   const readWidth = Math.max(size.width, targetSize.width) / zoom,
     readHeight = Math.max(size.height, targetSize.height) / zoom;
+  // Repair strokes may sample pixels outside the detail tile.
   const samplingFallback = Boolean(
-    (hasOpticsGeometry(photo.adjustments?.optics) ||
+    (!before &&
+      !mask &&
+      previewFrame &&
+      (activeRetouch(photo.adjustments?.retouch).length ||
+        activeRetouch(photo.adjustments?.blemishes).length)) ||
+    ((hasOpticsGeometry(photo.adjustments?.optics) ||
       hasActiveLensBlur(photo.adjustments?.lensBlur)) &&
-    ((readWidth + 2 * margin > 1024 && (fullWidth ?? 0) > 1024) ||
-      (readHeight + 2 * margin > 1024 && (fullHeight ?? 0) > 1024)),
+      ((readWidth + 2 * margin > 1024 && (fullWidth ?? 0) > 1024) ||
+        (readHeight + 2 * margin > 1024 && (fullHeight ?? 0) > 1024))),
   );
   const covered = Boolean(!samplingFallback && region && detailRegionCovers(region, request));
   useEffect(() => {

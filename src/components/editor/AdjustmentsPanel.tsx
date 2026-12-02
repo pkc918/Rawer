@@ -1,3 +1,6 @@
+import { RemovePanel } from "./RemovePanel";
+import { BlemishRemovalPanel } from "./BlemishRemovalPanel";
+import type { useRetouch } from "@/features/editor/use-retouch";
 import { GeometryPanel } from "./GeometryPanel";
 import { CropPanel } from "./CropPanel";
 import { EditorSidebar } from "./EditorSidebar";
@@ -15,18 +18,7 @@ import type { OpticsSettings } from "@/features/editor/optics";
 import type { DetailView } from "@/features/editor/detail-inspector";
 import type { DetailSettings } from "@/features/editor/details";
 import type { GradingSettings } from "@/features/editor/color-grading";
-import {
-  Bandage,
-  Brush,
-  Check,
-  CircleDot,
-  Crop,
-  Download,
-  Eye,
-  LoaderCircle,
-  SlidersHorizontal,
-  Square,
-} from "lucide-react";
+import { Check, Crop, Download, Eraser, LoaderCircle, SlidersHorizontal } from "lucide-react";
 import { BeforeAfterIcon } from "@/components/icons/BeforeAfterIcon";
 import { Button } from "@/components/ui/button";
 import { IconTooltip } from "@/components/ui/icon-tooltip";
@@ -72,15 +64,12 @@ import {
 const tools = [
   { value: "adjust", label: "调整", Icon: SlidersHorizontal },
   { value: "crop", label: "裁剪", Icon: Crop },
-  { value: "heal", label: "修复", Icon: Bandage },
-  { value: "brush", label: "画笔", Icon: Brush },
-  { value: "linear-gradient", label: "线性渐变", Icon: Square },
-  { value: "radial-gradient", label: "径向渐变", Icon: CircleDot },
-  { value: "red-eye", label: "红眼", Icon: Eye },
+  { value: "remove", label: "移去", Icon: Eraser },
 ] as const;
 
 export function AdjustmentsPanel({
   tool,
+  retouchPanel,
   onToolChange,
   straightening = false,
   onStraighteningChange,
@@ -153,6 +142,7 @@ export function AdjustmentsPanel({
   onOpticsSampleTargetChange,
 }: {
   tool?: string;
+  retouchPanel?: ReturnType<typeof useRetouch>["panel"];
   onToolChange?: (tool: string) => void;
   straightening?: boolean;
   onStraighteningChange?: (value: boolean) => void;
@@ -387,6 +377,42 @@ export function AdjustmentsPanel({
                   <Check className="size-3.5" />
                   完成裁剪
                 </Button>
+              </div>
+            )}
+            {value === "remove" && (
+              <div className="space-y-2.5 p-2.5">
+                <PhotoHistogram
+                  key={photoKey}
+                  photo={photo}
+                  {...histogram}
+                  compact
+                  linesOnly
+                  onPreview={undefined}
+                />
+                <RemovePanel
+                  settings={values.retouch}
+                  onSettingsChange={(settings) =>
+                    retouchPanel
+                      ? retouchPanel.onSettingsChange("retouch", settings)
+                      : changeComponent("retouch", settings)
+                  }
+                  workspace={retouchPanel?.workspace}
+                  onWorkspaceChange={retouchPanel?.onWorkspaceChange}
+                  samplingReady={retouchPanel?.samplingReady}
+                  canVisualize={retouchPanel?.canVisualize}
+                  disabled={!editingEnabled || original}
+                />
+                <BlemishRemovalPanel
+                  settings={values.blemishes}
+                  onSettingsChange={(settings) =>
+                    retouchPanel
+                      ? retouchPanel.onSettingsChange("blemishes", settings)
+                      : changeComponent("blemishes", settings)
+                  }
+                  onDetectDust={retouchPanel?.onDetectDust}
+                  dustStatus={retouchPanel?.dustStatus}
+                  disabled={!editingEnabled || original}
+                />
               </div>
             )}
             {value === "adjust" && (

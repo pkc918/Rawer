@@ -1,3 +1,5 @@
+import { retouchStrokes } from "./retouch";
+import { renderRetouch } from "./retouch-renderer";
 import { cropCanvas } from "./crop";
 import type { ProjectPhoto } from "@/features/projects/types";
 import { drawBitmapAdjustments } from "./bitmap-adjustments";
@@ -19,6 +21,7 @@ export async function exportPhoto(photo: ProjectPhoto): Promise<string | undefin
   const context = canvas.getContext("2d");
   if (!context) throw new Error("无法生成导出图片");
   drawBitmapAdjustments(context, image, photo.adjustments);
+  renderRetouch(context, retouchStrokes(photo.adjustments));
   const output = cropCanvas(canvas, photo.adjustments?.crop, photo.adjustments?.geometry);
   const blob = await new Promise<Blob>((resolve, reject) => {
     output.toBlob(

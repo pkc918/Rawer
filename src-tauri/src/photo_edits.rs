@@ -20,6 +20,8 @@ const COMPONENTS: &[&str] = &[
     "lensBlur",
     "calibration",
     "crop",
+    "retouch",
+    "blemishes",
 ];
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
@@ -47,8 +49,10 @@ impl PhotoEditDocument {
                 .ok_or("照片配置文件缺少组件参数")?;
             if groups.keys().any(|key| !COMPONENTS.contains(&key.as_str()))
                 || COMPONENTS.iter().any(|key| {
-                    // Older sidecars predate the crop component.
-                    if *key == "crop" && !groups.contains_key("crop") {
+                    // These components were added after the first sidecar format.
+                    if matches!(*key, "crop" | "retouch" | "blemishes")
+                        && !groups.contains_key(*key)
+                    {
                         return false;
                     }
                     !groups.get(*key).is_some_and(Value::is_object)
@@ -145,20 +149,23 @@ mod tests {
         }
     }
     #[test]
-    fn accepts_old_sidecars_and_roundtrips_new_crop_component() {
+    fn accepts_old_sidecars_and_roundtrips_crop_and_retouch() {
         let directory = Directory::new();
         let original = directory.original();
         let mut old = document(0.7);
         for section in ["defaults", "values"] {
-            old.editor_state[section]
-                .as_object_mut()
-                .unwrap()
-                .remove("crop");
+            let groups = old.editor_state[section].as_object_mut().unwrap();
+            for key in ["crop", "retouch", "blemishes"] {
+                groups.remove(key);
+            }
         }
         save(&original, "asset", &old).unwrap();
         assert_eq!(load(&original, "asset").unwrap(), Some(old));
         let mut cropped = document(0.7);
         cropped.editor_state["values"]["crop"] = serde_json::json!({"x":0.1,"y":0.2,"width":0.6,"height":0.5,"angle":0,"aspect":null,"locked":false});
+        let retouch = serde_json::json!({"enabled":true,"strokes":[{"mode":"remove","radius":0.02,"points":[{"x":0.1,"y":0.25}],"opacity":1.0,"feather":0.35}]});
+        cropped.editor_state["values"]["retouch"] = retouch.clone();
+        cropped.editor_state["values"]["blemishes"] = retouch;
         save(&original, "asset", &cropped).unwrap();
         assert_eq!(load(&original, "asset").unwrap(), Some(cropped));
     }

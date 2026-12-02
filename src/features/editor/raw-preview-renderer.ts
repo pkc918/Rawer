@@ -1,3 +1,4 @@
+import { RetouchPreview } from "./retouch-renderer";
 import { calibrationMatrix, hasActiveCalibration, resolveCalibration } from "./calibration";
 import { LensBlurPreview } from "./lens-blur-preview";
 import { hasActiveLensBlur } from "./lens-blur";
@@ -56,11 +57,12 @@ export class RawPreviewRenderer {
   get estimatedBytes() {
     return (
       this.canvas.width *
-      this.canvas.height *
-      (28 +
-        (this.stageTexture ? 16 : 0) +
-        (this.detailTexture ? 16 : 0) +
-        (this.lensCanvas ? 4 : 0))
+        this.canvas.height *
+        (28 +
+          (this.stageTexture ? 16 : 0) +
+          (this.detailTexture ? 16 : 0) +
+          (this.lensCanvas ? 4 : 0)) +
+      this.retouch.estimatedBytes
     );
   }
   readonly canvas = document.createElement("canvas");
@@ -75,6 +77,7 @@ export class RawPreviewRenderer {
   private baseRenderKey?: string;
   private blurPreview?: LensBlurPreview;
   private lensCanvas?: HTMLCanvasElement;
+  private retouch = new RetouchPreview();
   private uniforms = new Map<string, WebGLUniformLocation>();
   private displaySource: boolean;
   private curveTexture?: WebGLTexture;
@@ -294,7 +297,7 @@ export class RawPreviewRenderer {
     if (gl.isContextLost() || !this.program) throw new Error("GPU 预览已中断");
     const p = engineAdjustments(values);
     const baseKey = JSON.stringify([
-      { ...p, lensBlur: undefined },
+      { ...p, lensBlur: undefined, retouch: undefined, blemishes: undefined },
       { ...options, lensBlurInteractive: undefined },
     ]);
     // The display image survives depth-only edits. Reuse it through the whole stroke.
@@ -495,6 +498,7 @@ export class RawPreviewRenderer {
     gl.uniform3f(this.uniforms.get("grain")!, p.grain, p.grainSize, p.grainRoughness);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (gl.getError() !== gl.NO_ERROR) throw new Error("原尺寸 GPU 渲染失败，使用原生全尺寸渲染");
+    this.retouch.invalidate();
     this.baseRenderKey = baseKey;
     return this.finishLensBlur(p, options);
   }
@@ -506,6 +510,7 @@ export class RawPreviewRenderer {
       canvas = this.blurPreview.render(this.canvas, p.lensBlur!, options);
       this.lensCanvas = canvas;
     }
+    if (!options.origin) canvas = this.retouch.render(canvas, p, canvas === this.canvas);
     return {
       canvas,
       revision: ++this.revision,
@@ -514,7 +519,11 @@ export class RawPreviewRenderer {
   }
 
   ownsFrame(frame: RawPreviewFrame) {
-    return frame.canvas === this.canvas || frame.canvas === this.lensCanvas;
+    return (
+      frame.canvas === this.canvas ||
+      frame.canvas === this.lensCanvas ||
+      this.retouch.owns(frame.canvas)
+    );
   }
 
   get available() {
@@ -570,6 +579,7 @@ export class RawPreviewRenderer {
   }
 
   dispose() {
+    this.retouch.dispose();
     this.blurPreview?.dispose();
     this.gl.deleteTexture(this.texture ?? null);
     this.gl.deleteTexture(this.stageTexture ?? null);

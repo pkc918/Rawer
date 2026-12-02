@@ -1,3 +1,5 @@
+import { RetouchOverlay, SpotVisualization } from "./RetouchOverlay";
+import type { RetouchStroke } from "@/features/editor/retouch";
 import { GeometryGuides } from "./GeometryGuides";
 import {
   geometryCss,
@@ -46,6 +48,14 @@ import {
   type Point,
 } from "@/features/editor/canvas-viewport";
 
+type CanvasBrush = {
+  size?: number;
+  onStart: (point: Point, aspect: number, sampleOnly?: boolean) => boolean;
+  onMove: (point: Point, aspect: number, final?: boolean) => void;
+  onEnd: (cancel: boolean) => void;
+  onHover?: (point: Point | undefined, aspect: number) => void;
+};
+
 export function EditorCanvas({
   onImageSize,
   cropTool,
@@ -66,6 +76,9 @@ export function EditorCanvas({
   detailSelection,
   opticsGrid = false,
   lensBlurTool,
+  retouchBrush,
+  retouchOverlay,
+  spotView,
   lensBlurDepth = false,
 }: {
   onImageSize?: (size: { width: number; height: number }) => void;
@@ -82,12 +95,10 @@ export function EditorCanvas({
   errorMessage?: string;
   opticsGrid?: boolean;
   lensBlurDepth?: boolean;
-  lensBlurTool?: {
-    size?: number;
-    onStart: (point: Point, aspect: number) => boolean;
-    onMove: (point: Point, aspect: number, final?: boolean) => void;
-    onEnd: (cancel: boolean) => void;
-  };
+  lensBlurTool?: CanvasBrush;
+  retouchBrush?: CanvasBrush;
+  retouchOverlay?: RetouchStroke;
+  spotView?: { pixels: ImageData; threshold: number };
   frame?: RawPreviewFrame;
   adjustments: PhotoAdjustments;
   comparison?: {
@@ -112,6 +123,7 @@ export function EditorCanvas({
     onEnd: (cancel: boolean) => void;
   };
 }) {
+  const brushTool = retouchBrush ?? lensBlurTool;
   const [failedSource, setFailedSource] = useState<string>();
   const failed = Boolean(photo.previewUrl && failedSource === photo.previewUrl);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -162,26 +174,26 @@ export function EditorCanvas({
   }
   useLayoutEffect(() => {
     moveBrushCursor(brushPoint.current);
-  }, [spaceHeld, size, view, lensBlurTool?.size]);
-  const lensDrag = useRef<number | undefined>(undefined);
-  const currentLensTool = useRef(lensBlurTool);
-  currentLensTool.current = lensBlurTool;
+  }, [spaceHeld, size, view, brushTool?.size]);
+  const brushDrag = useRef<number | undefined>(undefined);
+  const currentBrushTool = useRef(brushTool);
+  currentBrushTool.current = brushTool;
   useEffect(() => {
     const cancel = () => {
-      if (lensDrag.current !== undefined) {
-        lensDrag.current = undefined;
-        currentLensTool.current?.onEnd(true);
+      if (brushDrag.current !== undefined) {
+        brushDrag.current = undefined;
+        currentBrushTool.current?.onEnd(true);
       }
     };
     window.addEventListener("blur", cancel);
     return () => window.removeEventListener("blur", cancel);
   }, []);
   useEffect(() => {
-    if (!lensBlurTool) {
-      lensDrag.current = undefined;
+    if (!brushTool) {
+      brushDrag.current = undefined;
       moveBrushCursor();
     }
-  }, [Boolean(lensBlurTool)]);
+  }, [Boolean(brushTool)]);
   const detailDrag = useRef<
     | {
         pointerId: number;
@@ -409,14 +421,14 @@ export function EditorCanvas({
       return;
     event.preventDefault();
     event.currentTarget.focus({ preventScroll: true });
-    if (lensBlurTool && event.button !== 1 && !spaceHeld) {
+    if (brushTool && event.button !== 1 && !spaceHeld) {
       const point = photoPoint(event.clientX, event.clientY);
       if (
         point &&
-        lensDrag.current === undefined &&
-        lensBlurTool.onStart(point, size.width / size.height)
+        brushDrag.current === undefined &&
+        brushTool.onStart(point, size.width / size.height, event.altKey)
       ) {
-        lensDrag.current = event.pointerId;
+        brushDrag.current = event.pointerId;
         moveBrushCursor(point);
         event.currentTarget.setPointerCapture(event.pointerId);
       }
@@ -461,13 +473,14 @@ export function EditorCanvas({
   }
 
   function pointerMove(event: PointerEvent<HTMLDivElement>) {
-    if (lensBlurTool) {
+    if (brushTool) {
       const point = photoPoint(event.clientX, event.clientY);
       moveBrushCursor(point);
-      if (lensDrag.current === event.pointerId) {
-        if (point) lensBlurTool.onMove(point, size.width / size.height);
+      if (brushDrag.current === event.pointerId) {
+        if (point) brushTool.onMove(point, size.width / size.height);
         return;
       }
+      brushTool.onHover?.(point, size.width / size.height);
       // Hovering a brush should not update the histogram or the editor page.
       if (!pointers.current.has(event.pointerId)) {
         lastSample.current = point;
@@ -531,13 +544,13 @@ export function EditorCanvas({
   }
 
   function pointerEnd(event: PointerEvent<HTMLDivElement>) {
-    if (lensDrag.current === event.pointerId) {
+    if (brushDrag.current === event.pointerId) {
       // Include the final point even when the browser coalesces move events.
       const point = photoPoint(event.clientX, event.clientY);
       if (point && event.type === "pointerup")
-        lensBlurTool?.onMove(point, size.width / size.height, true);
-      lensDrag.current = undefined;
-      lensBlurTool?.onEnd(event.type !== "pointerup");
+        brushTool?.onMove(point, size.width / size.height, true);
+      brushDrag.current = undefined;
+      brushTool?.onEnd(event.type !== "pointerup");
     }
     if (detailDrag.current?.pointerId === event.pointerId) {
       if (event.type !== "pointerup") detailSelection?.onChange(detailDrag.current.original);
@@ -571,6 +584,7 @@ export function EditorCanvas({
       onPointerMove={pointerMove}
       onPointerLeave={() => {
         moveBrushCursor();
+        brushTool?.onHover?.(undefined, size.width / size.height);
         lastSample.current = undefined;
         onSample?.();
       }}
@@ -578,7 +592,7 @@ export function EditorCanvas({
       onPointerCancel={pointerEnd}
       onLostPointerCapture={pointerEnd}
       onDoubleClick={() => {
-        if (!cropTool && !targetAdjustment && !detailSelection && !lensBlurTool) fit();
+        if (!cropTool && !targetAdjustment && !detailSelection && !brushTool) fit();
       }}
       onKeyDown={(event) => {
         if (!hasPreview) return;
@@ -587,12 +601,12 @@ export function EditorCanvas({
           setSpaceHeld(true);
           return;
         }
-        if (lensBlurTool) {
-          if (event.key === "Escape" && lensDrag.current !== undefined) {
+        if (brushTool) {
+          if (event.key === "Escape" && brushDrag.current !== undefined) {
             event.preventDefault();
             event.stopPropagation();
-            lensDrag.current = undefined;
-            lensBlurTool.onEnd(true);
+            brushDrag.current = undefined;
+            brushTool.onEnd(true);
             return;
           }
           if (event.key === " ") {
@@ -603,12 +617,9 @@ export function EditorCanvas({
           if (event.key === "Enter") {
             event.preventDefault();
             if (
-              lensBlurTool.onStart(
-                lastSample.current ?? { x: 0.5, y: 0.5 },
-                size.width / size.height,
-              )
+              brushTool.onStart(lastSample.current ?? { x: 0.5, y: 0.5 }, size.width / size.height)
             )
-              lensBlurTool.onEnd(false);
+              brushTool.onEnd(false);
             return;
           }
         }
@@ -697,7 +708,7 @@ export function EditorCanvas({
       )}
       style={{
         cursor: hasPreview
-          ? targetAdjustment || ((detailSelection || lensBlurTool) && !spaceHeld)
+          ? targetAdjustment || ((detailSelection || brushTool) && !spaceHeld)
             ? "crosshair"
             : dragging
               ? "grabbing"
@@ -764,16 +775,20 @@ export function EditorCanvas({
                     aspect={size.width / size.height}
                   />
                 )}
+                {spotView && <SpotVisualization {...spotView} />}
+                {retouchOverlay && (
+                  <RetouchOverlay stroke={retouchOverlay} width={size.width} height={size.height} />
+                )}
                 <ClippingOverlay analysis={analysis} warnings={warnings} />
-                {lensBlurTool?.size && (
+                {brushTool?.size && (
                   <div
                     ref={brushCursor}
                     aria-hidden="true"
                     data-brush-cursor
                     className="pointer-events-none invisible absolute top-0 left-0 rounded-full border-white shadow-[0_0_0_1px_rgb(0_0_0/0.65)] will-change-transform"
                     style={{
-                      width: `${lensBlurTool.size * Math.min(1, size.height / size.width)}%`,
-                      height: `${lensBlurTool.size * Math.min(1, size.width / size.height)}%`,
+                      width: `${brushTool.size * Math.min(1, size.height / size.width)}%`,
+                      height: `${brushTool.size * Math.min(1, size.width / size.height)}%`,
                       borderWidth: 1 / view.scale,
                     }}
                   />

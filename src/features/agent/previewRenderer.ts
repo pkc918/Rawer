@@ -1,3 +1,4 @@
+import { encodeAgentPhotoParameters } from "./parameters";
 import type { AgentPhotoSnapshot } from "@rawer/shared";
 import { MAX_AGENT_PREVIEW_BYTES } from "@rawer/shared";
 import type { ProjectPhoto } from "@/features/projects/types";
@@ -52,7 +53,7 @@ function encode(
   return {
     isRaw,
     sourceAspect,
-    parameters: structuredClone(state.values),
+    parameters: encodeAgentPhotoParameters(state.values),
     ...(geometry ? { geometry: structuredClone(geometry) } : {}),
     ...(!sameCrop(crop, state.values.crop) ? { renderedCrop: crop } : {}),
     image: { mimeType: "image/jpeg", width: output.width, height: output.height, dataBase64 },
@@ -74,7 +75,7 @@ export class AgentPreviewRenderer {
     const values = editorParametersToAdjustments(state.values, state.geometry);
     const key = JSON.stringify([values, resolveUpright]);
     if (this.last?.key === key)
-      return { ...this.last.snapshot, parameters: structuredClone(state.values) };
+      return { ...this.last.snapshot, parameters: encodeAgentPhotoParameters(state.values) };
     const encodeFrame = (canvas: HTMLCanvasElement) =>
       encode(canvas, state, Boolean(photo.isRaw), resolveUpright);
     let snapshot: AgentPhotoSnapshot;

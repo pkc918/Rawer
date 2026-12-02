@@ -16,6 +16,7 @@ mod lens_blur;
 mod mixer;
 mod optics;
 mod params;
+mod retouch;
 mod temperature;
 mod user_adjustments;
 mod white_balance;
@@ -34,6 +35,7 @@ pub use lens_blur::{DepthMap, DepthPoint, DepthStroke, LensBlurSettings};
 pub use mixer::{ColorMix, MixerSettings};
 pub use optics::{LensProfile, OpticsSettings};
 pub use params::{Adjustments, ENGINE_VERSION};
+pub use retouch::RetouchStroke;
 pub use temperature::{WhiteBalanceCalibration, WhiteBalanceCoordinates};
 pub use user_adjustments::{
     OutputDepth, render_png, write_export_png, write_png, write_source_png,

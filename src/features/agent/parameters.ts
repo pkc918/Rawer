@@ -1,6 +1,6 @@
-import type { AgentParameterChanges, AgentReply } from "@rawer/shared";
+import type { AgentParameterChanges, AgentPhotoParameters, AgentReply } from "@rawer/shared";
 import type { ProjectPhoto } from "@/features/projects/types";
-import { createPhotoEditorState } from "@/features/editor/editor-parameters";
+import { createPhotoEditorState, type EditorParameters } from "@/features/editor/editor-parameters";
 import { applyColorChanges } from "@/features/editor/color-parameters";
 
 /** Validate photo-specific units before handing edits to the state updater. */
@@ -40,4 +40,13 @@ export function prepareAgentParameterChanges(
     crop: reply.cropChanges,
     geometry: reply.geometryChanges,
   };
+}
+
+/** Retouch strokes are editor-only data. The Agent receives the rendered photo. */
+export function encodeAgentPhotoParameters({
+  retouch: _retouch,
+  blemishes: _blemishes,
+  ...values
+}: EditorParameters): AgentPhotoParameters {
+  return structuredClone(values);
 }

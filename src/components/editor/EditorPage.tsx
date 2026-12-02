@@ -1,3 +1,4 @@
+import { useRetouch } from "@/features/editor/use-retouch";
 import type { AgentParameterChanges } from "@rawer/shared";
 import { matchesPhotoValues, type AgentPhotoPreview } from "@/features/agent/photoSession";
 import { updateEditorComponent } from "@/features/editor/editor-parameters";
@@ -310,6 +311,7 @@ export function EditorPage({
     [editedPhoto, agentPhoto, previewEdit],
   );
   const cropping = mode === "manual" && tool === "crop" && !original;
+  const retouching = mode === "manual" && tool === "remove";
   const lensPainting = Boolean(previewEdit?.photoId === selected?.id && previewEdit?.lensPainting);
   const rawPreview = useRawPreview(active, false, lensPainting || sliderEdit.interactive);
   const parameters = useMemo(() => {
@@ -342,6 +344,17 @@ export function EditorPage({
       ? samplePixel(analysis.pixels, sample?.point)
       : undefined;
   const editingEnabled = active?.isRaw ? rawPreview.ready : Boolean(active?.previewUrl);
+  const retouch = useRetouch({
+    photoId: active?.id,
+    active: retouching && showPanel && !original && editingEnabled,
+    settings: parameters?.values.retouch,
+    blemishes: parameters?.values.blemishes,
+    pixels: analysis?.pixels,
+    onChange: (component, settings) => {
+      if (active && parameters)
+        onParametersChange(active.id, updateEditorComponent(parameters, component, settings));
+    },
+  });
   const detailInspecting = Boolean(
     detailInspection?.open &&
     detailInspection.photoId === active?.id &&
@@ -869,7 +882,7 @@ export function EditorPage({
               : undefined
           }
           fitAreaClassName={
-            cropping || mode === "ai"
+            cropping || retouching || mode === "ai"
               ? `${sidebarOpen ? "mr-[calc(var(--editor-panel-size)+0.5rem)]" : ""} ${filmstrip.open ? "mb-(--editor-filmstrip-size)" : "mb-14"}`
               : undefined
           }
@@ -894,6 +907,9 @@ export function EditorPage({
           analysis={analysis}
           targetAdjustment={targetAdjustment}
           lensBlurTool={lensCanvasTool}
+          retouchBrush={retouch.brush}
+          retouchOverlay={retouch.overlay}
+          spotView={retouch.spotView}
           lensBlurDepth={
             showPanel &&
             !original &&
@@ -962,6 +978,7 @@ export function EditorPage({
         />
         <AdjustmentsPanel
           tool={tool}
+          retouchPanel={retouch.panel}
           onToolChange={(next) => {
             setTool(next);
             setStraightening(false);

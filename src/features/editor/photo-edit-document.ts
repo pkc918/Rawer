@@ -14,6 +14,8 @@ export const editorComponentKeys = [
   "lensBlur",
   "calibration",
   "crop",
+  "retouch",
+  "blemishes",
 ] as const;
 
 /** One sidecar per original. Component values never share a flat parameter bag. */
@@ -26,6 +28,8 @@ export function createPhotoEditDocument(photo: ProjectPhoto): PhotoEditDocument 
   return { version: 1, editorState: createPhotoEditorState(photo) };
 }
 
+const optionalLegacyComponents = new Set(["crop", "retouch", "blemishes"]);
+
 export function readPhotoEditDocument(
   photo: ProjectPhoto,
   document: PhotoEditDocument,
@@ -36,7 +40,9 @@ export function readPhotoEditDocument(
     !state?.source ||
     !editorComponentKeys.every(
       (key) =>
-        (key === "crop" && !state.values?.crop && !state.defaults?.crop) ||
+        (optionalLegacyComponents.has(key) &&
+          state.values?.[key] === undefined &&
+          state.defaults?.[key] === undefined) ||
         (state.values?.[key] &&
           typeof state.values[key] === "object" &&
           !Array.isArray(state.values[key]) &&

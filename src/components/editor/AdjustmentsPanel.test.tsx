@@ -96,6 +96,27 @@ describe("editor adjustment panels", () => {
     }
   });
 
+  it("replaces the legacy toolbar icons with two retouch sections", () => {
+    const markup = renderToString(
+      <TooltipProvider>
+        <AdjustmentsPanel
+          tool="remove"
+          id="adjustments"
+          open
+          photo={{ id: "photo", name: "photo.jpg" }}
+          original={false}
+          onToggleOriginal={() => {}}
+          onAdjustmentsChange={() => {}}
+        />
+      </TooltipProvider>,
+    );
+    expect(markup.match(/role="tab"/g)).toHaveLength(3);
+    for (const label of ["调整", "裁剪", "移去", "原图对比", "修复", "仿制", "去除瑕疵"]) {
+      expect(markup).toContain(`aria-label="${label}"`);
+    }
+    for (const label of ["反射", "人物", "污点"]) expect(markup).toContain(`>${label}<`);
+  });
+
   it("keeps original comparison available when a RAW preview has no URL", () => {
     const markup = renderToString(
       <TooltipProvider>

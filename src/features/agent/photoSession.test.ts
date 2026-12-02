@@ -1,3 +1,4 @@
+import { encodeAgentPhotoParameters } from "./parameters";
 import { expect, it, vi } from "vite-plus/test";
 import { createAgentPhotoSession } from "./photoSession";
 import {
@@ -34,7 +35,7 @@ it("renders cumulative drafts without saving and commits all iterations as one u
   const renderer = {
     render: vi.fn(async (photo) => ({
       ...agentPhoto(),
-      parameters: structuredClone(createPhotoEditorState(photo).values),
+      parameters: encodeAgentPhotoParameters(createPhotoEditorState(photo).values),
     })),
     dispose: vi.fn(),
   };
@@ -137,7 +138,7 @@ it("previews the resolved geometry, saves it with the crop and protects it from 
   const renderer = {
     render: vi.fn(async (photo, analyze) => ({
       ...agentPhoto(),
-      parameters: photo.editorState.values,
+      parameters: encodeAgentPhotoParameters(photo.editorState.values),
       geometry: analyze ? resolved : photo.editorState.geometry,
     })),
     dispose: vi.fn(),

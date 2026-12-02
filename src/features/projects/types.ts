@@ -1,3 +1,4 @@
+import type { RetouchSettings } from "@/features/editor/retouch";
 import type { GeometrySettings } from "@/features/editor/geometry";
 import type { CropSettings } from "@/features/editor/crop";
 import type { CalibrationSettings } from "@/features/editor/calibration";
@@ -38,6 +39,8 @@ export type PhotoAdjustments = {
   details?: DetailSettings;
   optics?: OpticsSettings;
   lensBlur?: LensBlurSettings;
+  retouch?: RetouchSettings;
+  blemishes?: RetouchSettings;
 };
 
 export type ProjectPhoto = {

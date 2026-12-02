@@ -49,6 +49,8 @@ pub struct Adjustments {
     pub optics: Option<crate::OpticsSettings>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lens_blur: Option<crate::LensBlurSettings>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub retouch: Vec<crate::RetouchStroke>,
 }
 
 impl Default for Adjustments {
@@ -84,6 +86,7 @@ impl Default for Adjustments {
             details: None,
             optics: None,
             lens_blur: None,
+            retouch: Vec::new(),
         }
     }
 }
@@ -109,6 +112,9 @@ impl Adjustments {
         }
         if let Some(blur) = &self.lens_blur {
             blur.validate()?;
+        }
+        if self.retouch.len() > 256 || self.retouch.iter().any(|stroke| !stroke.valid()) {
+            return Err("照片的移去参数无效".into());
         }
         if let Some(optics) = &self.optics {
             optics.validate()?;

@@ -106,7 +106,8 @@ it("waits for the requested RAW frame instead of sending a stale published frame
   expect(sources).not.toContain(oldFrame);
   expect(snapshot.image.width).toBe(1600);
   expect(snapshot.image.height).toBe(900);
-  expect(snapshot.parameters).toEqual(photo.editorState!.values);
+  const { retouch: _retouch, blemishes: _blemishes, ...agentValues } = photo.editorState!.values;
+  expect(snapshot.parameters).toEqual(agentValues);
   renderer.dispose();
 });
 

@@ -2,6 +2,7 @@ import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import type { PhotoAdjustments, ProjectPhoto } from "@/features/projects/types";
 import { geometryMatrix, hasGeometry, invertGeometry, transposePhoto } from "./geometry";
 import { constrainGeometryCrop, resolveCrop } from "./crop";
+import { retouchStrokes } from "./retouch";
 import { engineAdjustments } from "./adjustments";
 import type { RawParameters } from "./raw-parameters";
 import type { RawWhiteBalanceCalibration } from "./white-balance";
@@ -45,9 +46,9 @@ export function invokeRawBytes(
 }
 
 function nativeAdjustments(adjustments?: PhotoAdjustments) {
-  const values = engineAdjustments(adjustments);
-  delete values.geometry;
-  return values;
+  const { retouch, blemishes, geometry: _geometry, ...values } = engineAdjustments(adjustments);
+  const strokes = retouchStrokes({ retouch, blemishes });
+  return { ...values, ...(strokes.length ? { retouch: strokes } : {}) };
 }
 
 export const rawEngine = {

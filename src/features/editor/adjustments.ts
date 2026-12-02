@@ -1,3 +1,4 @@
+import { hasRetouch, resolveRetouch, validateRetouch } from "./retouch";
 import { hasGeometry, sameGeometry, validateGeometry } from "./geometry";
 import { validateCrop, sameCrop, hasCrop } from "./crop";
 import { hasCalibrationEdits, sameCalibration, validateCalibration } from "./calibration";
@@ -46,6 +47,8 @@ export function engineAdjustments(values?: PhotoAdjustments) {
   if (result.engineVersion !== 1) throw new Error("照片使用了暂不支持的调色引擎版本");
   if (result.geometry !== undefined) validateGeometry(result.geometry);
   if (result.crop !== undefined) validateCrop(result.crop);
+  if (result.retouch !== undefined) validateRetouch(result.retouch);
+  if (result.blemishes !== undefined) validateRetouch(result.blemishes);
   if (result.lensBlur !== undefined) validateLensBlur(result.lensBlur);
   if (result.optics !== undefined) validateOptics(result.optics);
   if (result.details !== undefined) validateDetails(result.details);
@@ -89,6 +92,8 @@ export function sameAdjustments(a: PhotoAdjustments, b: PhotoAdjustments): boole
     sameDetails(a.details, b.details) &&
     sameOptics(a.optics, b.optics) &&
     sameLensBlur(a.lensBlur, b.lensBlur) &&
+    JSON.stringify(resolveRetouch(a.retouch)) === JSON.stringify(resolveRetouch(b.retouch)) &&
+    JSON.stringify(resolveRetouch(a.blemishes)) === JSON.stringify(resolveRetouch(b.blemishes)) &&
     (Object.keys(adjustmentDefaults) as AdjustmentKey[]).every(
       (key) => (a[key] ?? adjustmentDefaults[key]) === (b[key] ?? adjustmentDefaults[key]),
     )
@@ -108,6 +113,8 @@ export function hasAdjustments(values?: PhotoAdjustments): boolean {
     hasDetailEdits(values?.details) ||
     hasOpticsEdits(values?.optics) ||
     hasLensBlurEdits(values?.lensBlur) ||
+    hasRetouch(values?.retouch) ||
+    hasRetouch(values?.blemishes) ||
     (Object.keys(adjustmentDefaults) as AdjustmentKey[]).some(
       (key) => key !== "grainSize" && key !== "grainRoughness" && (values?.[key] ?? 0) !== 0,
     )

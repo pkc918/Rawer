@@ -1,5 +1,5 @@
 import { RetouchOverlay, SpotVisualization } from "./RetouchOverlay";
-import type { RetouchStroke } from "@/features/editor/retouch";
+import type { RetouchOverlayHandle } from "@/features/editor/retouch";
 import { GeometryGuides } from "./GeometryGuides";
 import {
   geometryCss,
@@ -30,6 +30,7 @@ import {
   useRef,
   useState,
   type PointerEvent,
+  type Ref,
 } from "react";
 import { FileImage, ImageOff, LoaderCircle } from "lucide-react";
 import type { PhotoAdjustments, ProjectPhoto } from "@/features/projects/types";
@@ -97,7 +98,7 @@ export function EditorCanvas({
   lensBlurDepth?: boolean;
   lensBlurTool?: CanvasBrush;
   retouchBrush?: CanvasBrush;
-  retouchOverlay?: RetouchStroke;
+  retouchOverlay?: Ref<RetouchOverlayHandle>;
   spotView?: { pixels: ImageData; threshold: number };
   frame?: RawPreviewFrame;
   adjustments: PhotoAdjustments;
@@ -777,7 +778,7 @@ export function EditorCanvas({
                 )}
                 {spotView && <SpotVisualization {...spotView} />}
                 {retouchOverlay && (
-                  <RetouchOverlay stroke={retouchOverlay} width={size.width} height={size.height} />
+                  <RetouchOverlay ref={retouchOverlay} width={size.width} height={size.height} />
                 )}
                 <ClippingOverlay analysis={analysis} warnings={warnings} />
                 {brushTool?.size && (

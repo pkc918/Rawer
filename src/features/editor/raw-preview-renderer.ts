@@ -26,6 +26,7 @@ export type RawPreviewFrame = {
   aberration?: [number, number];
   /** The display surface calls this after the GPU canvas enters the document. */
   onAttach?: () => void;
+  needsAttachRedraw?: false;
 };
 
 /** RWR1 transports unbounded scene-linear Rec.2020, never an already toned JPEG. */
@@ -510,10 +511,11 @@ export class RawPreviewRenderer {
       canvas = this.blurPreview.render(this.canvas, p.lensBlur!, options);
       this.lensCanvas = canvas;
     }
-    if (!options.origin) canvas = this.retouch.render(canvas, p, canvas === this.canvas);
+    if (!options.origin) canvas = this.retouch.render(canvas, p);
     return {
       canvas,
       revision: ++this.revision,
+      ...(this.retouch.owns(canvas) ? { needsAttachRedraw: false as const } : {}),
       aberration: options.aberration ?? this.autoAberration,
     };
   }

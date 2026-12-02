@@ -9,6 +9,7 @@ export type RetouchStroke = {
   feather: number;
   opacity: number;
 };
+export type RetouchOverlayHandle = { show: (stroke?: RetouchStroke) => void };
 export type RetouchSettings = { enabled: boolean; strokes: RetouchStroke[] };
 export type RetouchWorkspace = {
   mode: RetouchMode;

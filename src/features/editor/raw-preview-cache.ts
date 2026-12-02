@@ -124,7 +124,8 @@ export class RawPreviewResource {
         scale: 1,
         lensBlurInteractive: this.interactive,
       });
-      const frame = { ...rendered, onAttach: this.attach };
+      const frame =
+        rendered.needsAttachRedraw === false ? rendered : { ...rendered, onAttach: this.attach };
       this.pendingRender = false;
       this.publish({ frame, busy: false, error: undefined });
       this.memoryChanged();

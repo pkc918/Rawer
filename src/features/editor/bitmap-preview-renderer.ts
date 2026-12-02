@@ -59,7 +59,7 @@ export class BitmapPreviewRenderer {
     const output = hasActiveLensBlur(values.lensBlur)
       ? this.blur.render(this.base, values.lensBlur!, { lensBlurInteractive: interactive })
       : this.base;
-    this.output = this.retouch.render(output, values, !hasActiveLensBlur(values.lensBlur));
+    this.output = this.retouch.render(output, values);
     return { canvas: this.output, revision: ++this.revision, aberration: this.aberration };
   }
   dispose() {

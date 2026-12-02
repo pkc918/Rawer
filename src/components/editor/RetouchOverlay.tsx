@@ -1,15 +1,18 @@
-import { useLayoutEffect, useRef } from "react";
-import type { RetouchStroke } from "@/features/editor/retouch";
+import { useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
+import type { RetouchOverlayHandle, RetouchStroke } from "@/features/editor/retouch";
 
 export function RetouchOverlay({
-  stroke,
+  ref,
   width,
   height,
 }: {
-  stroke: RetouchStroke;
+  ref: Ref<RetouchOverlayHandle>;
   width: number;
   height: number;
 }) {
+  const [stroke, show] = useState<RetouchStroke>();
+  useImperativeHandle(ref, () => ({ show }), []);
+  if (!stroke || !width || !height) return null;
   const first = stroke.points[0];
   const radius = Math.min(width, height) * stroke.radius;
   return (

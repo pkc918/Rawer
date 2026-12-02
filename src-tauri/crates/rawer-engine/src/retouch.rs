@@ -49,7 +49,7 @@ pub(crate) fn apply(
     height: usize,
     strokes: &[RetouchStroke],
 ) {
-    for stroke in strokes {
+    for stroke in strokes.iter().filter(|stroke| stroke.opacity > 0.0) {
         apply_stroke(pixels, width, height, stroke);
     }
 }
@@ -76,17 +76,27 @@ fn apply_stroke(pixels: &mut [[f32; 3]], width: usize, height: usize, stroke: &R
     let (top, bottom) = bounds(1, height);
     let (w, h) = (right - left, bottom - top);
     let mut mask = vec![0u8; w * h];
+    let radius_squared = radius * radius;
+    let feather = (radius * stroke.feather).max(0.5);
+    let core_squared = (radius - feather).powi(2);
     let mut stamp = |x: f64, y: f64| {
         for row in ((y - radius).ceil() as usize).max(top)..=((y + radius) as usize).min(bottom - 1)
         {
-            for col in
-                ((x - radius).ceil() as usize).max(left)..=((x + radius) as usize).min(right - 1)
+            let dy_squared = (row as f64 - y).powi(2);
+            let span = (radius_squared - dy_squared).max(0.0).sqrt();
+            for col in ((x - span).ceil() as usize).max(left)..=((x + span) as usize).min(right - 1)
             {
-                let distance = (col as f64 - x).hypot(row as f64 - y);
-                let strength =
-                    ((radius - distance) / (radius * stroke.feather).max(0.5)).clamp(0.0, 1.0);
                 let index = (row - top) * w + col - left;
-                mask[index] = mask[index].max((strength * 255.0).round() as u8);
+                if mask[index] == u8::MAX {
+                    continue;
+                }
+                let squared = (col as f64 - x).powi(2) + dy_squared;
+                let strength = if squared <= core_squared {
+                    u8::MAX
+                } else {
+                    ((radius - squared.sqrt()) / feather * 255.0).round() as u8
+                };
+                mask[index] = mask[index].max(strength);
             }
         }
     };

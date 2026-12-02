@@ -1,3 +1,5 @@
+import { renderRetouch, RetouchPreview } from "@/features/editor/retouch-renderer";
+import type { RetouchStroke } from "@/features/editor/retouch";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { mockIPC, mockConvertFileSrc } from "@tauri-apps/api/mocks";
@@ -57,6 +59,47 @@ try {
 
   const linear = new Float32Array(width * height * 3);
   for (let i = 0; i < linear.length; i++) linear[i] = Math.floor(i / 3) % 2 ? 0.5 : 0.1;
+  const retouch = new RetouchPreview();
+  const firstStroke: RetouchStroke = {
+    mode: "remove",
+    radius: 0.05,
+    points: [
+      { x: 0.32, y: 0.08 },
+      { x: 0.35, y: 0.12 },
+    ],
+    feather: 0.35,
+    opacity: 1,
+  };
+  const secondStroke: RetouchStroke = {
+    ...firstStroke,
+    mode: "clone",
+    points: [{ x: 0.98, y: 0.05 }],
+    offset: { x: 0.022, y: -0.03 },
+  };
+  const retouched = (strokes: RetouchStroke[]) =>
+    retouch.render(source, { ...defaultAdjustments, retouch: { enabled: true, strokes } });
+  const expected = document.createElement("canvas");
+  expected.width = width;
+  expected.height = height;
+  const expectedContext = expected.getContext("2d", { willReadFrequently: true })!;
+  function verifyRetouch(strokes: RetouchStroke[]) {
+    expectedContext.drawImage(source, 0, 0);
+    renderRetouch(expectedContext, strokes);
+    const preview = retouched(strokes);
+    check(preview.width === width && preview.height === height, "Retouch resized the source");
+    check(
+      equal(pixels(preview), pixels(expected)),
+      "The incremental retouch preview differs from export",
+    );
+  }
+  verifyRetouch([firstStroke]);
+  verifyRetouch([firstStroke, secondStroke]);
+  retouch.invalidate();
+  verifyRetouch([firstStroke, secondStroke]);
+  verifyRetouch([firstStroke]);
+  check(equal(pixels(retouched([])), original), "Retouch modified the developed source");
+  retouch.dispose();
+
   const beforeLinear = linear.slice();
   const rawRenderer = new RawPreviewRenderer({ width, height, pixels: linear }, shader);
   const neutral = pixels(rawRenderer.render(defaultAdjustments).canvas);

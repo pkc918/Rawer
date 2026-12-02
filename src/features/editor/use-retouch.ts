@@ -1,3 +1,4 @@
+import { PreviewFrameQueue } from "./preview-frame-queue";
 import { useEffect, useRef, useState } from "react";
 import type { Point } from "./canvas-viewport";
 import {
@@ -6,6 +7,7 @@ import {
   maxRetouchPoints,
   maxRetouchStrokes,
   retouchRadius,
+  type RetouchOverlayHandle,
   type RetouchSettings,
   type RetouchStroke,
   type RetouchWorkspace,
@@ -34,8 +36,8 @@ export function useRetouch({
 }) {
   const [workspace, setWorkspace] = useState(defaultRetouchWorkspace);
   const [sample, setSample] = useState<{ photoId: string; point: Point }>();
-  const [draft, setDraft] = useState<RetouchStroke>();
-  const [hover, setHover] = useState<RetouchStroke>();
+  const overlay = useRef<RetouchOverlayHandle>(null);
+  const [overlayFrames] = useState(() => new PreviewFrameQueue());
   const [dustStatus, setDustStatus] = useState<{ photoId: string; result: string }>();
   const gesture = useRef<RetouchStroke | undefined>(undefined);
   const samplePoint = sample?.photoId === photoId ? sample?.point : undefined;
@@ -44,17 +46,22 @@ export function useRetouch({
 
   function resetGesture() {
     gesture.current = undefined;
-    setDraft(undefined);
-    setHover(undefined);
+    overlayFrames.cancel();
+    overlay.current?.show();
   }
 
   useEffect(() => {
     resetGesture();
     setDustStatus(undefined);
-  }, [active, photoId]);
+    return () => overlayFrames.cancel();
+  }, [active, photoId, overlayFrames]);
 
   function onWorkspaceChange(patch: Partial<RetouchWorkspace>) {
     if (patch.mode) resetGesture();
+    if (patch.showOverlay === false && !gesture.current) {
+      overlayFrames.cancel();
+      overlay.current?.show();
+    }
     setWorkspace((previous) => ({ ...previous, ...patch }));
   }
 
@@ -101,7 +108,8 @@ export function useRetouch({
               ...(from ? { offset: { x: from.x - point.x, y: from.y - point.y } } : {}),
             };
             gesture.current = stroke;
-            setDraft(stroke);
+            overlayFrames.cancel();
+            overlay.current?.show({ ...stroke, points: [point] });
             return true;
           },
           onMove(point: Point, aspect: number, final?: boolean) {
@@ -109,9 +117,11 @@ export function useRetouch({
             if (!stroke || stroke.points.length >= maxRetouchPoints) return;
             const distance = brushDistance(stroke.points[stroke.points.length - 1], point, aspect);
             if (distance > 0 && (final || distance >= stroke.radius * 0.4)) {
-              const next = { ...stroke, points: [...stroke.points, point] };
-              gesture.current = next;
-              setDraft(next);
+              stroke.points.push(point);
+              if (!final)
+                overlayFrames.schedule(() =>
+                  overlay.current?.show({ ...stroke, points: [...stroke.points] }),
+                );
             }
           },
           onEnd(cancel: boolean) {
@@ -122,18 +132,17 @@ export function useRetouch({
           },
           onHover: workspace.showOverlay
             ? (point: Point | undefined, aspect: number) => {
-                const operations = [...(blemishes?.strokes ?? []), ...settings.strokes];
-                setHover(
-                  point
-                    ? operations
-                        .reverse()
-                        .find((stroke) =>
-                          stroke.points.some(
-                            (p) => brushDistance(p, point, aspect) <= stroke.radius,
-                          ),
-                        )
-                    : undefined,
-                );
+                overlayFrames.schedule(() => {
+                  const strokes = [...(blemishes?.strokes ?? []), ...settings.strokes];
+                  const hovered =
+                    point &&
+                    strokes
+                      .reverse()
+                      .find((stroke) =>
+                        stroke.points.some((p) => brushDistance(p, point, aspect) <= stroke.radius),
+                      );
+                  overlay.current?.show(hovered);
+                });
               }
             : undefined,
         }
@@ -141,7 +150,7 @@ export function useRetouch({
 
   return {
     brush,
-    overlay: active ? (draft ?? (workspace.showOverlay ? hover : undefined)) : undefined,
+    overlay: active ? overlay : undefined,
     spotView: visibleSpotPixels
       ? { pixels: visibleSpotPixels, threshold: workspace.threshold }
       : undefined,

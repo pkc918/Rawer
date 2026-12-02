@@ -72,6 +72,19 @@ describe("bounded original-resolution RAW resources", () => {
     expect(f.render.mock.calls[1][0]?.exposure).toBe(0.7);
     pool.dispose();
   });
+  it("uses the completed retouch frame without scheduling an attachment redraw", async () => {
+    const f = fixture();
+    f.render.mockReturnValue({ canvas: f.canvas, revision: 1, needsAttachRedraw: false });
+    const requestFrame = vi.fn(() => 1);
+    const pool = new RawPreviewPool({ ...f.deps, requestFrame });
+    const entry = pool.acquire("retouch");
+    await entry.start();
+    entry.snapshot.frame?.onAttach?.();
+    expect(f.render).toHaveBeenCalledTimes(1);
+    expect(f.invalidate).not.toHaveBeenCalled();
+    expect(requestFrame).not.toHaveBeenCalled();
+    pool.dispose();
+  });
   it("replaces a lost GPU context with a native preview without decoding the original again", async () => {
     const f = fixture();
     const nativeRender = vi.spyOn(rawEngine, "render").mockResolvedValue(new ArrayBuffer(4));

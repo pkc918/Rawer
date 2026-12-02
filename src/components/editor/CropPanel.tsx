@@ -102,7 +102,10 @@ export function CropPanel({
   }
 
   return (
-    <section aria-label="裁剪设置" className="min-h-0 overflow-y-auto [scrollbar-gutter:stable]">
+    <section
+      aria-label="裁剪设置"
+      className="min-h-0 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]"
+    >
       <div className="space-y-3 px-4 py-3">
         <header className="flex items-center justify-between">
           <h2 className="text-xs font-semibold">裁剪</h2>

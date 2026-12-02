@@ -24,7 +24,6 @@ import { Button } from "@/components/ui/button";
 import { IconTooltip } from "@/components/ui/icon-tooltip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { cn } from "@/lib/utils";
 import { PhotoHistogram } from "@/components/editor/PhotoHistogram";
 import { LightPanel } from "@/components/editor/LightPanel";
 import { ColorPanel } from "@/components/editor/ColorPanel";
@@ -66,6 +65,9 @@ const tools = [
   { value: "crop", label: "裁剪", Icon: Crop },
   { value: "remove", label: "移去", Icon: Eraser },
 ] as const;
+
+const scrollablePanel =
+  "min-h-0 space-y-2.5 overflow-y-auto overscroll-contain p-2.5 [scrollbar-gutter:stable]";
 
 export function AdjustmentsPanel({
   tool,
@@ -314,25 +316,26 @@ export function AdjustmentsPanel({
           <TabsContent
             key={value}
             value={value}
-            className={cn(
-              "min-h-0 min-w-0",
-              value === "crop"
-                ? "grid-cols-1 grid-rows-[auto_minmax(0,1fr)_auto] data-[state=active]:grid"
-                : "overflow-y-auto [scrollbar-gutter:stable]",
-            )}
+            className="min-h-0 min-w-0 grid-cols-1 grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden data-[state=active]:grid"
           >
-            {value === "crop" && (
-              <div className="border-b border-foreground/8 px-2.5 pt-2">
-                <PhotoHistogram
-                  key={photoKey}
-                  photo={photo}
-                  {...histogram}
-                  compact
-                  linesOnly
-                  onPreview={undefined}
-                />
-              </div>
-            )}
+            <div className="border-b border-foreground/8 px-2.5 pt-2">
+              <PhotoHistogram
+                key={photoKey}
+                photo={photo}
+                {...histogram}
+                compact={value !== "adjust"}
+                linesOnly={value !== "adjust"}
+                onPreview={value === "adjust" ? histogram?.onPreview : undefined}
+                values={value === "adjust" ? (photo.adjustments ?? defaultAdjustments) : undefined}
+                disabled={!editingEnabled}
+                onChange={
+                  value === "adjust"
+                    ? (changes) =>
+                        onAdjustmentsChange(changeLightAdjustments(photo.adjustments, changes))
+                    : undefined
+                }
+              />
+            </div>
             {value === "crop" && (
               <CropPanel
                 straightening={straightening}
@@ -366,29 +369,8 @@ export function AdjustmentsPanel({
                 />
               </CropPanel>
             )}
-            {value === "crop" && (
-              <div className="border-t border-foreground/8 px-4 py-3">
-                <Button
-                  type="button"
-                  disabled={!editingEnabled}
-                  onClick={() => onToolChange?.("adjust")}
-                  className="h-8 w-full rounded-lg text-[11px]"
-                >
-                  <Check className="size-3.5" />
-                  完成裁剪
-                </Button>
-              </div>
-            )}
             {value === "remove" && (
-              <div className="space-y-2.5 p-2.5">
-                <PhotoHistogram
-                  key={photoKey}
-                  photo={photo}
-                  {...histogram}
-                  compact
-                  linesOnly
-                  onPreview={undefined}
-                />
+              <div className={scrollablePanel}>
                 <RemovePanel
                   settings={values.retouch}
                   onSettingsChange={(settings) =>
@@ -416,7 +398,7 @@ export function AdjustmentsPanel({
               </div>
             )}
             {value === "adjust" && (
-              <div className="space-y-2.5 p-2.5">
+              <div className={scrollablePanel}>
                 {previewNotice && (
                   <p
                     role={previewNotice.error ? "alert" : "status"}
@@ -425,16 +407,6 @@ export function AdjustmentsPanel({
                     {previewNotice.text}
                   </p>
                 )}
-                <PhotoHistogram
-                  key={`histogram:${photoKey}`}
-                  photo={photo}
-                  {...histogram}
-                  values={photo.adjustments ?? defaultAdjustments}
-                  disabled={!editingEnabled}
-                  onChange={(changes) =>
-                    onAdjustmentsChange(changeLightAdjustments(photo.adjustments, changes))
-                  }
-                />
                 <LightPanel
                   key={`light:${photoKey}`}
                   values={values.light}
@@ -561,6 +533,19 @@ export function AdjustmentsPanel({
                   onPaste={() => onCalibrationPaste?.()}
                   canPaste={canPasteCalibration}
                 />
+              </div>
+            )}
+            {value === "crop" && (
+              <div className="border-t border-foreground/8 px-4 py-3">
+                <Button
+                  type="button"
+                  disabled={!editingEnabled}
+                  onClick={() => onToolChange?.("adjust")}
+                  className="h-8 w-full rounded-lg text-[11px]"
+                >
+                  <Check className="size-3.5" />
+                  完成裁剪
+                </Button>
               </div>
             )}
           </TabsContent>

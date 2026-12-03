@@ -18,6 +18,11 @@ import {
 } from "./calibrationParameters.ts";
 import { isCropSettings, type CropSettings } from "./cropParameters.ts";
 import { isGeometrySettings, type GeometrySettings } from "./geometryParameters.ts";
+import {
+  isAgentRemovalChanges,
+  isAgentRemovalPreview,
+  type AgentRemovalPreview,
+} from "./removalParameters.ts";
 import type { AgentParameterChanges, AgentPreviewChanges } from "./agentProtocol.ts";
 
 export type AgentPhotoParameters = {
@@ -43,6 +48,7 @@ export type AgentPhotoSnapshot = {
   geometry?: GeometrySettings;
   /** Effective frame when the geometry constraint changes the stored crop. */
   renderedCrop?: CropSettings;
+  removal?: AgentRemovalPreview;
   image: { mimeType: "image/jpeg"; width: number; height: number; dataBase64: string };
 };
 const record = (v: unknown): v is Record<string, unknown> =>
@@ -75,6 +81,7 @@ export function isAgentParameterChanges(v: unknown): v is AgentParameterChanges 
     calibration: isCalibrationChanges,
     crop: isCropSettings,
     geometry: isGeometrySettings,
+    removal: isAgentRemovalChanges,
   };
   return (
     record(v) &&
@@ -174,10 +181,19 @@ export function isAgentPhotoSnapshot(v: unknown): v is AgentPhotoSnapshot {
     !record(v) ||
     Object.keys(v).some(
       (key) =>
-        !["image", "isRaw", "parameters", "sourceAspect", "geometry", "renderedCrop"].includes(key),
+        ![
+          "image",
+          "isRaw",
+          "parameters",
+          "sourceAspect",
+          "geometry",
+          "renderedCrop",
+          "removal",
+        ].includes(key),
     ) ||
     (v.geometry !== undefined && !isGeometrySettings(v.geometry)) ||
     (v.renderedCrop !== undefined && !isCropSettings(v.renderedCrop)) ||
+    (v.removal !== undefined && !isAgentRemovalPreview(v.removal)) ||
     (v.sourceAspect !== undefined &&
       (typeof v.sourceAspect !== "number" ||
         !Number.isFinite(v.sourceAspect) ||

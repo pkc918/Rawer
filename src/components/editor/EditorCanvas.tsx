@@ -1,5 +1,5 @@
 import { RetouchOverlay, SpotVisualization } from "./RetouchOverlay";
-import type { RetouchOverlayHandle } from "@/features/editor/retouch";
+import type { RetouchOverlayHandle, RetouchStroke } from "@/features/editor/retouch";
 import { GeometryGuides } from "./GeometryGuides";
 import {
   geometryCss,
@@ -79,6 +79,7 @@ export function EditorCanvas({
   lensBlurTool,
   retouchBrush,
   retouchOverlay,
+  retouchMarks,
   spotView,
   lensBlurDepth = false,
 }: {
@@ -99,6 +100,7 @@ export function EditorCanvas({
   lensBlurTool?: CanvasBrush;
   retouchBrush?: CanvasBrush;
   retouchOverlay?: Ref<RetouchOverlayHandle>;
+  retouchMarks?: readonly RetouchStroke[];
   spotView?: { pixels: ImageData; threshold: number };
   frame?: RawPreviewFrame;
   adjustments: PhotoAdjustments;
@@ -777,8 +779,14 @@ export function EditorCanvas({
                   />
                 )}
                 {spotView && <SpotVisualization {...spotView} />}
-                {retouchOverlay && (
-                  <RetouchOverlay ref={retouchOverlay} width={size.width} height={size.height} />
+                {(retouchOverlay || Boolean(retouchMarks?.length)) && (
+                  <RetouchOverlay
+                    key={retouchOverlay ? "brush" : "marks"}
+                    ref={retouchOverlay}
+                    marks={retouchMarks}
+                    width={size.width}
+                    height={size.height}
+                  />
                 )}
                 <ClippingOverlay analysis={analysis} warnings={warnings} />
                 {brushTool?.size && (

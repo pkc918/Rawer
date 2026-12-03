@@ -44,6 +44,13 @@ export function photoInput(photo: AgentPhotoSnapshot, text: string): AgentInputI
             `当前参数：${parameters}`,
             photo.geometry ? `当前几何参数：${JSON.stringify(photo.geometry)}。` : "",
             photo.renderedCrop ? `预览实际裁剪框：${JSON.stringify(photo.renderedCrop)}。` : "",
+            photo.removal?.markedCount ? `当前有 ${photo.removal.markedCount} 笔待移去标记。` : "",
+            photo.removal?.removedMarks === undefined
+              ? ""
+              : `本轮已处理 ${photo.removal.removedMarks} 笔移去标记。`,
+            photo.removal?.removedDust === undefined
+              ? ""
+              : `本轮已处理 ${photo.removal.removedDust} 处污点。`,
           ]
             .filter(Boolean)
             .join("\n"),

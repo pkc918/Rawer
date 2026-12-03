@@ -5,43 +5,57 @@ export function RetouchOverlay({
   ref,
   width,
   height,
+  marks,
 }: {
-  ref: Ref<RetouchOverlayHandle>;
+  ref?: Ref<RetouchOverlayHandle>;
   width: number;
   height: number;
+  marks?: readonly RetouchStroke[];
 }) {
   const [stroke, show] = useState<RetouchStroke>();
   useImperativeHandle(ref, () => ({ show }), []);
-  if (!stroke || !width || !height) return null;
-  const first = stroke.points[0];
-  const radius = Math.min(width, height) * stroke.radius;
+  const visible = stroke ? [...(marks ?? []), stroke] : marks;
+  if (!visible?.length || !width || !height) return null;
   return (
     <svg
       className="pointer-events-none absolute inset-0 size-full"
       viewBox={`0 0 ${width} ${height}`}
       aria-hidden="true"
     >
-      {stroke.points.length === 1 ? (
-        <circle cx={first.x * width} cy={first.y * height} r={radius} className="fill-primary/45" />
-      ) : (
-        <polyline
-          points={stroke.points.map(({ x, y }) => `${x * width},${y * height}`).join(" ")}
-          strokeWidth={radius * 2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className="fill-none stroke-primary/45"
-        />
-      )}
-      {stroke.offset && (
-        <circle
-          cx={(first.x + stroke.offset.x) * width}
-          cy={(first.y + stroke.offset.y) * height}
-          r={radius}
-          strokeDasharray="3 3"
-          vectorEffect="non-scaling-stroke"
-          className="fill-none stroke-white"
-        />
-      )}
+      {visible.map(({ points, radius: fraction, offset }, index) => {
+        const [first] = points;
+        const radius = Math.min(width, height) * fraction;
+        return (
+          <g key={index}>
+            {points.length === 1 ? (
+              <circle
+                cx={first.x * width}
+                cy={first.y * height}
+                r={radius}
+                className="fill-primary/45"
+              />
+            ) : (
+              <polyline
+                points={points.map(({ x, y }) => `${x * width},${y * height}`).join(" ")}
+                strokeWidth={radius * 2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="fill-none stroke-primary/45"
+              />
+            )}
+            {offset && (
+              <circle
+                cx={(first.x + offset.x) * width}
+                cy={(first.y + offset.y) * height}
+                r={radius}
+                strokeDasharray="3 3"
+                vectorEffect="non-scaling-stroke"
+                className="fill-none stroke-white"
+              />
+            )}
+          </g>
+        );
+      })}
     </svg>
   );
 }

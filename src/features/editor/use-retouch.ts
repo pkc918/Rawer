@@ -12,7 +12,7 @@ import {
   type RetouchStroke,
   type RetouchWorkspace,
 } from "./retouch";
-import { detectDust } from "./retouch-dust";
+import { newDustStrokes } from "./retouch-dust";
 
 function automaticSample(point: Point, radius: number, aspect: number) {
   const dx = (radius * 2.5) / Math.max(1, aspect);
@@ -67,16 +67,7 @@ export function useRetouch({
 
   function onDetectDust() {
     if (!active || !photoId || !pixels || !blemishes) return;
-    const detected = detectDust(pixels);
-    const aspect = pixels.width / pixels.height;
-    const additions = detected
-      .filter((candidate) =>
-        blemishes.strokes.every(
-          (stroke) =>
-            brushDistance(candidate.points[0], stroke.points[0], aspect) > stroke.radius * 2,
-        ),
-      )
-      .slice(0, maxRetouchStrokes - blemishes.strokes.length);
+    const additions = newDustStrokes(pixels, blemishes);
     setDustStatus({
       photoId,
       result: additions.length ? `已处理 ${additions.length} 处污点` : "未找到新的污点",

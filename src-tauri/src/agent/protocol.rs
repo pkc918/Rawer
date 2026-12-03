@@ -53,6 +53,16 @@ pub struct AgentPreviewImage {
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentRemovalPreview {
+    pub(super) marked_count: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) removed_marks: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) removed_dust: Option<u32>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AgentPhotoSnapshot {
     pub(super) is_raw: bool,
     pub(super) parameters: serde_json::Value,
@@ -62,6 +72,8 @@ pub struct AgentPhotoSnapshot {
     pub(super) geometry: Option<serde_json::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) rendered_crop: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) removal: Option<AgentRemovalPreview>,
     pub(super) image: AgentPreviewImage,
 }
 

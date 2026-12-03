@@ -1,5 +1,5 @@
 import { useRetouch } from "@/features/editor/use-retouch";
-import type { AgentParameterChanges } from "@rawer/shared";
+import { useAgentRemovalMarks } from "@/features/editor/use-agent-removal-marks";
 import { matchesPhotoValues, type AgentPhotoPreview } from "@/features/agent/photoSession";
 import { updateEditorComponent } from "@/features/editor/editor-parameters";
 import { defaultGeometry, type GeometryGuide } from "@/features/editor/geometry";
@@ -42,6 +42,7 @@ import { EditorFilmstrip } from "@/components/editor/EditorFilmstrip";
 import {
   createPhotoEditorState,
   updatePhotoEditorState,
+  type AgentEditorChanges,
   type PhotoEditorState,
   type PhotoEditSnapshot,
 } from "@/features/editor/editor-parameters";
@@ -102,7 +103,7 @@ export function EditorPage({
   onParametersChange?: (photoId: string, state: PhotoEditorState) => void;
   onAgentChanges: (
     photoId: string,
-    changes: AgentParameterChanges,
+    changes: AgentEditorChanges,
     baseValues?: PhotoEditSnapshot,
   ) => void;
 }) {
@@ -344,6 +345,10 @@ export function EditorPage({
       ? samplePixel(analysis.pixels, sample?.point)
       : undefined;
   const editingEnabled = active?.isRaw ? rawPreview.ready : Boolean(active?.previewUrl);
+  const removalMarks = useAgentRemovalMarks(
+    selected,
+    showAiPanel && editingEnabled && !original && !agentPhoto,
+  );
   const retouch = useRetouch({
     photoId: active?.id,
     active: retouching && showPanel && !original && editingEnabled,
@@ -907,8 +912,9 @@ export function EditorPage({
           analysis={analysis}
           targetAdjustment={targetAdjustment}
           lensBlurTool={lensCanvasTool}
-          retouchBrush={retouch.brush}
-          retouchOverlay={retouch.overlay}
+          retouchBrush={retouch.brush ?? removalMarks.brush}
+          retouchOverlay={retouch.overlay ?? removalMarks.overlay}
+          retouchMarks={removalMarks.controls.available ? removalMarks.controls.strokes : undefined}
           spotView={retouch.spotView}
           lensBlurDepth={
             showPanel &&
@@ -1285,6 +1291,7 @@ export function EditorPage({
           onAgentChanges={onAgentChanges}
           getPhoto={(photoId) => latestPhotos.current.find((item) => item.id === photoId)}
           onPhotoPreview={updateAgentPreview}
+          removalMarks={removalMarks.controls}
           disabled={!editingEnabled}
         />
         <div className="absolute top-4 right-4 z-30">

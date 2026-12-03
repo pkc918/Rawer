@@ -104,6 +104,7 @@ it("delegates crop and adjustment to the selected model with the newest rendered
   expect(parentInputs[0].tools.map(({ name }) => name).sort()).toEqual([
     "adjust_photo",
     "crop_photo",
+    "remove_photo_marks",
   ]);
   expect(delegatedInputs.slice(0, 2).map(({ tools }) => tools.map(({ name }) => name))).toEqual([
     ["set_crop", "orient_photo", "set_geometry"],

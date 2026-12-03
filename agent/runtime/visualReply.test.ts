@@ -3,6 +3,7 @@ import { RunContext } from "@openai/agents";
 import { beforeEach, expect, it, vi } from "vite-plus/test";
 import { streamReply } from "./streamReply.ts";
 import { lightTool, type ToolContext } from "../tools/index.ts";
+import { removalTool } from "../tools/removal.ts";
 import { agentPhoto } from "../../tests/fixtures/agentPhoto.ts";
 import type { AgentGenerateRequest } from "@rawer/shared";
 
@@ -26,6 +27,63 @@ const result = (text: string) => ({
 });
 beforeEach(() => {
   run.mockReset();
+});
+
+it("requests local removal through the preview loop and reports only the matching completed operations", async () => {
+  const input = request();
+  input.prompt = "清理灰尘和标记区域";
+  input.photo!.removal = { markedCount: 2 };
+  const invoke = (context: ToolContext, dust: boolean, marked: boolean) =>
+    removalTool.invoke(new RunContext(context), JSON.stringify({ dust, marked }));
+  run
+    .mockImplementationOnce(async (agent, _input, options: { context: ToolContext }) => {
+      expect(agent.tools).toContain(removalTool);
+      await invoke(options.context, true, true);
+      await invoke(options.context, true, true);
+      return result("先处理污点和标记。");
+    })
+    .mockImplementationOnce(async (_agent, _input, options: { context: ToolContext }) => {
+      await invoke(options.context, true, true);
+      return result("处理了两笔标记，没有找到污点。");
+    });
+  const snapshot = agentPhoto();
+  snapshot.removal = { markedCount: 0, removedMarks: 2, removedDust: 0 };
+  const preview = vi.fn(async () => snapshot);
+  const reply = await streamReply(
+    input,
+    { apiKey: "secret", baseURL: "https://example.test/v1" },
+    () => {},
+    preview,
+  );
+  expect(preview).toHaveBeenCalledExactlyOnceWith({ removal: { dust: true, marked: true } });
+  expect(JSON.stringify(run.mock.calls[0][1])).toContain("2 笔待移去标记");
+  expect(JSON.stringify(run.mock.calls[1][1])).toContain("0 处污点");
+  expect(reply.removalChanges).toEqual({ dust: true, marked: true });
+});
+
+it("does not schedule removal for a missing mark or invalid tool arguments", async () => {
+  run.mockImplementationOnce(async (_agent, _input, options: { context: ToolContext }) => {
+    const context = new RunContext(options.context);
+    expect(await removalTool.invoke(context, '{"marked":true,"dust":false}')).toContain(
+      "没有圈选区域",
+    );
+    expect(await removalTool.invoke(context, '{"marked":false,"dust":false}')).toBe(
+      "Invalid removal parameters or tool execution failed",
+    );
+    expect(await removalTool.invoke(context, '{"marked":true,"dust":true,"points":[]}')).toBe(
+      "Invalid removal parameters or tool execution failed",
+    );
+    return result("请先标记区域。");
+  });
+  const preview = vi.fn();
+  const reply = await streamReply(
+    request(),
+    { apiKey: "secret", baseURL: "https://example.test/v1" },
+    () => {},
+    preview,
+  );
+  expect(preview).not.toHaveBeenCalled();
+  expect(reply.removalChanges).toBeUndefined();
 });
 
 it("renders a collected patch and feeds its new image and actual parameters back before completing", async () => {

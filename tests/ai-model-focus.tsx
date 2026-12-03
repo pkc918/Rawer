@@ -37,6 +37,16 @@ createRoot(document.getElementById("root")!).render(
         onAgentChanges={() => {}}
         getPhoto={(id) => (id === photo.id ? photo : undefined)}
         onPhotoPreview={() => {}}
+        removalMarks={{
+          available: false,
+          active: false,
+          strokes: [],
+          size: 25,
+          onToggle: () => {},
+          onSizeChange: () => {},
+          onClear: () => {},
+          onApplied: () => {},
+        }}
       />
     </div>
   </TooltipProvider>,

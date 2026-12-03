@@ -560,6 +560,7 @@ describe("Agent send snapshots", () => {
     ["empty provider", { model: { providerId: " ", accountId: "a", modelId: "m" } }],
     ["invalid account", { model: { providerId: "p", accountId: 42, modelId: "m" } }],
     ["empty model", { model: { providerId: "p", accountId: "a", modelId: "" } }],
+    ["invalid removal command", { removalChanges: { marked: true, points: [] } }],
   ])("rejects an invalid completed response: %s", async (_label, override) => {
     const request = await prepareAgentRequest(draft());
     vi.mocked(invoke).mockResolvedValueOnce(

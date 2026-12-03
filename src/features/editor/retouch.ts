@@ -1,4 +1,7 @@
+import { maxRetouchStrokes } from "@rawer/shared";
 import type { Point } from "./canvas-viewport";
+
+export { maxRetouchStrokes };
 
 export type RetouchMode = "remove" | "heal" | "clone";
 export type RetouchStroke = {
@@ -31,8 +34,8 @@ export const defaultRetouchWorkspace: RetouchWorkspace = {
   visualizeSpots: false,
   threshold: 50,
 };
-export const maxRetouchStrokes = 128;
 export const maxRetouchPoints = 256;
+export const maxRetouchRadius = 0.065;
 export const retouchRadius = (size: number) => size / 1600;
 export const resolveRetouch = (settings?: RetouchSettings) => settings ?? emptyRetouch;
 export const hasRetouch = (settings?: RetouchSettings) => Boolean(settings?.strokes.length);
@@ -54,7 +57,7 @@ export function validateRetouch(settings: RetouchSettings) {
       (stroke) =>
         !stroke ||
         !["remove", "heal", "clone"].includes(stroke.mode) ||
-        !inRange(stroke.radius, 0.0005, 0.065) ||
+        !inRange(stroke.radius, 0.0005, maxRetouchRadius) ||
         !inRange(stroke.feather, 0, 1) ||
         !inRange(stroke.opacity, 0, 1) ||
         !Array.isArray(stroke.points) ||

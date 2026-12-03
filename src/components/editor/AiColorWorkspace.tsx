@@ -1,9 +1,11 @@
-import type { PhotoEditSnapshot } from "@/features/editor/editor-parameters";
+import type { AgentEditorChanges, PhotoEditSnapshot } from "@/features/editor/editor-parameters";
+import type { AgentRemovalMarkControls } from "@/features/editor/use-agent-removal-marks";
 import { createId } from "@/lib/id";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ArrowUp,
   Copy,
+  Eraser,
   File,
   GraduationCap,
   Image,
@@ -31,7 +33,8 @@ import type { ProjectPhoto } from "@/features/projects/types";
 import { sendAgentMessage } from "@/features/agent/send";
 import type { AgentPhotoPreview } from "@/features/agent/photoSession";
 import { cn } from "@/lib/utils";
-import type { AgentParameterChanges, AgentReply } from "@rawer/shared";
+import type { AgentReply } from "@rawer/shared";
+import { AdjustmentSlider } from "./AdjustmentSlider";
 
 type MessageResponse =
   | { status: "sending" }
@@ -70,6 +73,7 @@ export function AiColorWorkspace({
   onAgentChanges,
   getPhoto,
   onPhotoPreview,
+  removalMarks,
   disabled = false,
 }: {
   id: string;
@@ -77,11 +81,12 @@ export function AiColorWorkspace({
   photo: ProjectPhoto;
   onAgentChanges: (
     photoId: string,
-    changes: AgentParameterChanges,
+    changes: AgentEditorChanges,
     baseValues?: PhotoEditSnapshot,
   ) => void;
   getPhoto: (photoId: string) => ProjectPhoto | undefined;
   onPhotoPreview: (event: AgentPhotoPreview) => void;
+  removalMarks: AgentRemovalMarkControls;
   disabled?: boolean;
 }) {
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -97,7 +102,8 @@ export function AiColorWorkspace({
   const conversation = conversations.find((item) => item.id === selectedIds[photo.id]);
   const draftKey = conversation?.id ?? `new:${photo.id}`;
   const draft = drafts[draftKey] ?? emptyDraft;
-  const canSend = !disabled && Boolean(draft.text.trim() || draft.attachments.length);
+  const markCount = removalMarks.strokes.length;
+  const canSend = !disabled && Boolean(draft.text.trim() || draft.attachments.length || markCount);
 
   useEffect(() => () => window.clearTimeout(copyTimer.current), []);
 
@@ -116,7 +122,8 @@ export function AiColorWorkspace({
 
   function send(event?: FormEvent) {
     event?.preventDefault();
-    const text = draft.text.trim();
+    const text =
+      draft.text.trim() || (markCount && !draft.attachments.length ? "移去标记区域" : "");
     if (!canSend) return;
     const requestId = createId();
     const conversationId = conversation?.id ?? createId();
@@ -174,6 +181,8 @@ export function AiColorWorkspace({
       {
         photo,
         getPhoto,
+        removalMarks: removalMarks.strokes,
+        onRemovalApplied: removalMarks.onApplied,
         onPreview: onPhotoPreview,
         onCommit: (changes, baseValues) => onAgentChanges(photo.id, changes, baseValues),
       },
@@ -343,6 +352,38 @@ export function AiColorWorkspace({
       )}
 
       <form onSubmit={send} className="shrink-0 border-t border-foreground/[0.07] p-3">
+        <div className="mb-2 flex items-center gap-1">
+          <Button
+            type="button"
+            variant={removalMarks.active ? "secondary" : "ghost"}
+            size="xs"
+            disabled={!removalMarks.available}
+            aria-pressed={removalMarks.active}
+            onClick={removalMarks.onToggle}
+          >
+            <Eraser aria-hidden="true" />
+            标记移去区域
+          </Button>
+          {markCount > 0 && (
+            <>
+              <span className="text-xs text-muted-foreground">{markCount} 笔</span>
+              <Button type="button" variant="ghost" size="xs" onClick={removalMarks.onClear}>
+                清除标记
+              </Button>
+            </>
+          )}
+        </div>
+        {removalMarks.active && (
+          <div className="mb-2 px-1 text-xs text-muted-foreground">
+            <p>涂抹要移去的小区域，然后发送。</p>
+            <AdjustmentSlider
+              label="笔刷大小"
+              min={1}
+              value={removalMarks.size}
+              onChange={removalMarks.onSizeChange}
+            />
+          </div>
+        )}
         <InputGroup className="rounded-2xl border-foreground/10 bg-background/25 shadow-none dark:bg-background/10">
           {draft.attachments.length > 0 && (
             <InputGroupAddon
@@ -384,7 +425,7 @@ export function AiColorWorkspace({
           <InputGroupTextarea
             ref={textarea}
             aria-label="调色想法"
-            placeholder="描述你想要的调色效果…"
+            placeholder={markCount ? "移去标记区域" : "描述你想调整的效果…"}
             value={draft.text}
             onChange={(event) => updateDraft({ text: event.target.value })}
             onKeyDown={(event) => {

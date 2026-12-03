@@ -2,6 +2,7 @@ import { Agent } from "@openai/agents";
 import type { AgentGenerateRequest } from "@rawer/shared";
 import { rawerInstructions } from "../prompts/rawer.ts";
 import type { ToolContext } from "../tools/context.ts";
+import { removalTool } from "../tools/removal.ts";
 import { adjustmentAgentTool } from "./adjustments.ts";
 import { cropAgentTool } from "./crop.ts";
 
@@ -20,7 +21,7 @@ export function createRawer(request: RawerOptions) {
   return new Agent<ToolContext>({
     name: "rawer",
     ...rawerConfig(request),
-    tools: [adjustmentAgentTool, cropAgentTool],
+    tools: [adjustmentAgentTool, cropAgentTool, removalTool],
     modelSettings: {
       maxTokens: 2048,
     },

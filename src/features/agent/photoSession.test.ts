@@ -8,6 +8,12 @@ import {
 } from "@/features/editor/editor-parameters";
 import { agentPhoto } from "../../../tests/fixtures/agentPhoto";
 import { defaultGeometry, type AgentReply, type GeometrySettings } from "@rawer/shared";
+import { dustStroke } from "@/features/editor/retouch";
+import {
+  createPhotoEditDocument,
+  readPhotoEditDocument,
+} from "@/features/editor/photo-edit-document";
+import { defaultAdjustments } from "@/features/editor/editor-state";
 
 const reply = (exposure: number): AgentReply => ({
   type: "completed",
@@ -17,6 +23,119 @@ const reply = (exposure: number): AgentReply => ({
   text: "done",
   model: { providerId: "p", accountId: "a", modelId: "m" },
   lightChanges: { exposure },
+});
+
+function dustPixels(hasDust = true): ImageData {
+  const width = 100;
+  const height = 80;
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const light = hasDust && Math.hypot(x - 70, y - 45) <= 2 ? 165 : 204;
+      data.set([light, light, light, 255], (y * width + x) * 4);
+    }
+  }
+  return { width, height, data, colorSpace: "srgb" };
+}
+
+it("previews both removal operations using the captured marks, then saves them with color edits in one undo", async () => {
+  const existing = dustStroke({ x: 0.2, y: 0.3 }, 0.02);
+  const base = attachPhotoEditorState({
+    id: "photo",
+    name: "photo.jpg",
+    adjustments: { ...defaultAdjustments, retouch: { enabled: true, strokes: [existing] } },
+  });
+  const marks = [dustStroke({ x: 0.8, y: 0.3 }, 0.01)];
+  const captured = structuredClone(marks[0]);
+  let current = base;
+  let history: Parameters<typeof applyPhotoParameterEdit>[1];
+  const onCommit = vi.fn((changes, baseValues) => {
+    const edited = applyPhotoParameterEdit(current, history, {
+      type: "agent",
+      changes,
+      baseValues,
+    })!;
+    current = edited.photo;
+    history = edited.history;
+  });
+  const onPreview = vi.fn();
+  const onRemovalApplied = vi.fn();
+  const read = vi.fn(dustPixels);
+  const session = createAgentPhotoSession(
+    "r",
+    {
+      photo: base,
+      getPhoto: () => current,
+      removalMarks: marks,
+      onCommit,
+      onPreview,
+      onRemovalApplied,
+    },
+    {
+      render: async (photo, _upright, readPixels) => {
+        if (readPixels) readPixels(read());
+        return {
+          ...agentPhoto(),
+          parameters: encodeAgentPhotoParameters(createPhotoEditorState(photo).values),
+        };
+      },
+      dispose: vi.fn(),
+    },
+  );
+  marks[0].points[0].x = 0.1;
+  expect((await session.initial()).removal).toEqual({ markedCount: 1 });
+  expect(read).not.toHaveBeenCalled();
+  expect((await session.preview({ removal: { dust: true } })).removal).toEqual({
+    markedCount: 1,
+    removedDust: 1,
+  });
+  const removal = { marked: true, dust: true } as const;
+  const result = await session.preview({ removal, light: { exposure: 0.7 } });
+  expect(result.removal).toEqual({ markedCount: 0, removedDust: 1, removedMarks: 1 });
+  expect(read).toHaveBeenCalledOnce();
+  expect(result.parameters).not.toHaveProperty("retouch");
+  expect(result.parameters).not.toHaveProperty("blemishes");
+  const previewed = onPreview.mock.lastCall?.[0].photo.editorState.values;
+  expect(previewed.retouch.strokes).toEqual([existing, captured]);
+  expect(previewed.blemishes.strokes).toHaveLength(1);
+  expect(current).toBe(base);
+  expect(onRemovalApplied).not.toHaveBeenCalled();
+  expect(() => session.commit({ ...reply(0.7), removalChanges: { marked: true } })).toThrow(
+    "预览不匹配",
+  );
+  expect(onCommit).not.toHaveBeenCalled();
+  session.commit({ ...reply(0.7), removalChanges: removal });
+  expect(onRemovalApplied).toHaveBeenCalledOnce();
+  expect(history?.past).toHaveLength(1);
+  const saved = JSON.parse(JSON.stringify(createPhotoEditDocument(current)));
+  expect(readPhotoEditDocument(base, saved).values).toEqual(previewed);
+  expect(applyPhotoParameterEdit(current, history, { type: "undo" })?.photo.editorState).toEqual(
+    base.editorState,
+  );
+  session.dispose();
+});
+
+it("reports zero dust and leaves edit history untouched", async () => {
+  const photo = attachPhotoEditorState({ id: "photo", name: "photo.jpg" });
+  const onCommit = vi.fn();
+  const session = createAgentPhotoSession(
+    "r",
+    { photo, getPhoto: () => photo, onCommit },
+    {
+      render: async (_photo, _upright, readPixels) => {
+        readPixels?.(dustPixels(false));
+        return agentPhoto();
+      },
+      dispose: vi.fn(),
+    },
+  );
+  await expect(session.preview({ removal: { marked: true } })).rejects.toThrow("没有圈选区域");
+  const result = await session.preview({ removal: { dust: true } });
+  expect(result.removal).toEqual({ markedCount: 0, removedDust: 0 });
+  const { lightChanges: _light, ...done } = reply(0);
+  session.commit({ ...done, removalChanges: { dust: true } });
+  expect(onCommit).not.toHaveBeenCalled();
+  session.dispose();
 });
 it("renders cumulative drafts without saving and commits all iterations as one undo", async () => {
   const base = attachPhotoEditorState({ id: "p", name: "photo.jpg", isRaw: false });

@@ -11,6 +11,7 @@ import {
   isMixerChanges,
   isCropSettings,
   isGeometrySettings,
+  isAgentRemovalChanges,
 } from "@rawer/shared";
 import { changeLightAdjustments, type LightChanges } from "@/features/editor/adjustment-commands";
 
@@ -82,5 +83,7 @@ export function parseAgentReply(value: unknown, request: AgentSendRequest): Agen
     throw new Error("Agent 返回了无效的裁剪参数");
   if (value.geometryChanges !== undefined && !isGeometrySettings(value.geometryChanges))
     throw new Error("Agent 返回了无效的几何参数");
+  if (value.removalChanges !== undefined && !isAgentRemovalChanges(value.removalChanges))
+    throw new Error("Agent 返回了无效的移去操作");
   return value as AgentReply;
 }

@@ -111,6 +111,29 @@ it("waits for the requested RAW frame instead of sending a stale published frame
   renderer.dispose();
 });
 
+it("reads the uncropped RAW pixels for detection and reuses them for a crop-only preview", async () => {
+  environment();
+  const renderer = new AgentPreviewRenderer();
+  const photo = attachPhotoEditorState({
+    id: "raw",
+    name: "photo.ARW",
+    isRaw: true,
+    assetId: "original",
+  });
+  await renderer.render(photo);
+  const crop = { ...photo.editorState!.values.crop, x: 0.25, width: 0.5 };
+  const cropped = applyPhotoParameterEdit(photo, undefined, {
+    type: "agent",
+    changes: { crop },
+  })!.photo;
+  const readPixels = vi.fn();
+  const snapshot = await renderer.render(cropped, false, readPixels);
+  expect(readPixels.mock.lastCall?.[0]).toMatchObject({ width: 512, height: 288 });
+  expect(snapshot.image).toMatchObject({ width: 960, height: 1080 });
+  expect(renders).toHaveBeenCalledOnce();
+  renderer.dispose();
+});
+
 it("renders manual orientation and reports the effective constrained crop", async () => {
   environment();
   const renderer = new AgentPreviewRenderer();

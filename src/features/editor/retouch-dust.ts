@@ -1,4 +1,22 @@
-import { dustStroke, maxRetouchStrokes } from "./retouch";
+import {
+  brushDistance,
+  dustStroke,
+  maxRetouchRadius,
+  maxRetouchStrokes,
+  type RetouchSettings,
+} from "./retouch";
+
+export function newDustStrokes(pixels: ImageData, settings: RetouchSettings) {
+  const aspect = pixels.width / pixels.height;
+  return detectDust(pixels)
+    .filter((candidate) =>
+      settings.strokes.every(
+        (stroke) =>
+          brushDistance(candidate.points[0], stroke.points[0], aspect) > stroke.radius * 2,
+      ),
+    )
+    .slice(0, maxRetouchStrokes - settings.strokes.length);
+}
 
 /** Finds compact dark spots with a bright, even ring around them. */
 export function detectDust({ data, width, height }: ImageData) {
@@ -45,6 +63,9 @@ export function detectDust({ data, width, height }: ImageData) {
     if (centers.length >= maxRetouchStrokes) break;
   }
   return centers.map(({ x, y }) =>
-    dustStroke({ x: (x + 0.5) / width, y: (y + 0.5) / height }, ring / shortSide),
+    dustStroke(
+      { x: (x + 0.5) / width, y: (y + 0.5) / height },
+      Math.min(ring / shortSide, maxRetouchRadius),
+    ),
   );
 }

@@ -15,6 +15,7 @@ import type { LensBlurChanges } from "./lensBlurParameters.ts";
 import type { CalibrationChanges } from "./calibrationParameters.ts";
 import type { CropSettings } from "./cropParameters.ts";
 import type { GeometrySettings } from "./geometryParameters.ts";
+import type { AgentRemovalChanges } from "./removalParameters.ts";
 import type { AgentPhotoSnapshot } from "./agentPhoto.ts";
 
 export type AgentParameterChanges = {
@@ -30,6 +31,7 @@ export type AgentParameterChanges = {
   mixer?: MixerChanges;
   crop?: CropSettings;
   geometry?: GeometrySettings;
+  removal?: AgentRemovalChanges;
 };
 
 export type AgentPreviewChanges = AgentParameterChanges & { resolveUpright?: true };
@@ -107,6 +109,7 @@ export type AgentReply = {
   mixerChanges?: MixerChanges;
   cropChanges?: CropSettings;
   geometryChanges?: GeometrySettings;
+  removalChanges?: AgentRemovalChanges;
 };
 
 /** Native-to-Node only. Never returned to the WebView or retained in conversation history. */

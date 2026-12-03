@@ -74,6 +74,9 @@ it.each([
   (p) => {
     p.renderedCrop = { ...p.parameters.crop, x: 0.5 };
   },
+  (p) => {
+    p.removal = { markedCount: 129 };
+  },
 ])("rejects invalid photo inputs before a generation request is accepted", (mutate) => {
   const photo = agentPhoto();
   mutate(photo);
@@ -96,6 +99,23 @@ it.each([
     }),
   );
   expect(parsed).toEqual({ command: null, requestId: "r" });
+});
+
+it("accepts only bounded removal counts and explicit operations", () => {
+  const photo = agentPhoto();
+  expect(isAgentPhotoSnapshot({ ...photo, removal: { markedCount: 1, removedDust: 0 } })).toBe(
+    true,
+  );
+  for (const removal of [
+    {},
+    { removedDust: 1 },
+    { markedCount: 1, removedMarks: -1 },
+    { markedCount: 2, points: [] },
+  ])
+    expect(isAgentPhotoSnapshot({ ...photo, removal })).toBe(false);
+  expect(isAgentPreviewChanges({ removal: { dust: true, marked: true } })).toBe(true);
+  for (const removal of [{}, { marked: false }, { dust: true, points: [] }])
+    expect(isAgentPreviewChanges({ removal })).toBe(false);
 });
 
 it("allows Upright analysis only for an active geometry preview", () => {

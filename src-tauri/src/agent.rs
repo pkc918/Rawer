@@ -280,7 +280,7 @@ mod tests {
         );
         route_response(
             &pending,
-            json!({"type":"preview", "requestId":"one", "previewId":"frame-1", "changes":{"light":{"exposure":0.7}}}),
+            json!({"type":"preview", "requestId":"one", "previewId":"frame-1", "changes":{"light":{"exposure":0.7},"removal":{"dust":true}}}),
         );
         assert!(pending.lock().unwrap().contains_key("one"));
         route_response(
@@ -288,6 +288,7 @@ mod tests {
             json!({
                 "type":"completed", "requestId":"one", "calibrationChanges": {"shadowTint":0,"redSaturation":-20,"blueSaturation":10}, "lensBlurChanges": {"amount":40,"shape":"pentagon","focusNear":10,"focusFar":60}, "opticsChanges": {"distortion":-10,"removeAberration":true,"profileEnabled":false}, "detailChanges": {"sharpening":35,"radius":1.5,"noiseEnabled":false,"masking":0},
                 "lightChanges": {"exposure": 0.3},
+                "removalChanges": {"dust": true},
                 "colorChanges": {"temperatureKelvin": 5300, "saturation": -10},
                 "effectsChanges": {"texture": 15, "grain": 0, "grainSize": 40},
                 "curveChanges": {"red": [{"x": 0, "y": 10}, {"x": 255, "y": 245}], "parametric": {"lights": 25}},
@@ -297,10 +298,13 @@ mod tests {
         );
         assert_eq!(receiver.recv().unwrap().unwrap()["text"], "a");
         assert_eq!(receiver.recv().unwrap().unwrap()["text"], "b");
-        assert_eq!(receiver.recv().unwrap().unwrap()["previewId"], "frame-1");
+        let preview = receiver.recv().unwrap().unwrap();
+        assert_eq!(preview["previewId"], "frame-1");
+        assert_eq!(preview["changes"]["removal"], json!({"dust": true}));
         let completed = receiver.recv().unwrap().unwrap();
         assert_eq!(completed["type"], "completed");
         assert_eq!(completed["lightChanges"], json!({"exposure": 0.3}));
+        assert_eq!(completed["removalChanges"], json!({"dust": true}));
         assert_eq!(
             completed["colorChanges"],
             json!({"temperatureKelvin": 5300, "saturation": -10})

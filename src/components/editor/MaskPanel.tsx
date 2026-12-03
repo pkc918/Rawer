@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import {
   Eraser,
   Eye,
@@ -52,20 +53,21 @@ const actionButton =
 const maskRowButton = "hover:bg-transparent dark:hover:bg-transparent";
 type Panel = ReturnType<typeof useMaskWorkspace>["panel"];
 
-export function MaskPanel({ panel, disabled }: { panel: Panel; disabled: boolean }) {
+type MaskPanelProps = { panel: Panel; disabled: boolean };
+
+export function MaskPanel({
+  panel,
+  disabled,
+  showList = true,
+}: MaskPanelProps & { showList?: boolean }) {
   const { settings, selected, intent } = panel;
   const atMaskLimit = settings.items.length >= maxMasks;
-  const atComponentLimit = Boolean(selected && selected.components.length >= maxMaskComponents);
   const atPointLimit = panel.pointCount >= maxMaskTotalPoints;
   function selectTool(tool: MaskTool) {
     if (tool === "brush" && atPointLimit) return;
     panel.changeIntent(
       intent?.action === "new" && intent.tool === tool ? undefined : { tool, action: "new" },
     );
-  }
-
-  function changeBrush(action: "add" | "subtract") {
-    panel.changeIntent(intent?.action === action ? undefined : { tool: "brush", action });
   }
 
   return (
@@ -90,249 +92,261 @@ export function MaskPanel({ panel, disabled }: { panel: Panel; disabled: boolean
           </p>
         )}
       </section>
+      {showList && <MaskList panel={panel} disabled={disabled} />}
       {selected && (
-        <>
-          <section className={card} aria-label="蒙版列表">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-xs font-semibold">蒙版</h3>
-              <AdjustmentToggle
-                label="显示叠加层"
-                checked={panel.showOverlay}
-                disabled={disabled}
-                onChange={panel.setShowOverlay}
+        <section className={card} aria-label="局部调整">
+          <h3 className="text-xs font-semibold">局部调整</h3>
+          {sliders.map(([key, label]) => {
+            const exposure = key === "exposure";
+            const change = (value: number) => {
+              panel.setShowOverlay(false);
+              panel.update(selected.id, {
+                adjustments: { ...selected.adjustments, [key]: value },
+              });
+            };
+            return (
+              <AdjustmentSlider
+                key={key}
+                label={label}
+                ariaLabel={`局部${label}`}
+                value={selected.adjustments[key]}
+                disabled={disabled || !selected.enabled}
+                min={exposure ? -5 : -100}
+                max={exposure ? 5 : 100}
+                step={exposure ? 0.05 : 1}
+                decimals={exposure ? 2 : 0}
+                centered
+                onChange={change}
+                onReset={() => change(defaultMaskAdjustments[key])}
               />
-            </div>
-            <ul className="space-y-1">
-              {settings.items.map((mask) => {
-                const active = selected.id === mask.id;
-                const { Icon } = maskComponentTool(mask.components[0]);
-                return (
-                  <li
-                    key={mask.id}
-                    className={cn(
-                      "flex items-center gap-0.5 rounded-lg px-1 transition-colors",
-                      active && "bg-foreground/8",
-                      !disabled && (active ? "hover:bg-foreground/10" : "hover:bg-foreground/5"),
-                    )}
-                  >
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className={cn(
-                        "min-w-0 flex-1 justify-start gap-2 px-2 text-xs",
-                        maskRowButton,
-                      )}
-                      aria-pressed={active}
-                      onClick={() => panel.select(mask.id)}
-                      disabled={disabled}
-                    >
-                      <Icon className="size-3" aria-hidden="true" />
-                      <span className={cn("truncate", !mask.enabled && "text-muted-foreground")}>
-                        {mask.name}
-                      </span>
-                    </Button>
-                    <IconTooltip label={mask.enabled ? "停用蒙版" : "启用蒙版"}>
-                      <MaskToolButton
-                        size="icon-sm"
-                        className={maskRowButton}
-                        aria-label={`${mask.enabled ? "停用" : "启用"}${mask.name}`}
-                        disabled={disabled}
-                        onClick={() => panel.update(mask.id, { enabled: !mask.enabled })}
-                      >
-                        {mask.enabled ? (
-                          <Eye className="size-3" aria-hidden="true" />
-                        ) : (
-                          <EyeOff className="size-3" aria-hidden="true" />
-                        )}
-                      </MaskToolButton>
-                    </IconTooltip>
-                    <IconTooltip label="删除蒙版">
-                      <MaskToolButton
-                        size="icon-sm"
-                        className={maskRowButton}
-                        aria-label={`删除${mask.name}`}
-                        disabled={disabled}
-                        onClick={() => panel.remove(mask.id)}
-                      >
-                        <Trash2 className="size-3" aria-hidden="true" />
-                      </MaskToolButton>
-                    </IconTooltip>
-                  </li>
-                );
-              })}
-            </ul>
-            <div
-              role="group"
-              aria-label="蒙版操作"
-              className="grid grid-cols-4 gap-0.5 rounded-full bg-foreground/5 p-0.5"
-            >
-              <IconTooltip label="添加" className="min-w-0">
-                <MaskToolButton
-                  size="icon-sm"
-                  className={actionButton}
-                  aria-label="添加"
-                  disabled={disabled || !selected.enabled || atComponentLimit || atPointLimit}
-                  aria-pressed={intent?.action === "add"}
-                  onClick={() => changeBrush("add")}
-                >
-                  <Plus aria-hidden="true" />
-                </MaskToolButton>
-              </IconTooltip>
-              <IconTooltip label="擦除" className="min-w-0">
-                <MaskToolButton
-                  size="icon-sm"
-                  className={actionButton}
-                  aria-label="擦除"
-                  disabled={disabled || !selected.enabled || atComponentLimit || atPointLimit}
-                  aria-pressed={intent?.action === "subtract"}
-                  onClick={() => changeBrush("subtract")}
-                >
-                  <Eraser aria-hidden="true" />
-                </MaskToolButton>
-              </IconTooltip>
-              <DropdownMenu>
-                <IconTooltip label="交集" className="min-w-0">
-                  <DropdownMenuTrigger asChild>
-                    <MaskToolButton
-                      size="icon-sm"
-                      className={actionButton}
-                      disabled={
-                        disabled ||
-                        !selected.enabled ||
-                        atComponentLimit ||
-                        Boolean(panel.fields.working)
-                      }
-                      aria-label="与蒙版取交集"
-                    >
-                      <Blend aria-hidden="true" />
-                    </MaskToolButton>
-                  </DropdownMenuTrigger>
-                </IconTooltip>
-                <DropdownMenuContent align="center">
-                  {rangeTools.map(({ kind, label, Icon }) => (
-                    <DropdownMenuItem
-                      key={kind}
-                      onSelect={() =>
-                        panel.requestField(kind, { action: "intersect", maskId: selected.id })
-                      }
-                    >
-                      <Icon /> {label}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <IconTooltip label="反相" className="min-w-0">
-                <MaskToolButton
-                  size="icon-sm"
-                  className={actionButton}
-                  aria-label="反相"
-                  disabled={disabled || !selected.enabled}
-                  aria-pressed={selected.inverted}
-                  onClick={() => panel.update(selected.id, { inverted: !selected.inverted })}
-                >
-                  <FlipHorizontal2 aria-hidden="true" />
-                </MaskToolButton>
-              </IconTooltip>
-            </div>
-            <ul className="max-h-36 space-y-0.5 overflow-y-auto">
-              {selected.components.map((component, index) => {
-                const { label } = maskComponentTool(component);
-                const OperationIcon = { add: Plus, subtract: Minus, intersect: Blend }[
-                  component.operation
-                ];
-                const redraw: MaskIntent | undefined =
-                  component.kind === "smart" || component.kind === "range"
-                    ? undefined
-                    : { tool: component.kind, action: "replace", index };
-                return (
-                  <li
-                    key={index}
-                    className="flex items-center gap-2 px-2 text-[11px] text-muted-foreground"
-                  >
-                    <OperationIcon aria-hidden="true" className="size-3" />
-                    <span className="flex-1 truncate">{label}</span>
-                    {component.kind === "range" && (
-                      <IconTooltip label="编辑范围">
-                        <MaskToolButton
-                          size="icon-xs"
-                          aria-label={`编辑${label} ${index + 1}`}
-                          disabled={disabled || !selected.enabled}
-                          aria-pressed={panel.range?.index === index}
-                          onClick={() => panel.chooseRange(index)}
-                        >
-                          <SlidersHorizontal />
-                        </MaskToolButton>
-                      </IconTooltip>
-                    )}
-                    {redraw && (
-                      <IconTooltip label="重绘选区">
-                        <MaskToolButton
-                          size="icon-xs"
-                          aria-label={`重绘${label} ${index + 1}`}
-                          disabled={disabled || !selected.enabled}
-                          aria-pressed={intent?.action === "replace" && intent.index === index}
-                          onClick={() => {
-                            if ("feather" in component)
-                              panel.setFeather(Math.round(component.feather * 100));
-                            panel.changeIntent(redraw);
-                          }}
-                        >
-                          <Pencil />
-                        </MaskToolButton>
-                      </IconTooltip>
-                    )}
-                    <IconTooltip label="删除选区">
-                      <MaskToolButton
-                        size="icon-xs"
-                        aria-label={`删除${label} ${index + 1}`}
-                        disabled={disabled || selected.components.length === 1}
-                        onClick={() => {
-                          panel.changeIntent();
-                          panel.update(selected.id, {
-                            components: selected.components.filter((_, i) => i !== index),
-                          });
-                        }}
-                      >
-                        <Trash2 />
-                      </MaskToolButton>
-                    </IconTooltip>
-                  </li>
-                );
-              })}
-            </ul>
-            <MaskRangeControls panel={panel} disabled={disabled || !selected.enabled} />
-          </section>
-          <section className={card} aria-label="局部调整">
-            <h3 className="text-xs font-semibold">局部调整</h3>
-            {sliders.map(([key, label]) => {
-              const exposure = key === "exposure";
-              const change = (value: number) => {
-                panel.setShowOverlay(false);
-                panel.update(selected.id, {
-                  adjustments: { ...selected.adjustments, [key]: value },
-                });
-              };
-              return (
-                <AdjustmentSlider
-                  key={key}
-                  label={label}
-                  ariaLabel={`局部${label}`}
-                  value={selected.adjustments[key]}
-                  disabled={disabled || !selected.enabled}
-                  min={exposure ? -5 : -100}
-                  max={exposure ? 5 : 100}
-                  step={exposure ? 0.05 : 1}
-                  decimals={exposure ? 2 : 0}
-                  centered
-                  onChange={change}
-                  onReset={() => change(defaultMaskAdjustments[key])}
-                />
-              );
-            })}
-          </section>
-        </>
+            );
+          })}
+        </section>
       )}
     </>
+  );
+}
+
+export function MaskList({ panel, disabled }: MaskPanelProps) {
+  const { settings, selected, intent } = panel;
+  const activeRow = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    activeRow.current?.scrollIntoView({ block: "nearest" });
+  }, [selected?.id]);
+  if (!selected) return null;
+
+  const atComponentLimit = selected.components.length >= maxMaskComponents;
+  const atPointLimit = panel.pointCount >= maxMaskTotalPoints;
+  function changeBrush(action: "add" | "subtract") {
+    panel.changeIntent(intent?.action === action ? undefined : { tool: "brush", action });
+  }
+
+  return (
+    <section className={card} aria-label="蒙版列表">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-xs font-semibold">蒙版</h3>
+        <AdjustmentToggle
+          label="显示叠加层"
+          checked={panel.showOverlay}
+          disabled={disabled}
+          onChange={panel.setShowOverlay}
+        />
+      </div>
+      <ul className="max-h-44 space-y-1 overflow-y-auto overscroll-contain">
+        {settings.items.map((mask) => {
+          const active = selected.id === mask.id;
+          const { Icon } = maskComponentTool(mask.components[0]);
+          return (
+            <li
+              key={mask.id}
+              ref={active ? activeRow : undefined}
+              className={cn(
+                "flex items-center gap-0.5 rounded-lg px-1 transition-colors",
+                active && "bg-foreground/8",
+                !disabled && (active ? "hover:bg-foreground/10" : "hover:bg-foreground/5"),
+              )}
+            >
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className={cn("min-w-0 flex-1 justify-start gap-2 px-2 text-xs", maskRowButton)}
+                aria-pressed={active}
+                onClick={() => panel.select(mask.id)}
+                disabled={disabled}
+              >
+                <Icon className="size-3" aria-hidden="true" />
+                <span className={cn("truncate", !mask.enabled && "text-muted-foreground")}>
+                  {mask.name}
+                </span>
+              </Button>
+              <IconTooltip label={mask.enabled ? "停用蒙版" : "启用蒙版"}>
+                <MaskToolButton
+                  size="icon-sm"
+                  className={maskRowButton}
+                  aria-label={`${mask.enabled ? "停用" : "启用"}${mask.name}`}
+                  disabled={disabled}
+                  onClick={() => panel.update(mask.id, { enabled: !mask.enabled })}
+                >
+                  {mask.enabled ? (
+                    <Eye className="size-3" aria-hidden="true" />
+                  ) : (
+                    <EyeOff className="size-3" aria-hidden="true" />
+                  )}
+                </MaskToolButton>
+              </IconTooltip>
+              <IconTooltip label="删除蒙版">
+                <MaskToolButton
+                  size="icon-sm"
+                  className={maskRowButton}
+                  aria-label={`删除${mask.name}`}
+                  disabled={disabled}
+                  onClick={() => panel.remove(mask.id)}
+                >
+                  <Trash2 className="size-3" aria-hidden="true" />
+                </MaskToolButton>
+              </IconTooltip>
+            </li>
+          );
+        })}
+      </ul>
+      <div
+        role="group"
+        aria-label="蒙版操作"
+        className="grid grid-cols-4 gap-0.5 rounded-full bg-foreground/5 p-0.5"
+      >
+        <IconTooltip label="添加" className="min-w-0">
+          <MaskToolButton
+            size="icon-sm"
+            className={actionButton}
+            aria-label="添加"
+            disabled={disabled || !selected.enabled || atComponentLimit || atPointLimit}
+            aria-pressed={intent?.action === "add"}
+            onClick={() => changeBrush("add")}
+          >
+            <Plus aria-hidden="true" />
+          </MaskToolButton>
+        </IconTooltip>
+        <IconTooltip label="擦除" className="min-w-0">
+          <MaskToolButton
+            size="icon-sm"
+            className={actionButton}
+            aria-label="擦除"
+            disabled={disabled || !selected.enabled || atComponentLimit || atPointLimit}
+            aria-pressed={intent?.action === "subtract"}
+            onClick={() => changeBrush("subtract")}
+          >
+            <Eraser aria-hidden="true" />
+          </MaskToolButton>
+        </IconTooltip>
+        <DropdownMenu>
+          <IconTooltip label="交集" className="min-w-0">
+            <DropdownMenuTrigger asChild>
+              <MaskToolButton
+                size="icon-sm"
+                className={actionButton}
+                disabled={
+                  disabled || !selected.enabled || atComponentLimit || Boolean(panel.fields.working)
+                }
+                aria-label="与蒙版取交集"
+              >
+                <Blend aria-hidden="true" />
+              </MaskToolButton>
+            </DropdownMenuTrigger>
+          </IconTooltip>
+          <DropdownMenuContent align="center">
+            {rangeTools.map(({ kind, label, Icon }) => (
+              <DropdownMenuItem
+                key={kind}
+                onSelect={() =>
+                  panel.requestField(kind, { action: "intersect", maskId: selected.id })
+                }
+              >
+                <Icon /> {label}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <IconTooltip label="反相" className="min-w-0">
+          <MaskToolButton
+            size="icon-sm"
+            className={actionButton}
+            aria-label="反相"
+            disabled={disabled || !selected.enabled}
+            aria-pressed={selected.inverted}
+            onClick={() => panel.update(selected.id, { inverted: !selected.inverted })}
+          >
+            <FlipHorizontal2 aria-hidden="true" />
+          </MaskToolButton>
+        </IconTooltip>
+      </div>
+      <ul className="max-h-36 space-y-0.5 overflow-y-auto">
+        {selected.components.map((component, index) => {
+          const { label } = maskComponentTool(component);
+          const OperationIcon = { add: Plus, subtract: Minus, intersect: Blend }[
+            component.operation
+          ];
+          const redraw: MaskIntent | undefined =
+            component.kind === "smart" || component.kind === "range"
+              ? undefined
+              : { tool: component.kind, action: "replace", index };
+          return (
+            <li
+              key={index}
+              className="flex items-center gap-2 px-2 text-[11px] text-muted-foreground"
+            >
+              <OperationIcon aria-hidden="true" className="size-3" />
+              <span className="flex-1 truncate">{label}</span>
+              {component.kind === "range" && (
+                <IconTooltip label="编辑范围">
+                  <MaskToolButton
+                    size="icon-xs"
+                    aria-label={`编辑${label} ${index + 1}`}
+                    disabled={disabled || !selected.enabled}
+                    aria-pressed={panel.range?.index === index}
+                    onClick={() => panel.chooseRange(index)}
+                  >
+                    <SlidersHorizontal />
+                  </MaskToolButton>
+                </IconTooltip>
+              )}
+              {redraw && (
+                <IconTooltip label="重绘选区">
+                  <MaskToolButton
+                    size="icon-xs"
+                    aria-label={`重绘${label} ${index + 1}`}
+                    disabled={disabled || !selected.enabled}
+                    aria-pressed={intent?.action === "replace" && intent.index === index}
+                    onClick={() => {
+                      if ("feather" in component)
+                        panel.setFeather(Math.round(component.feather * 100));
+                      panel.changeIntent(redraw);
+                    }}
+                  >
+                    <Pencil />
+                  </MaskToolButton>
+                </IconTooltip>
+              )}
+              <IconTooltip label="删除选区">
+                <MaskToolButton
+                  size="icon-xs"
+                  aria-label={`删除${label} ${index + 1}`}
+                  disabled={disabled || selected.components.length === 1}
+                  onClick={() => {
+                    panel.changeIntent();
+                    panel.update(selected.id, {
+                      components: selected.components.filter((_, i) => i !== index),
+                    });
+                  }}
+                >
+                  <Trash2 />
+                </MaskToolButton>
+              </IconTooltip>
+            </li>
+          );
+        })}
+      </ul>
+      <MaskRangeControls panel={panel} disabled={disabled || !selected.enabled} />
+    </section>
   );
 }

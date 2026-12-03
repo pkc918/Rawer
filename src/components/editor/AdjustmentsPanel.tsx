@@ -84,6 +84,7 @@ export function AdjustmentsPanel({
   tool,
   retouchPanel,
   maskPanel,
+  maskListFloating = false,
   onToolChange,
   straightening = false,
   onStraighteningChange,
@@ -157,6 +158,7 @@ export function AdjustmentsPanel({
 }: {
   tool?: string;
   maskPanel?: ReturnType<typeof useMaskWorkspace>["panel"];
+  maskListFloating?: boolean;
   retouchPanel?: ReturnType<typeof useRetouch>["panel"];
   onToolChange?: (tool: string) => void;
   straightening?: boolean;
@@ -384,7 +386,11 @@ export function AdjustmentsPanel({
             )}
             {value === "mask" && maskPanel && (
               <div className={scrollablePanel}>
-                <MaskPanel panel={maskPanel} disabled={!editingEnabled || original} />
+                <MaskPanel
+                  panel={maskPanel}
+                  disabled={!editingEnabled || original}
+                  showList={!maskListFloating}
+                />
               </div>
             )}
             {value === "remove" && (

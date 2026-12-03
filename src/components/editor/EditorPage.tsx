@@ -29,7 +29,15 @@ import {
 import type { Point } from "@/features/editor/canvas-viewport";
 import type { DetailSettings } from "@/features/editor/details";
 import type { GradingSettings } from "@/features/editor/color-grading";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { FolderOpen, PanelRightClose, PanelRightOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageLayout } from "@/components/layout/PageLayout";
@@ -40,6 +48,8 @@ import { AdjustmentsPanel } from "@/components/editor/AdjustmentsPanel";
 import { AiColorWorkspace } from "@/components/editor/AiColorWorkspace";
 import { EditorCanvas } from "@/components/editor/EditorCanvas";
 import { EditorFilmstrip } from "@/components/editor/EditorFilmstrip";
+import { MaskList } from "@/components/editor/MaskPanel";
+import { cn } from "@/lib/utils";
 import {
   createPhotoEditorState,
   updatePhotoEditorState,
@@ -80,6 +90,14 @@ import {
   type MixerColorSample,
   type MixerSettings,
 } from "@/features/editor/color-mixer";
+
+const floatingMaskListQuery = "(min-width: 75rem) and (min-height: 32rem)";
+
+function subscribeToMaskLayout(onChange: () => void) {
+  const viewport = window.matchMedia(floatingMaskListQuery);
+  viewport.addEventListener("change", onChange);
+  return () => viewport.removeEventListener("change", onChange);
+}
 
 export function EditorPage({
   mode = "manual",
@@ -335,6 +353,11 @@ export function EditorPage({
   );
   const frame = rawPreview.frame ?? bitmapFrame;
   const displayed = rawPreview.photo ?? active;
+  const wideMaskLayout = useSyncExternalStore(
+    subscribeToMaskLayout,
+    () => window.matchMedia(floatingMaskListQuery).matches,
+    () => false,
+  );
   const { analysis } = usePhotoAnalysis(displayed, frame, false, lensPainting);
   const warnings =
     warningState && warningState.photoId === active?.id
@@ -362,6 +385,8 @@ export function EditorPage({
         onParametersChange(active.id, updateEditorComponent(parameters, "masks", settings));
     },
   });
+  const showFloatingMaskList =
+    masking && showPanel && wideMaskLayout && Boolean(masks.panel.selected);
   const retouch = useRetouch({
     photoId: active?.id,
     active: retouching && showPanel && !original && editingEnabled,
@@ -997,9 +1022,22 @@ export function EditorPage({
           zoom={zoom}
           editorActions={actions}
         />
+        {showFloatingMaskList && (
+          <div
+            className={cn(
+              "island absolute top-1 right-[calc(var(--editor-panel-size)+0.5rem)] z-20 w-54 overflow-y-auto overscroll-contain p-1",
+              filmstrip.open
+                ? "max-h-[calc(100%-var(--editor-filmstrip-size)-0.5rem)]"
+                : "max-h-[calc(100%-4rem)]",
+            )}
+          >
+            <MaskList panel={masks.panel} disabled={!editingEnabled || original} />
+          </div>
+        )}
         <AdjustmentsPanel
           tool={tool}
           maskPanel={masks.panel}
+          maskListFloating={wideMaskLayout}
           retouchPanel={retouch.panel}
           onToolChange={(next) => {
             setTool(next);

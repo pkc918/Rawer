@@ -1,3 +1,4 @@
+import { loadDepthMap } from "@/features/editor/depth-map";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Circle,
@@ -347,38 +348,14 @@ export function LensBlurPanel({
             const file = event.target.files?.[0];
             event.target.value = "";
             if (!file) return;
-            const url = URL.createObjectURL(file);
             setImporting(true);
             setError("");
             try {
-              if (file.size > 12 * 1024 * 1024) throw new Error("请选择小于 12 MB 的灰度深度图");
-              const image = new Image();
-              image.src = url;
-              await image.decode();
-              if (image.naturalWidth * image.naturalHeight > 50_000_000)
-                throw new Error("深度图尺寸过大，请缩小后导入");
-              const scale = Math.min(1, 256 / Math.max(image.naturalWidth, image.naturalHeight));
-              const canvas = document.createElement("canvas");
-              canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-              canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-              const ctx = canvas.getContext("2d");
-              if (!ctx) throw new Error("无法读取深度图");
-              ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-              const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-              const values = Array.from({ length: canvas.width * canvas.height }, (_, i) =>
-                Number(
-                  (
-                    (pixels[i * 4] * 0.2126 +
-                      pixels[i * 4 + 1] * 0.7152 +
-                      pixels[i * 4 + 2] * 0.0722) /
-                    255
-                  ).toFixed(4),
-                ),
-              );
+              const depthMap = await loadDepthMap(file);
               if (alive.current && !locked.current) {
                 commit({
                   source: "map",
-                  depthMap: { width: canvas.width, height: canvas.height, values },
+                  depthMap,
                   strokes: [],
                   invert: false,
                 });
@@ -388,7 +365,6 @@ export function LensBlurPanel({
               if (alive.current)
                 setError(cause instanceof Error ? cause.message : "无法读取深度图");
             } finally {
-              URL.revokeObjectURL(url);
               if (alive.current) setImporting(false);
             }
           }}

@@ -1,5 +1,9 @@
 import "@tensorflow/tfjs-backend-cpu";
-import { setBackend, tensor4d, type Tensor } from "@tensorflow/tfjs-core";
+import { setThreadsCount, setWasmPaths } from "@tensorflow/tfjs-backend-wasm";
+import wasmPath from "@tensorflow/tfjs-backend-wasm/dist/tfjs-backend-wasm.wasm?url";
+import wasmSimdPath from "@tensorflow/tfjs-backend-wasm/dist/tfjs-backend-wasm-simd.wasm?url";
+import wasmThreadedPath from "@tensorflow/tfjs-backend-wasm/dist/tfjs-backend-wasm-threaded-simd.wasm?url";
+import { getBackend, setBackend, tensor4d, type Tensor } from "@tensorflow/tfjs-core";
 import { loadGraphModel, type GraphModel } from "@tensorflow/tfjs-converter";
 import type { SceneLabels } from "./smart-masks";
 
@@ -11,6 +15,24 @@ import {
 } from "./deeplab-model";
 
 let model: Promise<GraphModel> | undefined;
+let backend: Promise<void> | undefined;
+
+async function initializeBackend() {
+  const absoluteUrl = (path: string) => new URL(path, self.location.href).href;
+  try {
+    // Resolve binaries bundled with Rawer, including on the desktop asset protocol.
+    setWasmPaths({
+      "tfjs-backend-wasm.wasm": absoluteUrl(wasmPath),
+      "tfjs-backend-wasm-simd.wasm": absoluteUrl(wasmSimdPath),
+      "tfjs-backend-wasm-threaded-simd.wasm": absoluteUrl(wasmThreadedPath),
+    });
+    setThreadsCount(Math.min(4, self.navigator.hardwareConcurrency || 1));
+    if (await setBackend("wasm")) return;
+  } catch (error) {
+    console.warn("Rawer DeepLab WebAssembly initialization", error);
+  }
+  await setBackend("cpu");
+}
 
 class ModelDownloadRequired extends Error {}
 
@@ -36,7 +58,8 @@ async function segmenter(allowDownload: boolean) {
   if (model) return model;
   if (!allowDownload && !(await hasCachedDeepLab())) throw new ModelDownloadRequired();
   const cache = await globalThis.caches?.open(deepLabCacheName).catch(() => undefined);
-  model ??= setBackend("cpu")
+  backend ??= initializeBackend();
+  model ??= backend
     .then(() =>
       loadGraphModel(deepLabAssetUrl("model.json"), {
         fetchFunc: (url, options) => fetchModel(cache, allowDownload, url, options),
@@ -65,6 +88,22 @@ async function segment(image: ImageData): Promise<SceneLabels> {
       rgb[next++] = image.data[i + 2];
     }
   }
+  try {
+    return await classify(graph, rgb, width, height);
+  } catch (error) {
+    if (getBackend() !== "wasm") throw error;
+    console.warn("Rawer DeepLab WebAssembly inference", error);
+    await setBackend("cpu");
+    return classify(graph, rgb, width, height);
+  }
+}
+
+async function classify(
+  graph: GraphModel,
+  rgb: Int32Array,
+  width: number,
+  height: number,
+): Promise<SceneLabels> {
   const input = tensor4d(rgb, [1, height, width, 3], "int32");
   let output: Tensor | undefined;
   try {
@@ -80,9 +119,7 @@ async function segment(image: ImageData): Promise<SceneLabels> {
   }
 }
 
-self.onmessage = async ({
-  data,
-}: MessageEvent<SmartMaskModelRequest & { id: number }>) => {
+async function respond(data: SmartMaskModelRequest & { id: number }) {
   try {
     if (data.type === "install") {
       await segmenter(true);
@@ -105,4 +142,10 @@ self.onmessage = async ({
           : "智能选区生成失败，请重试。",
     });
   }
+}
+
+// Keep model loading, inference, and a possible backend switch in order.
+let pending = Promise.resolve();
+self.onmessage = ({ data }: MessageEvent<SmartMaskModelRequest & { id: number }>) => {
+  pending = pending.then(() => respond(data));
 };

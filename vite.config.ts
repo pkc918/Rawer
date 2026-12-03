@@ -38,6 +38,7 @@ export default defineConfig(() => ({
       "@tensorflow/tfjs-core",
       "@tensorflow/tfjs-converter",
       "@tensorflow/tfjs-backend-cpu",
+      "@tensorflow/tfjs-backend-wasm",
     ],
   },
   pack: {

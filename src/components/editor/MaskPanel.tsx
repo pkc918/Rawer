@@ -25,6 +25,7 @@ import {
   maskComponentTool,
   rangeTools,
 } from "./MaskSelectionControls";
+import { MaskToolButton } from "./MaskToolButton";
 import { IconTooltip } from "@/components/ui/icon-tooltip";
 import { cn } from "@/lib/utils";
 import { AdjustmentSlider } from "./AdjustmentSlider";
@@ -46,9 +47,8 @@ const sliders = [
   ["saturation", "饱和度"],
 ] satisfies [keyof MaskAdjustments, string][];
 const card = "space-y-2.5 rounded-xl bg-background/50 p-3 dark:bg-white/[0.04]";
-const maskAction =
-  "gap-1 px-1 text-[10px] aria-pressed:bg-primary/10 aria-pressed:text-primary aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-primary/30";
-
+const actionButton =
+  "w-full aria-pressed:bg-background aria-pressed:shadow-xs data-[state=open]:bg-background data-[state=open]:shadow-xs dark:aria-pressed:bg-white/10 dark:data-[state=open]:bg-white/10";
 type Panel = ReturnType<typeof useMaskWorkspace>["panel"];
 
 function FeatherSlider({ panel }: { panel: Panel }) {
@@ -193,47 +193,53 @@ export function MaskPanel({ panel, disabled }: { panel: Panel; disabled: boolean
                 );
               })}
             </ul>
-            <div className="grid grid-cols-4 gap-1">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                className={maskAction}
-                disabled={disabled || !selected.enabled || atComponentLimit || atPointLimit}
-                aria-pressed={intent?.action === "add"}
-                onClick={() => changeBrush("add")}
-              >
-                <Plus /> 添加
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                className={maskAction}
-                disabled={disabled || !selected.enabled || atComponentLimit || atPointLimit}
-                aria-pressed={intent?.action === "subtract"}
-                onClick={() => changeBrush("subtract")}
-              >
-                <Eraser /> 擦除
-              </Button>
+            <div
+              role="group"
+              aria-label="蒙版操作"
+              className="grid grid-cols-4 gap-0.5 rounded-full bg-foreground/5 p-0.5"
+            >
+              <IconTooltip label="添加" className="min-w-0">
+                <MaskToolButton
+                  size="icon-sm"
+                  className={actionButton}
+                  aria-label="添加"
+                  disabled={disabled || !selected.enabled || atComponentLimit || atPointLimit}
+                  aria-pressed={intent?.action === "add"}
+                  onClick={() => changeBrush("add")}
+                >
+                  <Plus aria-hidden="true" />
+                </MaskToolButton>
+              </IconTooltip>
+              <IconTooltip label="擦除" className="min-w-0">
+                <MaskToolButton
+                  size="icon-sm"
+                  className={actionButton}
+                  aria-label="擦除"
+                  disabled={disabled || !selected.enabled || atComponentLimit || atPointLimit}
+                  aria-pressed={intent?.action === "subtract"}
+                  onClick={() => changeBrush("subtract")}
+                >
+                  <Eraser aria-hidden="true" />
+                </MaskToolButton>
+              </IconTooltip>
               <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    className={maskAction}
-                    disabled={
-                      disabled ||
-                      !selected.enabled ||
-                      atComponentLimit ||
-                      Boolean(panel.fields.working)
-                    }
-                    aria-label="与蒙版取交集"
-                  >
-                    <Blend /> 交集
-                  </Button>
-                </DropdownMenuTrigger>
+                <IconTooltip label="交集" className="min-w-0">
+                  <DropdownMenuTrigger asChild>
+                    <MaskToolButton
+                      size="icon-sm"
+                      className={actionButton}
+                      disabled={
+                        disabled ||
+                        !selected.enabled ||
+                        atComponentLimit ||
+                        Boolean(panel.fields.working)
+                      }
+                      aria-label="与蒙版取交集"
+                    >
+                      <Blend aria-hidden="true" />
+                    </MaskToolButton>
+                  </DropdownMenuTrigger>
+                </IconTooltip>
                 <DropdownMenuContent align="center">
                   {rangeTools.map(({ kind, label, Icon }) => (
                     <DropdownMenuItem
@@ -247,17 +253,18 @@ export function MaskPanel({ panel, disabled }: { panel: Panel; disabled: boolean
                   ))}
                 </DropdownMenuContent>
               </DropdownMenu>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                className={maskAction}
-                disabled={disabled || !selected.enabled}
-                aria-pressed={selected.inverted}
-                onClick={() => panel.update(selected.id, { inverted: !selected.inverted })}
-              >
-                <FlipHorizontal2 /> 反相
-              </Button>
+              <IconTooltip label="反相" className="min-w-0">
+                <MaskToolButton
+                  size="icon-sm"
+                  className={actionButton}
+                  aria-label="反相"
+                  disabled={disabled || !selected.enabled}
+                  aria-pressed={selected.inverted}
+                  onClick={() => panel.update(selected.id, { inverted: !selected.inverted })}
+                >
+                  <FlipHorizontal2 aria-hidden="true" />
+                </MaskToolButton>
+              </IconTooltip>
             </div>
             <ul className="max-h-36 space-y-0.5 overflow-y-auto">
               {selected.components.map((component, index) => {
@@ -278,9 +285,7 @@ export function MaskPanel({ panel, disabled }: { panel: Panel; disabled: boolean
                     <span className="flex-1 truncate">{label}</span>
                     {component.kind === "range" && (
                       <IconTooltip label="编辑范围">
-                        <Button
-                          type="button"
-                          variant="ghost"
+                        <MaskToolButton
                           size="icon-xs"
                           aria-label={`编辑${label} ${index + 1}`}
                           disabled={disabled || !selected.enabled}
@@ -288,14 +293,12 @@ export function MaskPanel({ panel, disabled }: { panel: Panel; disabled: boolean
                           onClick={() => panel.chooseRange(index)}
                         >
                           <SlidersHorizontal />
-                        </Button>
+                        </MaskToolButton>
                       </IconTooltip>
                     )}
                     {redraw && (
                       <IconTooltip label="重绘选区">
-                        <Button
-                          type="button"
-                          variant="ghost"
+                        <MaskToolButton
                           size="icon-xs"
                           aria-label={`重绘${label} ${index + 1}`}
                           disabled={disabled || !selected.enabled}
@@ -307,13 +310,11 @@ export function MaskPanel({ panel, disabled }: { panel: Panel; disabled: boolean
                           }}
                         >
                           <Pencil />
-                        </Button>
+                        </MaskToolButton>
                       </IconTooltip>
                     )}
                     <IconTooltip label="删除选区">
-                      <Button
-                        type="button"
-                        variant="ghost"
+                      <MaskToolButton
                         size="icon-xs"
                         aria-label={`删除${label} ${index + 1}`}
                         disabled={disabled || selected.components.length === 1}
@@ -325,7 +326,7 @@ export function MaskPanel({ panel, disabled }: { panel: Panel; disabled: boolean
                         }}
                       >
                         <Trash2 />
-                      </Button>
+                      </MaskToolButton>
                     </IconTooltip>
                   </li>
                 );

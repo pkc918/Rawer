@@ -1,5 +1,7 @@
 import { useRef } from "react";
 import {
+  Brush,
+  Circle,
   CloudSun,
   Crosshair,
   Download,
@@ -9,6 +11,7 @@ import {
   Mountain,
   PersonStanding,
   Pipette,
+  Square,
   Sun,
   UsersRound,
 } from "lucide-react";
@@ -16,7 +19,13 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 import { AdjustmentSlider } from "./AdjustmentSlider";
-import type { MaskComponent, RangeMaskKind, SmartMaskKind } from "@/features/editor/masks";
+import { MaskToolButton, MaskToolLabel } from "./MaskToolButton";
+import type {
+  MaskComponent,
+  MaskTool,
+  RangeMaskKind,
+  SmartMaskKind,
+} from "@/features/editor/masks";
 import type { FieldTool } from "@/features/editor/use-mask-selection";
 import type { useMaskWorkspace } from "@/features/editor/use-mask-workspace";
 
@@ -37,8 +46,18 @@ const smartTools = [
   { kind: "people", label: "人物", Icon: UsersRound },
 ] satisfies { kind: SmartMaskKind; label: string; Icon: typeof Pipette }[];
 
-export function fieldTool(component: Extract<MaskComponent, { kind: "range" | "smart" }>) {
-  const option = [...rangeTools, ...smartTools].find(({ kind }) => kind === component.source)!;
+const manualTools = [
+  { kind: "brush", label: "画笔", Icon: Brush },
+  { kind: "linear", label: "线性渐变", Icon: Square },
+  { kind: "radial", label: "径向渐变", Icon: Circle },
+] satisfies { kind: MaskTool; label: string; Icon: typeof Brush }[];
+
+const creationTools = [...smartTools, ...rangeTools, ...manualTools];
+
+export function maskComponentTool(component: MaskComponent) {
+  const kind =
+    component.kind === "range" || component.kind === "smart" ? component.source : component.kind;
+  const option = creationTools.find((tool) => tool.kind === kind)!;
   return {
     ...option,
     label: component.kind === "smart" ? (component.label ?? option.label) : option.label,
@@ -49,38 +68,41 @@ export function MaskSelectionTools({
   panel,
   disabled,
   atLimit,
+  atPointLimit,
+  onSelectManual,
 }: {
   panel: Panel;
   disabled: boolean;
   atLimit: boolean;
+  atPointLimit: boolean;
+  onSelectManual: (tool: MaskTool) => void;
 }) {
-  const current = panel.fields.waiting?.request.tool ?? panel.fields.working;
-  const toolButton = (
-    { kind, label, Icon }: (typeof smartTools | typeof rangeTools)[number],
-    unavailable = false,
-  ) => (
-    <Button
-      key={kind}
-      type="button"
-      variant="ghost"
-      aria-pressed={current === kind}
-      disabled={disabled || atLimit || unavailable || Boolean(panel.fields.working)}
-      onClick={() => panel.requestField(kind)}
-      className="h-auto flex-col gap-1 rounded-lg bg-foreground/5 px-1 py-2 text-[10px] text-muted-foreground aria-pressed:bg-primary/10 aria-pressed:text-primary"
-    >
-      <Icon className="size-4" aria-hidden="true" />
-      {label}
-    </Button>
-  );
+  const current =
+    panel.intent?.action === "new"
+      ? panel.intent.tool
+      : (panel.fields.waiting?.request.tool ?? panel.fields.working);
   return (
-    <>
-      <div role="group" aria-label="智能选区" className="grid grid-cols-3 gap-1">
-        {smartTools.map((tool) => toolButton(tool, panel.fields.modelStatus !== "ready"))}
-      </div>
-      <div role="group" aria-label="范围选区" className="grid grid-cols-3 gap-1">
-        {rangeTools.map((tool) => toolButton(tool))}
-      </div>
-    </>
+    <div role="group" aria-label="新建蒙版工具" className="grid grid-cols-4 gap-x-1 gap-y-1.5">
+      {creationTools.map(({ kind, label, Icon }) => {
+        const manual = kind === "brush" || kind === "linear" || kind === "radial";
+        const smart = smartTools.some((tool) => tool.kind === kind);
+        const unavailable = manual
+          ? kind === "brush" && atPointLimit
+          : (smart && panel.fields.modelStatus !== "ready") || Boolean(panel.fields.working);
+        return (
+          <MaskToolLabel key={kind} label={label}>
+            <MaskToolButton
+              aria-label={label}
+              aria-pressed={current === kind}
+              disabled={disabled || atLimit || unavailable}
+              onClick={() => (manual ? onSelectManual(kind) : panel.requestField(kind))}
+            >
+              <Icon aria-hidden="true" />
+            </MaskToolButton>
+          </MaskToolLabel>
+        );
+      })}
+    </div>
   );
 }
 
@@ -221,10 +243,10 @@ export function MaskRangeControls({ panel, disabled }: { panel: Panel; disabled:
   const { component, index } = range;
   return (
     <section
-      aria-label={fieldTool(component).label}
+      aria-label={maskComponentTool(component).label}
       className="space-y-2 rounded-lg bg-foreground/[0.035] p-2"
     >
-      <h4 className="text-[11px] font-medium">{fieldTool(component).label}</h4>
+      <h4 className="text-[11px] font-medium">{maskComponentTool(component).label}</h4>
       {component.source === "color" ? (
         <>
           <AdjustmentSlider

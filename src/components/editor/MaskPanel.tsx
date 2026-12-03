@@ -1,6 +1,4 @@
 import {
-  Brush,
-  Circle,
   Eraser,
   Eye,
   EyeOff,
@@ -10,7 +8,6 @@ import {
   Minus,
   Pencil,
   Plus,
-  Square,
   Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -25,7 +22,7 @@ import {
   MaskRangeControls,
   MaskSelectionStatus,
   MaskSelectionTools,
-  fieldTool,
+  maskComponentTool,
   rangeTools,
 } from "./MaskSelectionControls";
 import { IconTooltip } from "@/components/ui/icon-tooltip";
@@ -38,22 +35,10 @@ import {
   maxMaskTotalPoints,
   maxMasks,
   type MaskAdjustments,
-  type MaskComponent,
   type MaskTool,
 } from "@/features/editor/masks";
 import type { MaskIntent, useMaskWorkspace } from "@/features/editor/use-mask-workspace";
 
-const tools = {
-  brush: { label: "画笔", Icon: Brush },
-  linear: { label: "线性渐变", Icon: Square },
-  radial: { label: "径向渐变", Icon: Circle },
-};
-function componentTool(component: MaskComponent) {
-  return component.kind === "range" || component.kind === "smart"
-    ? fieldTool(component)
-    : tools[component.kind];
-}
-const entries = Object.entries(tools) as [MaskTool, (typeof tools)[MaskTool]][];
 const sliders = [
   ["exposure", "曝光"],
   ["highlights", "高光"],
@@ -65,35 +50,6 @@ const maskAction =
   "gap-1 px-1 text-[10px] aria-pressed:bg-primary/10 aria-pressed:text-primary aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-primary/30";
 
 type Panel = ReturnType<typeof useMaskWorkspace>["panel"];
-
-function MaskTools({
-  disabled,
-  current,
-  onSelect,
-}: {
-  disabled: boolean;
-  current?: MaskTool;
-  onSelect: (tool: MaskTool) => void;
-}) {
-  return (
-    <div role="group" aria-label="创建蒙版" className="grid grid-cols-3 gap-1">
-      {entries.map(([kind, { label, Icon }]) => (
-        <Button
-          key={kind}
-          variant="ghost"
-          type="button"
-          disabled={disabled}
-          aria-pressed={current === kind}
-          onClick={() => onSelect(kind)}
-          className="h-auto flex-col gap-1 rounded-lg bg-foreground/5 px-1 py-2 text-[10px] text-muted-foreground aria-pressed:bg-primary/10 aria-pressed:text-primary"
-        >
-          <Icon className="size-4" />
-          {label}
-        </Button>
-      ))}
-    </div>
-  );
-}
 
 function FeatherSlider({ panel }: { panel: Panel }) {
   return (
@@ -147,11 +103,12 @@ export function MaskPanel({ panel, disabled }: { panel: Panel; disabled: boolean
       <MaskModelNotice panel={panel} disabled={disabled} />
       <section className={card} aria-label="创建蒙版">
         <h3 className="text-xs font-semibold">新建蒙版</h3>
-        <MaskSelectionTools panel={panel} disabled={disabled} atLimit={atMaskLimit} />
-        <MaskTools
-          disabled={disabled || atMaskLimit}
-          current={intent?.action === "new" ? intent.tool : undefined}
-          onSelect={selectTool}
+        <MaskSelectionTools
+          panel={panel}
+          disabled={disabled}
+          atLimit={atMaskLimit}
+          atPointLimit={atPointLimit}
+          onSelectManual={selectTool}
         />
         <MaskSelectionStatus panel={panel} />
         {atMaskLimit && (
@@ -185,7 +142,7 @@ export function MaskPanel({ panel, disabled }: { panel: Panel; disabled: boolean
             <ul className="space-y-1">
               {settings.items.map((mask) => {
                 const active = selected.id === mask.id;
-                const { Icon } = componentTool(mask.components[0]);
+                const { Icon } = maskComponentTool(mask.components[0]);
                 return (
                   <li
                     key={mask.id}
@@ -304,7 +261,7 @@ export function MaskPanel({ panel, disabled }: { panel: Panel; disabled: boolean
             </div>
             <ul className="max-h-36 space-y-0.5 overflow-y-auto">
               {selected.components.map((component, index) => {
-                const { label } = componentTool(component);
+                const { label } = maskComponentTool(component);
                 const OperationIcon = { add: Plus, subtract: Minus, intersect: Blend }[
                   component.operation
                 ];

@@ -1,3 +1,4 @@
+import { MaskPreview } from "@/features/editor/mask-renderer";
 import { activeRetouch } from "@/features/editor/retouch";
 import { hasActiveLensBlur, lensBlurSamplingHalo } from "@/features/editor/lens-blur";
 import { hasOpticsGeometry, opticsSamplingHalo } from "@/features/editor/optics";
@@ -76,6 +77,7 @@ export function DetailPreview({
   const [error, setError] = useState("");
   const viewport = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const bitmapMasks = useRef<MaskPreview | undefined>(undefined);
   const bitmapOutput = useRef<HTMLCanvasElement | null>(null);
   const renderer = useRef<RawPreviewRenderer | undefined>(undefined);
   const uploaded = useRef<Region | undefined>(undefined);
@@ -271,6 +273,8 @@ export function DetailPreview({
       uploaded.current = undefined;
       processed.current = undefined;
       if (bitmapOutput.current) disposeBitmapEffects(bitmapOutput.current);
+      bitmapMasks.current?.dispose();
+      bitmapMasks.current = undefined;
     },
     [],
   );
@@ -352,6 +356,11 @@ export function DetailPreview({
               gpuEffects: true,
               detail: options,
             });
+            if (!options.mask && values?.masks?.items.length) {
+              bitmapMasks.current ??= new MaskPreview();
+              bitmapMasks.current.invalidate();
+              output = bitmapMasks.current.render(output, values.masks, options);
+            }
           }
           // Read back a developed tile once. Panning/resizing must not repeatedly
           // transfer the same WebGL canvas into the visible 2D canvas each frame.

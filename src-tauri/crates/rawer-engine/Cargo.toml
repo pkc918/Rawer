@@ -14,6 +14,7 @@ name = "system_develop"
 required-features = ["apple-raw-reference"]
 
 [dependencies]
+base64 = "0.23"
 rawer-cr3 = { path = "../rawer-cr3" }
 rawer-raw = { path = "../../vendor/rawer-raw" }
 rawer-cms = { path = "../../vendor/rawer-cms" }

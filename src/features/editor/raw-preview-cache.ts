@@ -90,7 +90,7 @@ export class RawPreviewResource {
   };
   request(values?: PhotoAdjustments, interactive = false) {
     if (this.disposed) return;
-    const previous = JSON.stringify(this.values);
+    const { masks: previousMasks, ...previous } = this.values;
     const wasInteractive = this.interactive;
     try {
       // Framing is applied by the canvas/output layer, never by the pixel renderer.
@@ -100,8 +100,11 @@ export class RawPreviewResource {
       return;
     }
     this.interactive = interactive;
+    const { masks: nextMasks, ...next } = this.values;
+    const changed =
+      previousMasks !== nextMasks || JSON.stringify(previous) !== JSON.stringify(next);
     if (
-      previous === JSON.stringify(this.values) &&
+      !changed &&
       wasInteractive === interactive &&
       !this.pendingRender &&
       this.state.frame &&
@@ -110,8 +113,7 @@ export class RawPreviewResource {
       return;
     if (this.system) this.system.request(this.values, interactive);
     else if (this.fallback) {
-      if (previous !== JSON.stringify(this.values) || !this.state.url || this.state.error)
-        this.fallback.request(this.values);
+      if (changed || !this.state.url || this.state.error) this.fallback.request(this.values);
     } else if (this.renderer) {
       this.pendingRender = true;
       this.frames.schedule(() => this.present());

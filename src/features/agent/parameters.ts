@@ -49,6 +49,7 @@ export function prepareAgentParameterChanges(
 
 /** Retouch strokes are editor-only data. The Agent receives the rendered photo. */
 export function encodeAgentPhotoParameters({
+  masks: _masks,
   retouch: _retouch,
   blemishes: _blemishes,
   ...values

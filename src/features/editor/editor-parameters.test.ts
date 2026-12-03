@@ -116,6 +116,7 @@ describe("component-based photo editor state", () => {
       "lensBlur",
       "calibration",
       "crop",
+      "masks",
       "retouch",
       "blemishes",
     ]);

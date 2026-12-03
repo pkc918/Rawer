@@ -33,6 +33,13 @@ function agentSidecarName() {
 // https://vite.dev/config/
 export default defineConfig(() => ({
   plugins: lazyPlugins(() => [react(), tailwindcss()]),
+  optimizeDeps: {
+    include: [
+      "@tensorflow/tfjs-core",
+      "@tensorflow/tfjs-converter",
+      "@tensorflow/tfjs-backend-cpu",
+    ],
+  },
   pack: {
     entry: ["agent/index.ts"],
     outDir: "agent/dist",

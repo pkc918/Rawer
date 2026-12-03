@@ -21,6 +21,7 @@ const COMPONENTS: &[&str] = &[
     "calibration",
     "crop",
     "retouch",
+    "masks",
     "blemishes",
 ];
 
@@ -50,7 +51,7 @@ impl PhotoEditDocument {
             if groups.keys().any(|key| !COMPONENTS.contains(&key.as_str()))
                 || COMPONENTS.iter().any(|key| {
                     // These components were added after the first sidecar format.
-                    if matches!(*key, "crop" | "retouch" | "blemishes")
+                    if matches!(*key, "crop" | "retouch" | "blemishes" | "masks")
                         && !groups.contains_key(*key)
                     {
                         return false;
@@ -59,6 +60,11 @@ impl PhotoEditDocument {
                 })
             {
                 return Err("照片配置文件的组件参数不完整或包含未知组件".into());
+            }
+            if let Some(masks) = groups.get("masks") {
+                serde_json::from_value::<rawer_engine::MaskSettings>(masks.clone())
+                    .map_err(|_| "蒙版参数无效".to_string())?
+                    .validate()?;
             }
         }
         Ok(())
@@ -138,7 +144,14 @@ mod tests {
     fn document(exposure: f64) -> PhotoEditDocument {
         let groups: serde_json::Map<String, Value> = COMPONENTS
             .iter()
-            .map(|key| ((*key).into(), serde_json::json!({})))
+            .map(|key| {
+                let value = if *key == "masks" {
+                    serde_json::json!({"items":[]})
+                } else {
+                    serde_json::json!({})
+                };
+                ((*key).into(), value)
+            })
             .collect();
         let mut state = serde_json::json!({"schemaVersion":2,"source":{"assetKey":"asset"},"defaults":groups,"values":groups});
         state["values"]["light"] = serde_json::json!({"exposure":exposure});
@@ -149,13 +162,13 @@ mod tests {
         }
     }
     #[test]
-    fn accepts_old_sidecars_and_roundtrips_crop_and_retouch() {
+    fn accepts_old_sidecars_and_roundtrips_crop_retouch_and_masks() {
         let directory = Directory::new();
         let original = directory.original();
         let mut old = document(0.7);
         for section in ["defaults", "values"] {
             let groups = old.editor_state[section].as_object_mut().unwrap();
-            for key in ["crop", "retouch", "blemishes"] {
+            for key in ["crop", "retouch", "blemishes", "masks"] {
                 groups.remove(key);
             }
         }
@@ -166,6 +179,12 @@ mod tests {
         let retouch = serde_json::json!({"enabled":true,"strokes":[{"mode":"remove","radius":0.02,"points":[{"x":0.1,"y":0.25}],"opacity":1.0,"feather":0.35}]});
         cropped.editor_state["values"]["retouch"] = retouch.clone();
         cropped.editor_state["values"]["blemishes"] = retouch;
+        cropped.editor_state["values"]["masks"] = serde_json::json!({"items":[{
+            "id": "mask1", "name": "蒙版 1", "enabled": true, "inverted": false,
+            "adjustments": {"exposure":1,"shadows":0,"highlights":0,"saturation":0},
+            "components": [{"kind":"linear","operation":"add",
+                "start":{"x":0,"y":0.5},"end":{"x":1,"y":0.5}}]
+        }]});
         save(&original, "asset", &cropped).unwrap();
         assert_eq!(load(&original, "asset").unwrap(), Some(cropped));
     }

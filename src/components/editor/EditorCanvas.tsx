@@ -1,3 +1,5 @@
+import { MaskOverlay } from "./MaskOverlay";
+import type { PhotoMask } from "@/features/editor/masks";
 import { RetouchOverlay, SpotVisualization } from "./RetouchOverlay";
 import type { RetouchOverlayHandle, RetouchStroke } from "@/features/editor/retouch";
 import { GeometryGuides } from "./GeometryGuides";
@@ -79,6 +81,8 @@ export function EditorCanvas({
   lensBlurTool,
   retouchBrush,
   retouchOverlay,
+  maskBrush,
+  maskOverlay,
   retouchMarks,
   spotView,
   lensBlurDepth = false,
@@ -100,6 +104,8 @@ export function EditorCanvas({
   lensBlurTool?: CanvasBrush;
   retouchBrush?: CanvasBrush;
   retouchOverlay?: Ref<RetouchOverlayHandle>;
+  maskBrush?: CanvasBrush;
+  maskOverlay?: Pick<PhotoMask, "components" | "inverted">;
   retouchMarks?: readonly RetouchStroke[];
   spotView?: { pixels: ImageData; threshold: number };
   frame?: RawPreviewFrame;
@@ -126,7 +132,7 @@ export function EditorCanvas({
     onEnd: (cancel: boolean) => void;
   };
 }) {
-  const brushTool = retouchBrush ?? lensBlurTool;
+  const brushTool = maskBrush ?? retouchBrush ?? lensBlurTool;
   const [failedSource, setFailedSource] = useState<string>();
   const failed = Boolean(photo.previewUrl && failedSource === photo.previewUrl);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -328,7 +334,11 @@ export function EditorCanvas({
   );
 
   useLayoutEffect(() => {
-    if (frame) updateSize(frame.canvas.width, frame.canvas.height);
+    if (frame)
+      updateSize(
+        frame.imageSize?.width ?? frame.canvas.width,
+        frame.imageSize?.height ?? frame.canvas.height,
+      );
   }, [frame, updateSize]);
 
   function localPoint(x: number, y: number): Point {
@@ -769,9 +779,12 @@ export function EditorCanvas({
                   className="pointer-events-none block size-full max-w-none"
                   style={{
                     filter: frame || photo.isRaw ? undefined : previewFilter(adjustments),
-                    imageRendering: view.scale >= 1 ? "pixelated" : "auto",
+                    imageRendering: view.scale >= 1 && !frame?.imageSize ? "pixelated" : "auto",
                   }}
                 />
+                {maskOverlay && size.width > 0 && size.height > 0 && (
+                  <MaskOverlay mask={maskOverlay} aspect={size.width / size.height} />
+                )}
                 {lensBlurDepth && adjustments.lensBlur && (
                   <LensBlurOverlay
                     settings={adjustments.lensBlur}

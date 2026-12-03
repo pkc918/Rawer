@@ -137,8 +137,8 @@ describe("editor adjustment panels", () => {
         />
       </TooltipProvider>,
     );
-    expect(markup.match(/role="tab"/g)).toHaveLength(3);
-    for (const label of ["调整", "裁剪", "移去", "原图对比", "修复", "仿制", "去除瑕疵"]) {
+    expect(markup.match(/role="tab"/g)).toHaveLength(4);
+    for (const label of ["调整", "裁剪", "移去", "蒙版", "原图对比", "修复", "仿制", "去除瑕疵"]) {
       expect(markup).toContain(`aria-label="${label}"`);
     }
     for (const label of ["反射", "人物", "污点"]) expect(markup).toContain(`>${label}<`);

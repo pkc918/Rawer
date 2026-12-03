@@ -51,6 +51,8 @@ pub struct Adjustments {
     pub lens_blur: Option<crate::LensBlurSettings>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub retouch: Vec<crate::RetouchStroke>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub masks: Option<crate::MaskSettings>,
 }
 
 impl Default for Adjustments {
@@ -87,6 +89,7 @@ impl Default for Adjustments {
             optics: None,
             lens_blur: None,
             retouch: Vec::new(),
+            masks: None,
         }
     }
 }
@@ -109,6 +112,9 @@ impl Adjustments {
         }
         if let Some(crop) = &self.crop {
             crop.validate()?;
+        }
+        if let Some(masks) = &self.masks {
+            masks.validate()?;
         }
         if let Some(blur) = &self.lens_blur {
             blur.validate()?;

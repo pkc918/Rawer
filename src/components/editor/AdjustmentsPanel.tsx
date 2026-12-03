@@ -1,3 +1,5 @@
+import { MaskPanel } from "./MaskPanel";
+import type { useMaskWorkspace } from "@/features/editor/use-mask-workspace";
 import { RemovePanel } from "./RemovePanel";
 import { BlemishRemovalPanel } from "./BlemishRemovalPanel";
 import type { useRetouch } from "@/features/editor/use-retouch";
@@ -18,7 +20,15 @@ import type { OpticsSettings } from "@/features/editor/optics";
 import type { DetailView } from "@/features/editor/detail-inspector";
 import type { DetailSettings } from "@/features/editor/details";
 import type { GradingSettings } from "@/features/editor/color-grading";
-import { Check, Crop, Download, Eraser, LoaderCircle, SlidersHorizontal } from "lucide-react";
+import {
+  Check,
+  CircleDashed,
+  Crop,
+  Download,
+  Eraser,
+  LoaderCircle,
+  SlidersHorizontal,
+} from "lucide-react";
 import { BeforeAfterIcon } from "@/components/icons/BeforeAfterIcon";
 import { Button } from "@/components/ui/button";
 import { IconTooltip } from "@/components/ui/icon-tooltip";
@@ -64,6 +74,7 @@ const tools = [
   { value: "adjust", label: "调整", Icon: SlidersHorizontal },
   { value: "crop", label: "裁剪", Icon: Crop },
   { value: "remove", label: "移去", Icon: Eraser },
+  { value: "mask", label: "蒙版", Icon: CircleDashed },
 ] as const;
 
 const scrollablePanel =
@@ -72,6 +83,7 @@ const scrollablePanel =
 export function AdjustmentsPanel({
   tool,
   retouchPanel,
+  maskPanel,
   onToolChange,
   straightening = false,
   onStraighteningChange,
@@ -144,6 +156,7 @@ export function AdjustmentsPanel({
   onOpticsSampleTargetChange,
 }: {
   tool?: string;
+  maskPanel?: ReturnType<typeof useMaskWorkspace>["panel"];
   retouchPanel?: ReturnType<typeof useRetouch>["panel"];
   onToolChange?: (tool: string) => void;
   straightening?: boolean;
@@ -368,6 +381,11 @@ export function AdjustmentsPanel({
                   onChange={(geometry) => storeParameters({ ...state, geometry })}
                 />
               </CropPanel>
+            )}
+            {value === "mask" && maskPanel && (
+              <div className={scrollablePanel}>
+                <MaskPanel panel={maskPanel} disabled={!editingEnabled || original} />
+              </div>
             )}
             {value === "remove" && (
               <div className={scrollablePanel}>

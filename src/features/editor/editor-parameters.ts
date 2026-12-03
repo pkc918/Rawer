@@ -16,12 +16,14 @@ import { resolveDetails } from "./details";
 import { resolveOptics } from "./optics";
 import { resolveLensBlur } from "./lens-blur";
 import { resolveRetouch, type RetouchSettings } from "./retouch";
+import { defaultMasks, type MaskSettings } from "./masks";
 import { resolveCalibration } from "./calibration";
 
 export type { LightParameters, EffectsParameters } from "@rawer/shared";
 export type { ColorParameters } from "@rawer/shared";
 /** One object per editor component. Flat PhotoAdjustments is a render/legacy adapter. */
 export type EditorParameters = AgentPhotoParameters & {
+  masks: MaskSettings;
   retouch: RetouchSettings;
   blemishes: RetouchSettings;
 };
@@ -83,6 +85,7 @@ function groups(values?: PhotoAdjustments): EditorParameters {
     lensBlur: resolveLensBlur(p.lensBlur),
     calibration: resolveCalibration(p.calibration),
     crop: resolveCrop(p.crop),
+    masks: p.masks ?? defaultMasks,
     retouch: resolveRetouch(p.retouch),
     blemishes: resolveRetouch(p.blemishes),
   };
@@ -160,6 +163,8 @@ export function createPhotoEditorState(photo: PhotoSource, parsed?: Parsed): Pho
     previous?.schemaVersion === 2 &&
     !inferred &&
     !parsed &&
+    previous.values.masks &&
+    previous.defaults.masks &&
     previous.values.crop &&
     previous.defaults.crop &&
     previous.values.retouch &&
@@ -199,7 +204,14 @@ export function createPhotoEditorState(photo: PhotoSource, parsed?: Parsed): Pho
     defaults,
     // Remove old computed defaults while preserving actual user differences.
     values: previous
-      ? (rebase(previous.defaults, previous.values, defaults) as EditorParameters)
+      ? {
+          ...(rebase(
+            { ...previous.defaults, masks: undefined },
+            { ...previous.values, masks: undefined },
+            defaults,
+          ) as EditorParameters),
+          masks: previous.values.masks ?? defaultMasks,
+        }
       : legacyValues(photo, defaults),
   };
   if (photo.isRaw) state.values.color.temperatureScale = "kelvin";
@@ -243,6 +255,7 @@ export function editorParametersToAdjustments(
     lensBlur: values.lensBlur,
     calibration: values.calibration,
     crop: resolveCrop(values.crop),
+    ...(values.masks?.items.length ? { masks: values.masks } : {}),
     retouch: resolveRetouch(values.retouch),
     blemishes: resolveRetouch(values.blemishes),
     ...(geometry ? { geometry } : {}),
@@ -276,7 +289,13 @@ export function updateEditorComponent<K extends keyof EditorParameters>(
   component: K,
   values: EditorParameters[K],
 ): PhotoEditorState {
-  const next = { ...state, values: { ...state.values, [component]: structuredClone(values) } };
+  const next = {
+    ...state,
+    values: {
+      ...state.values,
+      [component]: component === "masks" ? values : structuredClone(values),
+    },
+  };
   editorParametersToAdjustments(next.values, next.geometry);
   return next;
 }
@@ -409,10 +428,15 @@ export function applyPhotoParameterEdit(
               : state.geometry;
     editorParametersToAdjustments(values, geometry);
     const present = editSnapshot(values, geometry);
-    if (JSON.stringify(previous.present) !== JSON.stringify(present))
+    const { masks, ...rest } = present;
+    const { masks: previousMasks, ...previousRest } = previous.present;
+    if (
+      (masks !== previousMasks && JSON.stringify(masks) !== JSON.stringify(previousMasks)) ||
+      JSON.stringify(rest) !== JSON.stringify(previousRest)
+    )
       next = {
         past: [...previous.past, previous.present],
-        present: structuredClone(present),
+        present: { ...present, ...structuredClone(rest) },
         future: [],
       };
   }
@@ -439,6 +463,13 @@ export function initializePhotoEditor(
   const old = createPhotoEditorState(photo);
   const next = createPhotoEditorState({ ...photo, editorState: old }, parsed);
   if (JSON.stringify(old) === JSON.stringify(next) && photo.editorState) return undefined;
+  const rebaseSnapshot = ({ masks, ...values }: PhotoEditSnapshot): PhotoEditSnapshot => ({
+    ...(rebase({ ...old.defaults, masks: undefined }, values, {
+      ...next.defaults,
+      masks: undefined,
+    }) as PhotoEditSnapshot),
+    masks,
+  });
   return {
     photo: {
       ...photo,
@@ -447,13 +478,9 @@ export function initializePhotoEditor(
     },
     history: history
       ? {
-          past: history.past.map(
-            (v) => rebase(old.defaults, v, next.defaults) as PhotoEditSnapshot,
-          ),
+          past: history.past.map(rebaseSnapshot),
           present: photoEditSnapshot(next),
-          future: history.future.map(
-            (v) => rebase(old.defaults, v, next.defaults) as PhotoEditSnapshot,
-          ),
+          future: history.future.map(rebaseSnapshot),
         }
       : undefined,
   };

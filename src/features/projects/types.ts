@@ -1,3 +1,4 @@
+import type { MaskSettings } from "@/features/editor/masks";
 import type { RetouchSettings } from "@/features/editor/retouch";
 import type { GeometrySettings } from "@/features/editor/geometry";
 import type { CropSettings } from "@/features/editor/crop";
@@ -39,6 +40,7 @@ export type PhotoAdjustments = {
   details?: DetailSettings;
   optics?: OpticsSettings;
   lensBlur?: LensBlurSettings;
+  masks?: MaskSettings;
   retouch?: RetouchSettings;
   blemishes?: RetouchSettings;
 };

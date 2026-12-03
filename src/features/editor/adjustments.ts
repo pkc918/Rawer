@@ -1,3 +1,4 @@
+import { defaultMasks, validateMasks } from "./masks";
 import { hasRetouch, resolveRetouch, validateRetouch } from "./retouch";
 import { hasGeometry, sameGeometry, validateGeometry } from "./geometry";
 import { validateCrop, sameCrop, hasCrop } from "./crop";
@@ -45,6 +46,7 @@ export function resolveAdjustments(values?: Partial<PhotoAdjustments>) {
 export function engineAdjustments(values?: PhotoAdjustments) {
   const result = resolveAdjustments(values);
   if (result.engineVersion !== 1) throw new Error("照片使用了暂不支持的调色引擎版本");
+  if (result.masks !== undefined) validateMasks(result.masks);
   if (result.geometry !== undefined) validateGeometry(result.geometry);
   if (result.crop !== undefined) validateCrop(result.crop);
   if (result.retouch !== undefined) validateRetouch(result.retouch);
@@ -92,6 +94,8 @@ export function sameAdjustments(a: PhotoAdjustments, b: PhotoAdjustments): boole
     sameDetails(a.details, b.details) &&
     sameOptics(a.optics, b.optics) &&
     sameLensBlur(a.lensBlur, b.lensBlur) &&
+    (a.masks === b.masks ||
+      JSON.stringify(a.masks ?? defaultMasks) === JSON.stringify(b.masks ?? defaultMasks)) &&
     JSON.stringify(resolveRetouch(a.retouch)) === JSON.stringify(resolveRetouch(b.retouch)) &&
     JSON.stringify(resolveRetouch(a.blemishes)) === JSON.stringify(resolveRetouch(b.blemishes)) &&
     (Object.keys(adjustmentDefaults) as AdjustmentKey[]).every(
@@ -113,6 +117,7 @@ export function hasAdjustments(values?: PhotoAdjustments): boolean {
     hasDetailEdits(values?.details) ||
     hasOpticsEdits(values?.optics) ||
     hasLensBlurEdits(values?.lensBlur) ||
+    Boolean(values?.masks?.items.length) ||
     hasRetouch(values?.retouch) ||
     hasRetouch(values?.blemishes) ||
     (Object.keys(adjustmentDefaults) as AdjustmentKey[]).some(

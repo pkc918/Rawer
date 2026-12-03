@@ -1,3 +1,4 @@
+import { useMaskWorkspace } from "@/features/editor/use-mask-workspace";
 import { useRetouch } from "@/features/editor/use-retouch";
 import { useAgentRemovalMarks } from "@/features/editor/use-agent-removal-marks";
 import { matchesPhotoValues, type AgentPhotoPreview } from "@/features/agent/photoSession";
@@ -312,6 +313,7 @@ export function EditorPage({
     [editedPhoto, agentPhoto, previewEdit],
   );
   const cropping = mode === "manual" && tool === "crop" && !original;
+  const masking = mode === "manual" && tool === "mask";
   const retouching = mode === "manual" && tool === "remove";
   const lensPainting = Boolean(previewEdit?.photoId === selected?.id && previewEdit?.lensPainting);
   const rawPreview = useRawPreview(active, false, lensPainting || sliderEdit.interactive);
@@ -349,6 +351,17 @@ export function EditorPage({
     selected,
     showAiPanel && editingEnabled && !original && !agentPhoto,
   );
+  const masks = useMaskWorkspace({
+    photoId: active?.id,
+    active: masking && showPanel && !original && editingEnabled,
+    settings: parameters?.values.masks,
+    source: frame?.maskSource ?? frame?.canvas ?? displayed?.previewUrl,
+    depthMap: parameters?.values.lensBlur.depthMap,
+    onChange: (settings) => {
+      if (active && parameters)
+        onParametersChange(active.id, updateEditorComponent(parameters, "masks", settings));
+    },
+  });
   const retouch = useRetouch({
     photoId: active?.id,
     active: retouching && showPanel && !original && editingEnabled,
@@ -912,6 +925,8 @@ export function EditorPage({
           analysis={analysis}
           targetAdjustment={targetAdjustment}
           lensBlurTool={lensCanvasTool}
+          maskBrush={masks.brush}
+          maskOverlay={masks.overlay}
           retouchBrush={retouch.brush ?? removalMarks.brush}
           retouchOverlay={retouch.overlay ?? removalMarks.overlay}
           retouchMarks={removalMarks.controls.available ? removalMarks.controls.strokes : undefined}
@@ -984,6 +999,7 @@ export function EditorPage({
         />
         <AdjustmentsPanel
           tool={tool}
+          maskPanel={masks.panel}
           retouchPanel={retouch.panel}
           onToolChange={(next) => {
             setTool(next);

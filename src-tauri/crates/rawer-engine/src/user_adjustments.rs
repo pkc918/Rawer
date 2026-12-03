@@ -314,6 +314,18 @@ fn write_image_png(
     } else {
         Vec::new()
     };
+    let mut masks = crate::masks::MaskRenderer::new(
+        p.masks.as_ref(),
+        image.width as usize,
+        image.height as usize,
+    )?;
+    let (mask_left, mask_right) = if resample {
+        (0, image.width as usize)
+    } else {
+        (left as usize, (left + width) as usize)
+    };
+    let mut mask_top = 0;
+    let mut mask_end = 0;
     let mut encoder = png::Encoder::new(out, width, height);
     encoder.set_color(if geometry.is_some() {
         png::ColorType::Rgba
@@ -336,7 +348,13 @@ fn write_image_png(
         } else {
             top as usize..(top + height) as usize
         };
+        let source_bottom = y_range.end;
         for y in y_range {
+            if y >= mask_end {
+                mask_top = y;
+                mask_end = (y + 64).min(source_bottom);
+                masks.prepare(mask_left, mask_right, mask_top, mask_end);
+            }
             if retouched.is_none() && details.is_some() && (stripe.is_empty() || y % 64 == 0) {
                 let start = y / 64 * 64;
                 stripe = detail_rows(start, (start + 64).min(image.height as usize));
@@ -360,6 +378,10 @@ fn write_image_png(
                     let result = effects.apply(c, x, y);
                     blur.as_ref().map_or(result, |b| b.pixel(x, y, result))
                 };
+                let result = masks.apply(
+                    (y - mask_top) * (mask_right - mask_left) + x - mask_left,
+                    result,
+                );
                 if result.iter().any(|v| !v.is_finite()) {
                     return Err("调色结果超出可计算范围".into());
                 }
@@ -478,6 +500,51 @@ mod tests {
         p.crop.as_mut().unwrap().width = 1.0;
         assert!(write_export_png(&image, &p, OutputDepth::Sixteen, &mut Vec::new()).is_err());
     }
+    #[test]
+    fn local_adjustments_follow_source_coordinates_through_a_cropped_export() {
+        let image = LinearImage::new(10, 140, vec![[0.18; 3]; 1400]).unwrap();
+        let mut p: Adjustments = serde_json::from_value(serde_json::json!({"masks":{"items":[{
+            "id": "mask1", "name": "蒙版 1", "enabled": true, "inverted": false,
+            "adjustments": {"exposure":2,"shadows":0,"highlights":0,"saturation":0},
+            "components": [
+                {"kind":"linear","operation":"add","start":{"x":0.4,"y":0},"end":{"x":0.6,"y":0}},
+                {"kind":"brush","operation":"subtract","radius":0.1,"feather":0,
+                    "points":[{"x":0.15,"y":0.5035714}]}
+            ]
+        }]}}))
+        .unwrap();
+        let decode = |bytes| {
+            let mut reader = png::Decoder::new(std::io::Cursor::new(bytes))
+                .read_info()
+                .unwrap();
+            let mut out = vec![0; reader.output_buffer_size().unwrap()];
+            reader.next_frame(&mut out).unwrap();
+            out
+        };
+        let full = decode(render_png(&image, &p, OutputDepth::Sixteen).unwrap());
+        let pixel = |x: usize, y: usize| &full[(y * 10 + x) * 6..(y * 10 + x + 1) * 6];
+        assert!(pixel(2, 70) > pixel(6, 70));
+        assert_eq!(pixel(1, 70), pixel(6, 70));
+        p.crop = Some(crate::CropSettings {
+            x: 0.1,
+            y: 10.0 / 140.0,
+            width: 0.8,
+            height: 100.0 / 140.0,
+            angle: 0.0,
+            aspect: None,
+            locked: false,
+        });
+        let mut bytes = Vec::new();
+        write_export_png(&image, &p, OutputDepth::Sixteen, &mut bytes).unwrap();
+        let cropped = decode(bytes);
+        for y in 0..100 {
+            assert_eq!(
+                &cropped[y * 48..(y + 1) * 48],
+                &full[((y + 10) * 10 + 1) * 6..((y + 10) * 10 + 9) * 6]
+            );
+        }
+    }
+
     #[test]
     fn crop_export_preserves_depth_and_matches_full_image_adjustments() {
         let image = LinearImage::new(

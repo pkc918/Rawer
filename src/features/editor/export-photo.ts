@@ -1,3 +1,4 @@
+import { renderMasks } from "./mask-renderer";
 import { retouchStrokes } from "./retouch";
 import { renderRetouch } from "./retouch-renderer";
 import { cropCanvas } from "./crop";
@@ -18,10 +19,13 @@ export async function exportPhoto(photo: ProjectPhoto): Promise<string | undefin
   const canvas = document.createElement("canvas");
   canvas.width = image.naturalWidth;
   canvas.height = image.naturalHeight;
-  const context = canvas.getContext("2d");
+  const context = canvas.getContext("2d", {
+    willReadFrequently: Boolean(photo.adjustments?.masks?.items.length),
+  });
   if (!context) throw new Error("无法生成导出图片");
   drawBitmapAdjustments(context, image, photo.adjustments);
   renderRetouch(context, retouchStrokes(photo.adjustments));
+  renderMasks(context, photo.adjustments?.masks);
   const output = cropCanvas(canvas, photo.adjustments?.crop, photo.adjustments?.geometry);
   const blob = await new Promise<Blob>((resolve, reject) => {
     output.toBlob(

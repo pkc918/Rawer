@@ -1,4 +1,5 @@
 import type { ProjectPhoto } from "@/features/projects/types";
+import { validateMasks } from "./masks";
 import { validateGeometry } from "./geometry";
 import { createPhotoEditorState, type PhotoEditorState } from "./editor-parameters";
 
@@ -14,6 +15,7 @@ export const editorComponentKeys = [
   "lensBlur",
   "calibration",
   "crop",
+  "masks",
   "retouch",
   "blemishes",
 ] as const;
@@ -28,7 +30,7 @@ export function createPhotoEditDocument(photo: ProjectPhoto): PhotoEditDocument 
   return { version: 1, editorState: createPhotoEditorState(photo) };
 }
 
-const optionalLegacyComponents = new Set(["crop", "retouch", "blemishes"]);
+const optionalLegacyComponents = new Set(["crop", "retouch", "blemishes", "masks"]);
 
 export function readPhotoEditDocument(
   photo: ProjectPhoto,
@@ -60,6 +62,8 @@ export function readPhotoEditDocument(
     )
   )
     throw new Error("照片配置文件包含未知组件参数");
+  if (state.values.masks) validateMasks(state.values.masks);
+  if (state.defaults.masks) validateMasks(state.defaults.masks);
   if (state.geometry !== undefined) validateGeometry(state.geometry);
   return createPhotoEditorState({ ...photo, editorState: state });
 }

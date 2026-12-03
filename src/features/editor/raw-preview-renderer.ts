@@ -1,3 +1,4 @@
+import { MaskPreview } from "./mask-renderer";
 import { RetouchPreview } from "./retouch-renderer";
 import { calibrationMatrix, hasActiveCalibration, resolveCalibration } from "./calibration";
 import { LensBlurPreview } from "./lens-blur-preview";
@@ -23,6 +24,8 @@ export type DetailRenderOptions = {
 export type RawPreviewFrame = {
   canvas: HTMLCanvasElement;
   revision: number;
+  imageSize?: { width: number; height: number };
+  maskSource?: HTMLCanvasElement;
   aberration?: [number, number];
   /** The display surface calls this after the GPU canvas enters the document. */
   onAttach?: () => void;
@@ -63,7 +66,8 @@ export class RawPreviewRenderer {
           (this.stageTexture ? 16 : 0) +
           (this.detailTexture ? 16 : 0) +
           (this.lensCanvas ? 4 : 0)) +
-      this.retouch.estimatedBytes
+      this.retouch.estimatedBytes +
+      this.masks.estimatedBytes
     );
   }
   readonly canvas = document.createElement("canvas");
@@ -79,6 +83,8 @@ export class RawPreviewRenderer {
   private blurPreview?: LensBlurPreview;
   private lensCanvas?: HTMLCanvasElement;
   private retouch = new RetouchPreview();
+  private masks = new MaskPreview();
+  private maskSourceKey?: string;
   private uniforms = new Map<string, WebGLUniformLocation>();
   private displaySource: boolean;
   private curveTexture?: WebGLTexture;
@@ -298,7 +304,7 @@ export class RawPreviewRenderer {
     if (gl.isContextLost() || !this.program) throw new Error("GPU 预览已中断");
     const p = engineAdjustments(values);
     const baseKey = JSON.stringify([
-      { ...p, lensBlur: undefined, retouch: undefined, blemishes: undefined },
+      { ...p, lensBlur: undefined, retouch: undefined, blemishes: undefined, masks: undefined },
       { ...options, lensBlurInteractive: undefined },
     ]);
     // The display image survives depth-only edits. Reuse it through the whole stroke.
@@ -500,6 +506,7 @@ export class RawPreviewRenderer {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (gl.getError() !== gl.NO_ERROR) throw new Error("原尺寸 GPU 渲染失败，使用原生全尺寸渲染");
     this.retouch.invalidate();
+    this.masks.invalidate();
     this.baseRenderKey = baseKey;
     return this.finishLensBlur(p, options);
   }
@@ -512,10 +519,24 @@ export class RawPreviewRenderer {
       this.lensCanvas = canvas;
     }
     if (!options.origin) canvas = this.retouch.render(canvas, p);
+    if (p.masks?.items.length) {
+      const key = JSON.stringify([p.lensBlur, p.retouch, p.blemishes, options.lensBlurInteractive]);
+      if (key !== this.maskSourceKey) this.masks.invalidate();
+      this.maskSourceKey = key;
+    }
+    const maskSource = canvas;
+    const imageSize = { width: canvas.width, height: canvas.height };
+    canvas = this.masks.render(canvas, p.masks, options, options.lensBlurInteractive);
     return {
       canvas,
       revision: ++this.revision,
-      ...(this.retouch.owns(canvas) ? { needsAttachRedraw: false as const } : {}),
+      ...(canvas !== maskSource ? { maskSource } : {}),
+      ...(canvas.width !== imageSize.width || canvas.height !== imageSize.height
+        ? { imageSize }
+        : {}),
+      ...(this.retouch.owns(canvas) || this.masks.owns(canvas)
+        ? { needsAttachRedraw: false as const }
+        : {}),
       aberration: options.aberration ?? this.autoAberration,
     };
   }
@@ -524,7 +545,8 @@ export class RawPreviewRenderer {
     return (
       frame.canvas === this.canvas ||
       frame.canvas === this.lensCanvas ||
-      this.retouch.owns(frame.canvas)
+      this.retouch.owns(frame.canvas) ||
+      this.masks.owns(frame.canvas)
     );
   }
 
@@ -582,6 +604,7 @@ export class RawPreviewRenderer {
 
   dispose() {
     this.retouch.dispose();
+    this.masks.dispose();
     this.blurPreview?.dispose();
     this.gl.deleteTexture(this.texture ?? null);
     this.gl.deleteTexture(this.stageTexture ?? null);

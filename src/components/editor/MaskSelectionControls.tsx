@@ -1,7 +1,9 @@
 import { useRef } from "react";
 import {
   Brush,
+  Check,
   Circle,
+  CircleAlert,
   CloudSun,
   Crosshair,
   Download,
@@ -13,10 +15,13 @@ import {
   Pipette,
   Square,
   Sun,
+  Upload,
   UsersRound,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { IconTooltip } from "@/components/ui/icon-tooltip";
 import { cn } from "@/lib/utils";
 import { AdjustmentSlider } from "./AdjustmentSlider";
 import { MaskToolButton, MaskToolLabel } from "./MaskToolButton";
@@ -26,7 +31,6 @@ import type {
   RangeMaskKind,
   SmartMaskKind,
 } from "@/features/editor/masks";
-import type { FieldTool } from "@/features/editor/use-mask-selection";
 import type { useMaskWorkspace } from "@/features/editor/use-mask-workspace";
 
 type Panel = ReturnType<typeof useMaskWorkspace>["panel"];
@@ -53,6 +57,12 @@ const manualTools = [
 ] satisfies { kind: MaskTool; label: string; Icon: typeof Brush }[];
 
 const creationTools = [...smartTools, ...rangeTools, ...manualTools];
+const manualPrompts = {
+  brush: "在照片上涂抹选区。",
+  linear: "从效果最强处拖到效果消失处。",
+  radial: "在照片上拖出椭圆选区。",
+} satisfies Record<MaskTool, string>;
+const editTitles = { add: "添加选区", subtract: "擦除选区", replace: "重绘选区" };
 
 export function maskComponentTool(component: MaskComponent) {
   const kind =
@@ -148,41 +158,95 @@ export function MaskModelNotice({ panel, disabled }: { panel: Panel; disabled: b
   );
 }
 
-export function MaskSelectionStatus({ panel }: { panel: Panel }) {
+export function MaskSelectionStatus({ panel, disabled }: { panel: Panel; disabled: boolean }) {
   const { waiting, working, message, cancel, importDepth, toggleChoice, applyChoices } =
     panel.fields;
   const input = useRef<HTMLInputElement>(null);
-  if (!waiting && !working && !message) return null;
-  const rangeTool = (tool: FieldTool) => rangeTools.some(({ kind }) => kind === tool);
+  const manual = !waiting && !working && !message && !disabled ? panel.intent : undefined;
+  if (!waiting && !working && !message && !manual) return null;
+
+  const tool = creationTools.find(
+    ({ kind }) => kind === (working ?? waiting?.request.tool ?? manual?.tool),
+  );
+  const onlyMessage = Boolean(message && !waiting && !working && !manual);
+  const Icon = working ? LoaderCircle : (tool?.Icon ?? CircleAlert);
+  const close = waiting || working ? cancel : () => panel.changeIntent();
+  let title = tool?.label ?? message;
+  if (working) {
+    title = rangeTools.some(({ kind }) => kind === working) ? "正在生成范围选区…" : "正在分析照片…";
+  } else if (waiting?.type === "choices") {
+    title = waiting.request.tool === "people" ? "选择人物" : "选择风景区域";
+  } else if (manual && manual.action !== "new") {
+    title = editTitles[manual.action];
+  }
+
+  let hint: string | undefined;
+  if (waiting?.type === "point") {
+    hint =
+      waiting.request.tool === "object"
+        ? "在照片上点选要调整的物体。"
+        : "在照片上点选要匹配的颜色。";
+  } else if (waiting?.type === "depth") {
+    hint = "导入与照片对齐的灰度深度图，黑色近，白色远。";
+  } else if (manual) {
+    hint = manual.action === "subtract" ? "在照片上涂抹要擦除的区域。" : manualPrompts[manual.tool];
+  }
+
   return (
-    <div className="space-y-2 rounded-lg bg-foreground/[0.035] p-2 text-[11px]">
-      {working && (
-        <p role="status" className="text-muted-foreground">
-          {rangeTool(working) ? "正在生成范围选区…" : "正在分析照片…"}
+    <section
+      aria-label="蒙版操作提示"
+      className="space-y-2 rounded-xl border border-border/70 bg-background/65 p-2.5 dark:bg-white/[0.035]"
+    >
+      <div className="flex min-h-6 items-center gap-2">
+        <Icon
+          aria-hidden="true"
+          className={cn(
+            "size-3.5 shrink-0 text-muted-foreground",
+            working && "motion-safe:animate-spin",
+          )}
+        />
+        <p
+          className="min-w-0 flex-1 text-[11px] font-medium"
+          role={working || onlyMessage ? "status" : undefined}
+        >
+          {title}
         </p>
-      )}
-      {message && (
-        <p role="status" className="text-muted-foreground">
+        {!onlyMessage && (
+          <IconTooltip label="取消当前操作">
+            <MaskToolButton size="icon-xs" aria-label="取消当前蒙版操作" onClick={close}>
+              <X aria-hidden="true" />
+            </MaskToolButton>
+          </IconTooltip>
+        )}
+      </div>
+      {message && !onlyMessage && (
+        <p
+          role="status"
+          className="flex items-start gap-1.5 text-[11px] leading-relaxed text-muted-foreground"
+        >
+          <CircleAlert aria-hidden="true" className="mt-0.5 size-3 shrink-0" />
           {message}
         </p>
       )}
-      {waiting?.type === "point" && !working && (
-        <p className="text-muted-foreground">
-          {waiting.request.tool === "object"
-            ? "在照片上点选要调整的物体。"
-            : "在照片上点选要匹配的颜色。"}
-        </p>
+      {!working && hint && (
+        <p className="text-[11px] leading-relaxed text-muted-foreground">{hint}</p>
+      )}
+      {manual?.tool === "brush" && (
+        <AdjustmentSlider label="画笔大小" min={1} value={panel.size} onChange={panel.setSize} />
+      )}
+      {(manual?.tool === "brush" || manual?.tool === "radial") && (
+        <AdjustmentSlider label="羽化" min={0} value={panel.feather} onChange={panel.setFeather} />
       )}
       {waiting?.type === "depth" && !working && (
-        <>
-          <p className="text-muted-foreground">导入与照片对齐的灰度深度图，黑色近，白色远。</p>
+        <div className="flex justify-end">
           <Button
             type="button"
-            variant="secondary"
-            size="sm"
+            variant="outline"
+            size="xs"
+            className="rounded-lg"
             onClick={() => input.current?.click()}
           >
-            导入深度图
+            <Upload aria-hidden="true" /> 导入深度图
           </Button>
           <input
             ref={input}
@@ -196,44 +260,48 @@ export function MaskSelectionStatus({ panel }: { panel: Panel }) {
               if (file) importDepth(file);
             }}
           />
-        </>
+        </div>
       )}
       {waiting?.type === "choices" && !working && (
         <>
-          <ul className="grid grid-cols-2 gap-x-2 gap-y-1.5">
-            {waiting.choices.map(({ label }, index) => (
-              <li key={label}>
-                <label className="flex items-center gap-1.5">
-                  <Checkbox
-                    checked={waiting.picked.includes(index)}
-                    onCheckedChange={() => toggleChoice(index)}
-                  />
-                  {label}
-                </label>
-              </li>
-            ))}
+          <ul className="grid max-h-36 grid-cols-2 gap-1.5 overflow-y-auto">
+            {waiting.choices.map(({ label }, index) => {
+              const checked = waiting.picked.includes(index);
+              return (
+                <li key={label} className="min-w-0">
+                  <label
+                    className={cn(
+                      "flex min-h-7 cursor-pointer items-center justify-between gap-1.5 rounded-lg border border-transparent px-2 text-[11px] transition-colors hover:bg-foreground/[0.04]",
+                      checked
+                        ? "border-foreground/10 bg-foreground/[0.06] font-medium text-foreground"
+                        : "text-muted-foreground",
+                    )}
+                  >
+                    <span className="truncate">{label}</span>
+                    <Checkbox
+                      checked={checked}
+                      onCheckedChange={() => toggleChoice(index)}
+                      className="size-3.5 rounded-full shadow-none focus-visible:ring-1 [&_[data-slot=checkbox-indicator]_svg]:size-2.5"
+                    />
+                  </label>
+                </li>
+              );
+            })}
           </ul>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            disabled={!waiting.picked.length}
-            onClick={applyChoices}
-          >
-            创建选区
-          </Button>
+          <div className="flex justify-end border-t border-border/60 pt-2">
+            <Button
+              type="button"
+              size="xs"
+              className="h-7 rounded-lg"
+              disabled={!waiting.picked.length}
+              onClick={applyChoices}
+            >
+              <Check aria-hidden="true" /> 创建选区
+            </Button>
+          </div>
         </>
       )}
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        className={cn(!waiting && !working && "hidden")}
-        onClick={cancel}
-      >
-        取消
-      </Button>
-    </div>
+    </section>
   );
 }
 

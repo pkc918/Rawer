@@ -52,37 +52,6 @@ const actionButton =
 const maskRowButton = "hover:bg-transparent dark:hover:bg-transparent";
 type Panel = ReturnType<typeof useMaskWorkspace>["panel"];
 
-function FeatherSlider({ panel }: { panel: Panel }) {
-  return (
-    <AdjustmentSlider label="羽化" min={0} value={panel.feather} onChange={panel.setFeather} />
-  );
-}
-
-function BrushMaskControls({ panel }: { panel: Panel }) {
-  return (
-    <>
-      <AdjustmentSlider label="画笔大小" min={1} value={panel.size} onChange={panel.setSize} />
-      <FeatherSlider panel={panel} />
-      <p className="text-[11px] text-muted-foreground">
-        {panel.intent?.action === "subtract" ? "在照片上涂抹要擦除的区域。" : "在照片上涂抹选区。"}
-      </p>
-    </>
-  );
-}
-
-function LinearMaskControls() {
-  return <p className="text-[11px] text-muted-foreground">从效果最强处拖到效果消失处。</p>;
-}
-
-function RadialMaskControls({ panel }: { panel: Panel }) {
-  return (
-    <>
-      <FeatherSlider panel={panel} />
-      <p className="text-[11px] text-muted-foreground">在照片上拖出椭圆选区。</p>
-    </>
-  );
-}
-
 export function MaskPanel({ panel, disabled }: { panel: Panel; disabled: boolean }) {
   const { settings, selected, intent } = panel;
   const atMaskLimit = settings.items.length >= maxMasks;
@@ -111,7 +80,7 @@ export function MaskPanel({ panel, disabled }: { panel: Panel; disabled: boolean
           atPointLimit={atPointLimit}
           onSelectManual={selectTool}
         />
-        <MaskSelectionStatus panel={panel} />
+        <MaskSelectionStatus panel={panel} disabled={disabled} />
         {atMaskLimit && (
           <p className="text-[11px] text-muted-foreground">已达到每张照片的蒙版数量上限。</p>
         )}
@@ -119,13 +88,6 @@ export function MaskPanel({ panel, disabled }: { panel: Panel; disabled: boolean
           <p className="text-[11px] text-muted-foreground">
             已达到画笔点位上限。删除笔划后可继续涂抹。
           </p>
-        )}
-        {intent && !disabled && (
-          <>
-            {intent.tool === "brush" && <BrushMaskControls panel={panel} />}
-            {intent.tool === "linear" && <LinearMaskControls />}
-            {intent.tool === "radial" && <RadialMaskControls panel={panel} />}
-          </>
         )}
       </section>
       {selected && (

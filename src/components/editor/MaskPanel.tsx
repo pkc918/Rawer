@@ -49,6 +49,7 @@ const sliders = [
 const card = "space-y-2.5 rounded-xl bg-background/50 p-3 dark:bg-white/[0.04]";
 const actionButton =
   "w-full aria-pressed:bg-background aria-pressed:shadow-xs data-[state=open]:bg-background data-[state=open]:shadow-xs dark:aria-pressed:bg-white/10 dark:data-[state=open]:bg-white/10";
+const maskRowButton = "hover:bg-transparent dark:hover:bg-transparent";
 type Panel = ReturnType<typeof useMaskWorkspace>["panel"];
 
 function FeatherSlider({ panel }: { panel: Panel }) {
@@ -147,47 +148,53 @@ export function MaskPanel({ panel, disabled }: { panel: Panel; disabled: boolean
                   <li
                     key={mask.id}
                     className={cn(
-                      "flex items-center gap-0.5 rounded-lg px-1",
-                      active && "bg-foreground/6",
+                      "flex items-center gap-0.5 rounded-lg px-1 transition-colors",
+                      active && "bg-foreground/8",
+                      !disabled && (active ? "hover:bg-foreground/10" : "hover:bg-foreground/5"),
                     )}
                   >
                     <Button
                       type="button"
                       variant="ghost"
                       size="sm"
-                      className="min-w-0 flex-1 justify-start gap-2 px-2 text-xs"
+                      className={cn(
+                        "min-w-0 flex-1 justify-start gap-2 px-2 text-xs",
+                        maskRowButton,
+                      )}
                       aria-pressed={active}
                       onClick={() => panel.select(mask.id)}
                       disabled={disabled}
                     >
-                      <Icon className="size-3.5" />
+                      <Icon className="size-3" aria-hidden="true" />
                       <span className={cn("truncate", !mask.enabled && "text-muted-foreground")}>
                         {mask.name}
                       </span>
                     </Button>
                     <IconTooltip label={mask.enabled ? "停用蒙版" : "启用蒙版"}>
-                      <Button
-                        type="button"
-                        variant="ghost"
+                      <MaskToolButton
                         size="icon-sm"
+                        className={maskRowButton}
                         aria-label={`${mask.enabled ? "停用" : "启用"}${mask.name}`}
                         disabled={disabled}
                         onClick={() => panel.update(mask.id, { enabled: !mask.enabled })}
                       >
-                        {mask.enabled ? <Eye /> : <EyeOff />}
-                      </Button>
+                        {mask.enabled ? (
+                          <Eye className="size-3" aria-hidden="true" />
+                        ) : (
+                          <EyeOff className="size-3" aria-hidden="true" />
+                        )}
+                      </MaskToolButton>
                     </IconTooltip>
                     <IconTooltip label="删除蒙版">
-                      <Button
-                        type="button"
-                        variant="ghost"
+                      <MaskToolButton
                         size="icon-sm"
+                        className={maskRowButton}
                         aria-label={`删除${mask.name}`}
                         disabled={disabled}
                         onClick={() => panel.remove(mask.id)}
                       >
-                        <Trash2 />
-                      </Button>
+                        <Trash2 className="size-3" aria-hidden="true" />
+                      </MaskToolButton>
                     </IconTooltip>
                   </li>
                 );

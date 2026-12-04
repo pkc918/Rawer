@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import { defaultLocale, i18n } from "@/i18n";
 import {
   deleteProviderKey,
   addedProviders,
@@ -8,7 +9,6 @@ import {
   saveProviderKey,
   setProviderEnabled,
   ProviderCategory,
-  providerCategoryLabels,
   refreshProviderModels,
   modelCatalogSummary,
   availableModelGroups,
@@ -129,8 +129,13 @@ describe("available chat models", () => {
 });
 
 describe("model provider credentials", () => {
-  it("loads a valid catalog with both supported category labels and local icons", () => {
-    expect(providerCategoryLabels).toEqual({ partner: "合作伙伴", provider: "供应商" });
+  it("loads a valid catalog with labels for supported categories and local icons", () => {
+    const t = i18n.getFixedT(defaultLocale);
+    expect(
+      Object.values(ProviderCategory).map((category) =>
+        t(`settings.providers.categories.${category}`),
+      ),
+    ).toEqual(["合作伙伴", "供应商"]);
     expect(new Set(modelProviders.map(({ id }) => id)).size).toBe(modelProviders.length);
     for (const provider of modelProviders) {
       expect(provider.id).toMatch(/^[a-z][a-z0-9-]*$/);
@@ -274,11 +279,20 @@ describe("model provider credentials", () => {
   });
   it("distinguishes an empty fetched list from an unfetched or failed list", () => {
     const empty = { models: [], updatedAt: null, error: null };
-    expect(modelCatalogSummary({ ...empty, state: "notLoaded" })).toBe("尚未获取模型");
-    expect(modelCatalogSummary({ ...empty, state: "ready", updatedAt: 123 })).toBe("0 个模型");
-    expect(modelCatalogSummary({ ...empty, state: "error" })).toBe("模型列表获取失败");
-    expect(modelCatalogSummary({ ...empty, state: "error", updatedAt: 123 })).toBe(
+    const t = i18n.getFixedT(defaultLocale);
+    expect(modelCatalogSummary({ ...empty, state: "notLoaded" }, t)).toBe("尚未获取模型");
+    expect(modelCatalogSummary({ ...empty, state: "ready", updatedAt: 123 }, t)).toBe("0 个模型");
+    expect(modelCatalogSummary({ ...empty, state: "error" }, t)).toBe("模型列表获取失败");
+    expect(modelCatalogSummary({ ...empty, state: "error", updatedAt: 123 }, t)).toBe(
       "0 个模型 · 更新失败",
+    );
+    const en = i18n.getFixedT("en");
+    const model = { id: "test", name: "Test" };
+    expect(
+      modelCatalogSummary({ ...empty, models: [model], state: "ready", updatedAt: 123 }, en),
+    ).toBe("1 model");
+    expect(modelCatalogSummary({ ...empty, state: "error", updatedAt: 123 }, en)).toBe(
+      "0 models · Refresh failed",
     );
   });
 

@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { Eye, EyeOff, LoaderCircle, LockKeyhole, Trash2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { uiMessage } from "@/i18n/uiText";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -44,6 +46,7 @@ export function ProviderEditor({
   onRemoved: (id: ProviderId) => void;
   onUpdated: (status: ProviderStatus) => void;
 }) {
+  const { t } = useTranslation();
   const selected = providerId;
   const adding = !account;
   const [accountName, setAccountName] = useState(account?.accountName ?? "");
@@ -66,7 +69,7 @@ export function ProviderEditor({
           ? cause.message
           : typeof cause === "string"
             ? cause
-            : "保存失败，请重试。",
+            : t("settings.providers.editor.saveFailed"),
       );
     } finally {
       setBusy(false);
@@ -81,7 +84,7 @@ export function ProviderEditor({
       await deleteProviderKey(account.id);
       onRemoved(account.id);
     } catch (cause) {
-      setError(typeof cause === "string" ? cause : "移除失败，请重试。");
+      setError(typeof cause === "string" ? cause : t("settings.providers.editor.removeFailed"));
     } finally {
       setBusy(false);
     }
@@ -96,6 +99,7 @@ export function ProviderEditor({
         }}
       >
         <DialogContent
+          closeLabel={t("common.close")}
           className="max-h-[calc(100dvh-3rem)] overflow-y-auto rounded-2xl sm:max-w-xl"
           onEscapeKeyDown={(event) => {
             if (busy) event.preventDefault();
@@ -105,11 +109,16 @@ export function ProviderEditor({
           }}
         >
           <DialogHeader>
-            <DialogTitle>{`${adding ? "配置" : "编辑"} ${provider.name}`}</DialogTitle>
-            <DialogDescription>
+            <DialogTitle className="text-xl">
+              {t(
+                adding ? "settings.providers.editor.configure" : "settings.providers.editor.edit",
+                { provider: provider.name },
+              )}
+            </DialogTitle>
+            <DialogDescription className="text-xs leading-5">
               {adding
-                ? `填写 ${provider.name} 的访问凭据，完成添加。`
-                : "修改账号备注、替换访问凭据，或移除此账号配置。"}
+                ? t("settings.providers.editor.setupDescription", { provider: provider.name })
+                : t("settings.providers.editor.editDescription")}
             </DialogDescription>
           </DialogHeader>
           <form
@@ -124,8 +133,8 @@ export function ProviderEditor({
               <span className="text-sm font-medium">{provider.name}</span>
             </div>
             <div>
-              <label htmlFor="provider-account-name" className="mb-2 block text-xs font-medium">
-                账号备注（可选）
+              <label htmlFor="provider-account-name" className="mb-2 block text-sm font-medium">
+                {t("settings.providers.editor.accountLabel")}
               </label>
               <Input
                 id="provider-account-name"
@@ -135,12 +144,12 @@ export function ProviderEditor({
                   setAccountName(event.target.value);
                   setError("");
                 }}
-                placeholder="例如：个人账号、工作账号"
-                className="h-10 rounded-lg text-xs"
+                placeholder={t("settings.providers.editor.accountExample")}
+                className="h-10 rounded-lg text-sm"
               />
             </div>
             <div>
-              <label htmlFor="provider-api-key" className="mb-2 block text-xs font-medium">
+              <label htmlFor="provider-api-key" className="mb-2 block text-sm font-medium">
                 API Key
               </label>
               <div className="relative">
@@ -156,17 +165,25 @@ export function ProviderEditor({
                     setDraft(event.target.value);
                     setError("");
                   }}
-                  placeholder={adding ? `输入 ${provider.name} API Key` : "留空保留当前 Key"}
+                  placeholder={
+                    adding
+                      ? t("settings.providers.editor.enterKey", { provider: provider.name })
+                      : t("settings.providers.editor.keepKey")
+                  }
                   aria-invalid={Boolean(error)}
                   aria-describedby="provider-key-hint"
-                  className="h-10 rounded-lg pr-11 font-mono text-xs"
+                  className="h-10 rounded-lg pr-11 font-mono text-sm"
                 />
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon-sm"
                   disabled={busy || !draft}
-                  aria-label={visible ? "隐藏 API Key" : "显示 API Key"}
+                  aria-label={t(
+                    visible
+                      ? "settings.providers.editor.hideKey"
+                      : "settings.providers.editor.showKey",
+                  )}
                   aria-pressed={visible}
                   className="absolute top-1 right-1 text-muted-foreground"
                   onClick={() => setVisible((value) => !value)}
@@ -175,23 +192,25 @@ export function ProviderEditor({
                 </Button>
               </div>
               <p id="provider-key-hint" className="mt-2 text-xs leading-5 text-muted-foreground">
-                {adding
-                  ? "保存后自动获取模型列表，不发起对话或生成请求。"
-                  : "完整 Key 不会回显；保存前，原有凭据会继续保留。"}
+                {t(
+                  adding
+                    ? "settings.providers.editor.fetchHint"
+                    : "settings.providers.editor.existingHint",
+                )}
               </p>
             </div>
             <section
-              aria-label="API 端点"
-              className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-4 text-xs leading-6"
+              aria-label={t("settings.providers.editor.endpoints")}
+              className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 text-sm leading-6"
             >
-              <h3 className="text-muted-foreground">端点</h3>
+              <h3 className="text-muted-foreground">{t("settings.providers.editor.endpoint")}</h3>
               <dl className="min-w-0 space-y-2">
                 {provider.endpoints.map((endpoint) => (
                   <div
                     key={endpoint.name}
                     className="grid min-w-0 gap-x-4 gap-y-0.5 sm:grid-cols-[6.5rem_minmax(0,1fr)]"
                   >
-                    <dt className="text-muted-foreground">{endpoint.name}</dt>
+                    <dt className="text-muted-foreground">{uiMessage(endpoint.name)}</dt>
                     <dd className="min-w-0 select-text break-all font-mono text-foreground/80">
                       {endpoint.url}
                     </dd>
@@ -209,19 +228,21 @@ export function ProviderEditor({
             )}
             {error && !removeOpen && (
               <p role="alert" className="text-xs text-destructive">
-                {error}
+                {uiMessage(error)}
               </p>
             )}
             <p className="flex items-start gap-2 text-xs leading-5 text-muted-foreground">
               <LockKeyhole aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-              {isTauri()
-                ? "Key 仅保存在此设备的系统凭据存储中。"
-                : "当前为预览模式，不会保存真实 Key。"}
+              {t(
+                isTauri()
+                  ? "settings.providers.editor.secureStorage"
+                  : "settings.providers.editor.preview",
+              )}
             </p>
             <div className="flex items-center justify-between gap-3 pt-1">
               {adding ? (
                 <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>
-                  取消
+                  {t("common.cancel")}
                 </Button>
               ) : (
                 <Button
@@ -235,7 +256,7 @@ export function ProviderEditor({
                   }}
                 >
                   <Trash2 className="size-3.5" aria-hidden="true" />
-                  移除账号
+                  {t("settings.providers.editor.remove")}
                 </Button>
               )}
               <Button
@@ -248,7 +269,7 @@ export function ProviderEditor({
                 }
               >
                 {busy && <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />}
-                {adding ? "添加供应商" : "保存修改"}
+                {t(adding ? "settings.providers.add" : "settings.providers.editor.save")}
               </Button>
             </div>
           </form>
@@ -266,21 +287,24 @@ export function ProviderEditor({
         <AlertDialogContent className="rounded-2xl sm:max-w-sm">
           <AlertDialogHeader>
             <AlertDialogTitle>
-              移除 {provider.name} {account?.accountName || account?.maskedKey}？
+              {t("settings.providers.editor.confirmRemove", {
+                provider: provider.name,
+                account: account?.accountName || account?.maskedKey || "",
+              })}
             </AlertDialogTitle>
-            <AlertDialogDescription>
-              仅删除此账号配置及其保存的 Key，不影响同一供应商的其他账号。
+            <AlertDialogDescription className="text-xs leading-5">
+              {t("settings.providers.editor.removeDescription")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {error && (
             <p role="alert" className="text-xs text-destructive">
-              {error}
+              {uiMessage(error)}
             </p>
           )}
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={busy}>取消</AlertDialogCancel>
+            <AlertDialogCancel disabled={busy}>{t("common.cancel")}</AlertDialogCancel>
             <Button variant="destructive" disabled={busy} onClick={() => void remove()}>
-              {busy ? "正在移除…" : "移除账号"}
+              {t(busy ? "settings.providers.editor.removing" : "settings.providers.editor.remove")}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>

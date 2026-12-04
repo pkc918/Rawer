@@ -1,16 +1,13 @@
 import { createId } from "@/lib/id";
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import type { TFunction } from "i18next";
+import { i18n } from "@/i18n";
 import catalog from "./providers.json";
 
 export enum ProviderCategory {
   Partner = "partner",
   Provider = "provider",
 }
-
-export const providerCategoryLabels: Record<ProviderCategory, string> = {
-  [ProviderCategory.Partner]: "合作伙伴",
-  [ProviderCategory.Provider]: "供应商",
-};
 
 export type ProviderId = string;
 export type ModelProvider = {
@@ -118,9 +115,10 @@ export async function loadProviderStatuses(): Promise<ProviderStatus[]> {
 
 export function validateApiKey(value: string): string {
   const key = value.trim();
-  if (!key) throw new Error("请输入 API Key");
-  if (/\s/.test(key)) throw new Error("API Key 不能包含空白字符");
-  if (new TextEncoder().encode(key).length > 2048) throw new Error("API Key 不能超过 2048 字节");
+  if (!key) throw new Error(i18n.t("settings.providers.errors.requiredKey"));
+  if (/\s/.test(key)) throw new Error(i18n.t("settings.providers.errors.keyWhitespace"));
+  if (new TextEncoder().encode(key).length > 2048)
+    throw new Error(i18n.t("settings.providers.errors.keyTooLong"));
   return key;
 }
 
@@ -130,9 +128,11 @@ export async function saveProviderKey(
   accountName = "",
   accountId?: ProviderAccountId,
 ): Promise<ProviderStatus> {
-  if (!modelProviders.some(({ id }) => id === providerId)) throw new Error("不支持的模型厂商");
+  if (!modelProviders.some(({ id }) => id === providerId))
+    throw new Error(i18n.t("settings.providers.errors.unsupportedProvider"));
   const name = accountName.trim();
-  if (Array.from(name).length > 80) throw new Error("账号备注不能超过 80 个字符");
+  if (Array.from(name).length > 80)
+    throw new Error(i18n.t("settings.providers.errors.accountNameTooLong"));
   const apiKey = accountId && !value.trim() ? null : validateApiKey(value);
   if (isTauri())
     return invoke("save_model_provider_key", {
@@ -143,7 +143,7 @@ export async function saveProviderKey(
     });
   const previous = accountId ? previewStatuses.get(accountId) : undefined;
   if (accountId && (!previous || previous.providerId !== providerId))
-    throw new Error("账号配置不存在");
+    throw new Error(i18n.t("settings.providers.errors.missingAccount"));
   const chars = Array.from(apiKey ?? "");
   const status: ProviderStatus = {
     id: accountId ?? createId(),
@@ -173,7 +173,7 @@ export async function setProviderEnabled(
   if (isTauri()) await invoke("set_model_provider_enabled", { accountId, enabled });
   else {
     const status = previewStatuses.get(accountId);
-    if (!status?.configured) throw new Error("账号配置不存在");
+    if (!status?.configured) throw new Error(i18n.t("settings.providers.errors.missingAccount"));
     previewStatuses.set(accountId, { ...status, enabled });
   }
 }
@@ -186,21 +186,28 @@ export async function deleteProviderKey(accountId: ProviderAccountId): Promise<v
 export async function refreshProviderModels(accountId: ProviderAccountId): Promise<ProviderStatus> {
   if (isTauri()) return invoke("refresh_model_provider_models", { accountId });
   const status = previewStatuses.get(accountId);
-  if (!status) throw new Error("账号配置不存在");
+  if (!status) throw new Error(i18n.t("settings.providers.errors.missingAccount"));
   return status;
 }
 
-export function modelCatalogSummary(catalog: ModelCatalog): string {
+export function modelCatalogSummary(catalog: ModelCatalog, t: TFunction): string {
   if (catalog.updatedAt !== null)
-    return `${catalog.models.length} 个模型${catalog.state === "error" ? " · 更新失败" : ""}`;
+    return t(
+      catalog.state === "error"
+        ? "settings.providers.catalog.countWithError"
+        : "settings.providers.catalog.count",
+      {
+        count: catalog.models.length,
+      },
+    );
   switch (catalog.state) {
     case "unsupported":
-      return "暂不支持查询模型";
+      return t("settings.providers.catalog.unsupported");
     case "error":
-      return "模型列表获取失败";
+      return t("settings.providers.catalog.failed");
     case "preview":
-      return "模型列表仅在桌面端获取";
+      return t("settings.providers.catalog.preview");
     default:
-      return "尚未获取模型";
+      return t("settings.providers.catalog.notLoaded");
   }
 }

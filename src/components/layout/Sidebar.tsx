@@ -1,7 +1,8 @@
 import { FolderOpen, House, SlidersHorizontal } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { UserMenu } from "./UserMenu";
 
 export type SidebarMenu = "home" | "projects" | "editor";
 
@@ -16,19 +17,20 @@ export function Sidebar({
   onProjects?: () => void;
   onEdit?: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <aside
-      aria-label="应用侧栏"
+      aria-label={t("navigation.sidebar")}
       className="flex min-h-0 w-13 shrink-0 flex-col items-center justify-between overflow-hidden py-2"
     >
-      <nav aria-label="主导航" className="flex flex-col items-center gap-2 pl-1.5">
+      <nav aria-label={t("navigation.main")} className="flex flex-col items-center gap-2 pl-1.5">
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
               type="button"
               variant="toolbar"
               size="icon"
-              aria-label="首页"
+              aria-label={t("navigation.home")}
               aria-current={activeMenu === "home" ? "page" : undefined}
               onClick={onHome}
               className="size-9"
@@ -37,7 +39,7 @@ export function Sidebar({
             </Button>
           </TooltipTrigger>
           <TooltipContent side="right" sideOffset={8}>
-            首页
+            {t("navigation.home")}
           </TooltipContent>
         </Tooltip>
         <Tooltip>
@@ -46,7 +48,7 @@ export function Sidebar({
               type="button"
               variant="toolbar"
               size="icon"
-              aria-label="项目"
+              aria-label={t("navigation.projects")}
               aria-current={activeMenu === "projects" ? "page" : undefined}
               onClick={onProjects}
               className="size-9"
@@ -55,7 +57,7 @@ export function Sidebar({
             </Button>
           </TooltipTrigger>
           <TooltipContent side="right" sideOffset={8}>
-            项目
+            {t("navigation.projects")}
           </TooltipContent>
         </Tooltip>
         <Tooltip>
@@ -64,7 +66,7 @@ export function Sidebar({
               type="button"
               variant="toolbar"
               size="icon"
-              aria-label="编辑"
+              aria-label={t("navigation.editor")}
               aria-current={activeMenu === "editor" ? "page" : undefined}
               onClick={onEdit}
               className="size-9"
@@ -73,13 +75,13 @@ export function Sidebar({
             </Button>
           </TooltipTrigger>
           <TooltipContent side="right" sideOffset={8}>
-            编辑
+            {t("navigation.editor")}
           </TooltipContent>
         </Tooltip>
       </nav>
 
-      <div aria-label="用户区域" className="flex shrink-0 flex-col items-center pl-1.5">
-        <UserMenu />
+      <div className="shrink-0 pl-1.5">
+        <SettingsDialog />
       </div>
     </aside>
   );

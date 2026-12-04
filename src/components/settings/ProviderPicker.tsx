@@ -1,7 +1,7 @@
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import {
   ProviderCategory,
-  providerCategoryLabels,
   type ModelProvider,
   type ProviderId,
 } from "@/features/settings/model-providers";
@@ -14,25 +14,28 @@ export function ProviderPicker({
   providers: readonly ModelProvider[];
   onSelect: (id: ProviderId) => void;
 }) {
+  const { t } = useTranslation();
   return (
-    <div aria-label="可添加的供应商" className="space-y-4 rounded-xl border bg-card p-3">
+    <div
+      aria-label={t("settings.providers.available")}
+      className="space-y-4 rounded-xl border bg-card p-3"
+    >
       {Object.values(ProviderCategory).map((category) => {
         const items = providers.filter((provider) => provider.category === category);
         if (!items.length) return null;
+        const label = t(`settings.providers.categories.${category}`);
         return (
-          <section key={category} aria-label={providerCategoryLabels[category]}>
-            <h3 className="mb-1.5 px-2 text-[11px] text-muted-foreground">
-              {providerCategoryLabels[category]}
-            </h3>
+          <section key={category} aria-label={label}>
+            <h3 className="mb-1.5 px-2 text-sm font-medium text-muted-foreground">{label}</h3>
             <div className="grid grid-cols-2 gap-x-2 gap-y-1 sm:grid-cols-3">
               {items.map((provider) => (
                 <Button
                   key={provider.id}
                   type="button"
                   variant="ghost"
-                  aria-label={`选择 ${provider.name}`}
+                  aria-label={t("settings.providers.select", { provider: provider.name })}
                   onClick={() => onSelect(provider.id)}
-                  className="h-9 min-w-0 justify-start gap-2.5 rounded-lg px-2 text-xs font-normal"
+                  className="h-9 min-w-0 justify-start gap-2.5 rounded-lg px-2 font-normal"
                 >
                   <ProviderIcon provider={provider} className="size-4.5" />
                   <span className="truncate">{provider.name}</span>
@@ -43,7 +46,9 @@ export function ProviderPicker({
         );
       })}
       {!providers.length && (
-        <p className="px-2 py-3 text-xs text-muted-foreground">所有供应商均已添加</p>
+        <p className="px-2 py-3 text-xs text-muted-foreground">
+          {t("settings.providers.allAdded")}
+        </p>
       )}
     </div>
   );

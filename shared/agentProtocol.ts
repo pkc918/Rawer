@@ -1,3 +1,4 @@
+import type { AppLocale } from "./appLocale.ts";
 import type { LightParameters } from "./lightParameters.ts";
 import type { ColorChanges } from "./colorParameters.ts";
 import type { EffectsChanges } from "./effectsParameters.ts";
@@ -62,6 +63,7 @@ export type AgentSendRequest = {
   prompt: string;
   model: AgentModelSelection | null;
   teachingMode: boolean;
+  locale?: AppLocale;
   attachments: AgentAttachment[];
   photo?: AgentPhotoSnapshot;
 };

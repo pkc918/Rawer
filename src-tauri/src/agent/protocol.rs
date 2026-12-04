@@ -27,6 +27,18 @@ pub struct AgentAttachment {
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
+pub enum AgentLocale {
+    #[serde(rename = "zh-CN")]
+    SimplifiedChinese,
+    #[serde(rename = "zh-TW")]
+    TraditionalChinese,
+    #[serde(rename = "en")]
+    English,
+    #[serde(rename = "ja")]
+    Japanese,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AgentSendRequest {
     #[serde(rename = "type")]
@@ -37,6 +49,8 @@ pub struct AgentSendRequest {
     pub(super) prompt: String,
     pub model: Option<AgentModelSelection>,
     pub(super) teaching_mode: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) locale: Option<AgentLocale>,
     pub(super) attachments: Vec<AgentAttachment>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) photo: Option<AgentPhotoSnapshot>,

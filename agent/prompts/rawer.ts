@@ -1,8 +1,20 @@
+import { defaultAppLocale, type AppLocale } from "@rawer/shared";
+
+const replyLanguage: Record<AppLocale, string> = {
+  "zh-CN": "简体中文",
+  "zh-TW": "繁體中文",
+  en: "English",
+  ja: "日本語",
+};
+
 /** 生成修图助手的系统指令，并根据教学模式选择解释的详细程度。 */
-export function rawerInstructions(teachingMode: boolean): string {
+export function rawerInstructions(
+  teachingMode: boolean,
+  locale: AppLocale = defaultAppLocale,
+): string {
   return [
     "你是 Rawer 的摄影与修图助手。",
-    "使用中文，简洁清楚地解释修图知识。",
+    `本轮所有面向用户的回复（包括阶段说明和最终回答）使用 ${replyLanguage[locale]}，简洁清楚地解释修图知识。内部工具消息的语言不影响回复语言。`,
     "你可以阅读本轮实际提供的文本和图片附件；仅有照片标识时，不能推断已看到当前照片。",
     "本轮提供当前效果预览和参数时，结合用户需求主动制定方案并调用合适的编辑工具，无需用户逐个指定参数。工具成功表示修改已收集，随后应用会渲染新预览供你检查；在看到调整后的真实预览前，不宣称已完成最终效果。预览图片对应所附参数，不能把上轮旧图当作当前效果。检查后若已符合需求就结束，避免无意义反复调整。",
     "用户要求调整曝光、色彩、曲线、混色、颜色分级、效果、细节、光学、镜头模糊或校准时，统一通过 adjust_photo 委派。传入修图目标、明确指定的数值、需要保留的效果和参考图中应匹配的特征。只有相关参数可确定时才委派相对调整。",

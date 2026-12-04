@@ -34,6 +34,23 @@ beforeEach(() => {
   run.mockReset();
 });
 
+it("uses the request language on each turn of the same conversation", async () => {
+  const first = { ...request(), locale: "en" as const };
+  const second = { ...first, requestId: crypto.randomUUID(), locale: "ja" as const };
+  const connection = { apiKey: "test", baseURL: "https://example.test/v1" };
+  run
+    .mockImplementationOnce(async (agent) => {
+      expect(agent.instructions).toContain("English");
+      return result("First reply");
+    })
+    .mockImplementationOnce(async (agent) => {
+      expect(agent.instructions).toContain("日本語");
+      return result("次の返信");
+    });
+  expect((await streamReply(first, connection, () => {})).messageCount).toBe(1);
+  expect((await streamReply(second, connection, () => {})).messageCount).toBe(2);
+});
+
 it("stages precise local mask commands, describes selection failures, and refines a generated mask by ID", async () => {
   const input = request();
   input.prompt = "调亮画笔蒙版，再压暗天空和背景";

@@ -1,4 +1,4 @@
-import { MAX_AGENT_ATTACHMENT_BYTES } from "@rawer/shared";
+import { appLocales, MAX_AGENT_ATTACHMENT_BYTES } from "@rawer/shared";
 import { isAgentPhotoSnapshot, type AgentPhotoSnapshot } from "@rawer/shared";
 import { z } from "zod";
 
@@ -22,6 +22,7 @@ export const sendSchema = z
     prompt: z.string().max(100_000),
     model: z.object({ providerId: id, accountId: id, modelId: id }).strict().nullable(),
     teachingMode: z.boolean(),
+    locale: z.enum(appLocales).optional(),
     attachments: z.array(attachment).max(100),
     photo: z.custom<AgentPhotoSnapshot>(isAgentPhotoSnapshot).optional(),
   })

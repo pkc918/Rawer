@@ -5,6 +5,7 @@ import { prepareAgentRequest } from "./request";
 import { publishToAgent } from "./transport";
 import { defaultCrop, defaultGeometry, defaultMaskAdjustments } from "@rawer/shared";
 import type { AgentMaskChange, AgentReply, AgentSendRequest } from "@rawer/shared";
+import { defaultLocale, i18n } from "@/i18n";
 import { agentPhoto } from "../../../tests/fixtures/agentPhoto";
 
 vi.mock("@tauri-apps/api/core", () => ({
@@ -508,7 +509,7 @@ describe("Agent send snapshots", () => {
     await expect(publishToAgent(request)).rejects.toThrow("无效的颜色参数");
   });
 
-  it("captures model, prompt, teaching mode, and files before asynchronous attachment reading", async () => {
+  it("captures language, model, prompt, teaching mode, and files before asynchronous attachment reading", async () => {
     const input = draft();
     let release!: (buffer: ArrayBuffer) => void;
     const file = {
@@ -521,14 +522,18 @@ describe("Agent send snapshots", () => {
         }),
     } as File;
     input.attachments.push({ id: "file-1", file });
+    await i18n.changeLanguage("en");
     const pending = prepareAgentRequest(input);
+    await i18n.changeLanguage("ja");
     input.prompt = "下一次输入";
     input.model.modelId = "model-b";
     input.teachingMode = false;
     input.attachments.length = 0;
     release(new TextEncoder().encode("hello").buffer);
     const snapshot = await pending;
+    await i18n.changeLanguage(defaultLocale);
     expect(snapshot).toMatchObject({
+      locale: "en",
       prompt: "原始 prompt",
       model: { modelId: "model-a" },
       teachingMode: true,

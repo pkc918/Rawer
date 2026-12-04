@@ -7,13 +7,13 @@ import { maskAdjustmentTool, smartMaskTool } from "../tools/masks.ts";
 import { adjustmentAgentTool } from "./adjustments.ts";
 import { cropAgentTool } from "./crop.ts";
 
-type RawerOptions = Pick<AgentGenerateRequest["request"], "model" | "teachingMode">;
+type RawerOptions = Pick<AgentGenerateRequest["request"], "model" | "teachingMode" | "locale">;
 
 /** 根据本轮模型选择和教学模式生成 Agent 配置。 */
 function rawerConfig(request: RawerOptions) {
   return {
     model: request.model.modelId,
-    instructions: rawerInstructions(request.teachingMode),
+    instructions: rawerInstructions(request.teachingMode, request.locale),
   };
 }
 

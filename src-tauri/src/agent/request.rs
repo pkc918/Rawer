@@ -140,11 +140,20 @@ mod tests {
             "prompt":"检查原始参数", "model":null, "teachingMode":true,
             "attachments":[{"id":"file", "name":"notes.txt", "mimeType":"text/plain", "byteLength":5, "dataBase64":"aGVsbG8="}]
         });
-        let request = serde_json::from_value(input.clone()).unwrap();
-        assert_eq!(
-            serde_json::to_value(prepare(request).unwrap()).unwrap(),
-            input
-        );
+        for locale in [None, Some("zh-CN"), Some("zh-TW"), Some("en"), Some("ja")] {
+            let mut input = input.clone();
+            if let Some(locale) = locale {
+                input["locale"] = json!(locale);
+            }
+            let request = serde_json::from_value(input.clone()).unwrap();
+            assert_eq!(
+                serde_json::to_value(prepare(request).unwrap()).unwrap(),
+                input
+            );
+        }
+        let mut invalid = input;
+        invalid["locale"] = json!("de");
+        assert!(serde_json::from_value::<AgentSendRequest>(invalid).is_err());
     }
 
     #[test]

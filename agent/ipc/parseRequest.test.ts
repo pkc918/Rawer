@@ -14,3 +14,35 @@ it("rejects malformed requests without exposing their contents", () => {
     ),
   ).toEqual({ command: null, requestId: "request-1" });
 });
+
+it("forwards supported locales and rejects invalid locale values", () => {
+  const command = {
+    type: "generate",
+    request: {
+      type: "send",
+      requestId: "request-1",
+      conversationId: "conversation",
+      photoId: "photo",
+      prompt: "Adjust the color",
+      model: { providerId: "provider", accountId: "account", modelId: "model" },
+      teachingMode: false,
+      attachments: [],
+    },
+    connection: { apiKey: "test", baseURL: "https://example.test/v1" },
+  };
+  for (const locale of [undefined, "zh-CN", "zh-TW", "en", "ja"]) {
+    const input = { ...command, request: { ...command.request, locale } };
+    expect(parseRequest(JSON.stringify(input))).toEqual({
+      command: input,
+      requestId: "request-1",
+    });
+  }
+  expect(
+    parseRequest(
+      JSON.stringify({
+        ...command,
+        request: { ...command.request, locale: "de" },
+      }),
+    ),
+  ).toEqual({ command: null, requestId: "request-1" });
+});

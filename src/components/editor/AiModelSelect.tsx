@@ -1,3 +1,4 @@
+import { useUiText } from "@/i18n/uiText";
 import { useEffect, useState } from "react";
 import { LoaderCircle } from "lucide-react";
 import {
@@ -30,6 +31,7 @@ export function AiModelSelect({
   value: ChatModelSelection;
   onValueChange: (selection: ChatModelSelection) => void;
 }) {
+  const translateUi = useUiText();
   const [open, setOpen] = useState(false);
   const [groups, setGroups] = useState<ReturnType<typeof availableModelGroups>>([]);
   const [loading, setLoading] = useState(true);
@@ -89,12 +91,12 @@ export function AiModelSelect({
     >
       <SelectTrigger
         size="sm"
-        aria-label="选择模型"
-        title={value.label}
+        aria-label={translateUi("选择模型")}
+        title={value.model ? value.label : translateUi(value.label)}
         className="w-fit min-w-0 max-w-full justify-start gap-1 rounded-lg border-0 bg-transparent px-1.5 text-[11px] font-normal shadow-none hover:bg-transparent data-[size=sm]:h-7 dark:bg-transparent dark:hover:bg-transparent [&_[data-slot=select-value]]:min-w-0"
       >
         <SelectValue>
-          <span className="truncate">{value.label}</span>
+          <span className="truncate">{value.model ? value.label : translateUi(value.label)}</span>
         </SelectValue>
       </SelectTrigger>
       <SelectContent
@@ -104,7 +106,7 @@ export function AiModelSelect({
         className="max-h-80 w-72 rounded-xl"
       >
         <SelectItem value="auto" className="rounded-lg text-xs">
-          自动选择
+          {translateUi("自动选择")}
         </SelectItem>
         <SelectSeparator />
         {loading || error ? (
@@ -113,7 +115,9 @@ export function AiModelSelect({
             className="flex items-center gap-2 px-2 py-3 text-xs text-muted-foreground"
           >
             {loading && <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin" />}
-            {loading ? "正在读取模型…" : "无法读取模型列表，请重新打开重试"}
+            {loading
+              ? translateUi("正在读取模型…")
+              : translateUi("无法读取模型列表，请重新打开重试")}
           </p>
         ) : groups.length ? (
           groups.map(({ provider, models, multipleAccounts }) => (
@@ -145,7 +149,7 @@ export function AiModelSelect({
           ))
         ) : (
           <p role="status" className="px-2 py-3 text-xs leading-5 text-muted-foreground">
-            暂无可用模型，请在设置中添加并启用供应商、获取模型列表。
+            {translateUi("暂无可用模型，请在设置中添加并启用供应商、获取模型列表。")}
           </p>
         )}
       </SelectContent>

@@ -1,3 +1,4 @@
+import { uiText } from "@/i18n/uiText";
 import { createId } from "@/lib/id";
 import { useEffect, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
@@ -129,7 +130,7 @@ export function useProjects() {
 
   async function createProject(name: string, photos: ProjectPhoto[] = []): Promise<string> {
     const now = new Date().toISOString();
-    const normalized = name.trim() || "未命名项目";
+    const normalized = name.trim() || uiText("未命名项目");
     if (isTauri()) {
       const project = await createStoredProject(normalized);
       setProjects((current) => [{ ...project, photos }, ...current]);
@@ -157,8 +158,8 @@ export function useProjects() {
     setImportProgress({ completed: 0, total: accepted.length });
     try {
       const existing = projectsRef.current.find((project) => project.id === projectId);
-      const targetId =
-        existing?.id ?? (await createProject(`未命名项目 ${projectsRef.current.length + 1}`));
+      const newName = uiText("未命名项目 {{v1}}", [projectsRef.current.length + 1]);
+      const targetId = existing?.id ?? (await createProject(newName));
       for (const [index, file] of accepted.entries()) {
         try {
           const photo = await storeImportedPhoto(file, { projectId: targetId });
@@ -185,7 +186,7 @@ export function useProjects() {
               {
                 ...(current.find((project) => project.id === targetId) ?? {
                   id: targetId,
-                  name: `未命名项目 ${current.length}`,
+                  name: newName,
                   createdAt: now,
                   updatedAt: now,
                 }),

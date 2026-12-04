@@ -1,3 +1,4 @@
+import { useUiText } from "@/i18n/uiText";
 import { useRef, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
 import { ChevronsLeftRight } from "lucide-react";
 import { PreviewImage } from "@/components/editor/PreviewImage";
@@ -30,6 +31,7 @@ export function OriginalCompare({
   onPositionChange: (position: number) => void;
   surface: RefObject<HTMLDivElement | null>;
 }) {
+  const translateUi = useUiText();
   const raw = useRawPreview(photo, true);
   const originalFrame = raw.enabled ? raw.frame : undefined;
   const originalSource = raw.enabled ? undefined : photo.previewUrl;
@@ -127,7 +129,7 @@ export function OriginalCompare({
           opacity: position > 0.08 ? 1 : 0,
         }}
       >
-        原图
+        {translateUi("原图")}
       </div>
       <div
         aria-hidden="true"
@@ -140,17 +142,17 @@ export function OriginalCompare({
           opacity: position < 0.92 ? 1 : 0,
         }}
       >
-        当前
+        {translateUi("当前")}
       </div>
       <div
         role="slider"
         tabIndex={0}
-        aria-label="原图对比位置"
+        aria-label={translateUi("原图对比位置")}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(position * 100)}
-        aria-valuetext={`${Math.round(position * 100)}% 原图`}
-        title="拖动查看原图"
+        aria-valuetext={translateUi("{{v1}}% 原图", [Math.round(position * 100)])}
+        title={translateUi("拖动查看原图")}
         className="group absolute inset-y-0 z-30 -translate-x-1/2 cursor-ew-resize touch-none outline-none"
         style={{ left: `${position * 100}%`, width: 36 * inverseScale }}
         onPointerDown={pointerDown}

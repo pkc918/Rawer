@@ -1,3 +1,4 @@
+import { useUiText } from "@/i18n/uiText";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,6 +18,7 @@ type ProjectNameDialogProps = {
 };
 
 export function ProjectNameDialog({ open, onOpenChange, onSave }: ProjectNameDialogProps) {
+  const translateUi = useUiText();
   const [name, setName] = useState("");
   const inputId = useId();
   const changeOpen = (next: boolean) => {
@@ -28,8 +30,10 @@ export function ProjectNameDialog({ open, onOpenChange, onSave }: ProjectNameDia
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogContent className="rounded-2xl sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>新建项目</DialogTitle>
-          <DialogDescription>为这组照片起个名字，之后随时可以添加照片。</DialogDescription>
+          <DialogTitle>{translateUi("新建项目")}</DialogTitle>
+          <DialogDescription>
+            {translateUi("为这组照片起个名字，之后随时可以添加照片。")}
+          </DialogDescription>
         </DialogHeader>
         <form
           onSubmit={(event) => {
@@ -40,7 +44,7 @@ export function ProjectNameDialog({ open, onOpenChange, onSave }: ProjectNameDia
           }}
         >
           <label htmlFor={inputId} className="mb-2 block text-xs font-medium">
-            项目名称
+            {translateUi("项目名称")}
           </label>
           <Input
             id={inputId}
@@ -48,7 +52,7 @@ export function ProjectNameDialog({ open, onOpenChange, onSave }: ProjectNameDia
             onChange={(event) => setName(event.target.value)}
             onFocus={(event) => event.currentTarget.select()}
             maxLength={80}
-            placeholder="例如，山野之间"
+            placeholder={translateUi("例如，山野之间")}
             className="rounded-[10px]"
           />
           <DialogFooter className="mt-6">
@@ -58,10 +62,10 @@ export function ProjectNameDialog({ open, onOpenChange, onSave }: ProjectNameDia
               onClick={() => changeOpen(false)}
               className="rounded-[10px]"
             >
-              取消
+              {translateUi("取消")}
             </Button>
             <Button type="submit" disabled={!name.trim()} className="rounded-[10px]">
-              创建项目
+              {translateUi("创建项目")}
             </Button>
           </DialogFooter>
         </form>

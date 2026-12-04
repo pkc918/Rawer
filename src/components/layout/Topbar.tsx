@@ -2,6 +2,7 @@ import { useRef, type MouseEvent } from "react";
 import { FolderClosed, SlidersHorizontal, Sparkles } from "lucide-react";
 import { isTauri } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { useTranslation } from "react-i18next";
 import { GithubIcon } from "@/components/icons/GithubIcon";
 import { Button } from "@/components/ui/button";
 import { IconTooltip } from "@/components/ui/icon-tooltip";
@@ -24,6 +25,7 @@ export function Topbar({
   editorMode?: EditorMode;
   onEditorModeChange?: (mode: EditorMode) => void;
 }) {
+  const { t } = useTranslation();
   const zoomPointer = useRef<{ x: number; y: number } | null>(null);
 
   function onMouseDown(event: MouseEvent<HTMLElement>) {
@@ -52,7 +54,7 @@ export function Topbar({
 
   return (
     <header
-      aria-label="窗口工具栏"
+      aria-label={t("navigation.toolbar")}
       data-tauri-drag-region
       onMouseDown={onMouseDown}
       onMouseUp={onMouseUp}
@@ -64,7 +66,7 @@ export function Topbar({
         </div>
         {projectName && (
           <div
-            aria-label="当前编辑项目"
+            aria-label={t("navigation.currentProject")}
             className="pointer-events-none flex min-w-0 items-center gap-2 overflow-hidden"
           >
             <FolderClosed aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.8} />
@@ -81,7 +83,7 @@ export function Topbar({
           className="shrink-0"
         >
           <TabsList
-            aria-label="调色模式"
+            aria-label={t("navigation.editingMode")}
             className="rounded-full bg-foreground/5 group-data-[orientation=horizontal]/tabs:h-8"
           >
             <TabsTrigger
@@ -91,7 +93,7 @@ export function Topbar({
               className="rounded-full px-4 text-xs"
             >
               <SlidersHorizontal aria-hidden="true" className="size-3.5" strokeWidth={1.8} />
-              手动调色
+              {t("navigation.manualEdit")}
             </TabsTrigger>
             <TabsTrigger
               id="editor-mode-ai"
@@ -100,7 +102,7 @@ export function Topbar({
               className="rounded-full px-4 text-xs"
             >
               <Sparkles aria-hidden="true" className="size-3.5" strokeWidth={1.8} />
-              AI调色
+              {t("navigation.aiEdit")}
             </TabsTrigger>
           </TabsList>
         </Tabs>

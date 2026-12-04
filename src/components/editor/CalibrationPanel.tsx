@@ -1,3 +1,4 @@
+import { useUiText } from "@/i18n/uiText";
 import { useEffect, useState } from "react";
 import { CircleHelp, Copy, ClipboardPaste, Eye, EyeOff, RotateCcw } from "lucide-react";
 import { AdjustmentSection } from "@/components/editor/AdjustmentSection";
@@ -89,6 +90,7 @@ export function CalibrationPanel({
   onPaste: () => void;
   canPaste?: boolean;
 }) {
+  const translateUi = useUiText();
   const settings = resolveCalibration(values);
   const [copied, setCopied] = useState(false);
   useEffect(() => {
@@ -118,7 +120,7 @@ export function CalibrationPanel({
     ));
   return (
     <AdjustmentSection
-      title="校准"
+      title={translateUi("校准")}
       modified={hasCalibrationEdits(settings)}
       onOpenChange={(open) => {
         if (!open) onPreview();
@@ -126,12 +128,18 @@ export function CalibrationPanel({
     >
       <div className="flex items-center justify-between gap-1">
         <div className="flex items-center gap-0.5">
-          <IconTooltip label={settings.enabled ? "停用校准，对比效果（保留设置）" : "启用校准"}>
+          <IconTooltip
+            label={
+              settings.enabled
+                ? translateUi("停用校准，对比效果（保留设置）")
+                : translateUi("启用校准")
+            }
+          >
             <Button
               type="button"
               variant="ghost"
               size="icon-xs"
-              aria-label="启用校准"
+              aria-label={translateUi("启用校准")}
               aria-pressed={settings.enabled}
               disabled={disabled}
               onClick={() => commit({ enabled: !settings.enabled })}
@@ -139,12 +147,14 @@ export function CalibrationPanel({
               {settings.enabled ? <Eye className="size-3.5" /> : <EyeOff className="size-3.5" />}
             </Button>
           </IconTooltip>
-          <IconTooltip label={copied ? "已复制校准" : "复制校准，可切换照片后粘贴"}>
+          <IconTooltip
+            label={copied ? translateUi("已复制校准") : translateUi("复制校准，可切换照片后粘贴")}
+          >
             <Button
               type="button"
               variant="ghost"
               size="icon-xs"
-              aria-label="复制校准"
+              aria-label={translateUi("复制校准")}
               disabled={disabled}
               onClick={() => {
                 onCopy({ ...settings });
@@ -154,12 +164,12 @@ export function CalibrationPanel({
               <Copy className="size-3.5" />
             </Button>
           </IconTooltip>
-          <IconTooltip label="粘贴校准到当前照片">
+          <IconTooltip label={translateUi("粘贴校准到当前照片")}>
             <Button
               type="button"
               variant="ghost"
               size="icon-xs"
-              aria-label="粘贴校准"
+              aria-label={translateUi("粘贴校准")}
               disabled={disabled || !canPaste}
               onClick={() => {
                 onPreview();
@@ -169,12 +179,12 @@ export function CalibrationPanel({
               <ClipboardPaste className="size-3.5" />
             </Button>
           </IconTooltip>
-          <IconTooltip label="重置全部校准">
+          <IconTooltip label={translateUi("重置全部校准")}>
             <Button
               type="button"
               variant="ghost"
               size="icon-xs"
-              aria-label="重置全部校准"
+              aria-label={translateUi("重置全部校准")}
               disabled={disabled || !hasCalibrationEdits(settings)}
               onClick={() => commit(resolveCalibration())}
             >
@@ -183,32 +193,41 @@ export function CalibrationPanel({
           </IconTooltip>
         </div>
         <IconTooltip
-          label="原色调整影响整幅画面的色彩关系。阴影色调向左偏绿、向右偏洋红。双击标签归零，拖动后松开保存，Esc 取消。"
+          label={translateUi(
+            "原色调整影响整幅画面的色彩关系。阴影色调向左偏绿、向右偏洋红。双击标签归零，拖动后松开保存，Esc 取消。",
+          )}
           contentClassName="max-w-64 leading-5"
         >
-          <Button type="button" variant="ghost" size="icon-xs" aria-label="校准操作帮助">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            aria-label={translateUi("校准操作帮助")}
+          >
             <CircleHelp className="size-3.5 text-muted-foreground" />
           </Button>
         </IconTooltip>
       </div>
-      <div role="group" aria-label="阴影校准" className="space-y-3">
+      <div role="group" aria-label={translateUi("阴影校准")} className="space-y-3">
         {fields(shadows)}
       </div>
       {primaries.map((group) => (
         <div
           key={group.title}
           role="group"
-          aria-label={group.title}
+          aria-label={translateUi(group.title)}
           className="space-y-3 border-t border-foreground/8 pt-3"
         >
           <div className="flex items-center justify-between">
-            <p className="text-[10px] font-medium text-muted-foreground">{group.title}</p>
-            <IconTooltip label={`重置${group.title}`}>
+            <p className="text-[10px] font-medium text-muted-foreground">
+              {translateUi(group.title)}
+            </p>
+            <IconTooltip label={translateUi("重置{{v1}}", [translateUi(group.title)])}>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon-xs"
-                aria-label={`重置${group.title}`}
+                aria-label={translateUi("重置{{v1}}", [translateUi(group.title)])}
                 disabled={
                   disabled ||
                   !settings.enabled ||
@@ -227,10 +246,10 @@ export function CalibrationPanel({
       ))}
       <p role="status" className="min-h-4 text-[10px] leading-4 text-muted-foreground">
         {copied
-          ? "已复制，可切换照片后粘贴"
+          ? translateUi("已复制，可切换照片后粘贴")
           : !settings.enabled
-            ? "校准已停用，设置已保留"
-            : "原色调整影响整体色彩 · 双击标签归零"}
+            ? translateUi("校准已停用，设置已保留")
+            : translateUi("原色调整影响整体色彩 · 双击标签归零")}
       </p>
     </AdjustmentSection>
   );

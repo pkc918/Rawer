@@ -1,3 +1,4 @@
+import { uiMessage, useUiText } from "@/i18n/uiText";
 import { useMaskWorkspace } from "@/features/editor/use-mask-workspace";
 import { useRetouch } from "@/features/editor/use-retouch";
 import { useAgentRemovalMarks } from "@/features/editor/use-agent-removal-marks";
@@ -126,6 +127,7 @@ export function EditorPage({
     baseValues?: PhotoEditSnapshot,
   ) => void;
 }) {
+  const translateUi = useUiText();
   const [tool, setTool] = useState("adjust");
   const [agentPreviews, setAgentPreviews] = useState<Record<string, AgentPhotoPreview>>({});
   const latestPhotos = useRef(photos);
@@ -860,9 +862,9 @@ export function EditorPage({
       <PageLayout>
         <div className="flex min-h-80 flex-col items-center justify-center gap-4 text-muted-foreground">
           <FolderOpen aria-hidden="true" className="size-9" strokeWidth={1.2} />
-          <p className="text-sm">没有可编辑的照片，请重新选择照片来源</p>
+          <p className="text-sm">{translateUi("没有可编辑的照片，请重新选择照片来源")}</p>
           <Button variant="outline" className="rounded-[10px] text-xs" onClick={onBack}>
-            返回编辑首页
+            {translateUi("返回编辑首页")}
           </Button>
         </div>
       </PageLayout>
@@ -886,7 +888,7 @@ export function EditorPage({
 
   return (
     <div
-      aria-label="照片编辑器"
+      aria-label={translateUi("照片编辑器")}
       onPointerDownCapture={sliderEdit.begin}
       className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden [--editor-filmstrip-size:9.5rem] [--editor-panel-size:20rem] lg:[--editor-filmstrip-size:10.5rem] lg:[--editor-panel-size:22rem]"
     >
@@ -1089,7 +1091,9 @@ export function EditorPage({
           previewNotice={
             rawPreview.error || (active.isRaw && !rawPreview.enabled)
               ? {
-                  text: rawPreview.error ?? "请在桌面版中打开 RAW 照片进行调色",
+                  text: rawPreview.error
+                    ? uiMessage(rawPreview.error)
+                    : translateUi("请在桌面版中打开 RAW 照片进行调色"),
                   error: Boolean(rawPreview.error),
                 }
               : undefined
@@ -1352,7 +1356,7 @@ export function EditorPage({
           <Button
             variant="toolbar"
             size="icon"
-            aria-label={sidebarOpen ? "收起侧栏" : "展开侧栏"}
+            aria-label={sidebarOpen ? translateUi("收起侧栏") : translateUi("展开侧栏")}
             aria-expanded={sidebarOpen}
             aria-controls={mode === "manual" ? panelId : aiPanelId}
             onClick={() => {

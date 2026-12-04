@@ -1,3 +1,4 @@
+import { useUiText } from "@/i18n/uiText";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -19,6 +20,7 @@ export function DeletePhotoDialog({
   onCancel: () => void;
   onConfirm: () => void;
 }) {
+  const translateUi = useUiText();
   return (
     <AlertDialog
       open
@@ -28,17 +30,19 @@ export function DeletePhotoDialog({
     >
       <AlertDialogContent className="rounded-2xl data-[size=default]:sm:max-w-sm">
         <AlertDialogHeader>
-          <AlertDialogTitle>删除照片？</AlertDialogTitle>
+          <AlertDialogTitle>{translateUi("删除照片？")}</AlertDialogTitle>
           <AlertDialogDescription className="break-all">
-            「{photo.name}」将从项目文件夹中永久删除，相关编辑配置也会一并移除。
+            {translateUi("「{{v1}}」将从项目文件夹中永久删除，相关编辑配置也会一并移除。", [
+              photo.name,
+            ])}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel className="rounded-[10px]" onClick={onCancel}>
-            取消
+            {translateUi("取消")}
           </AlertDialogCancel>
           <AlertDialogAction variant="destructive" className="rounded-[10px]" onClick={onConfirm}>
-            删除照片
+            {translateUi("删除照片")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

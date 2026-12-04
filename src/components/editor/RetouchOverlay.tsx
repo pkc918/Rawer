@@ -1,3 +1,4 @@
+import { useUiText } from "@/i18n/uiText";
 import { useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
 import type { RetouchOverlayHandle, RetouchStroke } from "@/features/editor/retouch";
 
@@ -61,6 +62,7 @@ export function RetouchOverlay({
 }
 
 export function SpotVisualization({ pixels, threshold }: { pixels: ImageData; threshold: number }) {
+  const translateUi = useUiText();
   const canvas = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
     const context = canvas.current?.getContext("2d");
@@ -92,7 +94,7 @@ export function SpotVisualization({ pixels, threshold }: { pixels: ImageData; th
       ref={canvas}
       width={pixels.width}
       height={pixels.height}
-      aria-label="污点可视化预览"
+      aria-label={translateUi("污点可视化预览")}
       className="pointer-events-none absolute inset-0 size-full"
     />
   );

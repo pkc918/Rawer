@@ -1,3 +1,4 @@
+import { uiMessage, useUiText } from "@/i18n/uiText";
 import { MaskPreview } from "@/features/editor/mask-renderer";
 import { activeRetouch } from "@/features/editor/retouch";
 import { hasActiveLensBlur, lensBlurSamplingHalo } from "@/features/editor/lens-blur";
@@ -57,6 +58,7 @@ export function DetailPreview({
   onPointChange: (point: Point) => void;
   onViewportChange: (viewport: DetailViewport) => void;
 }) {
+  const translateUi = useUiText();
   const [viewportSize, setViewportSize] = useState({ width: 240, height: 160 });
   const motionSize = useRef(viewportSize);
   const motion = useRef(animating);
@@ -483,9 +485,9 @@ export function DetailPreview({
       ref={viewport}
       role="group"
       tabIndex={0}
-      aria-label="原尺寸细节视图"
+      aria-label={translateUi("原尺寸细节视图")}
       data-detail-quality={covered ? "original" : "preview"}
-      aria-description="拖动平移原片区域，方向键移动，Home 回到中心，Esc 退出检查"
+      aria-description={translateUi("拖动平移原片区域，方向键移动，Home 回到中心，Esc 退出检查")}
       className="relative min-h-0 flex-1 cursor-grab touch-none overflow-hidden bg-black/10 outline-none active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       onPointerDown={(event) => {
         if (event.button !== 0 || !fullWidth || !fullHeight) return;
@@ -547,7 +549,7 @@ export function DetailPreview({
     >
       <canvas
         ref={canvas}
-        aria-label="原尺寸细节预览"
+        aria-label={translateUi("原尺寸细节预览")}
         className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 [image-rendering:pixelated]"
         style={{ width: size.width, height: size.height }}
       />
@@ -556,8 +558,10 @@ export function DetailPreview({
           role="status"
           className="pointer-events-none absolute top-2 left-2 rounded-md bg-background/90 px-2 py-1 text-[10px] shadow-sm"
         >
-          {hasActiveLensBlur(photo.adjustments?.lensBlur) ? "镜头模糊预览" : "光学校正预览"} ·
-          超出原尺寸取样范围
+          {hasActiveLensBlur(photo.adjustments?.lensBlur)
+            ? translateUi("镜头模糊预览")
+            : translateUi("光学校正预览")}{" "}
+          {translateUi("· 超出原尺寸取样范围")}
         </div>
       )}
       {showUpdating && !covered && !error && (
@@ -565,21 +569,25 @@ export function DetailPreview({
           role="status"
           className="pointer-events-none absolute top-2 left-2 flex items-center rounded-md bg-background/90 px-2 py-1 text-[10px] shadow-sm"
         >
-          预览 · 原尺寸更新中
+          {translateUi("预览 · 原尺寸更新中")}
         </div>
       )}
       {error && (
         <div
           role="alert"
-          title={error}
+          title={uiMessage(error)}
           className="pointer-events-none absolute bottom-2 left-2 rounded-md bg-background/90 px-2 py-1 text-[10px] text-muted-foreground shadow-sm"
         >
-          原尺寸预览暂不可用
+          {translateUi("原尺寸预览暂不可用")}
         </div>
       )}
       {covered && (before || mask) && (
         <span className="pointer-events-none absolute bottom-2 left-2 rounded bg-black/60 px-2 py-1 text-[10px] text-white">
-          {before ? `${view === "sharpen" ? "锐化" : "降噪"}处理前` : "锐化边缘蒙版"}
+          {before
+            ? translateUi("{{v1}}处理前", [
+                view === "sharpen" ? translateUi("锐化") : translateUi("降噪"),
+              ])
+            : translateUi("锐化边缘蒙版")}
         </span>
       )}
     </div>

@@ -1,3 +1,4 @@
+import { useUiText } from "@/i18n/uiText";
 import { useEffect, useRef, type PointerEvent } from "react";
 import { cn } from "@/lib/utils";
 import type { ColorGrade } from "@/features/editor/color-grading";
@@ -36,6 +37,7 @@ export function ColorGradingWheel({
   onCommit: (grade: ColorGrade) => void;
   onCancel: () => void;
 }) {
+  const translateUi = useUiText();
   const drag = useRef<Gesture | undefined>(undefined);
   const callbacks = useRef({ onPreview, onCommit, onCancel });
   callbacks.current = { onPreview, onCommit, onCancel };
@@ -96,13 +98,15 @@ export function ColorGradingWheel({
     <div
       role="slider"
       tabIndex={disabled ? -1 : 0}
-      aria-label={`${label}颜色轮`}
+      aria-label={translateUi("{{v1}}颜色轮", [label])}
       aria-disabled={disabled}
-      aria-description="左右调色相，上下调饱和度。拖动时 Shift 锁定色相，Command 或 Control 锁定饱和度，Option 或 Alt 精细调整，Esc 取消。"
+      aria-description={translateUi(
+        "左右调色相，上下调饱和度。拖动时 Shift 锁定色相，Command 或 Control 锁定饱和度，Option 或 Alt 精细调整，Esc 取消。",
+      )}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={value.saturation}
-      aria-valuetext={`色相 ${value.hue} 度，饱和度 ${value.saturation}%`}
+      aria-valuetext={translateUi("色相 {{v1}} 度，饱和度 {{v2}}%", [value.hue, value.saturation])}
       className={cn(
         "relative mx-auto aspect-square w-full max-w-46 touch-none rounded-full outline-none select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background",
         compact && "max-w-23",

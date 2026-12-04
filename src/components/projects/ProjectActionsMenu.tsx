@@ -1,3 +1,4 @@
+import { useUiText } from "@/i18n/uiText";
 import { useRef } from "react";
 import { Ellipsis, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -23,6 +24,7 @@ export function ProjectActionsMenu({
   onDelete,
   className,
 }: ProjectActionsMenuProps) {
+  const translateUi = useUiText();
   const restoreFocus = useRef(true);
   return (
     <DropdownMenu
@@ -31,13 +33,13 @@ export function ProjectActionsMenu({
         if (open) restoreFocus.current = true;
       }}
     >
-      <IconTooltip label="项目操作" className={className}>
+      <IconTooltip label={translateUi("项目操作")} className={className}>
         <DropdownMenuTrigger asChild>
           <Button
             type="button"
             variant="toolbar"
             size="icon"
-            aria-label={`项目操作：${projectName}`}
+            aria-label={translateUi("项目操作：{{v1}}", [projectName])}
             className="size-7 bg-background/80 backdrop-blur-sm"
           >
             <Ellipsis aria-hidden="true" className="size-4" />
@@ -59,7 +61,7 @@ export function ProjectActionsMenu({
           }}
         >
           <Pencil aria-hidden="true" className="size-3.5" />
-          重命名
+          {translateUi("重命名")}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem
@@ -71,7 +73,7 @@ export function ProjectActionsMenu({
           }}
         >
           <Trash2 aria-hidden="true" className="size-3.5" />
-          删除项目
+          {translateUi("删除项目")}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

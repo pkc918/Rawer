@@ -1,3 +1,4 @@
+import { uiText } from "@/i18n/uiText";
 import { createId } from "@/lib/id";
 import { convertFileSrc, invoke, isTauri } from "@tauri-apps/api/core";
 import { readPhotoMetadata, type PhotoMetadata } from "@/features/editor/photo-metadata";
@@ -252,7 +253,7 @@ function defaultProject(): Project {
   const now = new Date().toISOString();
   return {
     id: "default-project",
-    name: "默认项目",
+    name: uiText("默认项目"),
     createdAt: now,
     updatedAt: now,
     photos: [],

@@ -1,3 +1,4 @@
+import { useUiText } from "@/i18n/uiText";
 import { Eye, EyeOff, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { IconTooltip } from "@/components/ui/icon-tooltip";
@@ -14,16 +15,20 @@ export function RetouchActions({
   onChange: (values: RetouchSettings) => void;
   disabled: boolean;
 }) {
-  const visibilityLabel = `${values.enabled ? "隐藏" : "显示"}${title}效果`;
+  const translateUi = useUiText();
+  const visibilityLabel = translateUi("{{v1}}{{v2}}效果", [
+    values.enabled ? translateUi("隐藏") : translateUi("显示"),
+    title,
+  ]);
   return (
     <div className="flex gap-0.5">
-      <IconTooltip label={`重置${title}`}>
+      <IconTooltip label={translateUi("重置{{v1}}", [title])}>
         <Button
           type="button"
           variant="ghost"
           size="icon-xs"
           className="text-muted-foreground"
-          aria-label={`重置${title}`}
+          aria-label={translateUi("重置{{v1}}", [title])}
           disabled={disabled || !values.strokes.length}
           onClick={() => onChange({ enabled: true, strokes: [] })}
         >

@@ -1,3 +1,4 @@
+import { useUiText } from "@/i18n/uiText";
 import { useLayoutEffect, useRef } from "react";
 import { previewDepthGrid, defocus, type LensBlurSettings } from "@/features/editor/lens-blur";
 
@@ -9,6 +10,7 @@ export function LensBlurOverlay({
   settings: LensBlurSettings;
   aspect: number;
 }) {
+  const translateUi = useUiText();
   const canvas = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
     const target = canvas.current;
@@ -34,7 +36,7 @@ export function LensBlurOverlay({
   return (
     <canvas
       ref={canvas}
-      aria-label="镜头模糊深度预览：橙色近景，青色清晰，紫色远景"
+      aria-label={translateUi("镜头模糊深度预览：橙色近景，青色清晰，紫色远景")}
       className="pointer-events-none absolute inset-0 size-full"
     />
   );

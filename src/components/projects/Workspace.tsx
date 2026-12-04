@@ -1,3 +1,4 @@
+import { uiMessage, useUiText } from "@/i18n/uiText";
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { Images } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
@@ -23,6 +24,7 @@ import { withoutProject, type WorkspaceHistory } from "@/features/projects/works
 import { isPhotoFile, photoAccept, useProjects } from "@/features/projects/use-projects";
 
 export function Workspace() {
+  const translateUi = useUiText();
   const {
     projects,
     ready,
@@ -57,7 +59,7 @@ export function Workspace() {
   const [createOpen, setCreateOpen] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState<string | string[]>("");
   const dragDepth = useRef(0);
   const fileInput = useRef<HTMLInputElement>(null);
   const importTarget = useRef<string | undefined>(undefined);
@@ -166,21 +168,20 @@ export function Workspace() {
     const accepted = files.filter(isPhotoFile).length;
     const skipped = files.length - accepted;
     try {
-      if (source === "local") {
-        const result = await localEditor.importPhotos(files);
-        if (result.imported) navigate("editor-local");
-        setNotice(
-          accepted
-            ? `已打开 ${result.imported} 张照片${result.failed ? `，${result.failed} 张打开失败` : ""}${skipped ? `，忽略 ${skipped} 个不支持的文件` : ""}`
-            : "请选择照片文件",
-        );
-        return;
-      }
-      const result = await importPhotos(files, target);
-      if (result.projectId) navigate(result.projectId);
+      const local = source === "local";
+      const result = local
+        ? await localEditor.importPhotos(files)
+        : await importPhotos(files, target);
+      if (local && result.imported) navigate("editor-local");
+      else if ("projectId" in result && typeof result.projectId === "string")
+        navigate(result.projectId);
       setNotice(
         accepted
-          ? `已导入 ${result.imported} 张照片${result.failed ? `，${result.failed} 张导入失败` : ""}${skipped ? `，忽略 ${skipped} 个不支持的文件` : ""}`
+          ? [
+              local ? `已打开 ${result.imported} 张照片` : `已导入 ${result.imported} 张照片`,
+              result.failed ? `${result.failed} 张${local ? "打开" : "导入"}失败` : "",
+              skipped ? `忽略 ${skipped} 个不支持的文件` : "",
+            ].filter(Boolean)
           : "请选择照片文件",
       );
     } catch (error) {
@@ -213,7 +214,7 @@ export function Workspace() {
       <AppShell>
         <ProductLayout>
           <p role="status" className="m-auto p-8 text-xs text-muted-foreground">
-            正在读取本地照片库…
+            {translateUi("正在读取本地照片库…")}
           </p>
         </ProductLayout>
       </AppShell>
@@ -385,12 +386,12 @@ export function Workspace() {
             />
             <p className="text-base font-medium">
               {isEditorStart || isLocalEditor
-                ? "打开本地照片，直接进入编辑"
+                ? translateUi("打开本地照片，直接进入编辑")
                 : selectedProject || editingProject
-                  ? `添加照片到「${(selectedProject ?? editingProject)?.name}」`
-                  : "导入照片，创建新项目"}
+                  ? translateUi("添加照片到「{{v1}}」", [(selectedProject ?? editingProject)?.name])
+                  : translateUi("导入照片，创建新项目")}
             </p>
-            <p className="text-xs text-muted-foreground">松开鼠标即可批量导入</p>
+            <p className="text-xs text-muted-foreground">{translateUi("松开鼠标即可批量导入")}</p>
           </div>
         )}
       </ProductLayout>
@@ -401,7 +402,7 @@ export function Workspace() {
         multiple
         accept={photoAccept}
         hidden
-        aria-label="选择照片"
+        aria-label={translateUi("选择照片")}
         onChange={(event) => {
           const files = Array.from(event.target.files ?? []);
           if (files.length) void receiveFiles(files, importTarget.current, importSource.current);
@@ -434,10 +435,17 @@ export function Workspace() {
           role={storageError ? "alert" : "status"}
           className="fixed right-4 bottom-4 z-40 rounded-xl px-4 py-3 text-xs shadow-sm"
         >
-          {storageError ||
+          {(storageError && uiMessage(storageError)) ||
             (progress
-              ? `正在${localEditor.progress ? "打开" : "导入"}并解析照片 ${progress.completed}/${progress.total}…`
-              : notice)}
+              ? translateUi(
+                  localEditor.progress
+                    ? "正在打开并解析照片 {{v1}}/{{v2}}…"
+                    : "正在导入并解析照片 {{v1}}/{{v2}}…",
+                  [progress.completed, progress.total],
+                )
+              : Array.isArray(notice)
+                ? notice.map(uiMessage).join(" · ")
+                : uiMessage(notice))}
         </Card>
       )}
     </AppShell>

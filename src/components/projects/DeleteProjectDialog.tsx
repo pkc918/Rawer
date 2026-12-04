@@ -1,3 +1,4 @@
+import { useUiText } from "@/i18n/uiText";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -19,6 +20,7 @@ export function DeleteProjectDialog({
   onCancel: () => void;
   onConfirm: () => void;
 }) {
+  const translateUi = useUiText();
   return (
     <AlertDialog
       open
@@ -28,17 +30,19 @@ export function DeleteProjectDialog({
     >
       <AlertDialogContent className="rounded-2xl data-[size=default]:sm:max-w-sm">
         <AlertDialogHeader>
-          <AlertDialogTitle>删除项目？</AlertDialogTitle>
+          <AlertDialogTitle>{translateUi("删除项目？")}</AlertDialogTitle>
           <AlertDialogDescription>
-            「{project.name}」的项目文件夹及其中的照片将被永久删除，此操作无法撤销。
+            {translateUi("「{{v1}}」的项目文件夹及其中的照片将被永久删除，此操作无法撤销。", [
+              project.name,
+            ])}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel className="rounded-[10px]" onClick={onCancel}>
-            取消
+            {translateUi("取消")}
           </AlertDialogCancel>
           <AlertDialogAction variant="destructive" className="rounded-[10px]" onClick={onConfirm}>
-            删除项目
+            {translateUi("删除项目")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

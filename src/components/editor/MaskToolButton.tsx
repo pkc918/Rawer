@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useUiText } from "@/i18n/uiText";
 
 export function MaskToolButton({ className, ...props }: ComponentProps<typeof Button>) {
   return (
@@ -18,6 +19,7 @@ export function MaskToolButton({ className, ...props }: ComponentProps<typeof Bu
 }
 
 export function MaskToolLabel({ label, children }: { label: string; children: ReactNode }) {
+  const translateUi = useUiText();
   return (
     <div className="flex min-w-0 flex-col items-center gap-0.5">
       {children}
@@ -25,7 +27,7 @@ export function MaskToolLabel({ label, children }: { label: string; children: Re
         aria-hidden="true"
         className="max-w-full truncate text-[10px] leading-4 text-muted-foreground peer-hover:text-foreground peer-aria-pressed:text-foreground peer-disabled:opacity-50"
       >
-        {label}
+        {translateUi(label)}
       </span>
     </div>
   );

@@ -1,3 +1,4 @@
+import { useUiText } from "@/i18n/uiText";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Triangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -40,6 +41,7 @@ export function HistogramGraph({
   onPreview,
   onChange,
 }: HistogramGraphProps) {
+  const translateUi = useUiText();
   const [activeRegion, setActiveRegion] = useState<number>();
   const drag = useRef<
     | { pointerId: number; region: number; x: number; width: number; start: number; value: number }
@@ -74,17 +76,17 @@ export function HistogramGraph({
 
   return (
     <>
-      <h3 className="mb-1 text-xs leading-5 font-semibold">直方图</h3>
+      <h3 className="mb-1 text-xs leading-5 font-semibold">{translateUi("直方图")}</h3>
       <div className="relative overflow-hidden rounded-lg bg-zinc-900 pt-8 ring-1 ring-white/5 ring-inset">
         <div
-          aria-label="直方图溢出警告"
+          aria-label={translateUi("直方图溢出警告")}
           className="pointer-events-none absolute inset-x-1 top-1 z-10 flex items-center justify-between"
         >
           <TooltipProvider delayDuration={0}>
             {(
               [
-                ["shadows", "暗部", "text-blue-400"],
-                ["highlights", "高光", "text-red-400"],
+                ["shadows", translateUi("暗部"), "text-blue-400"],
+                ["highlights", translateUi("高光"), "text-red-400"],
               ] as const
             ).map(([key, label, color]) => (
               <Tooltip key={key}>
@@ -94,7 +96,7 @@ export function HistogramGraph({
                       type="button"
                       variant="ghost"
                       size="icon-xs"
-                      aria-label={`${label}溢出警告`}
+                      aria-label={translateUi("{{v1}}溢出警告", [label])}
                       aria-pressed={warnings[key]}
                       disabled={!analysis || !onWarningsChange}
                       onPointerEnter={() => onWarningPreview?.(key)}
@@ -121,13 +123,13 @@ export function HistogramGraph({
                   sideOffset={6}
                   className="max-w-56 space-y-1 text-left"
                 >
-                  <p className="font-medium">{label}溢出警告</p>
+                  <p className="font-medium">{translateUi("{{v1}}溢出警告", [label])}</p>
                   <p>
                     {key === "shadows"
-                      ? "在照片上用蓝色标出纯黑区域。"
-                      : "在照片上用红色标出颜色通道溢出的高光区域。"}
+                      ? translateUi("在照片上用蓝色标出纯黑区域。")
+                      : translateUi("在照片上用红色标出颜色通道溢出的高光区域。")}
                   </p>
-                  <p className="opacity-75">悬停预览，点击保持；J 切换全部。</p>
+                  <p className="opacity-75">{translateUi("悬停预览，点击保持；J 切换全部。")}</p>
                 </TooltipContent>
               </Tooltip>
             ))}
@@ -137,7 +139,7 @@ export function HistogramGraph({
           viewBox="0 0 255 100"
           preserveAspectRatio="none"
           role="img"
-          aria-label="RGB 叠加直方图，横轴从左到右表示暗部到亮部，纵轴表示像素数量"
+          aria-label={translateUi("RGB 叠加直方图，横轴从左到右表示暗部到亮部，纵轴表示像素数量")}
           className="block h-32 w-full"
         >
           {analysis && (
@@ -176,13 +178,17 @@ export function HistogramGraph({
           )}
         </svg>
         {analysis && (
-          <div role="group" aria-label="拖动调整影调" className="absolute inset-0 flex">
+          <div
+            role="group"
+            aria-label={translateUi("拖动调整影调")}
+            className="absolute inset-0 flex"
+          >
             {histogramRegions.map((control, index) => (
               <div
                 key={control.key}
                 role="slider"
                 tabIndex={editable ? 0 : -1}
-                aria-label={`直方图${control.label}`}
+                aria-label={translateUi("直方图{{v1}}", [translateUi(control.label)])}
                 aria-disabled={!editable}
                 aria-valuemin={control.min}
                 aria-valuemax={control.max}
@@ -190,8 +196,10 @@ export function HistogramGraph({
                 aria-valuetext={`${values?.[control.key] ?? 0}${control.key === "exposure" ? " EV" : ""}`}
                 aria-description={
                   editable
-                    ? `${control.label}：左右拖动，双击重置；方向键微调`
-                    : `${control.label}：当前照片暂不支持调整`
+                    ? translateUi("{{v1}}：左右拖动，双击重置；方向键微调", [
+                        translateUi(control.label),
+                      ])
+                    : translateUi("{{v1}}：当前照片暂不支持调整", [translateUi(control.label)])
                 }
                 className={cn(
                   "h-full min-w-0 flex-1 touch-none outline-none select-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-white/60",
@@ -301,29 +309,32 @@ export function HistogramGraph({
             aria-hidden="true"
             className="pointer-events-none absolute top-10 left-1/2 flex -translate-x-1/2 items-center gap-3 rounded-md bg-black/80 px-2.5 py-1.5 text-xs whitespace-nowrap text-white shadow-sm ring-1 ring-white/15 tabular-nums"
           >
-            <span className="text-white/75">{region.label}</span>
+            <span className="text-white/75">{translateUi(region.label)}</span>
             <span className="font-medium">
               {activeRegion !== undefined && editable
                 ? `${(values?.[region.key] ?? 0).toFixed(region.key === "exposure" ? 2 : 0)}${region.key === "exposure" ? " EV" : ""}`
-                : "暂不可调"}
+                : translateUi("暂不可调")}
             </span>
           </div>
         )}
       </div>
       <div className="mt-1.5 flex h-4 items-center justify-between text-[10px] text-muted-foreground tabular-nums">
         {rgb ? (
-          <span aria-label="预览像素 RGB 数值" title="当前预览的 RGB 数值（0–255）">
+          <span
+            aria-label={translateUi("预览像素 RGB 数值")}
+            title={translateUi("当前预览的 RGB 数值（0–255）")}
+          >
             R {rgb[0]}　G {rgb[1]}　B {rgb[2]}
           </span>
         ) : (
           <span role={loading ? "status" : undefined}>
             {loading
-              ? (loadingText ?? "正在加载原尺寸图像…")
+              ? (loadingText ?? translateUi("正在加载原尺寸图像…"))
               : disabled
-                ? "当前照片暂不可调"
+                ? translateUi("当前照片暂不可调")
                 : linesOnly
                   ? null
-                  : "左右拖动调节 · 双击重置"}
+                  : translateUi("左右拖动调节 · 双击重置")}
           </span>
         )}
       </div>

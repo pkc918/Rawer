@@ -1,3 +1,4 @@
+import { useUiText } from "@/i18n/uiText";
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
@@ -41,6 +42,9 @@ export function AdjustmentSlider({
   centered?: boolean;
   compact?: boolean;
 }) {
+  const translateUi = useUiText();
+  const localizedLabel = translateUi(label);
+  const localizedAriaLabel = translateUi(ariaLabel);
   const inputId = useId();
   const [draft, setDraft] = useState<string | null>(null);
   const cancelled = useRef(false);
@@ -81,15 +85,15 @@ export function AdjustmentSlider({
         <label
           htmlFor={inputId}
           onDoubleClick={reset}
-          title={onReset ? "双击恢复默认值" : undefined}
+          title={onReset ? translateUi("双击恢复默认值") : undefined}
           className={cn("text-foreground/85", compact ? "shrink-0 text-[10px]" : "text-[11px]")}
         >
-          {label}
+          {localizedLabel}
         </label>
         <div className="relative">
           <Input
             id={inputId}
-            aria-label={`${ariaLabel}数值`}
+            aria-label={translateUi("{{v1}}数值", [localizedAriaLabel])}
             disabled={unavailable}
             inputMode="decimal"
             value={draft ?? value?.toFixed(decimals) ?? ""}
@@ -128,7 +132,7 @@ export function AdjustmentSlider({
           />
         )}
         <Slider
-          aria-label={ariaLabel}
+          aria-label={localizedAriaLabel}
           onReset={reset}
           disabled={unavailable}
           min={kelvinScale ? 0 : min}
@@ -136,7 +140,9 @@ export function AdjustmentSlider({
           step={kelvinScale ? 1 : step}
           value={[kelvinScale ? kelvinToSlider(value ?? min) : (value ?? min)]}
           aria-valuetext={
-            value === undefined ? "暂无数值" : `${value.toFixed(decimals)}${unit ? ` ${unit}` : ""}`
+            value === undefined
+              ? translateUi("暂无数值")
+              : `${value.toFixed(decimals)}${unit ? ` ${unit}` : ""}`
           }
           onValueChange={([next]) => {
             if (cancelled.current) return;

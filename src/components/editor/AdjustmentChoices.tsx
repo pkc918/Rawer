@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useUiText } from "@/i18n/uiText";
 
 export function AdjustmentChoices({
   label,
@@ -16,6 +17,7 @@ export function AdjustmentChoices({
   disabled?: boolean;
   compact?: boolean;
 }) {
+  const translateUi = useUiText();
   const selectedIndex = options.findIndex((option) => option.value === value);
   return (
     <div
@@ -61,7 +63,7 @@ export function AdjustmentChoices({
               style={{ background: option.color }}
             />
           )}
-          {option.label}
+          {translateUi(option.label)}
         </Button>
       ))}
     </div>

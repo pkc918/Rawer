@@ -1,3 +1,4 @@
+import { useUiText } from "@/i18n/uiText";
 import { AdjustmentSection } from "@/components/editor/AdjustmentSection";
 import { AdjustmentFields, type AdjustmentField } from "@/components/editor/AdjustmentFields";
 import type { EffectsParameters } from "@/features/editor/editor-parameters";
@@ -24,6 +25,7 @@ export function EffectsPanel({
   onChange: (changes: EffectsChanges) => void;
   disabled?: boolean;
 }) {
+  const translateUi = useUiText();
   const resolved = values;
   const state = {
     values: Object.fromEntries(
@@ -32,7 +34,7 @@ export function EffectsPanel({
     onChange: (key: string, value: number) => onChange({ [key]: value }),
   };
   return (
-    <AdjustmentSection title="效果" defaultOpen={false}>
+    <AdjustmentSection title={translateUi("效果")} defaultOpen={false}>
       <AdjustmentFields controls={effects} {...state} disabled={disabled} />
       <AdjustmentFields controls={grain} {...state} disabled={disabled || resolved.grain === 0} />
     </AdjustmentSection>

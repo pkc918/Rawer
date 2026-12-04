@@ -1,3 +1,4 @@
+import { uiMessage, useUiText } from "@/i18n/uiText";
 import { useEffect, useRef, useState } from "react";
 import {
   ClipboardPaste,
@@ -71,6 +72,7 @@ export function OpticsPanel({
   onSampleTargetChange: (target?: "purple" | "green") => void;
   canSample?: boolean;
 }) {
+  const translateUi = useUiText();
   const p = resolveOptics(values);
   const [tab, setTab] = useState("manual");
   const [profiles, setProfiles] = useState(readLensProfiles);
@@ -121,7 +123,7 @@ export function OpticsPanel({
       <div title={description}>
         <AdjustmentSlider
           label={label}
-          ariaLabel={`光学${label}`}
+          ariaLabel={translateUi("光学{{v1}}", [label])}
           value={p[key]}
           min={min}
           max={max}
@@ -144,7 +146,7 @@ export function OpticsPanel({
   }
   return (
     <AdjustmentSection
-      title="光学"
+      title={translateUi("光学")}
       modified={hasOpticsEdits(p)}
       onOpenChange={(open) => {
         if (!open) {
@@ -156,11 +158,13 @@ export function OpticsPanel({
     >
       <div className="flex items-center justify-between gap-1">
         <div className="flex items-center gap-0.5">
-          <IconTooltip label={p.enabled ? "停用光学校正，保留设置" : "启用光学校正"}>
+          <IconTooltip
+            label={p.enabled ? translateUi("停用光学校正，保留设置") : translateUi("启用光学校正")}
+          >
             <Button
               variant="ghost"
               size="icon-xs"
-              aria-label="启用光学校正"
+              aria-label={translateUi("启用光学校正")}
               aria-pressed={p.enabled}
               disabled={disabled}
               onClick={() => commit({ enabled: !p.enabled })}
@@ -168,11 +172,11 @@ export function OpticsPanel({
               {p.enabled ? <Eye className="size-3.5" /> : <EyeOff className="size-3.5" />}
             </Button>
           </IconTooltip>
-          <IconTooltip label={copied ? "已复制光学设置" : "复制光学设置"}>
+          <IconTooltip label={copied ? translateUi("已复制光学设置") : translateUi("复制光学设置")}>
             <Button
               variant="ghost"
               size="icon-xs"
-              aria-label="复制光学设置"
+              aria-label={translateUi("复制光学设置")}
               disabled={disabled}
               onClick={() => {
                 onCopy(structuredClone(p));
@@ -182,22 +186,22 @@ export function OpticsPanel({
               <Copy className="size-3.5" />
             </Button>
           </IconTooltip>
-          <IconTooltip label="粘贴光学设置">
+          <IconTooltip label={translateUi("粘贴光学设置")}>
             <Button
               variant="ghost"
               size="icon-xs"
-              aria-label="粘贴光学设置"
+              aria-label={translateUi("粘贴光学设置")}
               disabled={disabled || !canPaste}
               onClick={onPaste}
             >
               <ClipboardPaste className="size-3.5" />
             </Button>
           </IconTooltip>
-          <IconTooltip label="重置光学设置">
+          <IconTooltip label={translateUi("重置光学设置")}>
             <Button
               variant="ghost"
               size="icon-xs"
-              aria-label="重置光学设置"
+              aria-label={translateUi("重置光学设置")}
               disabled={disabled}
               onClick={() => commit({ ...opticsDefaults, profile: undefined })}
             >
@@ -206,11 +210,11 @@ export function OpticsPanel({
           </IconTooltip>
         </div>
         <div className="flex items-center gap-0.5">
-          <IconTooltip label="显示畸变参考网格">
+          <IconTooltip label={translateUi("显示畸变参考网格")}>
             <Button
               variant="ghost"
               size="icon-xs"
-              aria-label="显示光学参考网格"
+              aria-label={translateUi("显示光学参考网格")}
               aria-pressed={grid}
               disabled={disabled}
               onClick={() => onGridChange(!grid)}
@@ -223,7 +227,7 @@ export function OpticsPanel({
             size="xs"
             className="text-[10px]"
             disabled={disabled || (!p.enabled && !comparing)}
-            aria-label="按住对比光学效果"
+            aria-label={translateUi("按住对比光学效果")}
             onPointerDown={(e) => {
               e.currentTarget.setPointerCapture(e.pointerId);
               setComparing(true);
@@ -244,25 +248,25 @@ export function OpticsPanel({
             }}
             onBlur={endComparison}
           >
-            按住对比
+            {translateUi("按住对比")}
           </Button>
         </div>
       </div>
       <AdjustmentToggle
-        label="移除色差"
+        label={translateUi("移除色差")}
         checked={p.removeAberration}
         disabled={inactive}
         onChange={(removeAberration) => commit({ removeAberration })}
       />
       <p className="text-[10px] leading-relaxed text-muted-foreground">
-        自动估计红、蓝通道的边缘偏移，建议放大检查。
+        {translateUi("自动估计红、蓝通道的边缘偏移，建议放大检查。")}
       </p>
       <AdjustmentChoices
-        label="光学校正模式"
+        label={translateUi("光学校正模式")}
         options={[
-          { value: "profile", label: "镜头配置" },
-          { value: "manual", label: "手动" },
-          { value: "defringe", label: "去边" },
+          { value: "profile", label: translateUi("镜头配置") },
+          { value: "manual", label: translateUi("手动") },
+          { value: "defringe", label: translateUi("去边") },
         ]}
         value={tab}
         onChange={(value) => {
@@ -275,20 +279,20 @@ export function OpticsPanel({
         <div className="space-y-3">
           <div className="rounded-lg bg-foreground/[0.035] p-2 text-[10px] leading-relaxed">
             <p className="break-words text-foreground/85">
-              {metadata?.lensModel ?? "未识别镜头型号"}
+              {metadata?.lensModel ?? translateUi("未识别镜头型号")}
             </p>
             <p className="text-muted-foreground">
               {p.profile
                 ? matchesLens(p.profile, metadata)
-                  ? "镜头配置已匹配"
-                  : "使用手动选择的镜头配置"
+                  ? translateUi("镜头配置已匹配")
+                  : translateUi("使用手动选择的镜头配置")
                 : matched
-                  ? "找到匹配配置，启用后应用"
-                  : "未找到匹配配置，可导入配置或使用手动调整"}
+                  ? translateUi("找到匹配配置，启用后应用")
+                  : translateUi("未找到匹配配置，可导入配置或使用手动调整")}
             </p>
           </div>
           <AdjustmentToggle
-            label="启用镜头配置校正"
+            label={translateUi("启用镜头配置校正")}
             checked={p.profileEnabled}
             disabled={inactive || (!p.profile && !matched)}
             onChange={(profileEnabled) => commit({ profileEnabled, profile: p.profile ?? matched })}
@@ -303,11 +307,14 @@ export function OpticsPanel({
               })
             }
           >
-            <SelectTrigger aria-label="镜头校正配置" className="h-8 w-full text-[11px]">
-              <SelectValue placeholder="选择镜头配置" />
+            <SelectTrigger
+              aria-label={translateUi("镜头校正配置")}
+              className="h-8 w-full text-[11px]"
+            >
+              <SelectValue placeholder={translateUi("选择镜头配置")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="none">不使用配置</SelectItem>
+              <SelectItem value="none">{translateUi("不使用配置")}</SelectItem>
               {available.map((item) => (
                 <SelectItem key={lensProfileKey(item)} value={lensProfileKey(item)}>
                   {item.name}
@@ -320,7 +327,7 @@ export function OpticsPanel({
             type="file"
             accept=".json,application/json"
             className="hidden"
-            aria-label="导入镜头配置文件"
+            aria-label={translateUi("导入镜头配置文件")}
             onChange={async (e) => {
               const file = e.target.files?.[0];
               e.target.value = "";
@@ -359,23 +366,23 @@ export function OpticsPanel({
             className="w-full"
           >
             <Upload className="size-3" />
-            导入镜头配置
+            {translateUi("导入镜头配置")}
           </Button>
           {error && (
             <p role="alert" className="text-[10px] text-destructive">
-              {error}
+              {uiMessage(error)}
             </p>
           )}
           {field(
             "distortionAmount",
-            "畸变校正强度",
-            "100% 完整应用镜头配置中的畸变校正。",
+            translateUi("畸变校正强度"),
+            translateUi("100% 完整应用镜头配置中的畸变校正。"),
             !p.profileEnabled,
           )}
           {field(
             "vignetteAmount",
-            "暗角补偿强度",
-            "100% 完整应用镜头配置中的暗角补偿。",
+            translateUi("暗角补偿强度"),
+            translateUi("100% 完整应用镜头配置中的暗角补偿。"),
             !p.profileEnabled,
           )}
         </div>
@@ -384,34 +391,55 @@ export function OpticsPanel({
         <div className="space-y-3">
           {field(
             "distortion",
-            "畸变",
-            "向右修正桶形畸变，向左修正枕形畸变。可显示参考网格辅助判断。",
+            translateUi("畸变"),
+            translateUi("向右修正桶形畸变，向左修正枕形畸变。可显示参考网格辅助判断。"),
           )}
-          {field("vignette", "暗角补偿", "补偿镜头边角变暗；独立于效果面板的风格晕影。")}
-          {field("midpoint", "暗角中点", "数值越大，暗角补偿越集中在边角。", p.vignette === 0)}
+          {field(
+            "vignette",
+            translateUi("暗角补偿"),
+            translateUi("补偿镜头边角变暗；独立于效果面板的风格晕影。"),
+          )}
+          {field(
+            "midpoint",
+            translateUi("暗角中点"),
+            translateUi("数值越大，暗角补偿越集中在边角。"),
+            p.vignette === 0,
+          )}
           <div className="space-y-3 border-t border-border/60 pt-3">
-            <p className="text-[10px] font-medium text-muted-foreground">色差微调</p>
-            {field("red", "红／青偏移", "手动对齐红色通道与绿色通道的边缘。")}
-            {field("blue", "蓝／黄偏移", "手动对齐蓝色通道与绿色通道的边缘。")}
+            <p className="text-[10px] font-medium text-muted-foreground">
+              {translateUi("色差微调")}
+            </p>
+            {field(
+              "red",
+              translateUi("红／青偏移"),
+              translateUi("手动对齐红色通道与绿色通道的边缘。"),
+            )}
+            {field(
+              "blue",
+              translateUi("蓝／黄偏移"),
+              translateUi("手动对齐蓝色通道与绿色通道的边缘。"),
+            )}
           </div>
         </div>
       )}
       {tab === "defringe" && (
         <div className="space-y-3">
           <p className="text-[10px] leading-relaxed text-muted-foreground">
-            仅在边缘减弱指定颜色。过强可能影响真实的紫色或绿色边缘。
+            {translateUi("仅在边缘减弱指定颜色。过强可能影响真实的紫色或绿色边缘。")}
           </p>
           {(["purple", "green"] as const).map((color) => (
             <div key={color} className="space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-medium">
-                  {color === "purple" ? "紫边" : "绿边"}
+                  {color === "purple" ? translateUi("紫边") : translateUi("绿边")}
                 </span>
-                <IconTooltip label="从照片边缘取色，Esc 退出">
+                <IconTooltip label={translateUi("从照片边缘取色，Esc 退出")}>
                   <Button
                     variant="ghost"
                     size="icon-xs"
-                    aria-label={color === "purple" ? "紫边取色" : "绿边取色"}
+                    aria-label={
+                      color === "purple" ? translateUi("紫边取色") : translateUi("绿边取色")
+                    }
                     aria-pressed={sampleTarget === color}
                     disabled={inactive || !canSample}
                     onClick={() => onSampleTargetChange(sampleTarget === color ? undefined : color)}
@@ -422,38 +450,42 @@ export function OpticsPanel({
               </div>
               {field(
                 `${color}Amount`,
-                color === "purple" ? "紫边强度" : "绿边强度",
-                "减少指定色相的边缘色彩。",
+                color === "purple" ? translateUi("紫边强度") : translateUi("绿边强度"),
+                translateUi("减少指定色相的边缘色彩。"),
               )}
               {field(
                 `${color}Hue`,
-                color === "purple" ? "紫边色相" : "绿边色相",
-                "设置需要移除的颜色中心。",
+                color === "purple" ? translateUi("紫边色相") : translateUi("绿边色相"),
+                translateUi("设置需要移除的颜色中心。"),
                 p[`${color}Amount`] === 0,
               )}
               {field(
                 `${color}Range`,
-                color === "purple" ? "紫边范围" : "绿边范围",
-                "数值越大，去边影响的颜色范围越宽。",
+                color === "purple" ? translateUi("紫边范围") : translateUi("绿边范围"),
+                translateUi("数值越大，去边影响的颜色范围越宽。"),
                 p[`${color}Amount`] === 0,
               )}
             </div>
           ))}
           {sampleTarget && (
             <p role="status" className="text-[10px] text-primary">
-              点击照片上的{sampleTarget === "purple" ? "紫色" : "绿色"}边缘取色，Esc 退出。
+              {translateUi(
+                sampleTarget === "purple"
+                  ? "点击照片上的紫色边缘取色，Esc 退出。"
+                  : "点击照片上的绿色边缘取色，Esc 退出。",
+              )}
             </p>
           )}
         </div>
       )}
       <AdjustmentToggle
-        label="约束裁剪"
+        label={translateUi("约束裁剪")}
         checked={p.constrainCrop}
         disabled={inactive}
         onChange={(constrainCrop) => commit({ constrainCrop })}
       />
       <p className="text-[10px] leading-relaxed text-muted-foreground">
-        自动缩放以避免校正后的黑边，输出尺寸保持不变。
+        {translateUi("自动缩放以避免校正后的黑边，输出尺寸保持不变。")}
       </p>
     </AdjustmentSection>
   );

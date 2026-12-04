@@ -1,3 +1,4 @@
+import { useUiText } from "@/i18n/uiText";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import {
   dragCrop,
@@ -39,6 +40,7 @@ export function CropOverlay({
   straighten?: boolean;
   onStraightenDone?: () => void;
 }) {
+  const translateUi = useUiText();
   const surface = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState<CropSettings>();
   const drag = useRef<{
@@ -194,7 +196,7 @@ export function CropOverlay({
         />
       </div>
       <div
-        aria-label="裁剪选区"
+        aria-label={translateUi("裁剪选区")}
         className="absolute"
         style={{
           left: `${shown.x * 100}%`,
@@ -207,7 +209,7 @@ export function CropOverlay({
       >
         <button
           type="button"
-          aria-label="移动裁剪选区"
+          aria-label={translateUi("移动裁剪选区")}
           data-crop-handle="move"
           className="absolute inset-0 size-full cursor-move outline-none focus-visible:ring-2 focus-visible:ring-white"
           style={{ pointerEvents: panning || guiding || straighten ? "none" : "auto" }}
@@ -235,7 +237,7 @@ export function CropOverlay({
         />
         {grid && (
           <svg
-            aria-label="三分线"
+            aria-label={translateUi("三分线")}
             className="pointer-events-none absolute inset-0 size-full overflow-visible text-zinc-300"
             strokeLinecap="round"
             viewBox="0 0 100 100"
@@ -262,7 +264,7 @@ export function CropOverlay({
           <button
             key={handle}
             type="button"
-            aria-label={`调整裁剪${label}边界`}
+            aria-label={translateUi("调整裁剪{{v1}}边界", [translateUi(label)])}
             data-crop-handle={handle}
             className="absolute -translate-1/2 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-white"
             tabIndex={guiding || straighten ? -1 : undefined}
@@ -316,7 +318,7 @@ export function CropOverlay({
       </div>
       {line && (
         <svg
-          aria-label="拉直参考线"
+          aria-label={translateUi("拉直参考线")}
           className="pointer-events-none absolute inset-0 size-full text-zinc-300"
           viewBox="0 0 100 100"
           preserveAspectRatio="none"

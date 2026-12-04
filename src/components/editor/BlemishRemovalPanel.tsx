@@ -1,3 +1,4 @@
+import { useUiText } from "@/i18n/uiText";
 import { ChevronDown, Frame, ScanLine, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -23,15 +24,16 @@ export function BlemishRemovalPanel({
   dustStatus?: string;
   disabled: boolean;
 }) {
+  const translateUi = useUiText();
   return (
     <section
-      aria-label="去除瑕疵"
+      aria-label={translateUi("去除瑕疵")}
       className="space-y-2 rounded-xl bg-background/50 p-3 dark:bg-white/[0.04]"
     >
       <div className="flex items-center justify-between">
-        <h3 className="text-xs font-semibold">去除瑕疵</h3>
+        <h3 className="text-xs font-semibold">{translateUi("去除瑕疵")}</h3>
         <RetouchActions
-          title="去除瑕疵"
+          title={translateUi("去除瑕疵")}
           values={settings}
           onChange={onSettingsChange}
           disabled={disabled}
@@ -46,7 +48,7 @@ export function BlemishRemovalPanel({
               className="group h-8 w-full justify-start gap-2 rounded-lg px-2 text-[11px]"
             >
               <Icon className="text-muted-foreground" />
-              {label}
+              {translateUi(label)}
               {key === "dust" && settings.strokes.length > 0 && (
                 <span className="text-muted-foreground tabular-nums">
                   {settings.strokes.length}
@@ -56,7 +58,7 @@ export function BlemishRemovalPanel({
             </Button>
           </CollapsibleTrigger>
           <CollapsibleContent className="space-y-2 px-2 pt-1 pb-2">
-            <p className="text-[11px] leading-relaxed text-muted-foreground">{hint}</p>
+            <p className="text-[11px] leading-relaxed text-muted-foreground">{translateUi(hint)}</p>
             <Button
               type="button"
               variant="outline"
@@ -64,7 +66,9 @@ export function BlemishRemovalPanel({
               disabled={disabled || key !== "dust" || !onDetectDust}
               onClick={key === "dust" ? onDetectDust : undefined}
             >
-              {key === "dust" && settings.strokes.length > 0 ? "重新检测" : "应用"}
+              {key === "dust" && settings.strokes.length > 0
+                ? translateUi("重新检测")
+                : translateUi("应用")}
             </Button>
             {key === "dust" && dustStatus && (
               <p role="status" className="text-[11px] text-muted-foreground">

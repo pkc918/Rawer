@@ -2,6 +2,7 @@ import { useEffect, useRef, type MouseEvent } from "react";
 import { flushSync } from "react-dom";
 import { useLocalStorageState } from "ahooks";
 import { Moon, Sun } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { IconTooltip } from "@/components/ui/icon-tooltip";
 import { syncNativeWindowTheme } from "@/lib/native-window";
@@ -12,12 +13,13 @@ function applyTheme(isDark: boolean) {
 }
 
 export function ThemeToggle() {
+  const { t } = useTranslation();
   const isTransitioning = useRef(false);
   const [theme, setTheme] = useLocalStorageState<"light" | "dark">("rawer-theme", {
     defaultValue: "light",
   });
   const isDark = theme === "dark";
-  const label = isDark ? "切换到浅色主题" : "切换到深色主题";
+  const label = t(isDark ? "navigation.lightTheme" : "navigation.darkTheme");
 
   useEffect(() => {
     applyTheme(isDark);

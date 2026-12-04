@@ -1,3 +1,4 @@
+import { uiMessage, useUiText } from "@/i18n/uiText";
 import { loadDepthMap } from "@/features/editor/depth-map";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -71,6 +72,7 @@ export function LensBlurPanel({
   workspace: LensBlurWorkspace;
   onWorkspaceChange: (patch: Partial<LensBlurWorkspace>) => void;
 }) {
+  const translateUi = useUiText();
   const p = resolveLensBlur(values);
   const inactive = disabled || !p.enabled;
   const fullFocus = p.focusNear === 0 && p.focusFar === 100;
@@ -144,7 +146,7 @@ export function LensBlurPanel({
     return (
       <AdjustmentSlider
         label={label}
-        ariaLabel={`镜头模糊${label}`}
+        ariaLabel={translateUi("镜头模糊{{v1}}", [label])}
         value={p[key]}
         min={angle ? -180 : 0}
         max={angle ? 180 : 100}
@@ -163,7 +165,7 @@ export function LensBlurPanel({
   };
   return (
     <AdjustmentSection
-      title="镜头模糊"
+      title={translateUi("镜头模糊")}
       modified={hasLensBlurEdits(p)}
       onOpenChange={(open) => {
         if (!open) {
@@ -174,12 +176,14 @@ export function LensBlurPanel({
     >
       <div className="flex items-center justify-between gap-1">
         <div className="flex items-center gap-0.5">
-          <IconTooltip label={p.enabled ? "停用镜头模糊，保留设置" : "启用镜头模糊"}>
+          <IconTooltip
+            label={p.enabled ? translateUi("停用镜头模糊，保留设置") : translateUi("启用镜头模糊")}
+          >
             <Button
               variant="ghost"
               size="icon-xs"
               className="rounded-full"
-              aria-label="启用镜头模糊"
+              aria-label={translateUi("启用镜头模糊")}
               aria-pressed={p.enabled}
               disabled={disabled}
               onClick={() => {
@@ -190,12 +194,18 @@ export function LensBlurPanel({
               {p.enabled ? <Eye className="size-3.5" /> : <EyeOff className="size-3.5" />}
             </Button>
           </IconTooltip>
-          <IconTooltip label={copied ? "已复制镜头模糊设置" : "复制设置（包括深度图与修正）"}>
+          <IconTooltip
+            label={
+              copied
+                ? translateUi("已复制镜头模糊设置")
+                : translateUi("复制设置（包括深度图与修正）")
+            }
+          >
             <Button
               variant="ghost"
               size="icon-xs"
               className="rounded-full"
-              aria-label="复制镜头模糊设置"
+              aria-label={translateUi("复制镜头模糊设置")}
               disabled={disabled}
               onClick={() => {
                 onCopy(structuredClone(p));
@@ -205,12 +215,12 @@ export function LensBlurPanel({
               <Copy className="size-3.5" />
             </Button>
           </IconTooltip>
-          <IconTooltip label="粘贴镜头模糊设置">
+          <IconTooltip label={translateUi("粘贴镜头模糊设置")}>
             <Button
               variant="ghost"
               size="icon-xs"
               className="rounded-full"
-              aria-label="粘贴镜头模糊设置"
+              aria-label={translateUi("粘贴镜头模糊设置")}
               disabled={disabled || !canPaste}
               onClick={() => {
                 onWorkspaceChange({ tool: undefined });
@@ -220,12 +230,12 @@ export function LensBlurPanel({
               <ClipboardPaste className="size-3.5" />
             </Button>
           </IconTooltip>
-          <IconTooltip label="重置镜头模糊设置">
+          <IconTooltip label={translateUi("重置镜头模糊设置")}>
             <Button
               variant="ghost"
               size="icon-xs"
               className="rounded-full"
-              aria-label="重置镜头模糊设置"
+              aria-label={translateUi("重置镜头模糊设置")}
               disabled={disabled}
               onClick={() => {
                 commit({ ...lensBlurDefaults, depthMap: undefined, strokes: [] });
@@ -240,7 +250,7 @@ export function LensBlurPanel({
           variant="ghost"
           size="xs"
           className="rounded-full text-[10px]"
-          aria-label="按住对比镜头模糊效果"
+          aria-label={translateUi("按住对比镜头模糊效果")}
           disabled={disabled || (!p.enabled && !comparing)}
           onPointerDown={(event) => {
             event.currentTarget.setPointerCapture(event.pointerId);
@@ -262,38 +272,38 @@ export function LensBlurPanel({
           }}
           onBlur={endComparison}
         >
-          按住对比
+          {translateUi("按住对比")}
         </Button>
       </div>
       <p className="text-[10px] leading-relaxed text-muted-foreground">
-        用深度控制清晰区域，让前景与背景自然虚化。
+        {translateUi("用深度控制清晰区域，让前景与背景自然虚化。")}
       </p>
-      {field("amount", "模糊量")}
+      {field("amount", translateUi("模糊量"))}
       <div className="space-y-3 border-t border-border/60 pt-3">
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-medium">深度与对焦</span>
+          <span className="text-[11px] font-medium">{translateUi("深度与对焦")}</span>
           <Button
             variant="ghost"
             size="xs"
             disabled={inactive}
-            aria-label="显示镜头模糊深度图"
+            aria-label={translateUi("显示镜头模糊深度图")}
             aria-pressed={workspace.depth}
             className="rounded-full text-[10px] aria-pressed:bg-foreground/5"
             onClick={() => onWorkspaceChange({ depth: !workspace.depth })}
           >
             <Layers className="size-3" />
-            深度图
+            {translateUi("深度图")}
           </Button>
         </div>
         <AdjustmentChoices
           compact
-          label="镜头模糊深度来源"
+          label={translateUi("镜头模糊深度来源")}
           value={p.source}
           disabled={inactive}
           options={[
-            { value: "radial", label: "径向" },
-            { value: "linear", label: "线性" },
-            ...(p.depthMap ? [{ value: "map", label: "深度图" }] : []),
+            { value: "radial", label: translateUi("径向") },
+            { value: "linear", label: translateUi("线性") },
+            ...(p.depthMap ? [{ value: "map", label: translateUi("深度图") }] : []),
           ]}
           onChange={(source) => {
             commit({
@@ -307,10 +317,10 @@ export function LensBlurPanel({
         />
         <p className="text-[10px] leading-relaxed text-muted-foreground">
           {p.source === "map"
-            ? "使用导入的灰度深度图：黑色近，白色远。可用画笔修正。"
+            ? translateUi("使用导入的灰度深度图：黑色近，白色远。可用画笔修正。")
             : p.source === "radial"
-              ? "手动径向深度。点击照片定位中心；不进行主体自动识别。"
-              : "手动线性深度。适合地面渐变与移轴效果，可调整方向。"}
+              ? translateUi("手动径向深度。点击照片定位中心；不进行主体自动识别。")
+              : translateUi("手动线性深度。适合地面渐变与移轴效果，可调整方向。")}
         </p>
         <div className="flex gap-1.5">
           <Button
@@ -324,7 +334,7 @@ export function LensBlurPanel({
             className="min-w-0 flex-1 gap-1.5 rounded-full text-[11px] aria-pressed:bg-foreground/5"
           >
             <Focus className="size-3" />
-            {p.source === "radial" ? "定位焦点" : "取样对焦"}
+            {p.source === "radial" ? translateUi("定位焦点") : translateUi("取样对焦")}
           </Button>
           <Button
             variant="outline"
@@ -334,14 +344,14 @@ export function LensBlurPanel({
             className="min-w-0 flex-1 gap-1.5 rounded-full text-[11px]"
           >
             <Upload className="size-3" />
-            {importing ? "正在导入…" : "导入深度图"}
+            {importing ? translateUi("正在导入…") : translateUi("导入深度图")}
           </Button>
         </div>
         <input
           ref={input}
           type="file"
           accept="image/png,image/jpeg,image/webp"
-          aria-label="导入镜头模糊深度图"
+          aria-label={translateUi("导入镜头模糊深度图")}
           className="hidden"
           disabled={inactive || importing}
           onChange={async (event) => {
@@ -369,9 +379,9 @@ export function LensBlurPanel({
             }
           }}
         />
-        {field("centerX", "焦点横向位置", p.source === "map")}
-        {field("centerY", "焦点纵向位置", p.source === "map")}
-        {p.source === "linear" && field("angle", "深度方向")}
+        {field("centerX", translateUi("焦点横向位置"), p.source === "map")}
+        {field("centerY", translateUi("焦点纵向位置"), p.source === "map")}
+        {p.source === "linear" && field("angle", translateUi("深度方向"))}
         <div
           className={cn(
             "space-y-2 rounded-lg bg-foreground/[0.025] p-2.5",
@@ -379,7 +389,7 @@ export function LensBlurPanel({
           )}
         >
           <div className="flex items-center justify-between text-[11px]">
-            <span>对焦范围</span>
+            <span>{translateUi("对焦范围")}</span>
             <span className="text-muted-foreground tabular-nums">
               {Math.round(p.focusNear)}–{Math.round(p.focusFar)}
             </span>
@@ -403,8 +413,8 @@ export function LensBlurPanel({
             />
           </div>
           <Slider
-            aria-label="镜头模糊对焦范围"
-            thumbLabels={["近端焦点", "远端焦点"]}
+            aria-label={translateUi("镜头模糊对焦范围")}
+            thumbLabels={[translateUi("近端焦点"), translateUi("远端焦点")]}
             disabled={inactive}
             value={[p.focusNear, p.focusFar]}
             onReset={() =>
@@ -437,36 +447,42 @@ export function LensBlurPanel({
             className="h-4 [&_[data-slot=slider-range]]:bg-cyan-500/40 [&_[data-slot=slider-thumb]]:size-3 [&_[data-slot=slider-thumb]]:rounded-[3px] [&_[data-slot=slider-thumb]]:border-foreground/30 [&_[data-slot=slider-thumb]]:bg-zinc-50 [&_[data-slot=slider-track]]:h-1"
           />
           <div className="flex justify-between text-[10px] text-muted-foreground">
-            <span>近景</span>
-            <span className="text-cyan-600 dark:text-cyan-400">青色为清晰区域</span>
-            <span>远景</span>
+            <span>{translateUi("近景")}</span>
+            <span className="text-cyan-600 dark:text-cyan-400">
+              {translateUi("青色为清晰区域")}
+            </span>
+            <span>{translateUi("远景")}</span>
           </div>
         </div>
-        {field("transition", "景深过渡")}
+        {field("transition", translateUi("景深过渡"))}
         <AdjustmentToggle
-          label="反转深度"
+          label={translateUi("反转深度")}
           checked={p.invert}
           disabled={inactive}
           onChange={(invert) => commit({ invert })}
         />
       </div>
       <div className="space-y-3 border-t border-border/60 pt-3">
-        <p className="text-[11px] font-medium">散景</p>
+        <p className="text-[11px] font-medium">{translateUi("散景")}</p>
         <div
           role="group"
-          aria-label="散景形状"
+          aria-label={translateUi("散景形状")}
           className={cn(
             "grid grid-cols-5 gap-1 rounded-full bg-foreground/[0.04] p-1",
             inactive && "opacity-40",
           )}
         >
           {shapes.map(({ value, label, Icon }) => (
-            <IconTooltip key={value} label={`${label}散景`} className="justify-center">
+            <IconTooltip
+              key={value}
+              label={translateUi("{{v1}}散景", [translateUi(label)])}
+              className="justify-center"
+            >
               <Button
                 variant="ghost"
                 size="icon-sm"
                 className="rounded-full text-muted-foreground aria-pressed:bg-background/90 aria-pressed:text-foreground aria-pressed:shadow-xs dark:aria-pressed:bg-white/10"
-                aria-label={`${label}散景`}
+                aria-label={translateUi("{{v1}}散景", [translateUi(label)])}
                 aria-pressed={p.shape === value}
                 disabled={inactive}
                 onClick={() => commit({ shape: value })}
@@ -484,14 +500,18 @@ export function LensBlurPanel({
             </IconTooltip>
           ))}
         </div>
-        {field("boost", "高光增强")}
-        {field("threshold", "高光阈值", p.boost === 0)}
-        {field("catEye", "猫眼效果")}
-        {field("rotation", "光圈旋转", p.shape !== "pentagon" && p.shape !== "anamorphic")}
+        {field("boost", translateUi("高光增强"))}
+        {field("threshold", translateUi("高光阈值"), p.boost === 0)}
+        {field("catEye", translateUi("猫眼效果"))}
+        {field(
+          "rotation",
+          translateUi("光圈旋转"),
+          p.shape !== "pentagon" && p.shape !== "anamorphic",
+        )}
       </div>
       <div className="space-y-3 border-t border-border/60 pt-3">
         <div className="flex items-center justify-between">
-          <p className="text-[11px] font-medium">局部深度修正</p>
+          <p className="text-[11px] font-medium">{translateUi("局部深度修正")}</p>
           <Button
             variant="ghost"
             size="xs"
@@ -499,7 +519,7 @@ export function LensBlurPanel({
             disabled={inactive || !p.strokes.length}
             onClick={() => commit({ strokes: [] })}
           >
-            清除修正
+            {translateUi("清除修正")}
           </Button>
         </div>
         <div className="flex gap-1.5">
@@ -520,14 +540,14 @@ export function LensBlurPanel({
               ) : (
                 <ScanLine className="size-3" />
               )}
-              {tool === "focus" ? "涂抹清晰" : "涂抹模糊"}
+              {tool === "focus" ? translateUi("涂抹清晰") : translateUi("涂抹模糊")}
             </Button>
           ))}
         </div>
         {(workspace.tool === "focus" || workspace.tool === "blur") && (
           <>
             <AdjustmentSlider
-              label="画笔大小"
+              label={translateUi("画笔大小")}
               min={1}
               max={100}
               value={workspace.size}
@@ -537,7 +557,7 @@ export function LensBlurPanel({
               onReset={() => onWorkspaceChange({ size: 12 })}
             />
             <AdjustmentSlider
-              label="画笔羽化"
+              label={translateUi("画笔羽化")}
               min={0}
               max={100}
               value={workspace.feather}
@@ -549,16 +569,16 @@ export function LensBlurPanel({
         )}
         <p className="text-[10px] leading-relaxed text-muted-foreground">
           {fullFocus
-            ? "所有深度均在对焦范围内，缩小对焦范围后可涂抹模糊。"
+            ? translateUi("所有深度均在对焦范围内，缩小对焦范围后可涂抹模糊。")
             : workspace.tool
-              ? "在照片上操作，Esc 退出工具；空格或鼠标中键平移。"
-              : "修正误判的清晰与模糊区域，每笔支持撤销。"}
-          {p.strokes.length >= 64 && " 已达到 64 笔上限，可撤销或清除修正。"}
+              ? translateUi("在照片上操作，Esc 退出工具；空格或鼠标中键平移。")
+              : translateUi("修正误判的清晰与模糊区域，每笔支持撤销。")}
+          {p.strokes.length >= 64 && translateUi(" 已达到 64 笔上限，可撤销或清除修正。")}
         </p>
       </div>
       {error && (
         <p role="alert" className="text-[10px] text-destructive">
-          {error}
+          {uiMessage(error)}
         </p>
       )}
     </AdjustmentSection>

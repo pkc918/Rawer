@@ -1,3 +1,4 @@
+import { useUiText } from "@/i18n/uiText";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import {
   ChevronDown,
@@ -89,6 +90,7 @@ export function DetailInspector({
   onChange: (changes: DetailChanges) => void;
   onClose: () => void;
 }) {
+  const translateUi = useUiText();
   const host = useRef<HTMLDivElement>(null);
   const inspector = useRef<HTMLElement>(null);
   const [bounds, setBounds] = useState({ width: 0, height: 0 });
@@ -128,7 +130,7 @@ export function DetailInspector({
   >(undefined);
   const rect = fitInspector(layout, bounds),
     details = resolveDetails(photo.adjustments?.details);
-  const label = view === "sharpen" ? "锐化" : "降噪",
+  const label = view === "sharpen" ? translateUi("锐化") : translateUi("降噪"),
     enabledKey = view === "sharpen" ? "sharpeningEnabled" : "noiseEnabled";
   useLayoutEffect(() => {
     if (!host.current) return;
@@ -297,7 +299,7 @@ export function DetailInspector({
         <section
           ref={inspector}
           role="region"
-          aria-label="细节检查窗口"
+          aria-label={translateUi("细节检查窗口")}
           aria-hidden={!open}
           inert={!open}
           data-presence={presence}
@@ -335,8 +337,10 @@ export function DetailInspector({
             <div
               role="button"
               tabIndex={0}
-              aria-label="移动细节窗口"
-              aria-description={`细节检查 · ${label}。拖动移动窗口，方向键微调位置`}
+              aria-label={translateUi("移动细节窗口")}
+              aria-description={translateUi("细节检查 · {{v1}}。拖动移动窗口，方向键微调位置", [
+                label,
+              ])}
               className="flex h-full min-w-0 flex-1 cursor-grab touch-none items-center gap-1 rounded px-0.5 text-[10px] font-medium outline-none active:cursor-grabbing focus-visible:ring-1 focus-visible:ring-foreground/20"
               onPointerDown={(event) => start(event, "move")}
               onPointerMove={move}
@@ -374,7 +378,7 @@ export function DetailInspector({
                   type="button"
                   variant="ghost"
                   size="xs"
-                  aria-label={`细节预览倍率：${Number(zoom) * 100}%`}
+                  aria-label={translateUi("细节预览倍率：{{v1}}%", [Number(zoom) * 100])}
                   className={cn(
                     toolClassName,
                     "w-10 gap-0.5 px-0 text-[10px] tabular-nums has-[>svg]:px-0",
@@ -417,7 +421,7 @@ export function DetailInspector({
               variant="ghost"
               size="icon-xs"
               className={toolClassName}
-              aria-label={`按住对比${label}`}
+              aria-label={translateUi("按住对比{{v1}}", [label])}
               onPointerDown={(event) => {
                 if (event.button !== 0) return;
                 event.preventDefault();
@@ -457,7 +461,7 @@ export function DetailInspector({
                   type="button"
                   variant="ghost"
                   size="icon-xs"
-                  aria-label="细节检查选项"
+                  aria-label={translateUi("细节检查选项")}
                   className={toolClassName}
                 >
                   <MoreHorizontal className="size-3.5" />
@@ -474,8 +478,15 @@ export function DetailInspector({
                 </DropdownMenuLabel>
                 <div className="px-2 pt-0.5 pb-1.5 text-[10px] leading-4 text-muted-foreground/80 tabular-nums">
                   {view === "sharpen"
-                    ? `强度 ${details.sharpening} · 半径 ${details.radius.toFixed(1)} px · 蒙版 ${details.masking}`
-                    : `明亮度 ${details.luminanceNoise} · 颜色 ${details.colorNoise}`}
+                    ? translateUi("强度 {{v1}} · 半径 {{v2}} px · 蒙版 {{v3}}", [
+                        details.sharpening,
+                        details.radius.toFixed(1),
+                        details.masking,
+                      ])
+                    : translateUi("明亮度 {{v1}} · 颜色 {{v2}}", [
+                        details.luminanceNoise,
+                        details.colorNoise,
+                      ])}
                 </div>
                 <DropdownMenuSeparator className="mx-1 my-1 bg-foreground/6" />
                 {view === "sharpen" && (
@@ -485,7 +496,7 @@ export function DetailInspector({
                     className={menuItemClassName}
                   >
                     <ScanLine />
-                    查看锐化蒙版
+                    {translateUi("查看锐化蒙版")}
                   </DropdownMenuCheckboxItem>
                 )}
                 <DropdownMenuCheckboxItem
@@ -495,7 +506,8 @@ export function DetailInspector({
                   className={menuItemClassName}
                 >
                   <Power />
-                  启用{label}
+                  {translateUi("启用")}
+                  {label}
                 </DropdownMenuCheckboxItem>
                 <DropdownMenuSeparator className="mx-1 my-1 bg-foreground/6" />
                 <DropdownMenuItem
@@ -508,7 +520,7 @@ export function DetailInspector({
                   }}
                 >
                   <CircleHelp />
-                  操作说明
+                  {translateUi("操作说明")}
                   <ChevronDown
                     className={cn(
                       "ml-auto size-2.5 transition-transform",
@@ -520,12 +532,12 @@ export function DetailInspector({
                   <div
                     id={helpId}
                     role="region"
-                    aria-label="细节检查操作说明"
+                    aria-label={translateUi("细节检查操作说明")}
                     className="space-y-1 px-2 pt-1 pb-2 text-[10px] leading-4 text-muted-foreground"
                   >
-                    <p>主图点击定位 · 窗内拖动平移</p>
-                    <p>方向键微调 · Home 回到中心</p>
-                    <p>Space 拖动画布 · Esc 退出</p>
+                    <p>{translateUi("主图点击定位 · 窗内拖动平移")}</p>
+                    <p>{translateUi("方向键微调 · Home 回到中心")}</p>
+                    <p>{translateUi("Space 拖动画布 · Esc 退出")}</p>
                   </div>
                 )}
               </DropdownMenuContent>
@@ -535,7 +547,9 @@ export function DetailInspector({
               type="button"
               variant="ghost"
               size="icon-xs"
-              aria-label={layout.manualSize ? "收起细节窗口" : "放大细节窗口"}
+              aria-label={
+                layout.manualSize ? translateUi("收起细节窗口") : translateUi("放大细节窗口")
+              }
               className={toolClassName}
               onClick={() => {
                 const next: InspectorLayout = layout.manualSize
@@ -563,7 +577,7 @@ export function DetailInspector({
               type="button"
               variant="ghost"
               size="icon-xs"
-              aria-label="关闭细节检查"
+              aria-label={translateUi("关闭细节检查")}
               className={toolClassName}
               onClick={onClose}
             >
@@ -590,8 +604,8 @@ export function DetailInspector({
           />
           <button
             type="button"
-            aria-label="调整细节窗口大小"
-            aria-description="拖动调整窗口大小，方向键微调"
+            aria-label={translateUi("调整细节窗口大小")}
+            aria-description={translateUi("拖动调整窗口大小，方向键微调")}
             className="absolute right-0 bottom-0 flex size-5 cursor-nwse-resize touch-none items-center justify-center rounded-tl-md bg-black/25 text-white/80 outline-none hover:bg-black/45 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             onPointerDown={(event) => start(event, "resize")}
             onPointerMove={move}

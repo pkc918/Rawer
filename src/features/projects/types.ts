@@ -1,4 +1,5 @@
 import type { MaskSettings } from "@/features/editor/masks";
+import { i18n } from "@/i18n";
 import type { RetouchSettings } from "@/features/editor/retouch";
 import type { GeometrySettings } from "@/features/editor/geometry";
 import type { CropSettings } from "@/features/editor/crop";
@@ -73,7 +74,7 @@ export type Project = {
 export type ProjectSort = "updated" | "newest" | "oldest" | "name";
 
 export const formatProjectDate = (date: string) =>
-  new Intl.DateTimeFormat("zh-CN", {
+  new Intl.DateTimeFormat(i18n.resolvedLanguage, {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -87,7 +88,7 @@ export function visibleProjects(projects: Project[], query: string, sort: Projec
   return projects
     .filter((project) => project.name.toLocaleLowerCase().includes(search))
     .sort((a, b) => {
-      if (sort === "name") return a.name.localeCompare(b.name, "zh-CN");
+      if (sort === "name") return a.name.localeCompare(b.name, i18n.resolvedLanguage);
       if (sort === "updated") {
         return (
           Date.parse(b.updatedAt) - Date.parse(a.updatedAt) ||

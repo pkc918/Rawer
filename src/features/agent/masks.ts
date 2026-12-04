@@ -1,3 +1,4 @@
+import { uiText } from "@/i18n/uiText";
 import {
   defaultMaskAdjustments,
   maxMasks,
@@ -112,7 +113,7 @@ export function createAgentMaskEditor(readPixels: () => Promise<ImageData>) {
           continue;
         }
         fieldBytes += size;
-        const label = shape.label ?? "智能蒙版";
+        const label = uiText(shape.label ?? "智能蒙版");
         let name = label;
         for (let suffix = 2; items.some((mask) => mask.name === name); suffix++)
           name = `${label} ${suffix}`;

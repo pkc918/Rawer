@@ -1,3 +1,4 @@
+import { useUiText } from "@/i18n/uiText";
 import { useEffect, useRef } from "react";
 import {
   Eraser,
@@ -60,6 +61,7 @@ export function MaskPanel({
   disabled,
   showList = true,
 }: MaskPanelProps & { showList?: boolean }) {
+  const translateUi = useUiText();
   const { settings, selected, intent } = panel;
   const atMaskLimit = settings.items.length >= maxMasks;
   const atPointLimit = panel.pointCount >= maxMaskTotalPoints;
@@ -73,8 +75,8 @@ export function MaskPanel({
   return (
     <>
       <MaskModelNotice panel={panel} disabled={disabled} />
-      <section className={card} aria-label="创建蒙版">
-        <h3 className="text-xs font-semibold">新建蒙版</h3>
+      <section className={card} aria-label={translateUi("创建蒙版")}>
+        <h3 className="text-xs font-semibold">{translateUi("新建蒙版")}</h3>
         <MaskSelectionTools
           panel={panel}
           disabled={disabled}
@@ -84,18 +86,20 @@ export function MaskPanel({
         />
         <MaskSelectionStatus panel={panel} disabled={disabled} />
         {atMaskLimit && (
-          <p className="text-[11px] text-muted-foreground">已达到每张照片的蒙版数量上限。</p>
+          <p className="text-[11px] text-muted-foreground">
+            {translateUi("已达到每张照片的蒙版数量上限。")}
+          </p>
         )}
         {atPointLimit && (
           <p className="text-[11px] text-muted-foreground">
-            已达到画笔点位上限。删除笔划后可继续涂抹。
+            {translateUi("已达到画笔点位上限。删除笔划后可继续涂抹。")}
           </p>
         )}
       </section>
       {showList && <MaskList panel={panel} disabled={disabled} />}
       {selected && (
-        <section className={card} aria-label="局部调整">
-          <h3 className="text-xs font-semibold">局部调整</h3>
+        <section className={card} aria-label={translateUi("局部调整")}>
+          <h3 className="text-xs font-semibold">{translateUi("局部调整")}</h3>
           {sliders.map(([key, label]) => {
             const exposure = key === "exposure";
             const change = (value: number) => {
@@ -108,7 +112,7 @@ export function MaskPanel({
               <AdjustmentSlider
                 key={key}
                 label={label}
-                ariaLabel={`局部${label}`}
+                ariaLabel={translateUi("局部{{v1}}", [translateUi(label)])}
                 value={selected.adjustments[key]}
                 disabled={disabled || !selected.enabled}
                 min={exposure ? -5 : -100}
@@ -128,6 +132,7 @@ export function MaskPanel({
 }
 
 export function MaskList({ panel, disabled }: MaskPanelProps) {
+  const translateUi = useUiText();
   const { settings, selected, intent } = panel;
   const activeRow = useRef<HTMLLIElement>(null);
   useEffect(() => {
@@ -142,11 +147,11 @@ export function MaskList({ panel, disabled }: MaskPanelProps) {
   }
 
   return (
-    <section className={card} aria-label="蒙版列表">
+    <section className={card} aria-label={translateUi("蒙版列表")}>
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-xs font-semibold">蒙版</h3>
+        <h3 className="text-xs font-semibold">{translateUi("蒙版")}</h3>
         <AdjustmentToggle
-          label="显示叠加层"
+          label={translateUi("显示叠加层")}
           checked={panel.showOverlay}
           disabled={disabled}
           onChange={panel.setShowOverlay}
@@ -180,11 +185,11 @@ export function MaskList({ panel, disabled }: MaskPanelProps) {
                   {mask.name}
                 </span>
               </Button>
-              <IconTooltip label={mask.enabled ? "停用蒙版" : "启用蒙版"}>
+              <IconTooltip label={mask.enabled ? translateUi("停用蒙版") : translateUi("启用蒙版")}>
                 <MaskToolButton
                   size="icon-sm"
                   className={maskRowButton}
-                  aria-label={`${mask.enabled ? "停用" : "启用"}${mask.name}`}
+                  aria-label={`${mask.enabled ? translateUi("停用{{v1}}", [mask.name]) : translateUi("启用{{v1}}", [mask.name])}`}
                   disabled={disabled}
                   onClick={() => panel.update(mask.id, { enabled: !mask.enabled })}
                 >
@@ -195,11 +200,11 @@ export function MaskList({ panel, disabled }: MaskPanelProps) {
                   )}
                 </MaskToolButton>
               </IconTooltip>
-              <IconTooltip label="删除蒙版">
+              <IconTooltip label={translateUi("删除蒙版")}>
                 <MaskToolButton
                   size="icon-sm"
                   className={maskRowButton}
-                  aria-label={`删除${mask.name}`}
+                  aria-label={translateUi("删除{{v1}}", [mask.name])}
                   disabled={disabled}
                   onClick={() => panel.remove(mask.id)}
                 >
@@ -212,14 +217,14 @@ export function MaskList({ panel, disabled }: MaskPanelProps) {
       </ul>
       <div
         role="group"
-        aria-label="蒙版操作"
+        aria-label={translateUi("蒙版操作")}
         className="grid grid-cols-4 gap-0.5 rounded-full bg-foreground/5 p-0.5"
       >
-        <IconTooltip label="添加" className="min-w-0">
+        <IconTooltip label={translateUi("添加")} className="min-w-0">
           <MaskToolButton
             size="icon-sm"
             className={actionButton}
-            aria-label="添加"
+            aria-label={translateUi("添加")}
             disabled={disabled || !selected.enabled || atComponentLimit || atPointLimit}
             aria-pressed={intent?.action === "add"}
             onClick={() => changeBrush("add")}
@@ -227,11 +232,11 @@ export function MaskList({ panel, disabled }: MaskPanelProps) {
             <Plus aria-hidden="true" />
           </MaskToolButton>
         </IconTooltip>
-        <IconTooltip label="擦除" className="min-w-0">
+        <IconTooltip label={translateUi("擦除")} className="min-w-0">
           <MaskToolButton
             size="icon-sm"
             className={actionButton}
-            aria-label="擦除"
+            aria-label={translateUi("擦除")}
             disabled={disabled || !selected.enabled || atComponentLimit || atPointLimit}
             aria-pressed={intent?.action === "subtract"}
             onClick={() => changeBrush("subtract")}
@@ -240,7 +245,7 @@ export function MaskList({ panel, disabled }: MaskPanelProps) {
           </MaskToolButton>
         </IconTooltip>
         <DropdownMenu>
-          <IconTooltip label="交集" className="min-w-0">
+          <IconTooltip label={translateUi("交集")} className="min-w-0">
             <DropdownMenuTrigger asChild>
               <MaskToolButton
                 size="icon-sm"
@@ -248,7 +253,7 @@ export function MaskList({ panel, disabled }: MaskPanelProps) {
                 disabled={
                   disabled || !selected.enabled || atComponentLimit || Boolean(panel.fields.working)
                 }
-                aria-label="与蒙版取交集"
+                aria-label={translateUi("与蒙版取交集")}
               >
                 <Blend aria-hidden="true" />
               </MaskToolButton>
@@ -262,16 +267,16 @@ export function MaskList({ panel, disabled }: MaskPanelProps) {
                   panel.requestField(kind, { action: "intersect", maskId: selected.id })
                 }
               >
-                <Icon /> {label}
+                <Icon /> {translateUi(label)}
               </DropdownMenuItem>
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
-        <IconTooltip label="反相" className="min-w-0">
+        <IconTooltip label={translateUi("反相")} className="min-w-0">
           <MaskToolButton
             size="icon-sm"
             className={actionButton}
-            aria-label="反相"
+            aria-label={translateUi("反相")}
             disabled={disabled || !selected.enabled}
             aria-pressed={selected.inverted}
             onClick={() => panel.update(selected.id, { inverted: !selected.inverted })}
@@ -296,12 +301,12 @@ export function MaskList({ panel, disabled }: MaskPanelProps) {
               className="flex items-center gap-2 px-2 text-[11px] text-muted-foreground"
             >
               <OperationIcon aria-hidden="true" className="size-3" />
-              <span className="flex-1 truncate">{label}</span>
+              <span className="flex-1 truncate">{translateUi(label)}</span>
               {component.kind === "range" && (
-                <IconTooltip label="编辑范围">
+                <IconTooltip label={translateUi("编辑范围")}>
                   <MaskToolButton
                     size="icon-xs"
-                    aria-label={`编辑${label} ${index + 1}`}
+                    aria-label={translateUi("编辑{{v1}} {{v2}}", [translateUi(label), index + 1])}
                     disabled={disabled || !selected.enabled}
                     aria-pressed={panel.range?.index === index}
                     onClick={() => panel.chooseRange(index)}
@@ -311,10 +316,10 @@ export function MaskList({ panel, disabled }: MaskPanelProps) {
                 </IconTooltip>
               )}
               {redraw && (
-                <IconTooltip label="重绘选区">
+                <IconTooltip label={translateUi("重绘选区")}>
                   <MaskToolButton
                     size="icon-xs"
-                    aria-label={`重绘${label} ${index + 1}`}
+                    aria-label={translateUi("重绘{{v1}} {{v2}}", [translateUi(label), index + 1])}
                     disabled={disabled || !selected.enabled}
                     aria-pressed={intent?.action === "replace" && intent.index === index}
                     onClick={() => {
@@ -327,10 +332,10 @@ export function MaskList({ panel, disabled }: MaskPanelProps) {
                   </MaskToolButton>
                 </IconTooltip>
               )}
-              <IconTooltip label="删除选区">
+              <IconTooltip label={translateUi("删除选区")}>
                 <MaskToolButton
                   size="icon-xs"
-                  aria-label={`删除${label} ${index + 1}`}
+                  aria-label={translateUi("删除{{v1}} {{v2}}", [translateUi(label), index + 1])}
                   disabled={disabled || selected.components.length === 1}
                   onClick={() => {
                     panel.changeIntent();

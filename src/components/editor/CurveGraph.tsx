@@ -1,3 +1,4 @@
+import { useUiText } from "@/i18n/uiText";
 import { useEffect, useRef, useState } from "react";
 import { MoveVertical } from "lucide-react";
 import {
@@ -56,6 +57,7 @@ export function CurveGraph({
   analysis?: PhotoAnalysis;
   sampleInput?: number;
 }) {
+  const translateUi = useUiText();
   const drag = useRef<Drag | undefined>(undefined);
   const [contextPoint, setContextPoint] = useState<number>();
   const [hoveredRegion, setHoveredRegion] = useState<number>();
@@ -145,9 +147,9 @@ export function CurveGraph({
     : regionKey
       ? `${curveRegionLabels[regionKey]}  ${curves.parametric[regionKey] > 0 ? "+" : ""}${curves.parametric[regionKey]}`
       : activePoint
-        ? `输入 ${activePoint.x} · 输出 ${activePoint.y}`
+        ? translateUi("输入 {{v1}} · 输出 {{v2}}", [activePoint.x, activePoint.y])
         : ghostPoint
-          ? `输入 ${ghostPoint.x} · 输出 ${ghostPoint.y}`
+          ? translateUi("输入 {{v1}} · 输出 {{v2}}", [ghostPoint.x, ghostPoint.y])
           : undefined;
   return (
     <ContextMenu>
@@ -157,7 +159,7 @@ export function CurveGraph({
             <div
               role="status"
               aria-live="off"
-              aria-label="曲线交互反馈"
+              aria-label={translateUi("曲线交互反馈")}
               className="pointer-events-none absolute inset-x-5 top-3 z-10 flex items-center justify-between gap-2 text-[10px] text-zinc-100 tabular-nums"
             >
               <span className="rounded bg-zinc-950/85 px-1.5 py-1 ring-1 ring-white/10 backdrop-blur-sm">
@@ -165,7 +167,11 @@ export function CurveGraph({
               </span>
               <span className="flex items-center gap-1 rounded bg-zinc-950/85 px-1.5 py-1 text-zinc-300 ring-1 ring-white/10 backdrop-blur-sm">
                 {regionKey && <MoveVertical aria-hidden="true" className="size-3" />}
-                {ghostPoint ? "单击加点" : regionKey ? "上下拖动" : "拖动调节"}
+                {ghostPoint
+                  ? translateUi("单击加点")
+                  : regionKey
+                    ? translateUi("上下拖动")
+                    : translateUi("拖动调节")}
               </span>
             </div>
           )}
@@ -174,7 +180,9 @@ export function CurveGraph({
             viewBox="-8 -8 271 271"
             role="group"
             aria-label={
-              mode === "point" ? `${channel.toUpperCase()}点曲线编辑器` : "参数曲线编辑器"
+              mode === "point"
+                ? translateUi("{{v1}}点曲线编辑器", [channel.toUpperCase()])
+                : translateUi("参数曲线编辑器")
             }
             tabIndex={disabled ? -1 : 0}
             className="block aspect-square w-full touch-none overflow-visible outline-none select-none focus-visible:ring-1 focus-visible:ring-zinc-500"
@@ -453,11 +461,14 @@ export function CurveGraph({
                   role="slider"
                   tabIndex={disabled ? -1 : 0}
                   aria-disabled={disabled}
-                  aria-label={`${channel.toUpperCase()}曲线控制点${index + 1}`}
+                  aria-label={translateUi("{{v1}}曲线控制点{{v2}}", [
+                    channel.toUpperCase(),
+                    index + 1,
+                  ])}
                   aria-valuemin={0}
                   aria-valuemax={255}
                   aria-valuenow={point.y}
-                  aria-valuetext={`输入 ${point.x}，输出 ${point.y}`}
+                  aria-valuetext={translateUi("输入 {{v1}}，输出 {{v2}}", [point.x, point.y])}
                   onFocus={(event) => {
                     onSelected(index);
                     if (event.currentTarget.matches(":focus-visible")) setFocusedPoint(index);
@@ -522,7 +533,7 @@ export function CurveGraph({
               if (contextPoint !== undefined) remove(contextPoint);
             }}
           >
-            删除控制点
+            {translateUi("删除控制点")}
           </ContextMenuItem>
         )}
         <ContextMenuItem
@@ -534,7 +545,7 @@ export function CurveGraph({
             onChange(next);
           }}
         >
-          {mode === "point" ? "重置当前通道" : "重置参数曲线"}
+          {mode === "point" ? translateUi("重置当前通道") : translateUi("重置参数曲线")}
         </ContextMenuItem>
         <ContextMenuSeparator />
         <ContextMenuItem
@@ -543,7 +554,7 @@ export function CurveGraph({
             onChange(resolveCurves());
           }}
         >
-          重置全部曲线
+          {translateUi("重置全部曲线")}
         </ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>

@@ -1,3 +1,4 @@
+import { useUiText } from "@/i18n/uiText";
 import { useEffect, useState } from "react";
 import { ChevronDown, CircleHelp, Crosshair, RotateCcw, Trash2 } from "lucide-react";
 import { AdjustmentSection } from "@/components/editor/AdjustmentSection";
@@ -124,6 +125,7 @@ export function CurvesPanel({
   sampleInput?: number;
   targetPoint?: { index: number };
 }) {
+  const translateUi = useUiText();
   const [mode, setMode] = useState<"point" | "parametric">("point");
   const [channel, setChannel] = useState<CurveChannel>("rgb");
   const [selected, setSelected] = useState(0);
@@ -138,7 +140,7 @@ export function CurvesPanel({
     target?.mode === mode && target.channel === (mode === "parametric" ? "rgb" : channel);
   const preset =
     presets.find((p) => JSON.stringify(p.points) === JSON.stringify(points))?.value ?? "custom";
-  const presetLabel = presets.find((p) => p.value === preset)?.label ?? "自定义";
+  const presetLabel = translateUi(presets.find((p) => p.value === preset)?.label ?? "自定义");
   const canDelete = index > 0 && index < points.length - 1;
   function editPoint(axis: "x" | "y", value: number) {
     const next = resolveCurves(curves);
@@ -162,7 +164,7 @@ export function CurvesPanel({
   };
   return (
     <AdjustmentSection
-      title="曲线"
+      title={translateUi("曲线")}
       onOpenChange={(open) => {
         if (!open) {
           onTargetChange?.();
@@ -172,7 +174,7 @@ export function CurvesPanel({
     >
       <AdjustmentChoices
         compact
-        label="曲线模式"
+        label={translateUi("曲线模式")}
         options={modes}
         value={mode}
         onChange={(value) => {
@@ -184,7 +186,7 @@ export function CurvesPanel({
       {mode === "point" && (
         <AdjustmentChoices
           compact
-          label="曲线通道"
+          label={translateUi("曲线通道")}
           options={channels}
           value={channel}
           onChange={(value) => {
@@ -199,7 +201,9 @@ export function CurvesPanel({
         <div className="flex items-center gap-1">
           <IconTooltip
             label={
-              targetEnabled ? "退出照片目标调整（Esc）" : "照片目标调整：在照片上拖动，调整对应影调"
+              targetEnabled
+                ? translateUi("退出照片目标调整（Esc）")
+                : translateUi("照片目标调整：在照片上拖动，调整对应影调")
             }
           >
             <Button
@@ -207,7 +211,7 @@ export function CurvesPanel({
               size="icon"
               className="size-7 rounded-md aria-pressed:bg-foreground/10"
               disabled={disabled || !onTargetChange}
-              aria-label="曲线照片目标调整"
+              aria-label={translateUi("曲线照片目标调整")}
               aria-pressed={targetEnabled}
               onClick={() =>
                 onTargetChange?.(
@@ -220,13 +224,15 @@ export function CurvesPanel({
               <Crosshair className="size-3.5" />
             </Button>
           </IconTooltip>
-          <IconTooltip label={mode === "point" ? "重置当前通道" : "重置参数曲线"}>
+          <IconTooltip
+            label={mode === "point" ? translateUi("重置当前通道") : translateUi("重置参数曲线")}
+          >
             <Button
               variant="ghost"
               size="icon"
               className="size-7 rounded-md"
               disabled={disabled}
-              aria-label="重置当前曲线"
+              aria-label={translateUi("重置当前曲线")}
               onClick={resetCurrent}
             >
               <RotateCcw className="size-3.5" />
@@ -243,12 +249,12 @@ export function CurvesPanel({
             setSelected(0);
           }}
         >
-          重置全部曲线
+          {translateUi("重置全部曲线")}
         </Button>
       </div>
       {targetEnabled && (
         <p role="status" className="text-[10px] leading-4 text-muted-foreground">
-          在照片上上下拖动调节对应影调，Esc 退出。
+          {translateUi("在照片上上下拖动调节对应影调，Esc 退出。")}
         </p>
       )}
       <CurveGraph
@@ -268,20 +274,20 @@ export function CurvesPanel({
         <>
           <div className="flex items-center justify-between gap-2 text-[11px]">
             <label className="flex items-center gap-1.5">
-              <span>输入</span>
+              <span>{translateUi("输入")}</span>
               <CurveValueInput
                 key={`${channel}:${index}:x`}
-                label={`${channel.toUpperCase()}曲线输入数值`}
+                label={translateUi("{{v1}}曲线输入数值", [channel.toUpperCase()])}
                 value={point.x}
                 disabled={disabled}
                 onChange={(v) => editPoint("x", v)}
               />
             </label>
             <label className="flex items-center gap-1.5">
-              <span>输出</span>
+              <span>{translateUi("输出")}</span>
               <CurveValueInput
                 key={`${channel}:${index}:y`}
-                label={`${channel.toUpperCase()}曲线输出数值`}
+                label={translateUi("{{v1}}曲线输出数值", [channel.toUpperCase()])}
                 value={point.y}
                 disabled={disabled}
                 onChange={(v) => editPoint("y", v)}
@@ -289,12 +295,12 @@ export function CurvesPanel({
             </label>
             <div className="flex size-6 shrink-0 items-center justify-center">
               {canDelete && (
-                <IconTooltip label="删除控制点">
+                <IconTooltip label={translateUi("删除控制点")}>
                   <Button
                     variant="ghost"
                     size="icon"
                     className="size-6 shrink-0"
-                    aria-label="删除曲线控制点"
+                    aria-label={translateUi("删除曲线控制点")}
                     disabled={disabled}
                     onClick={() => {
                       const next = resolveCurves(curves);
@@ -311,14 +317,14 @@ export function CurvesPanel({
           </div>
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-1.5">
-              <span className="text-[10px] text-muted-foreground">预设</span>
+              <span className="text-[10px] text-muted-foreground">{translateUi("预设")}</span>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
                     variant="ghost"
                     size="xs"
                     disabled={disabled}
-                    aria-label={`曲线预设：${presetLabel}`}
+                    aria-label={translateUi("曲线预设：{{v1}}", [presetLabel])}
                     className="h-6 gap-1 rounded-md px-1.5 text-[11px] font-normal text-foreground/80 hover:bg-foreground/[0.04] data-[state=open]:bg-foreground/[0.04]"
                   >
                     {presetLabel}
@@ -338,18 +344,22 @@ export function CurvesPanel({
                   >
                     {presets.map((p) => (
                       <DropdownMenuRadioItem key={p.value} value={p.value} className="text-[11px]">
-                        {p.label}
+                        {translateUi(p.label)}
                       </DropdownMenuRadioItem>
                     ))}
                   </DropdownMenuRadioGroup>
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
-            <IconTooltip label="单击加点，拖动调节；双击或 Delete 删除。Shift 锁定输入，Alt 精细调整，方向键微调。">
+            <IconTooltip
+              label={translateUi(
+                "单击加点，拖动调节；双击或 Delete 删除。Shift 锁定输入，Alt 精细调整，方向键微调。",
+              )}
+            >
               <Button
                 variant="ghost"
                 size="icon"
-                aria-label="曲线操作说明"
+                aria-label={translateUi("曲线操作说明")}
                 className="size-6 rounded-md text-muted-foreground"
               >
                 <CircleHelp aria-hidden="true" className="size-3.5" />
@@ -360,11 +370,20 @@ export function CurvesPanel({
       ) : (
         <>
           <Slider
-            aria-label="参数曲线区域分界"
-            thumbLabels={["阴影与暗调分界", "暗调与亮调分界", "亮调与高光分界"]}
-            thumbTooltips={curves.parametric.splits.map(
-              (value, index) =>
-                `${["阴影／暗调", "暗调／亮调", "亮调／高光"][index]}分界 · ${value}（${Math.round((value / 255) * 100)}%）· 左右拖动`,
+            aria-label={translateUi("参数曲线区域分界")}
+            thumbLabels={[
+              translateUi("阴影与暗调分界"),
+              translateUi("暗调与亮调分界"),
+              translateUi("亮调与高光分界"),
+            ]}
+            thumbTooltips={curves.parametric.splits.map((value, index) =>
+              translateUi("{{v1}}分界 · {{v2}}（{{v3}}%）· 左右拖动", [
+                [translateUi("阴影／暗调"), translateUi("暗调／亮调"), translateUi("亮调／高光")][
+                  index
+                ],
+                value,
+                Math.round((value / 255) * 100),
+              ]),
             )}
             min={1}
             max={254}
@@ -389,17 +408,17 @@ export function CurvesPanel({
             className="h-4 cursor-ew-resize [&_[data-slot=slider-range]]:bg-transparent [&_[data-slot=slider-thumb]]:size-2.5 [&_[data-slot=slider-thumb]]:rounded-[2px] [&_[data-slot=slider-track]]:h-0.5"
           />
           <div className="grid grid-cols-4 text-center text-[9px] text-muted-foreground">
-            <span>阴影</span>
-            <span>暗调</span>
-            <span>亮调</span>
-            <span>高光</span>
+            <span>{translateUi("阴影")}</span>
+            <span>{translateUi("暗调")}</span>
+            <span>{translateUi("亮调")}</span>
+            <span>{translateUi("高光")}</span>
           </div>
           {[...curveRegions].reverse().map((key) => (
             <div key={key} className="space-y-1">
               <label className="flex items-center justify-between gap-2 text-[11px]">
-                <span>{regionLabels[key]}</span>
+                <span>{translateUi(regionLabels[key])}</span>
                 <CurveValueInput
-                  label={`曲线${regionLabels[key]}数值`}
+                  label={translateUi("曲线{{v1}}数值", [translateUi(regionLabels[key])])}
                   value={curves.parametric[key]}
                   min={-100}
                   max={100}
@@ -408,9 +427,9 @@ export function CurvesPanel({
                 />
               </label>
               <Slider
-                aria-label={`曲线${regionLabels[key]}`}
+                aria-label={translateUi("曲线{{v1}}", [translateUi(regionLabels[key])])}
                 thumbTooltips={[
-                  `${regionLabels[key]} · ${curves.parametric[key] > 0 ? "+" : ""}${curves.parametric[key]}`,
+                  `${translateUi(regionLabels[key])} · ${curves.parametric[key] > 0 ? "+" : ""}${curves.parametric[key]}`,
                 ]}
                 disabled={disabled}
                 min={-100}
@@ -426,11 +445,15 @@ export function CurvesPanel({
             </div>
           ))}
           <div className="flex justify-end">
-            <IconTooltip label="图内上下拖动调节对应影调；下方三个分界点可左右拖动，调整区域范围。方向键可精细调整分界。">
+            <IconTooltip
+              label={translateUi(
+                "图内上下拖动调节对应影调；下方三个分界点可左右拖动，调整区域范围。方向键可精细调整分界。",
+              )}
+            >
               <Button
                 variant="ghost"
                 size="icon"
-                aria-label="参数曲线操作说明"
+                aria-label={translateUi("参数曲线操作说明")}
                 className="size-6 rounded-md text-muted-foreground"
               >
                 <CircleHelp aria-hidden="true" className="size-3.5" />
@@ -442,9 +465,11 @@ export function CurvesPanel({
       {(channel === "rgb" || mode === "parametric") && (
         <div className="space-y-1 border-t border-foreground/[0.06] pt-2">
           <label className="flex items-center justify-between text-[11px]">
-            <span title="0 保持综合色彩强度，100 使用标准逐通道曲线">精细饱和度</span>
+            <span title={translateUi("0 保持综合色彩强度，100 使用标准逐通道曲线")}>
+              {translateUi("精细饱和度")}
+            </span>
             <CurveValueInput
-              label="曲线精细饱和度数值"
+              label={translateUi("曲线精细饱和度数值")}
               value={curves.refineSaturation}
               max={100}
               disabled={disabled}
@@ -452,8 +477,8 @@ export function CurvesPanel({
             />
           </label>
           <Slider
-            aria-label="曲线精细饱和度"
-            thumbTooltips={[`精细饱和度 · ${curves.refineSaturation}`]}
+            aria-label={translateUi("曲线精细饱和度")}
+            thumbTooltips={[translateUi("精细饱和度 · {{v1}}", [curves.refineSaturation])]}
             disabled={disabled}
             min={0}
             max={100}

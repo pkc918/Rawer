@@ -1,3 +1,4 @@
+import { uiText } from "@/i18n/uiText";
 import { useEffect, useRef, useState } from "react";
 import type { DepthMap } from "@rawer/shared";
 import { useMaskSelection, type FieldTarget, type FieldTool } from "./use-mask-selection";
@@ -82,10 +83,13 @@ export function useMaskWorkspace({
     if (!photoId || settings.items.length >= maxMasks) throw new Error("已达到蒙版数量上限");
     const id = createId();
     let number = settings.items.length + 1;
-    while (settings.items.some((mask) => mask.name === `蒙版 ${number}`)) number++;
+    let name = uiText("蒙版 {{v1}}", [number]);
+    while (settings.items.some((mask) => mask.name === name)) {
+      name = uiText("蒙版 {{v1}}", [++number]);
+    }
     const mask = {
       id,
-      name: `蒙版 ${number}`,
+      name,
       enabled: true,
       inverted: false,
       adjustments: { ...defaultMaskAdjustments },

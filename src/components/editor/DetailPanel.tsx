@@ -1,3 +1,4 @@
+import { useUiText } from "@/i18n/uiText";
 import type { DetailView } from "@/features/editor/detail-inspector";
 import { useEffect, useRef, useState } from "react";
 import { CircleHelp, Copy, ClipboardPaste, Crosshair, Eye, EyeOff, RotateCcw } from "lucide-react";
@@ -77,6 +78,7 @@ export function DetailPanel({
   onPaste: () => void;
   canPaste?: boolean;
 }) {
+  const translateUi = useUiText();
   const [copied, setCopied] = useState(false);
   const maskCallback = useRef(onMaskPreviewChange);
   maskCallback.current = onMaskPreviewChange;
@@ -124,7 +126,7 @@ export function DetailPanel({
     return (
       <div
         key={key}
-        title={config.description}
+        title={translateUi(config.description)}
         onPointerDownCapture={(e) => {
           if (key === "masking" && e.altKey && !controlsDisabled && !inactive)
             maskCallback.current?.(true);
@@ -138,12 +140,12 @@ export function DetailPanel({
           label={config.label}
           ariaLabel={
             key === "sharpening"
-              ? "锐化强度"
+              ? translateUi("锐化强度")
               : key === "luminanceNoise"
-                ? "明亮度降噪"
+                ? translateUi("明亮度降噪")
                 : key === "colorNoise"
-                  ? "颜色降噪"
-                  : `${key.startsWith("luminance") ? "明亮度降噪" : key.startsWith("color") || key === "smoothness" ? "颜色降噪" : "锐化"}${config.label}`
+                  ? translateUi("颜色降噪")
+                  : `${key.startsWith("luminance") ? translateUi("明亮度降噪") : key.startsWith("color") || key === "smoothness" ? translateUi("颜色降噪") : translateUi("锐化")} ${translateUi(config.label)}`
           }
           value={details[key]}
           min={key === "radius" ? 0.5 : 0}
@@ -160,20 +162,25 @@ export function DetailPanel({
           }}
           onReset={() => commit({ [key]: detailDefaults[key] })}
         />
-        <p className="sr-only">{config.description}</p>
+        <p className="sr-only">{translateUi(config.description)}</p>
       </div>
     );
   }
   const groupToggle = (key: "sharpeningEnabled" | "noiseEnabled", title: string) => (
     <div className="flex items-center justify-between">
-      <span className="text-[11px] font-medium">{title}</span>
+      <span className="text-[11px] font-medium">{translateUi(title)}</span>
       <div className="flex items-center gap-0.5">
-        <IconTooltip label={`${details[key] ? "停用" : "启用"}${title}，保留设置`}>
+        <IconTooltip
+          label={translateUi("{{v1}}{{v2}}，保留设置", [
+            details[key] ? translateUi("停用") : translateUi("启用"),
+            translateUi(title),
+          ])}
+        >
           <Button
             type="button"
             variant="ghost"
             size="icon-xs"
-            aria-label={`启用${title}`}
+            aria-label={translateUi("启用{{v1}}", [translateUi(title)])}
             aria-pressed={details[key]}
             disabled={controlsDisabled}
             onClick={() => commit({ [key]: !details[key] })}
@@ -181,12 +188,12 @@ export function DetailPanel({
             {details[key] ? <Eye className="size-3" /> : <EyeOff className="size-3" />}
           </Button>
         </IconTooltip>
-        <IconTooltip label={`重置${title}`}>
+        <IconTooltip label={translateUi("重置{{v1}}", [translateUi(title)])}>
           <Button
             type="button"
             variant="ghost"
             size="icon-xs"
-            aria-label={`重置${title}`}
+            aria-label={translateUi("重置{{v1}}", [translateUi(title)])}
             disabled={controlsDisabled}
             onClick={() => resetGroup(key === "sharpeningEnabled" ? sharpenKeys : noiseKeys)}
           >
@@ -198,7 +205,7 @@ export function DetailPanel({
   );
   return (
     <AdjustmentSection
-      title="细节"
+      title={translateUi("细节")}
       modified={hasDetailEdits(details)}
       onOpenChange={(next) => {
         if (!next) onInspectChange?.(false);
@@ -210,12 +217,18 @@ export function DetailPanel({
     >
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-0.5">
-          <IconTooltip label={details.enabled ? "停用全部细节处理，对比效果" : "启用细节处理"}>
+          <IconTooltip
+            label={
+              details.enabled
+                ? translateUi("停用全部细节处理，对比效果")
+                : translateUi("启用细节处理")
+            }
+          >
             <Button
               type="button"
               variant="ghost"
               size="icon-xs"
-              aria-label="启用细节处理"
+              aria-label={translateUi("启用细节处理")}
               aria-pressed={details.enabled}
               disabled={disabled}
               onClick={() => commit({ enabled: !details.enabled })}
@@ -223,12 +236,12 @@ export function DetailPanel({
               {details.enabled ? <Eye className="size-3.5" /> : <EyeOff className="size-3.5" />}
             </Button>
           </IconTooltip>
-          <IconTooltip label={copied ? "已复制细节设置" : "复制细节设置"}>
+          <IconTooltip label={copied ? translateUi("已复制细节设置") : translateUi("复制细节设置")}>
             <Button
               type="button"
               variant="ghost"
               size="icon-xs"
-              aria-label="复制细节设置"
+              aria-label={translateUi("复制细节设置")}
               disabled={disabled}
               onClick={() => {
                 onCopy({ ...details });
@@ -238,12 +251,12 @@ export function DetailPanel({
               <Copy className="size-3.5" />
             </Button>
           </IconTooltip>
-          <IconTooltip label="粘贴细节设置">
+          <IconTooltip label={translateUi("粘贴细节设置")}>
             <Button
               type="button"
               variant="ghost"
               size="icon-xs"
-              aria-label="粘贴细节设置"
+              aria-label={translateUi("粘贴细节设置")}
               disabled={disabled || !canPaste}
               onClick={() => {
                 onPreview();
@@ -253,12 +266,12 @@ export function DetailPanel({
               <ClipboardPaste className="size-3.5" />
             </Button>
           </IconTooltip>
-          <IconTooltip label="重置全部细节">
+          <IconTooltip label={translateUi("重置全部细节")}>
             <Button
               type="button"
               variant="ghost"
               size="icon-xs"
-              aria-label="重置全部细节"
+              aria-label={translateUi("重置全部细节")}
               disabled={disabled || !hasDetailEdits(details)}
               onClick={() => commit({ ...detailDefaults })}
             >
@@ -267,10 +280,17 @@ export function DetailPanel({
           </IconTooltip>
         </div>
         <IconTooltip
-          label="先降噪，再锐化。请在原尺寸窗口检查细纹理、皮肤、边缘光晕；主画布可能是缩小预览。"
+          label={translateUi(
+            "先降噪，再锐化。请在原尺寸窗口检查细纹理、皮肤、边缘光晕；主画布可能是缩小预览。",
+          )}
           contentClassName="max-w-60 leading-5"
         >
-          <Button type="button" variant="ghost" size="icon-xs" aria-label="细节操作帮助">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            aria-label={translateUi("细节操作帮助")}
+          >
             <CircleHelp className="size-3.5" />
           </Button>
         </IconTooltip>
@@ -279,24 +299,24 @@ export function DetailPanel({
         type="button"
         variant="outline"
         size="sm"
-        aria-label="在画布检查细节"
+        aria-label={translateUi("在画布检查细节")}
         aria-pressed={inspecting}
         disabled={disabled || original}
         className="w-full gap-2 rounded-lg text-[11px] aria-pressed:bg-foreground/5"
         onClick={() => onInspectChange?.(!inspecting)}
       >
         <Crosshair className="size-3.5" />
-        {inspecting ? "退出细节检查" : "在画布检查"}
+        {inspecting ? translateUi("退出细节检查") : translateUi("在画布检查")}
         <span className="ml-auto text-[10px] text-muted-foreground">
           {inspecting ? "Esc" : "100%"}
         </span>
       </Button>
       <AdjustmentChoices
         compact
-        label="细节调整视图"
+        label={translateUi("细节调整视图")}
         options={[
-          { value: "sharpen", label: "锐化" },
-          { value: "noise", label: "降噪" },
+          { value: "sharpen", label: translateUi("锐化") },
+          { value: "noise", label: translateUi("降噪") },
         ]}
         value={view}
         onChange={(next) => {
@@ -307,26 +327,28 @@ export function DetailPanel({
       />
       {view === "sharpen" ? (
         <div className="space-y-3">
-          {groupToggle("sharpeningEnabled", "锐化")}
+          {groupToggle("sharpeningEnabled", translateUi("锐化"))}
           {sharpenKeys.map(field)}
         </div>
       ) : (
         <div className="space-y-3">
-          {groupToggle("noiseEnabled", "降噪")}
-          <p className="text-[10px] font-medium text-muted-foreground">明亮度噪点</p>
+          {groupToggle("noiseEnabled", translateUi("降噪"))}
+          <p className="text-[10px] font-medium text-muted-foreground">
+            {translateUi("明亮度噪点")}
+          </p>
           {noiseKeys.slice(0, 3).map(field)}
           <div className="border-t border-foreground/8 pt-3 text-[10px] font-medium text-muted-foreground">
-            彩色噪点
+            {translateUi("彩色噪点")}
           </div>
           {noiseKeys.slice(3).map(field)}
         </div>
       )}
       <p role="status" className="min-h-4 text-[10px] text-muted-foreground">
         {copied
-          ? "已复制，可切换照片后粘贴"
+          ? translateUi("已复制，可切换照片后粘贴")
           : !details.enabled
-            ? "细节处理已停用，设置已保留"
-            : "拖动实时预览，松开保存 · 双击参数名恢复默认"}
+            ? translateUi("细节处理已停用，设置已保留")
+            : translateUi("拖动实时预览，松开保存 · 双击参数名恢复默认")}
       </p>
     </AdjustmentSection>
   );

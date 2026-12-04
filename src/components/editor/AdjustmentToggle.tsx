@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
+import { useUiText } from "@/i18n/uiText";
 
 export function AdjustmentToggle({
   label,
@@ -12,6 +13,7 @@ export function AdjustmentToggle({
   onChange: (checked: boolean) => void;
   disabled?: boolean;
 }) {
+  const translateUi = useUiText();
   const id = useId();
   return (
     <div className="flex min-h-7 items-center gap-2">
@@ -26,7 +28,7 @@ export function AdjustmentToggle({
         htmlFor={id}
         className={`text-[11px] text-foreground/85 ${disabled ? "cursor-default opacity-40" : "cursor-pointer"}`}
       >
-        {label}
+        {translateUi(label)}
       </label>
     </div>
   );

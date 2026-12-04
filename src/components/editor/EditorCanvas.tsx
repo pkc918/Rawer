@@ -1,3 +1,4 @@
+import { uiMessage, useUiText } from "@/i18n/uiText";
 import { MaskOverlay } from "./MaskOverlay";
 import type { PhotoMask } from "@/features/editor/masks";
 import { RetouchOverlay, SpotVisualization } from "./RetouchOverlay";
@@ -132,6 +133,7 @@ export function EditorCanvas({
     onEnd: (cancel: boolean) => void;
   };
 }) {
+  const translateUi = useUiText();
   const brushTool = maskBrush ?? retouchBrush ?? lensBlurTool;
   const [failedSource, setFailedSource] = useState<string>();
   const failed = Boolean(photo.previewUrl && failedSource === photo.previewUrl);
@@ -243,7 +245,7 @@ export function EditorCanvas({
         ? { x, y }
         : undefined;
   }
-  const extension = photo.name.split(".").pop()?.toUpperCase() || "IMAGE";
+  const extension = photo.name.split(".").pop()?.toUpperCase() || translateUi("图片");
   const hasPreview = Boolean(frame || (photo.previewUrl && !failed));
 
   useLayoutEffect(() => {
@@ -591,7 +593,7 @@ export function EditorCanvas({
   return (
     <div
       ref={viewport}
-      aria-label="图片画布"
+      aria-label={translateUi("图片画布")}
       tabIndex={0}
       onPointerDown={pointerDown}
       onPointerMove={pointerMove}
@@ -770,7 +772,7 @@ export function EditorCanvas({
                   direct
                   frame={frame}
                   src={photo.previewUrl}
-                  alt="当前编辑照片"
+                  alt={translateUi("当前编辑照片")}
                   draggable={false}
                   onError={() => setFailedSource(photo.previewUrl)}
                   onLoad={(event) => {
@@ -817,7 +819,7 @@ export function EditorCanvas({
                 )}
                 {opticsGrid && (
                   <svg
-                    aria-label="光学畸变参考网格"
+                    aria-label={translateUi("光学畸变参考网格")}
                     className="pointer-events-none absolute inset-0 size-full"
                     viewBox="0 0 100 100"
                     preserveAspectRatio="none"
@@ -844,7 +846,7 @@ export function EditorCanvas({
                     );
                     return (
                       <div
-                        aria-label="细节取样区域"
+                        aria-label={translateUi("细节取样区域")}
                         className="pointer-events-none absolute border-solid border-white shadow-[0_0_0_1px_rgb(0_0_0/0.7)]"
                         style={{
                           left: `${rect.x * 100}%`,
@@ -915,16 +917,20 @@ export function EditorCanvas({
             className="text-sm font-medium"
           >
             {errorMessage
-              ? "暂时无法显影这张照片"
-              : (loadingMessage ?? (failed ? "暂时无法预览这张照片" : `${extension} 照片`))}
+              ? translateUi("暂时无法显影这张照片")
+              : (loadingMessage ??
+                (failed
+                  ? translateUi("暂时无法预览这张照片")
+                  : translateUi("{{v1}} 照片", [extension])))}
           </p>
           <p className="text-xs">
-            {errorMessage ??
-              (loadingMessage
-                ? "正在处理原尺寸数据，请稍候"
+            {errorMessage
+              ? uiMessage(errorMessage)
+              : loadingMessage
+                ? translateUi("正在处理原尺寸数据，请稍候")
                 : failed
-                  ? "可以切换到其他照片继续编辑"
-                  : "暂不支持此格式的预览")}
+                  ? translateUi("可以切换到其他照片继续编辑")
+                  : translateUi("暂不支持此格式的预览")}
           </p>
         </div>
       )}

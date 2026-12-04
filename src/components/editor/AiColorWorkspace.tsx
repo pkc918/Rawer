@@ -1,3 +1,5 @@
+import { uiMessage, useUiText } from "@/i18n/uiText";
+import { i18n } from "@/i18n";
 import type { AgentEditorChanges, PhotoEditSnapshot } from "@/features/editor/editor-parameters";
 import type { AgentRemovalMarkControls } from "@/features/editor/use-agent-removal-marks";
 import { createId } from "@/lib/id";
@@ -89,6 +91,7 @@ export function AiColorWorkspace({
   removalMarks: AgentRemovalMarkControls;
   disabled?: boolean;
 }) {
+  const translateUi = useUiText();
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [selectedIds, setSelectedIds] = useState<Record<string, string | undefined>>({});
   const [drafts, setDrafts] = useState<Record<string, ChatDraft>>({});
@@ -123,7 +126,8 @@ export function AiColorWorkspace({
   function send(event?: FormEvent) {
     event?.preventDefault();
     const text =
-      draft.text.trim() || (markCount && !draft.attachments.length ? "移去标记区域" : "");
+      draft.text.trim() ||
+      (markCount && !draft.attachments.length ? translateUi("移去标记区域") : "");
     if (!canSend) return;
     const requestId = createId();
     const conversationId = conversation?.id ?? createId();
@@ -199,18 +203,18 @@ export function AiColorWorkspace({
               ? error
               : error instanceof Error
                 ? error.message
-                : "未知错误，请重试",
+                : translateUi("未知错误，请重试"),
         }),
       );
   }
 
   return (
-    <EditorSidebar id={id} label="AI 侧栏" open={open}>
+    <EditorSidebar id={id} label={translateUi("AI 侧栏")} open={open}>
       <div className="shrink-0 border-b border-foreground/[0.07] px-4 pt-3 pb-3">
         <div className="flex h-9 items-center gap-2 pr-12">
           <div className="flex items-center gap-2 text-xs font-semibold">
             <Sparkles aria-hidden="true" className="size-3.5" strokeWidth={1.8} />
-            AI 调色
+            {translateUi("AI 调色")}
           </div>
         </div>
         <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
@@ -225,7 +229,7 @@ export function AiColorWorkspace({
         <ScrollArea viewportRef={messagesViewport} className="min-h-0 flex-1">
           <div
             role="log"
-            aria-label="当前对话消息"
+            aria-label={translateUi("当前对话消息")}
             aria-live="polite"
             className="space-y-8 px-4 pt-4 pb-5"
           >
@@ -233,7 +237,7 @@ export function AiColorWorkspace({
               <div key={message.id} className="space-y-2">
                 <div className="group/user flex flex-col items-end gap-1">
                   <div className="max-w-[92%] space-y-2 rounded-3xl bg-blue-100/60 px-4 py-2.5 text-[13px] leading-6 text-blue-950 wrap-anywhere dark:bg-blue-400/10 dark:text-blue-100">
-                    <span className="sr-only">你：</span>
+                    <span className="sr-only">{translateUi("你：")}</span>
                     {message.text && <p className="whitespace-pre-wrap">{message.text}</p>}
                     {message.attachments.map((attachment) => (
                       <div
@@ -253,19 +257,21 @@ export function AiColorWorkspace({
                       dateTime={new Date(message.createdAt).toISOString()}
                       className="mr-1.5 text-[10px] leading-none tabular-nums"
                     >
-                      {new Date(message.createdAt).toLocaleTimeString([], {
+                      {new Date(message.createdAt).toLocaleTimeString(i18n.resolvedLanguage, {
                         hour: "2-digit",
                         minute: "2-digit",
                         hour12: false,
                       })}
                     </time>
-                    <IconTooltip label={copiedId === message.id ? "已复制" : "复制"}>
+                    <IconTooltip
+                      label={copiedId === message.id ? translateUi("已复制") : translateUi("复制")}
+                    >
                       <Button
                         type="button"
                         variant="ghost"
                         size="icon-xs"
                         className="rounded-full text-muted-foreground/75 transition-colors duration-150 hover:bg-foreground/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-foreground/15 dark:hover:bg-foreground/8"
-                        aria-label="复制消息"
+                        aria-label={translateUi("复制消息")}
                         disabled={!message.text}
                         onClick={() => {
                           void navigator.clipboard.writeText(message.text).then(() => {
@@ -278,13 +284,13 @@ export function AiColorWorkspace({
                         <Copy aria-hidden="true" className="size-3" strokeWidth={1.75} />
                       </Button>
                     </IconTooltip>
-                    <IconTooltip label="编辑">
+                    <IconTooltip label={translateUi("编辑")}>
                       <Button
                         type="button"
                         variant="ghost"
                         size="icon-xs"
                         className="rounded-full text-muted-foreground/75 transition-colors duration-150 hover:bg-foreground/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-foreground/15 dark:hover:bg-foreground/8"
-                        aria-label="编辑消息"
+                        aria-label={translateUi("编辑消息")}
                         onClick={() => {
                           updateDraft({
                             text: message.text,
@@ -299,14 +305,14 @@ export function AiColorWorkspace({
                   </div>
                 </div>
                 <div className="min-w-0 space-y-3 text-[13px] leading-7 wrap-anywhere">
-                  <span className="sr-only">AI：</span>
+                  <span className="sr-only">{translateUi("AI：")}</span>
                   {message.response.status === "streaming" ? (
                     <AnswerMarkdown content={message.response.text} final={false} />
                   ) : message.response.status === "completed" ? (
                     <AnswerMarkdown content={message.response.reply.text} />
                   ) : message.response.status === "failed" ? (
                     <p role="alert" className="text-destructive">
-                      发送失败：{message.response.error}
+                      {translateUi("发送失败：{{v1}}", [uiMessage(message.response.error)])}
                     </p>
                   ) : (
                     <p
@@ -317,7 +323,7 @@ export function AiColorWorkspace({
                         aria-hidden="true"
                         className="size-3 animate-spin motion-reduce:animate-none"
                       />
-                      正在发送…
+                      {translateUi("正在发送…")}
                     </p>
                   )}
                 </div>
@@ -327,9 +333,11 @@ export function AiColorWorkspace({
         </ScrollArea>
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6">
-          <p className="text-sm font-medium tracking-tight">你想让这张照片，呈现什么感觉？</p>
+          <p className="text-sm font-medium tracking-tight">
+            {translateUi("你想让这张照片，呈现什么感觉？")}
+          </p>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            从光线、色彩或氛围开始，聊聊你的想法。
+            {translateUi("从光线、色彩或氛围开始，聊聊你的想法。")}
           </p>
           <div className="mt-3 flex flex-wrap gap-1.5">
             {suggestions.map((suggestion) => (
@@ -340,11 +348,11 @@ export function AiColorWorkspace({
                 size="xs"
                 className="h-7 rounded-full border-foreground/10 bg-transparent px-2.5 text-[11px] font-normal shadow-none"
                 onClick={() => {
-                  updateDraft({ text: suggestion });
+                  updateDraft({ text: translateUi(suggestion) });
                   textarea.current?.focus();
                 }}
               >
-                {suggestion}
+                {translateUi(suggestion)}
               </Button>
             ))}
           </div>
@@ -362,22 +370,24 @@ export function AiColorWorkspace({
             onClick={removalMarks.onToggle}
           >
             <Eraser aria-hidden="true" />
-            标记移去区域
+            {translateUi("标记移去区域")}
           </Button>
           {markCount > 0 && (
             <>
-              <span className="text-xs text-muted-foreground">{markCount} 笔</span>
+              <span className="text-xs text-muted-foreground">
+                {translateUi("{{v1}} 笔", [markCount])}
+              </span>
               <Button type="button" variant="ghost" size="xs" onClick={removalMarks.onClear}>
-                清除标记
+                {translateUi("清除标记")}
               </Button>
             </>
           )}
         </div>
         {removalMarks.active && (
           <div className="mb-2 px-1 text-xs text-muted-foreground">
-            <p>涂抹要移去的小区域，然后发送。</p>
+            <p>{translateUi("涂抹要移去的小区域，然后发送。")}</p>
             <AdjustmentSlider
-              label="笔刷大小"
+              label={translateUi("笔刷大小")}
               min={1}
               value={removalMarks.size}
               onChange={removalMarks.onSizeChange}
@@ -388,7 +398,7 @@ export function AiColorWorkspace({
           {draft.attachments.length > 0 && (
             <InputGroupAddon
               align="block-start"
-              aria-label="待发送附件"
+              aria-label={translateUi("待发送附件")}
               className="max-h-24 flex-wrap overflow-y-auto px-3 pt-3"
             >
               {draft.attachments.map((attachment) => (
@@ -408,7 +418,7 @@ export function AiColorWorkspace({
                   </span>
                   <InputGroupButton
                     size="icon-xs"
-                    aria-label={`移除附件：${attachment.file.name}`}
+                    aria-label={translateUi("移除附件：{{v1}}", [attachment.file.name])}
                     onClick={() =>
                       updateDraft({
                         attachments: draft.attachments.filter((item) => item.id !== attachment.id),
@@ -424,8 +434,10 @@ export function AiColorWorkspace({
           )}
           <InputGroupTextarea
             ref={textarea}
-            aria-label="调色想法"
-            placeholder={markCount ? "移去标记区域" : "描述你想调整的效果…"}
+            aria-label={translateUi("调色想法")}
+            placeholder={
+              markCount ? translateUi("移去标记区域") : translateUi("描述你想调整的效果…")
+            }
             value={draft.text}
             onChange={(event) => updateDraft({ text: event.target.value })}
             onKeyDown={(event) => {
@@ -443,10 +455,10 @@ export function AiColorWorkspace({
             className="max-h-36 min-h-16 px-3 py-3 text-xs leading-5 md:text-xs"
           />
           <InputGroupAddon align="block-end" className="flex-nowrap gap-1 px-2 pt-0 pb-2">
-            <IconTooltip label="上传文件" side="top">
+            <IconTooltip label={translateUi("上传文件")} side="top">
               <InputGroupButton
                 size="icon-sm"
-                aria-label="上传文件"
+                aria-label={translateUi("上传文件")}
                 onClick={() => fileInput.current?.click()}
                 className="size-7 shrink-0 rounded-lg"
               >
@@ -461,11 +473,11 @@ export function AiColorWorkspace({
                 <label className="flex h-8 shrink-0 cursor-pointer items-center gap-1.5 px-1 text-[11px] font-normal">
                   <span className={cn("flex items-center gap-1", teaching && "text-foreground")}>
                     <GraduationCap aria-hidden="true" className="size-3.5" strokeWidth={1.8} />
-                    教学
+                    {translateUi("教学")}
                   </span>
                   <Switch
                     size="sm"
-                    aria-label="教学模式"
+                    aria-label={translateUi("教学模式")}
                     checked={teaching}
                     onCheckedChange={setTeaching}
                   />
@@ -476,18 +488,21 @@ export function AiColorWorkspace({
                 sideOffset={8}
                 className="max-w-64 rounded-xl p-3 text-left leading-relaxed"
               >
-                <p className="mb-1 font-medium">教学模式{teaching ? "已开启" : "已关闭"}</p>
+                <p className="mb-1 font-medium">
+                  {translateUi("教学模式")}
+                  {teaching ? translateUi("已开启") : translateUi("已关闭")}
+                </p>
                 <p className="text-background/80">
-                  开启后，AI 会解释每一步调色的原因和参数对画面的影响。
+                  {translateUi("开启后，AI 会解释每一步调色的原因和参数对画面的影响。")}
                 </p>
               </TooltipContent>
             </Tooltip>
-            <IconTooltip label="发送消息" side="top">
+            <IconTooltip label={translateUi("发送消息")} side="top">
               <InputGroupButton
                 type="submit"
                 variant="default"
                 size="icon-sm"
-                aria-label="发送消息"
+                aria-label={translateUi("发送消息")}
                 disabled={!canSend}
                 className="ml-1 shrink-0 rounded-full"
               >
@@ -497,14 +512,14 @@ export function AiColorWorkspace({
           </InputGroupAddon>
         </InputGroup>
         <p className="mt-2 px-1 text-[10px] leading-relaxed text-muted-foreground">
-          自动发送当前效果预览，请选择支持图片和工具调用的模型。
+          {translateUi("自动发送当前效果预览，请选择支持图片和工具调用的模型。")}
         </p>
         <input
           ref={fileInput}
           type="file"
           multiple
           hidden
-          aria-label="选择附件"
+          aria-label={translateUi("选择附件")}
           onChange={(event) => {
             const attachments = Array.from(event.target.files ?? [], (file) => ({
               id: createId(),

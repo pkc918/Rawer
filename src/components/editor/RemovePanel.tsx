@@ -1,3 +1,4 @@
+import { useUiText } from "@/i18n/uiText";
 import { Bandage, Eraser, Info, Stamp, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { IconTooltip } from "@/components/ui/icon-tooltip";
@@ -35,16 +36,17 @@ export function RemovePanel({
   canVisualize?: boolean;
   disabled: boolean;
 }) {
+  const translateUi = useUiText();
   const { mode, size, feather, opacity, showOverlay, visualizeSpots, threshold } = workspace;
   return (
     <section
-      aria-label="移去"
+      aria-label={translateUi("移去")}
       className="space-y-3 rounded-xl bg-background/50 p-3 dark:bg-white/[0.04]"
     >
       <div className="flex items-center justify-between">
-        <h3 className="text-xs font-semibold">移去</h3>
+        <h3 className="text-xs font-semibold">{translateUi("移去")}</h3>
         <RetouchActions
-          title="移去"
+          title={translateUi("移去")}
           values={settings}
           onChange={onSettingsChange}
           disabled={disabled}
@@ -52,16 +54,16 @@ export function RemovePanel({
       </div>
       <div
         role="group"
-        aria-label="修图工具"
+        aria-label={translateUi("修图工具")}
         className="flex w-fit gap-0.5 rounded-full bg-foreground/5 p-0.5"
       >
         {modes.map(({ value, label, Icon }) => (
-          <IconTooltip key={value} label={label}>
+          <IconTooltip key={value} label={translateUi(label)}>
             <Button
               type="button"
               variant="ghost"
               size="icon-sm"
-              aria-label={label}
+              aria-label={translateUi(label)}
               aria-pressed={mode === value}
               disabled={disabled}
               onClick={() => onWorkspaceChange?.({ mode: value })}
@@ -75,24 +77,39 @@ export function RemovePanel({
       {mode === "remove" ? (
         <div>
           <div className="flex items-center gap-1">
-            <AdjustmentToggle label="使用生成式 AI" checked={false} onChange={() => {}} disabled />
-            <IconTooltip label="当前没有可用的生成式填补引擎。">
-              <Button type="button" variant="ghost" size="icon-xs" aria-label="生成式移去说明">
+            <AdjustmentToggle
+              label={translateUi("使用生成式 AI")}
+              checked={false}
+              onChange={() => {}}
+              disabled
+            />
+            <IconTooltip label={translateUi("当前没有可用的生成式填补引擎。")}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label={translateUi("生成式移去说明")}
+              >
                 <Info />
               </Button>
             </IconTooltip>
           </div>
-          <AdjustmentToggle label="检测对象" checked={false} onChange={() => {}} disabled />
+          <AdjustmentToggle
+            label={translateUi("检测对象")}
+            checked={false}
+            onChange={() => {}}
+            disabled
+          />
         </div>
       ) : (
         <p className="text-[11px] text-muted-foreground">
           {samplingReady
-            ? "已设置取样点。按住 Alt / Option 点击可重新取样。"
-            : "直接涂抹可自动取样。按住 Alt / Option 点击可手动取样。"}
+            ? translateUi("已设置取样点。按住 Alt / Option 点击可重新取样。")
+            : translateUi("直接涂抹可自动取样。按住 Alt / Option 点击可手动取样。")}
         </p>
       )}
       <AdjustmentSlider
-        label="大小"
+        label={translateUi("大小")}
         min={1}
         value={size}
         disabled={disabled}
@@ -101,14 +118,14 @@ export function RemovePanel({
       {mode !== "remove" && (
         <>
           <AdjustmentSlider
-            label="羽化"
+            label={translateUi("羽化")}
             min={0}
             value={feather}
             disabled={disabled}
             onChange={(feather) => onWorkspaceChange?.({ feather })}
           />
           <AdjustmentSlider
-            label="不透明度"
+            label={translateUi("不透明度")}
             min={0}
             value={opacity}
             disabled={disabled}
@@ -118,20 +135,20 @@ export function RemovePanel({
       )}
       <div className="border-t border-foreground/8 pt-1">
         <AdjustmentToggle
-          label="鼠标悬停时显示叠加"
+          label={translateUi("鼠标悬停时显示叠加")}
           checked={showOverlay}
           disabled={disabled}
           onChange={(showOverlay) => onWorkspaceChange?.({ showOverlay })}
         />
         <AdjustmentToggle
-          label="使位置可见"
+          label={translateUi("使位置可见")}
           checked={visualizeSpots}
           disabled={disabled || !canVisualize}
           onChange={(visualizeSpots) => onWorkspaceChange?.({ visualizeSpots })}
         />
         {visualizeSpots && (
           <AdjustmentSlider
-            label="污点显示阈值"
+            label={translateUi("污点显示阈值")}
             min={0}
             value={threshold}
             disabled={disabled || !canVisualize}
@@ -149,11 +166,11 @@ export function RemovePanel({
           onClick={() => onSettingsChange({ ...settings, strokes: settings.strokes.slice(0, -1) })}
         >
           <Trash2 className="size-3.5" />
-          删除最近一次涂抹
+          {translateUi("删除最近一次涂抹")}
         </Button>
       )}
       {settings.strokes.length >= maxRetouchStrokes && (
-        <p className="text-[11px] text-muted-foreground">已达到涂抹数量上限。</p>
+        <p className="text-[11px] text-muted-foreground">{translateUi("已达到涂抹数量上限。")}</p>
       )}
     </section>
   );

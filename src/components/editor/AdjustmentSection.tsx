@@ -1,3 +1,4 @@
+import { useUiText } from "@/i18n/uiText";
 import { useId, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -16,6 +17,7 @@ export function AdjustmentSection({
   onOpenChange?: (open: boolean) => void;
   modified?: boolean;
 }) {
+  const translateUi = useUiText();
   const titleId = useId();
 
   return (
@@ -33,9 +35,12 @@ export function AdjustmentSection({
               className="group h-10 w-full justify-between gap-2 rounded-xl px-3 text-xs font-semibold hover:bg-foreground/[0.035] focus-visible:ring-inset"
             >
               <span className="flex items-center gap-2">
-                <span>{title}</span>
+                <span>{translateUi(title)}</span>
                 {modified && (
-                  <span aria-label="已修改" className="size-1.5 rounded-full bg-primary" />
+                  <span
+                    aria-label={translateUi("已修改")}
+                    className="size-1.5 rounded-full bg-primary"
+                  />
                 )}
               </span>
               <ChevronDown

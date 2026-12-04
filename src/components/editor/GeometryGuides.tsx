@@ -1,3 +1,4 @@
+import { useUiText } from "@/i18n/uiText";
 import { useRef, useState, type PointerEvent } from "react";
 import type { Point } from "@/features/editor/canvas-viewport";
 import type { GeometryGuide } from "@/features/editor/geometry";
@@ -15,6 +16,7 @@ export function GeometryGuides({
   toCanvas: (point: Point) => Point;
   onAdd: (guide: GeometryGuide) => void;
 }) {
+  const translateUi = useUiText();
   const drag = useRef<{ id: number; start: Point; source: Point }>(undefined);
   const [draft, setDraft] = useState<GeometryGuide>();
   const point = (event: PointerEvent<SVGSVGElement>) => {
@@ -37,7 +39,7 @@ export function GeometryGuides({
 
   return (
     <svg
-      aria-label="引导式透视参考线"
+      aria-label={translateUi("引导式透视参考线")}
       className="absolute inset-0 z-10 size-full touch-none text-zinc-300 dark:text-zinc-400"
       style={{ cursor: guides.length < 4 ? "crosshair" : "default" }}
       onPointerDown={(event) => {

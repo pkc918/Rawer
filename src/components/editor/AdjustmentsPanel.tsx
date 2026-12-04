@@ -1,3 +1,4 @@
+import { useUiText } from "@/i18n/uiText";
 import { MaskPanel } from "./MaskPanel";
 import type { useMaskWorkspace } from "@/features/editor/use-mask-workspace";
 import { RemovePanel } from "./RemovePanel";
@@ -231,8 +232,9 @@ export function AdjustmentsPanel({
   opticsSampleTarget?: "purple" | "green";
   onOpticsSampleTargetChange?: (target?: "purple" | "green") => void;
 }) {
+  const translateUi = useUiText();
   const exporting = editorActions?.exporting ?? false;
-  const exportLabel = exporting ? "正在导出图片" : "导出图片";
+  const exportLabel = exporting ? translateUi("正在导出图片") : translateUi("导出图片");
   const photoKey = `${photo.id}:${photo.assetId ?? ""}`;
   const state = parameters ?? createPhotoEditorState(photo, { whiteBalance, cameraLook });
   const values = state.values;
@@ -257,7 +259,7 @@ export function AdjustmentsPanel({
     storeParameters(next);
   }
   return (
-    <EditorSidebar id={id} label="编辑侧栏" open={open}>
+    <EditorSidebar id={id} label={translateUi("编辑侧栏")} open={open}>
       <Tabs
         value={tool}
         onValueChange={onToolChange}
@@ -268,7 +270,7 @@ export function AdjustmentsPanel({
         <div className="order-last flex min-h-0 w-15 shrink-0 flex-col items-center bg-foreground/[0.025] px-2.5 pt-16 pb-2.5 dark:bg-white/[0.025]">
           <div className="flex min-h-0 w-10 flex-1 touch-pan-y flex-col items-center gap-1.5 overflow-x-hidden overflow-y-auto overscroll-contain py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <TabsList
-              aria-label="编辑工具"
+              aria-label={translateUi("编辑工具")}
               className="flex w-full shrink-0 justify-start gap-1.5 rounded-none bg-transparent p-0"
             >
               {tools.map(({ value, label, Icon }) => (
@@ -277,7 +279,7 @@ export function AdjustmentsPanel({
                     <span className="inline-flex size-9 shrink-0">
                       <TabsTrigger
                         value={value}
-                        aria-label={label}
+                        aria-label={translateUi(label)}
                         className="size-9 flex-none rounded-[10px] p-0 text-muted-foreground group-data-[orientation=vertical]/tabs:w-9 group-data-[orientation=vertical]/tabs:justify-center hover:bg-zinc-200/80 hover:text-foreground group-data-[variant=default]/tabs-list:data-[state=active]:shadow-none data-[state=active]:bg-zinc-200/80 data-[state=active]:text-foreground dark:hover:bg-zinc-800 dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-zinc-800"
                       >
                         <Icon aria-hidden="true" className="size-4.5" strokeWidth={2} />
@@ -285,17 +287,20 @@ export function AdjustmentsPanel({
                     </span>
                   </TooltipTrigger>
                   <TooltipContent side="left" sideOffset={8}>
-                    {label}
+                    {translateUi(label)}
                   </TooltipContent>
                 </Tooltip>
               ))}
             </TabsList>
-            <IconTooltip label={original ? "关闭原图对比" : "原图对比"} side="left">
+            <IconTooltip
+              label={original ? translateUi("关闭原图对比") : translateUi("原图对比")}
+              side="left"
+            >
               <Button
                 type="button"
                 variant="toolbar"
                 size="icon"
-                aria-label="原图对比"
+                aria-label={translateUi("原图对比")}
                 aria-pressed={original}
                 data-state={original ? "open" : "closed"}
                 disabled={!editingEnabled}
@@ -569,7 +574,7 @@ export function AdjustmentsPanel({
                   className="h-8 w-full rounded-lg text-[11px]"
                 >
                   <Check className="size-3.5" />
-                  完成裁剪
+                  {translateUi("完成裁剪")}
                 </Button>
               </div>
             )}

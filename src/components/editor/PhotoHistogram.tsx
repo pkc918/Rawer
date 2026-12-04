@@ -1,3 +1,4 @@
+import { useUiText } from "@/i18n/uiText";
 import { useEffect, useState } from "react";
 import { HistogramGraph, type HistogramGraphProps } from "@/components/editor/HistogramGraph";
 import {
@@ -12,11 +13,12 @@ export function PhotoHistogram({
   metadata,
   ...graphProps
 }: { metadata: PhotoMetadata } & HistogramGraphProps) {
+  const translateUi = useUiText();
   return (
-    <section aria-label="照片直方图与拍摄信息" className="shrink-0 px-1 pt-1 pb-2">
+    <section aria-label={translateUi("照片直方图与拍摄信息")} className="shrink-0 px-1 pt-1 pb-2">
       <HistogramGraph {...graphProps} />
       <dl
-        aria-label="拍摄参数"
+        aria-label={translateUi("拍摄参数")}
         className="mt-2.5 flex items-center justify-between gap-2 text-[11px] leading-5 whitespace-nowrap text-muted-foreground tabular-nums"
       >
         {formatPhotoMetadata(metadata).map(({ label, value }) => (
@@ -49,22 +51,30 @@ export function usePhotoMetadata(photo: ProjectPhoto) {
 }
 
 export function PhotoInfo({ metadata }: { metadata: PhotoMetadata }) {
+  const translateUi = useUiText();
   const camera = [metadata.make, metadata.model].filter(Boolean).join(" ");
   const details = [
-    { label: "相机", value: camera || "—" },
-    { label: "镜头", value: metadata.lensModel || "—" },
+    { label: translateUi("相机"), value: camera || "—" },
+    { label: translateUi("镜头"), value: metadata.lensModel || "—" },
     {
-      label: "尺寸",
+      label: translateUi("尺寸"),
       value: metadata.width && metadata.height ? `${metadata.width} × ${metadata.height}` : "—",
     },
-    { label: "拍摄时间", value: formatCapturedAt(metadata.capturedAt) },
-    ...(metadata.bitDepth ? [{ label: "位深", value: `${metadata.bitDepth} bit` }] : []),
+    { label: translateUi("拍摄时间"), value: formatCapturedAt(metadata.capturedAt) },
+    ...(metadata.bitDepth
+      ? [{ label: translateUi("位深"), value: `${metadata.bitDepth} bit` }]
+      : []),
   ];
 
   return (
     <div className="px-1 pb-2">
-      <p className="mb-2 text-[10px] font-medium text-muted-foreground">照片信息</p>
-      <dl aria-label="照片信息" className="space-y-1.5 text-[10px] leading-4 text-muted-foreground">
+      <p className="mb-2 text-[10px] font-medium text-muted-foreground">
+        {translateUi("照片信息")}
+      </p>
+      <dl
+        aria-label={translateUi("照片信息")}
+        className="space-y-1.5 text-[10px] leading-4 text-muted-foreground"
+      >
         {details.map(({ label, value }) => (
           <div key={label} className="flex min-w-0 items-start justify-between gap-3">
             <dt className="shrink-0">{label}</dt>

@@ -1,3 +1,4 @@
+import { useUiText } from "@/i18n/uiText";
 import { useRef, useState, type MouseEvent } from "react";
 import { ArrowLeft, ImagePlus, RefreshCw, SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -41,6 +42,7 @@ export function ProjectPage({
   onSelectionChange: (ids: string[]) => void;
   onEdit: (photoIds?: string[], activePhotoId?: string) => void;
 }) {
+  const translateUi = useUiText();
   const [preview, setPreview] = useState<ProjectPhoto | null>(null);
   const [isRenaming, setIsRenaming] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<ProjectPhoto | null>(null);
@@ -80,7 +82,9 @@ export function ProjectPage({
             project.name
           )
         }
-        description={<>创建于 {formatProjectDate(project.createdAt)} · 图片保存在本地项目文件夹</>}
+        description={translateUi("创建于 {{v1}} · 图片保存在本地项目文件夹", [
+          formatProjectDate(project.createdAt),
+        ])}
         actions={
           <>
             <Button
@@ -89,7 +93,7 @@ export function ProjectPage({
               className="h-9 gap-1.5 rounded-[10px] border-border/70 px-3 text-xs font-normal text-muted-foreground shadow-none"
             >
               <ArrowLeft aria-hidden="true" className="size-3.5" />
-              全部项目
+              {translateUi("全部项目")}
             </Button>
             <Button
               variant="outline"
@@ -97,13 +101,13 @@ export function ProjectPage({
               className="h-9 rounded-[10px] px-3.5 text-xs shadow-none"
             >
               <ImagePlus aria-hidden="true" className="size-3.5" />
-              导入照片
+              {translateUi("导入照片")}
             </Button>
-            <IconTooltip label="重新读取项目文件夹">
+            <IconTooltip label={translateUi("重新读取项目文件夹")}>
               <Button
                 variant="outline"
                 size="icon"
-                aria-label="重新读取项目文件夹"
+                aria-label={translateUi("重新读取项目文件夹")}
                 onClick={onRefresh}
                 className="size-9 rounded-[10px] shadow-none"
               >
@@ -116,7 +120,9 @@ export function ProjectPage({
               className="h-9 rounded-[10px] px-3.5 text-xs"
             >
               <SlidersHorizontal aria-hidden="true" className="size-3.5" />
-              {selected.length ? `编辑所选 · ${selected.length}` : "编辑全部"}
+              {selected.length
+                ? translateUi("编辑所选 · {{v1}}", [selected.length])
+                : translateUi("编辑全部")}
             </Button>
             <ProjectActionsMenu
               projectName={project.name}
@@ -130,16 +136,16 @@ export function ProjectPage({
         <div className="mb-4 flex h-8 items-center justify-between gap-3 text-[11px] text-muted-foreground">
           <span>
             {selected.length
-              ? `已选择 ${selected.length} 张`
-              : `${project.photos.length} 张照片 · 双击进入编辑`}
+              ? translateUi("已选择 {{v1}} 张", [selected.length])
+              : translateUi("{{v1}} 张照片 · 双击进入编辑", [project.photos.length])}
           </span>
           <div className="flex items-center gap-1">
             {selected.length > 0 && (
-              <IconTooltip label="取消选择照片">
+              <IconTooltip label={translateUi("取消选择照片")}>
                 <Button
                   variant="toolbar"
                   size="icon"
-                  aria-label="取消选择照片"
+                  aria-label={translateUi("取消选择照片")}
                   className="size-6"
                   onClick={() => onSelectionChange([])}
                 >
@@ -152,7 +158,7 @@ export function ProjectPage({
               onClick={() => onSelectionChange(project.photos.map((photo) => photo.id))}
               className="h-7 rounded-[10px] px-2 text-[11px]"
             >
-              全选
+              {translateUi("全选")}
             </Button>
           </div>
         </div>
@@ -194,7 +200,7 @@ export function ProjectPage({
         <DialogContent className="rounded-2xl p-4 sm:max-w-4xl">
           <DialogHeader className="pr-6">
             <DialogTitle className="truncate text-sm">{preview?.name}</DialogTitle>
-            <DialogDescription className="sr-only">照片预览</DialogDescription>
+            <DialogDescription className="sr-only">{translateUi("照片预览")}</DialogDescription>
           </DialogHeader>
           {preview?.previewUrl && (
             <img

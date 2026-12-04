@@ -1,3 +1,4 @@
+import { useUiText } from "@/i18n/uiText";
 import type { ColorParameters } from "@/features/editor/editor-parameters";
 import { AdjustmentSection } from "@/components/editor/AdjustmentSection";
 import { AdjustmentSlider } from "@/components/editor/AdjustmentSlider";
@@ -37,15 +38,16 @@ export function ColorPanel({
   disabled?: boolean;
   raw?: boolean;
 }) {
+  const translateUi = useUiText();
   return (
-    <AdjustmentSection title="颜色">
+    <AdjustmentSection title={translateUi("颜色")}>
       <div className="mb-4 flex items-center gap-2">
-        <span className="shrink-0 text-[11px] text-foreground/85">白平衡</span>
-        <IconTooltip label="恢复原照白平衡">
+        <span className="shrink-0 text-[11px] text-foreground/85">{translateUi("白平衡")}</span>
+        <IconTooltip label={translateUi("恢复原照白平衡")}>
           <Button
             variant="ghost"
             size="icon"
-            aria-label="重置白平衡"
+            aria-label={translateUi("重置白平衡")}
             disabled={disabled}
             className="ml-auto size-6 rounded-md text-muted-foreground"
             onClick={() =>
@@ -66,7 +68,14 @@ export function ColorPanel({
           key={key}
           {...control}
           {...(raw && key === "temperature"
-            ? { label: "色温", min: 2000, max: 50000, step: 1, unit: "K", kelvinScale: true }
+            ? {
+                label: translateUi("色温"),
+                min: 2000,
+                max: 50000,
+                step: 1,
+                unit: "K",
+                kelvinScale: true,
+              }
             : {})}
           value={values[key] ?? undefined}
           disabled={disabled}

@@ -1,3 +1,4 @@
+import { useUiText } from "@/i18n/uiText";
 import { useEffect, useState, type ReactNode } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { finishStartupWindow, prepareStartupWindow } from "@/lib/native-window";
@@ -13,6 +14,7 @@ export function shouldPlayStartup() {
 }
 
 export function StartupTransition({ children }: { children: ReactNode }) {
+  const translateUi = useUiText();
   const [phase, setPhase] = useState<Phase>(() => (shouldPlayStartup() ? "preparing" : "ready"));
 
   useEffect(() => {
@@ -81,7 +83,7 @@ export function StartupTransition({ children }: { children: ReactNode }) {
       {phase !== "ready" && (
         <div
           role="status"
-          aria-label="正在启动 Rawer"
+          aria-label={translateUi("正在启动 Rawer")}
           className="startup-logo pointer-events-none absolute inset-0 z-50 flex items-center justify-center"
         >
           <RawerWordmark />

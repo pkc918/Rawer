@@ -1,3 +1,4 @@
+import { useUiText } from "@/i18n/uiText";
 import { useRef, type ReactNode } from "react";
 import {
   ArrowLeftRight,
@@ -76,6 +77,7 @@ export function CropPanel({
   onGridChange: (value: boolean) => void;
   children: ReactNode;
 }) {
+  const translateUi = useUiText();
   const angleBase = useRef<CropSettings>(undefined);
   const angleLimit = Math.abs(angleBase.current?.angle ?? values.angle) > 45 ? 180 : 45;
   const presets = [...quickRatios, ["原始比例", imageAspect] as const, ...otherRatios];
@@ -103,18 +105,18 @@ export function CropPanel({
 
   return (
     <section
-      aria-label="裁剪设置"
+      aria-label={translateUi("裁剪设置")}
       className="min-h-0 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]"
     >
       <div className="space-y-3 px-4 py-3">
         <header className="flex items-center justify-between">
-          <h2 className="text-xs font-semibold">裁剪</h2>
-          <IconTooltip label="重置裁剪">
+          <h2 className="text-xs font-semibold">{translateUi("裁剪")}</h2>
+          <IconTooltip label={translateUi("重置裁剪")}>
             <Button
               type="button"
               variant="ghost"
               size="icon-sm"
-              aria-label="重置裁剪"
+              aria-label={translateUi("重置裁剪")}
               disabled={disabled}
               onClick={() => {
                 angleBase.current = undefined;
@@ -128,14 +130,14 @@ export function CropPanel({
         </header>
         <div className="space-y-1">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] text-muted-foreground">预设</span>
+            <span className="text-[11px] text-muted-foreground">{translateUi("预设")}</span>
             <div className="flex items-center gap-1">
-              <IconTooltip label="切换横竖比例">
+              <IconTooltip label={translateUi("切换横竖比例")}>
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon-sm"
-                  aria-label="切换横竖比例"
+                  aria-label={translateUi("切换横竖比例")}
                   className={toolButtonStyle}
                   disabled={disabled}
                   onClick={() =>
@@ -151,12 +153,14 @@ export function CropPanel({
                   <ArrowLeftRight className="size-3.5" />
                 </Button>
               </IconTooltip>
-              <IconTooltip label={values.locked ? "解锁裁剪比例" : "锁定裁剪比例"}>
+              <IconTooltip
+                label={values.locked ? translateUi("解锁裁剪比例") : translateUi("锁定裁剪比例")}
+              >
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon-sm"
-                  aria-label="锁定裁剪比例"
+                  aria-label={translateUi("锁定裁剪比例")}
                   aria-pressed={values.locked}
                   className={toolButtonStyle}
                   disabled={disabled}
@@ -175,7 +179,7 @@ export function CropPanel({
           </div>
           <div
             role="group"
-            aria-label="裁剪比例预设"
+            aria-label={translateUi("裁剪比例预设")}
             className="grid grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.75fr)] gap-0.5 rounded-full bg-foreground/5 p-0.5"
           >
             {quickRatios.map(([label, ratio]) => (
@@ -184,7 +188,7 @@ export function CropPanel({
                 type="button"
                 variant="ghost"
                 size="sm"
-                aria-label={label}
+                aria-label={translateUi(label)}
                 aria-pressed={preset === label}
                 disabled={disabled}
                 className={cn(
@@ -193,7 +197,7 @@ export function CropPanel({
                 )}
                 onClick={() => onChange(setCropAspect(values, ratio, imageAspect))}
               >
-                {label}
+                {translateUi(label)}
               </Button>
             ))}
             <DropdownMenu>
@@ -202,14 +206,16 @@ export function CropPanel({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  aria-label="裁剪宽高比"
+                  aria-label={translateUi("裁剪宽高比")}
                   disabled={disabled}
                   className={cn(
                     "h-7 min-w-0 gap-1 rounded-full px-1.5 text-[11px] text-muted-foreground",
                     !quickSelected && "bg-background text-foreground shadow-xs",
                   )}
                 >
-                  <span className="truncate">{quickSelected ? "更多比例" : preset}</span>
+                  <span className="truncate">
+                    {translateUi(quickSelected ? "更多比例" : preset)}
+                  </span>
                   <ChevronDown
                     aria-hidden="true"
                     className="size-3 shrink-0 text-muted-foreground"
@@ -220,18 +226,18 @@ export function CropPanel({
                 <DropdownMenuRadioGroup value={preset} onValueChange={selectPreset}>
                   {["原始比例", "自由", "完全"].map((label) => (
                     <DropdownMenuRadioItem key={label} value={label}>
-                      {label}
+                      {translateUi(label)}
                     </DropdownMenuRadioItem>
                   ))}
                   <DropdownMenuSeparator />
                   {otherRatios.map(([label]) => (
                     <DropdownMenuRadioItem key={label} value={label}>
-                      {label}
+                      {translateUi(label)}
                     </DropdownMenuRadioItem>
                   ))}
                   {preset === "自定义" && (
                     <DropdownMenuRadioItem value={preset} disabled>
-                      {preset}
+                      {translateUi(preset)}
                     </DropdownMenuRadioItem>
                   )}
                 </DropdownMenuRadioGroup>
@@ -261,8 +267,8 @@ export function CropPanel({
             }}
           >
             <AdjustmentSlider
-              label="角度"
-              ariaLabel="裁剪角度"
+              label={translateUi("角度")}
+              ariaLabel={translateUi("裁剪角度")}
               value={values.angle}
               min={-angleLimit}
               max={angleLimit}
@@ -275,12 +281,12 @@ export function CropPanel({
               onReset={() => changeAngle(0)}
             />
           </div>
-          <IconTooltip label={straightening ? "取消拉直" : "拉直工具"}>
+          <IconTooltip label={straightening ? translateUi("取消拉直") : translateUi("拉直工具")}>
             <Button
               type="button"
               variant="ghost"
               size="icon-sm"
-              aria-label="拉直工具"
+              aria-label={translateUi("拉直工具")}
               aria-pressed={straightening}
               className={toolButtonStyle}
               disabled={disabled}
@@ -291,27 +297,30 @@ export function CropPanel({
           </IconTooltip>
         </div>
         <label className="flex items-center justify-between text-[11px] text-muted-foreground">
-          三分线
+          {translateUi("三分线")}
           <Switch
             size="sm"
             checked={grid}
             onCheckedChange={onGridChange}
             disabled={disabled}
-            aria-label="显示三分线"
+            aria-label={translateUi("显示三分线")}
           />
         </label>
       </div>
 
-      <section aria-label="旋转和翻转" className="space-y-2 border-t border-foreground/8 px-4 py-3">
-        <h3 className="text-xs font-semibold">旋转和翻转</h3>
+      <section
+        aria-label={translateUi("旋转和翻转")}
+        className="space-y-2 border-t border-foreground/8 px-4 py-3"
+      >
+        <h3 className="text-xs font-semibold">{translateUi("旋转和翻转")}</h3>
         <div className="grid grid-cols-4 gap-0.5 rounded-full bg-foreground/5 p-0.5">
           {orientationButtons.map(([action, label, Icon]) => (
-            <IconTooltip key={action} label={label}>
+            <IconTooltip key={action} label={translateUi(label)}>
               <Button
                 type="button"
                 size="sm"
                 variant="ghost"
-                aria-label={label}
+                aria-label={translateUi(label)}
                 className="h-8 w-full rounded-full"
                 disabled={disabled}
                 onClick={() => onOrient(action)}

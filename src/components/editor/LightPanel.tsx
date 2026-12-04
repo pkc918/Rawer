@@ -1,3 +1,4 @@
+import { useUiText } from "@/i18n/uiText";
 import type { LightParameters } from "@/features/editor/editor-parameters";
 import type { LightChanges } from "@/features/editor/adjustment-commands";
 import { AdjustmentSection } from "@/components/editor/AdjustmentSection";
@@ -21,8 +22,9 @@ export function LightPanel({
   onChange: (patch: LightChanges) => void;
   disabled?: boolean;
 }) {
+  const translateUi = useUiText();
   return (
-    <AdjustmentSection title="亮">
+    <AdjustmentSection title={translateUi("亮")}>
       {lightControls.map(({ key, ...control }) => (
         <AdjustmentSlider
           key={key}

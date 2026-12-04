@@ -1,3 +1,4 @@
+import { useUiText } from "@/i18n/uiText";
 import {
   Ban,
   ChevronDown,
@@ -58,6 +59,7 @@ export function GeometryPanel({
   guiding,
   onGuidingChange,
 }: GeometryPanelProps) {
+  const translateUi = useUiText();
   const hasCorrection = !sameGeometry(values, {
     ...defaultGeometry,
     orientation: values.orientation,
@@ -73,16 +75,19 @@ export function GeometryPanel({
   }
 
   return (
-    <section aria-label="几何" className="space-y-3 border-t border-foreground/8 px-4 py-3">
+    <section
+      aria-label={translateUi("几何")}
+      className="space-y-3 border-t border-foreground/8 px-4 py-3"
+    >
       <header className="flex items-center justify-between">
-        <h3 className="text-xs font-semibold">几何</h3>
+        <h3 className="text-xs font-semibold">{translateUi("几何")}</h3>
         <div className="flex items-center gap-0.5">
-          <IconTooltip label={preview ? "隐藏几何效果" : "显示几何效果"}>
+          <IconTooltip label={preview ? translateUi("隐藏几何效果") : translateUi("显示几何效果")}>
             <Button
               type="button"
               size="icon-sm"
               variant="ghost"
-              aria-label="预览几何效果"
+              aria-label={translateUi("预览几何效果")}
               aria-pressed={preview}
               disabled={disabled || !hasCorrection || guiding}
               onClick={onTogglePreview}
@@ -91,12 +96,12 @@ export function GeometryPanel({
               {preview ? <Eye className="size-3.5" /> : <EyeOff className="size-3.5" />}
             </Button>
           </IconTooltip>
-          <IconTooltip label="重置几何">
+          <IconTooltip label={translateUi("重置几何")}>
             <Button
               type="button"
               size="icon-sm"
               variant="ghost"
-              aria-label="重置几何"
+              aria-label={translateUi("重置几何")}
               disabled={disabled || !hasCorrection}
               onClick={() => {
                 onGuidingChange(false);
@@ -113,17 +118,21 @@ export function GeometryPanel({
           </IconTooltip>
         </div>
       </header>
-      <div role="group" aria-label="Upright 透视校正" className="flex items-center gap-2">
+      <div
+        role="group"
+        aria-label={translateUi("Upright 透视校正")}
+        className="flex items-center gap-2"
+      >
         <span className="shrink-0 text-[11px] text-muted-foreground">Upright</span>
         <div className="grid min-w-0 flex-1 grid-cols-6 gap-0.5 rounded-full bg-foreground/5 p-0.5">
           {modes.map(([mode, label, Icon]) => (
-            <IconTooltip key={mode} label={label} className="min-w-0">
+            <IconTooltip key={mode} label={translateUi(label)} className="min-w-0">
               <Button
                 type="button"
                 variant="ghost"
                 size="icon-sm"
                 disabled={disabled || (mode !== "off" && mode !== "guided" && !pixels)}
-                aria-label={label}
+                aria-label={translateUi(label)}
                 aria-pressed={values.upright === mode}
                 onClick={() => select(mode)}
                 className={cn(
@@ -142,8 +151,8 @@ export function GeometryPanel({
           {guiding && (
             <p role="status" className="text-[10px] leading-4 text-muted-foreground">
               {values.guides?.length === 4
-                ? "已绘制四条参考线。"
-                : "沿照片中的水平线或垂直线拖动，至少绘制两条参考线。"}
+                ? translateUi("已绘制四条参考线。")
+                : translateUi("沿照片中的水平线或垂直线拖动，至少绘制两条参考线。")}
             </p>
           )}
           <div className="flex flex-wrap gap-1">
@@ -155,7 +164,7 @@ export function GeometryPanel({
               aria-pressed={guiding}
               onClick={() => onGuidingChange(!guiding)}
             >
-              {guiding ? "结束绘制" : "绘制参考线"}
+              {guiding ? translateUi("结束绘制") : translateUi("绘制参考线")}
             </Button>
             {Boolean(values.guides?.length) && (
               <Button
@@ -165,14 +174,14 @@ export function GeometryPanel({
                 disabled={disabled}
                 onClick={() => onChange({ ...values, guides: undefined, correction: undefined })}
               >
-                清除参考线
+                {translateUi("清除参考线")}
               </Button>
             )}
           </div>
         </div>
       ) : values.upright !== "off" && !values.correction ? (
         <p role="status" className="text-[10px] leading-4 text-muted-foreground">
-          未检测到足够清晰的线条，可使用引导式或手动变换。
+          {translateUi("未检测到足够清晰的线条，可使用引导式或手动变换。")}
         </p>
       ) : null}
       <label className="flex items-center gap-2 text-[11px]">
@@ -181,7 +190,7 @@ export function GeometryPanel({
           disabled={disabled}
           onCheckedChange={(checked) => onChange({ ...values, constrainCrop: checked === true })}
         />
-        限制裁切
+        {translateUi("限制裁切")}
       </label>
       <Collapsible defaultOpen className="rounded-xl bg-foreground/[0.035]">
         <CollapsibleTrigger asChild>
@@ -190,7 +199,7 @@ export function GeometryPanel({
             variant="ghost"
             className="group h-9 w-full justify-between px-2.5 text-[11px] font-semibold"
           >
-            手动变换
+            {translateUi("手动变换")}
             <ChevronDown
               aria-hidden="true"
               className="size-3.5 text-muted-foreground group-data-[state=closed]:-rotate-90"

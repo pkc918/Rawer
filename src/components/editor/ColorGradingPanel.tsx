@@ -1,3 +1,4 @@
+import { useUiText } from "@/i18n/uiText";
 import { useEffect, useRef, useState } from "react";
 import { CircleHelp, Copy, ClipboardPaste, Eye, EyeOff, RotateCcw } from "lucide-react";
 import { AdjustmentSection } from "@/components/editor/AdjustmentSection";
@@ -40,13 +41,14 @@ export function ColorGradingPanel({
   onPaste: () => void;
   canPaste?: boolean;
 }) {
+  const translateUi = useUiText();
   const [view, setView] = useState("three");
   const [range, setRange] = useState<GradingRange>("midtones");
   const [copied, setCopied] = useState(false);
   const [wheelCopy, setWheelCopy] = useState<ColorGrade>();
   const grading = resolveGrading(values);
   const controlsDisabled = disabled || !grading.enabled;
-  const label = gradingRanges.find(({ key }) => key === range)!.label;
+  const label = translateUi(gradingRanges.find(({ key }) => key === range)!.label);
   const grade = grading[range];
   useEffect(() => {
     if (!copied) return;
@@ -66,8 +68,8 @@ export function ColorGradingPanel({
     gradient: string,
   ) => (
     <AdjustmentSlider
-      label={title}
-      ariaLabel={`${label}分级${title}`}
+      label={translateUi(title)}
+      ariaLabel={translateUi("{{v1}}分级{{v2}}", [translateUi(label), translateUi(title)])}
       value={grade[axis]}
       min={min}
       max={max}
@@ -83,7 +85,7 @@ export function ColorGradingPanel({
   );
   return (
     <AdjustmentSection
-      title="颜色分级"
+      title={translateUi("颜色分级")}
       modified={hasGradingEdits(grading)}
       onOpenChange={(open) => {
         if (!open) onPreview();
@@ -92,13 +94,17 @@ export function ColorGradingPanel({
       <div className="flex items-center justify-between gap-1">
         <div className="flex items-center gap-0.5">
           <IconTooltip
-            label={grading.enabled ? "停用颜色分级，对比效果（保留设置）" : "启用颜色分级"}
+            label={
+              grading.enabled
+                ? translateUi("停用颜色分级，对比效果（保留设置）")
+                : translateUi("启用颜色分级")
+            }
           >
             <Button
               type="button"
               variant="ghost"
               size="icon-xs"
-              aria-label="启用颜色分级"
+              aria-label={translateUi("启用颜色分级")}
               aria-pressed={grading.enabled}
               disabled={disabled}
               onClick={() => commit({ enabled: !grading.enabled })}
@@ -106,12 +112,16 @@ export function ColorGradingPanel({
               {grading.enabled ? <Eye className="size-3.5" /> : <EyeOff className="size-3.5" />}
             </Button>
           </IconTooltip>
-          <IconTooltip label={copied ? "已复制颜色分级" : "复制颜色分级，可切换照片后粘贴"}>
+          <IconTooltip
+            label={
+              copied ? translateUi("已复制颜色分级") : translateUi("复制颜色分级，可切换照片后粘贴")
+            }
+          >
             <Button
               type="button"
               variant="ghost"
               size="icon-xs"
-              aria-label="复制颜色分级"
+              aria-label={translateUi("复制颜色分级")}
               disabled={disabled}
               onClick={() => {
                 onCopy(resolveGrading(grading));
@@ -121,12 +131,12 @@ export function ColorGradingPanel({
               <Copy className="size-3.5" />
             </Button>
           </IconTooltip>
-          <IconTooltip label="粘贴颜色分级到当前照片">
+          <IconTooltip label={translateUi("粘贴颜色分级到当前照片")}>
             <Button
               type="button"
               variant="ghost"
               size="icon-xs"
-              aria-label="粘贴颜色分级"
+              aria-label={translateUi("粘贴颜色分级")}
               disabled={disabled || !canPaste}
               onClick={() => {
                 onPreview();
@@ -136,12 +146,12 @@ export function ColorGradingPanel({
               <ClipboardPaste className="size-3.5" />
             </Button>
           </IconTooltip>
-          <IconTooltip label="重置全部颜色分级">
+          <IconTooltip label={translateUi("重置全部颜色分级")}>
             <Button
               type="button"
               variant="ghost"
               size="icon-xs"
-              aria-label="重置全部颜色分级"
+              aria-label={translateUi("重置全部颜色分级")}
               disabled={disabled || !hasGradingEdits(grading)}
               onClick={() => commit(resolveGrading())}
             >
@@ -150,17 +160,24 @@ export function ColorGradingPanel({
           </IconTooltip>
         </div>
         <IconTooltip
-          label="在色轮内拖动染色，外圈只调色相。Shift 锁定色相，⌘/Ctrl 锁定饱和度，⌥/Alt 精细调整，Esc 取消。混合控制影调重叠，平衡向右扩大高光作用范围。"
+          label={translateUi(
+            "在色轮内拖动染色，外圈只调色相。Shift 锁定色相，⌘/Ctrl 锁定饱和度，⌥/Alt 精细调整，Esc 取消。混合控制影调重叠，平衡向右扩大高光作用范围。",
+          )}
           contentClassName="max-w-64 leading-5"
         >
-          <Button type="button" variant="ghost" size="icon-xs" aria-label="颜色分级操作帮助">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            aria-label={translateUi("颜色分级操作帮助")}
+          >
             <CircleHelp className="size-3.5 text-muted-foreground" />
           </Button>
         </IconTooltip>
       </div>
       <AdjustmentChoices
         compact
-        label="颜色分级视图"
+        label={translateUi("颜色分级视图")}
         options={views}
         value={view}
         onChange={(next) => {
@@ -177,7 +194,7 @@ export function ColorGradingPanel({
                 type="button"
                 variant="ghost"
                 size="xs"
-                aria-label={`精调${title}分级`}
+                aria-label={translateUi("精调{{v1}}分级", [translateUi(title)])}
                 aria-pressed={key === range}
                 className={cn(
                   "h-6 w-full gap-1 px-0 text-[10px] text-muted-foreground",
@@ -195,11 +212,11 @@ export function ColorGradingPanel({
                     hasGrade(grading[key]) ? "bg-primary" : "bg-foreground/15",
                   )}
                 />
-                {title}
+                {translateUi(title)}
               </Button>
               <ColorGradingWheel
                 compact
-                label={title}
+                label={translateUi(title)}
                 value={grading[key]}
                 disabled={controlsDisabled}
                 onPreview={(next) => previewGrade(key, next)}
@@ -210,8 +227,8 @@ export function ColorGradingPanel({
                 {grading[key].hue}° · {grading[key].saturation}%
               </div>
               <AdjustmentSlider
-                label="明亮度"
-                ariaLabel={`${title}分级明亮度`}
+                label={translateUi("明亮度")}
+                ariaLabel={translateUi("{{v1}}分级明亮度", [translateUi(title)])}
                 compact
                 value={grading[key].luminance}
                 disabled={controlsDisabled}
@@ -241,36 +258,36 @@ export function ColorGradingPanel({
                 onStart={() => onPreview({ ...grading, [range]: neutralGrade() })}
                 onEnd={() => onPreview()}
               />
-              <IconTooltip label={`复制${label}颜色轮`}>
+              <IconTooltip label={translateUi("复制{{v1}}颜色轮", [label])}>
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon-xs"
-                  aria-label="复制当前颜色轮"
+                  aria-label={translateUi("复制当前颜色轮")}
                   disabled={controlsDisabled}
                   onClick={() => setWheelCopy({ ...grade })}
                 >
                   <Copy className="size-3" />
                 </Button>
               </IconTooltip>
-              <IconTooltip label="粘贴到当前颜色轮">
+              <IconTooltip label={translateUi("粘贴到当前颜色轮")}>
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon-xs"
-                  aria-label="粘贴当前颜色轮"
+                  aria-label={translateUi("粘贴当前颜色轮")}
                   disabled={controlsDisabled || !wheelCopy}
                   onClick={() => wheelCopy && commit({ [range]: { ...wheelCopy } })}
                 >
                   <ClipboardPaste className="size-3" />
                 </Button>
               </IconTooltip>
-              <IconTooltip label={`重置${label}颜色轮`}>
+              <IconTooltip label={translateUi("重置{{v1}}颜色轮", [label])}>
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon-xs"
-                  aria-label="重置当前颜色轮"
+                  aria-label={translateUi("重置当前颜色轮")}
                   disabled={controlsDisabled || !Object.values(grade).some((v) => v !== 0)}
                   onClick={() => commit({ [range]: neutralGrade() })}
                 >
@@ -291,21 +308,21 @@ export function ColorGradingPanel({
           </div>
           {slider(
             "hue",
-            "色相",
+            translateUi("色相"),
             0,
             359,
             "linear-gradient(to right, #e76a68, #daca60, #6cba79, #5dbdbb, #6a86dc, #ca78bc, #e76a68)",
           )}
           {slider(
             "saturation",
-            "饱和度",
+            translateUi("饱和度"),
             0,
             100,
             `linear-gradient(to right, #a1a1aa, hsl(${grade.hue} 100% 60%))`,
           )}
           {slider(
             "luminance",
-            "明亮度",
+            translateUi("明亮度"),
             -100,
             100,
             "linear-gradient(to right, #27272a, #a1a1aa, #fafafa)",
@@ -314,8 +331,8 @@ export function ColorGradingPanel({
       )}
       <div className="space-y-3 border-t border-foreground/8 pt-3">
         <AdjustmentSlider
-          label="混合"
-          ariaLabel="颜色分级混合"
+          label={translateUi("混合")}
+          ariaLabel={translateUi("颜色分级混合")}
           value={grading.blending}
           min={0}
           disabled={controlsDisabled || view === "global"}
@@ -325,8 +342,8 @@ export function ColorGradingPanel({
           onReset={() => commit({ blending: 50 })}
         />
         <AdjustmentSlider
-          label="平衡"
-          ariaLabel="颜色分级平衡"
+          label={translateUi("平衡")}
+          ariaLabel={translateUi("颜色分级平衡")}
           value={grading.balance}
           centered
           disabled={controlsDisabled || view === "global"}
@@ -337,8 +354,8 @@ export function ColorGradingPanel({
           gradient="linear-gradient(to right, #52525b, #a1a1aa, #fafafa)"
         />
         <AdjustmentSlider
-          label="总强度"
-          ariaLabel="颜色分级总强度"
+          label={translateUi("总强度")}
+          ariaLabel={translateUi("颜色分级总强度")}
           value={grading.amount}
           min={0}
           disabled={controlsDisabled}
@@ -350,12 +367,12 @@ export function ColorGradingPanel({
       </div>
       <p role="status" className="min-h-4 text-[10px] leading-4 text-muted-foreground">
         {copied
-          ? "已复制，可切换照片后粘贴"
+          ? translateUi("已复制，可切换照片后粘贴")
           : !grading.enabled
-            ? "颜色分级已停用，设置已保留"
+            ? translateUi("颜色分级已停用，设置已保留")
             : view === "three"
-              ? "点击影调名称进入精调 · 双击色轮清除染色"
-              : "拖动外圈只调色相 · ⌥/Alt 精细调整"}
+              ? translateUi("点击影调名称进入精调 · 双击色轮清除染色")
+              : translateUi("拖动外圈只调色相 · ⌥/Alt 精细调整")}
       </p>
     </AdjustmentSection>
   );
@@ -372,6 +389,7 @@ function WheelCompare({
   onStart: () => void;
   onEnd: () => void;
 }) {
+  const translateUi = useUiText();
   const held = useRef(false);
   const callbacks = useRef({ onStart, onEnd });
   callbacks.current = { onStart, onEnd };
@@ -397,12 +415,12 @@ function WheelCompare({
     callbacks.current.onStart();
   };
   return (
-    <IconTooltip label={`按住对比：临时关闭${label}颜色轮，松开恢复`}>
+    <IconTooltip label={translateUi("按住对比：临时关闭{{v1}}颜色轮，松开恢复", [label])}>
       <Button
         type="button"
         variant="ghost"
         size="icon-xs"
-        aria-label="按住对比当前颜色轮"
+        aria-label={translateUi("按住对比当前颜色轮")}
         disabled={disabled && !held.current}
         onPointerDown={(event) => {
           if (event.button !== 0) return;

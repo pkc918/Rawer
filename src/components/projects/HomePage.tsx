@@ -1,3 +1,4 @@
+import { useUiText } from "@/i18n/uiText";
 import { useState } from "react";
 import { ArrowRight, FolderPlus, ImagePlus, SearchX } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -39,6 +40,7 @@ export function HomePage({
   onRenameProject,
   onDeleteProject,
 }: HomePageProps) {
+  const translateUi = useUiText();
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<ProjectSort>("updated");
   const filtered =
@@ -47,9 +49,11 @@ export function HomePage({
   return (
     <PageLayout>
       <PageHeader
-        title={view === "home" ? "工作台" : "项目"}
+        title={view === "home" ? translateUi("工作台") : translateUi("项目")}
         description={
-          view === "home" ? "从最近修改的项目，继续你的创作。" : "浏览和管理你的全部照片项目。"
+          view === "home"
+            ? translateUi("从最近修改的项目，继续你的创作。")
+            : translateUi("浏览和管理你的全部照片项目。")
         }
         actions={
           <>
@@ -59,11 +63,11 @@ export function HomePage({
               className="h-9 rounded-[10px] border-border/70 px-3 text-xs font-normal shadow-none"
             >
               <FolderPlus aria-hidden="true" className="size-3.5" />
-              新建项目
+              {translateUi("新建项目")}
             </Button>
             <Button onClick={onImport} className="h-9 rounded-[10px] px-3.5 text-xs">
               <ImagePlus aria-hidden="true" className="size-3.5" />
-              导入照片
+              {translateUi("导入照片")}
             </Button>
           </>
         }
@@ -76,16 +80,16 @@ export function HomePage({
         />
       )}
 
-      <section aria-label="项目列表" className="mt-6">
+      <section aria-label={translateUi("项目列表")} className="mt-6">
         {view === "home" ? (
           <div className="flex h-8 items-center justify-between gap-4">
-            <h2 className="text-base font-medium">最近修改</h2>
+            <h2 className="text-base font-medium">{translateUi("最近修改")}</h2>
             <Button
               variant="ghost"
               onClick={onAllProjects}
               className="h-8 gap-1.5 rounded-[10px] px-2 text-xs font-normal text-muted-foreground"
             >
-              查看全部 <ArrowRight aria-hidden="true" className="size-3.5" />
+              {translateUi("查看全部")} <ArrowRight aria-hidden="true" className="size-3.5" />
             </Button>
           </div>
         ) : (
@@ -106,7 +110,7 @@ export function HomePage({
             className="flex min-h-56 flex-col items-center justify-center gap-3 text-sm text-muted-foreground"
           >
             <SearchX aria-hidden="true" className="size-6" strokeWidth={1.5} />
-            没有找到匹配的项目
+            {translateUi("没有找到匹配的项目")}
           </div>
         ) : (
           <div className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(min(100%,200px),1fr))] gap-x-4 gap-y-5">
@@ -124,7 +128,7 @@ export function HomePage({
         )}
       </section>
       <p className="mt-8 text-center text-[11px] text-muted-foreground/65">
-        也可以将照片拖入这里，开始一个新项目
+        {translateUi("也可以将照片拖入这里，开始一个新项目")}
       </p>
     </PageLayout>
   );

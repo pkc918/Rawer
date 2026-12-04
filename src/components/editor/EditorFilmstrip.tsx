@@ -1,3 +1,5 @@
+import { useUiText } from "@/i18n/uiText";
+import { i18n } from "@/i18n";
 import { orientedAspect } from "@/features/editor/geometry";
 import { resolveCrop } from "@/features/editor/crop";
 import { hasActiveOptics } from "@/features/editor/optics";
@@ -15,11 +17,6 @@ import { useThumbnailFrames } from "@/features/editor/use-thumbnail-frames";
 import { useBitmapPreview } from "@/features/editor/use-bitmap-preview";
 import { hasEffects } from "@/features/editor/bitmap-effects";
 import { hasCurves } from "@/features/editor/curves";
-
-const zoomFormatter = new Intl.NumberFormat("zh-CN", {
-  style: "percent",
-  maximumFractionDigits: 1,
-});
 
 function photoKey(photo: ProjectPhoto) {
   return `${photo.id}:${photo.assetId ?? photo.previewUrl ?? ""}`;
@@ -62,6 +59,7 @@ export function EditorFilmstrip({
   onOpenChange: (open: boolean) => void;
   className?: string;
 }) {
+  const translateUi = useUiText();
   const photosId = useId();
   const active = useRef<HTMLButtonElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
@@ -88,7 +86,7 @@ export function EditorFilmstrip({
       )}
     >
       <section
-        aria-label="编辑照片列表"
+        aria-label={translateUi("编辑照片列表")}
         className={cn(
           "island relative z-10 flex h-full min-w-0 flex-col overflow-hidden",
           className,
@@ -110,7 +108,7 @@ export function EditorFilmstrip({
                   ref={photo.id === activePhotoId ? active : undefined}
                   variant="ghost"
                   onClick={() => onSelect(photo.id)}
-                  aria-label={`编辑照片：${photo.name}`}
+                  aria-label={translateUi("编辑照片：{{v1}}", [photo.name])}
                   aria-pressed={photo.id === activePhotoId}
                   style={{ aspectRatio: thumbnailAspect(photo) }}
                   className={cn(
@@ -130,8 +128,8 @@ export function EditorFilmstrip({
                     className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/45 text-3xl font-semibold tracking-tight text-white opacity-0 transition-opacity group-hover/thumbnail:opacity-100 group-focus-visible/thumbnail:opacity-100 motion-reduce:transition-none"
                   >
                     {photo.name.includes(".")
-                      ? photo.name.split(".").pop()?.toUpperCase() || "IMAGE"
-                      : "IMAGE"}
+                      ? photo.name.split(".").pop()?.toUpperCase() || translateUi("图片")
+                      : translateUi("图片")}
                   </span>
                 </Button>
               );
@@ -141,7 +139,7 @@ export function EditorFilmstrip({
         </ScrollArea>
         <div
           role="toolbar"
-          aria-label="底栏工具栏"
+          aria-label={translateUi("底栏工具栏")}
           aria-orientation="horizontal"
           className={cn(
             "flex h-12 shrink-0 items-center justify-between gap-3 border-t px-3",
@@ -149,11 +147,14 @@ export function EditorFilmstrip({
           )}
         >
           <output
-            aria-label="当前图片缩放比例"
+            aria-label={translateUi("当前图片缩放比例")}
             aria-live="off"
             className="shrink-0 text-xs tabular-nums text-muted-foreground"
           >
-            {zoomFormatter.format(zoom)}
+            {new Intl.NumberFormat(i18n.resolvedLanguage, {
+              style: "percent",
+              maximumFractionDigits: 1,
+            }).format(zoom)}
           </output>
           <div className="flex min-w-0 items-center gap-2">
             {editorActions && (
@@ -168,7 +169,7 @@ export function EditorFilmstrip({
               type="button"
               variant="toolbar"
               size="icon"
-              aria-label={filmstripOpen ? "收起底栏" : "展开底栏"}
+              aria-label={filmstripOpen ? translateUi("收起底栏") : translateUi("展开底栏")}
               aria-expanded={filmstripOpen}
               aria-controls={photosId}
               onClick={() => onOpenChange(!filmstripOpen)}

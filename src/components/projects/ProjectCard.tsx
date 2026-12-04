@@ -1,3 +1,4 @@
+import { useUiText } from "@/i18n/uiText";
 import { useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatProjectDate, type Project } from "@/features/projects/types";
@@ -18,6 +19,7 @@ export function ProjectCard({
   onDelete: () => void;
   dateKind?: "created" | "updated";
 }) {
+  const translateUi = useUiText();
   const [isRenaming, setIsRenaming] = useState(false);
   const coverUrl = project.photos.find((photo) => photo.previewUrl)?.previewUrl;
   const date = dateKind === "updated" ? project.updatedAt : project.createdAt;
@@ -28,7 +30,7 @@ export function ProjectCard({
           type="button"
           onClick={onOpen}
           disabled={isRenaming}
-          aria-label={`打开项目：${project.name}`}
+          aria-label={translateUi("打开项目：{{v1}}", [project.name])}
           className="absolute inset-0 rounded-2xl outline-none transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none"
         />
         <div className="pointer-events-none relative">
@@ -51,7 +53,7 @@ export function ProjectCard({
               )}
             </div>
             <p className="mt-1.5 text-[11px] text-muted-foreground">
-              {dateKind === "updated" ? "修改于" : "创建于"}{" "}
+              {dateKind === "updated" ? translateUi("修改于") : translateUi("创建于")}{" "}
               <time dateTime={date}>{formatProjectDate(date)}</time>
             </p>
           </div>

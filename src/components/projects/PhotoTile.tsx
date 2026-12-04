@@ -1,3 +1,4 @@
+import { useUiText } from "@/i18n/uiText";
 import { useState } from "react";
 import { Expand, FileImage, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -22,10 +23,11 @@ export function PhotoTile({
   onSelect: (event?: MouseEvent<HTMLButtonElement>) => void;
   onEdit: () => void;
 }) {
+  const translateUi = useUiText();
   const [failedUrl, setFailedUrl] = useState<string>();
   const hasPreview = Boolean(photo.previewUrl) && photo.previewUrl !== failedUrl;
   const dot = photo.name.lastIndexOf(".");
-  const extension = (dot > 0 && photo.name.slice(dot + 1).toUpperCase()) || "IMAGE";
+  const extension = (dot > 0 && photo.name.slice(dot + 1).toUpperCase()) || translateUi("图片");
   return (
     <div className="min-w-0">
       <div className="group/photo relative aspect-[4/3]">
@@ -43,7 +45,7 @@ export function PhotoTile({
               onEdit();
             }
           }}
-          aria-label={`选择照片：${photo.name}`}
+          aria-label={translateUi("选择照片：{{v1}}", [photo.name])}
           aria-pressed={selected}
           className={cn(
             "relative flex size-full items-center justify-center overflow-hidden rounded-xl bg-muted/60 outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -66,12 +68,12 @@ export function PhotoTile({
           )}
         </button>
         {hasPreview && (
-          <IconTooltip label="放大预览" className="absolute right-2 bottom-2">
+          <IconTooltip label={translateUi("放大预览")} className="absolute right-2 bottom-2">
             <Button
               type="button"
               variant="ghost"
               size="icon"
-              aria-label={`预览照片：${photo.name}`}
+              aria-label={translateUi("预览照片：{{v1}}", [photo.name])}
               onClick={onPreview}
               className="size-7 rounded-lg bg-black/50 text-white opacity-0 transition-opacity hover:bg-black/70 hover:text-white group-hover/photo:opacity-100 group-focus-within/photo:opacity-100 [@media(hover:none)]:opacity-100"
             >
@@ -82,18 +84,18 @@ export function PhotoTile({
         <Checkbox
           checked={selected}
           onCheckedChange={() => onSelect()}
-          aria-label={`勾选照片：${photo.name}`}
+          aria-label={translateUi("勾选照片：{{v1}}", [photo.name])}
           className={cn(
             "absolute top-3 left-3 z-10 size-4 border-white/80 bg-black/20 opacity-0 shadow-sm transition-opacity group-hover/photo:opacity-100 group-focus-within/photo:opacity-100 data-[state=checked]:opacity-100 [@media(hover:none)]:opacity-100",
             selected && "opacity-100",
           )}
         />
-        <IconTooltip label="删除照片" className="absolute top-2 right-2">
+        <IconTooltip label={translateUi("删除照片")} className="absolute top-2 right-2">
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            aria-label={`删除照片：${photo.name}`}
+            aria-label={translateUi("删除照片：{{v1}}", [photo.name])}
             onClick={onDelete}
             className="size-7 rounded-[10px] bg-black/20 text-white opacity-0 backdrop-blur-sm transition-opacity hover:bg-white/20 hover:text-white group-hover/photo:opacity-100 group-focus-within/photo:opacity-100 dark:hover:bg-white/20 [@media(hover:none)]:opacity-100"
           >

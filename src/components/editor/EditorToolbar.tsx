@@ -1,3 +1,4 @@
+import { useUiText } from "@/i18n/uiText";
 import { Fragment } from "react";
 import { Redo2, RotateCcw, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -23,16 +24,17 @@ export function EditorToolbar({
   onRedo,
   onReset,
 }: Pick<EditorToolbarProps, "canUndo" | "canRedo" | "canReset" | "onUndo" | "onRedo" | "onReset">) {
+  const translateUi = useUiText();
   const actions = [
-    { label: "撤销编辑", Icon: Undo2, enabled: canUndo, onClick: onUndo },
-    { label: "重做编辑", Icon: Redo2, enabled: canRedo, onClick: onRedo },
-    { label: "重置编辑", Icon: RotateCcw, enabled: canReset, onClick: onReset },
+    { label: translateUi("撤销编辑"), Icon: Undo2, enabled: canUndo, onClick: onUndo },
+    { label: translateUi("重做编辑"), Icon: Redo2, enabled: canRedo, onClick: onRedo },
+    { label: translateUi("重置编辑"), Icon: RotateCcw, enabled: canReset, onClick: onReset },
   ];
 
   return (
     <div
       role="group"
-      aria-label="编辑操作"
+      aria-label={translateUi("编辑操作")}
       aria-orientation="horizontal"
       className="flex h-9 shrink-0 items-center gap-1"
     >

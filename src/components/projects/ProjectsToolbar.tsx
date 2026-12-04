@@ -1,3 +1,4 @@
+import { useUiText } from "@/i18n/uiText";
 import { ArrowDownWideNarrow, ChevronDown, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,9 +31,10 @@ export function ProjectsToolbar({
   sort,
   onSortChange,
 }: ProjectsToolbarProps) {
+  const translateUi = useUiText();
   return (
     <div className="flex flex-wrap items-center justify-between gap-4">
-      <h2 className="text-base font-medium">全部项目</h2>
+      <h2 className="text-base font-medium">{translateUi("全部项目")}</h2>
       <div className="flex items-center gap-2">
         <div className="relative w-40 sm:w-48">
           <Search
@@ -40,9 +42,9 @@ export function ProjectsToolbar({
             className="pointer-events-none absolute top-2.5 left-2.5 size-3.5 text-muted-foreground"
           />
           <Input
-            aria-label="搜索项目"
+            aria-label={translateUi("搜索项目")}
             type="search"
-            placeholder="搜索项目"
+            placeholder={translateUi("搜索项目")}
             value={query}
             onChange={(event) => onQueryChange(event.target.value)}
             className="h-8 rounded-[10px] border-border/60 pl-8 text-xs shadow-none md:text-xs"
@@ -55,8 +57,8 @@ export function ProjectsToolbar({
               className="h-8 gap-1.5 rounded-[10px] px-2 text-xs font-normal text-muted-foreground"
             >
               <ArrowDownWideNarrow aria-hidden="true" className="size-3.5" />
-              <span className="hidden sm:inline">{sortLabels[sort]}</span>
-              <span className="sr-only sm:hidden">项目排序</span>
+              <span className="hidden sm:inline">{translateUi(sortLabels[sort])}</span>
+              <span className="sr-only sm:hidden">{translateUi("项目排序")}</span>
               <ChevronDown aria-hidden="true" className="size-3" />
             </Button>
           </DropdownMenuTrigger>
@@ -67,7 +69,7 @@ export function ProjectsToolbar({
             >
               {(Object.entries(sortLabels) as [ProjectSort, string][]).map(([value, label]) => (
                 <DropdownMenuRadioItem key={value} value={value}>
-                  {label}
+                  {translateUi(label)}
                 </DropdownMenuRadioItem>
               ))}
             </DropdownMenuRadioGroup>

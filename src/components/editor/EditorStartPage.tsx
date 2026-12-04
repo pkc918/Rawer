@@ -1,3 +1,4 @@
+import { useUiText } from "@/i18n/uiText";
 import { useState } from "react";
 import { ArrowRight, FolderOpen, ImagePlus, Images, Upload } from "lucide-react";
 import { PageLayout } from "@/components/layout/PageLayout";
@@ -29,15 +30,23 @@ export function EditorStartPage({
   onOpenProject: (id: string) => void;
   onResumeLocal: () => void;
 }) {
+  const translateUi = useUiText();
   const [chooseOpen, setChooseOpen] = useState(false);
 
   return (
     <PageLayout>
-      <PageHeader title="编辑照片" description="从本地图片开始，或继续编辑项目中的照片。" />
+      <PageHeader
+        title={translateUi("编辑照片")}
+        description={translateUi("从本地图片开始，或继续编辑项目中的照片。")}
+      />
       <div className="mx-auto flex w-full max-w-4xl flex-col py-8 lg:py-16">
         <div className="mb-8 text-center">
-          <h2 className="text-2xl font-medium tracking-tight">让每张照片，更接近你的想象</h2>
-          <p className="mt-3 text-sm text-muted-foreground">选择照片来源，开始你的创作。</p>
+          <h2 className="text-2xl font-medium tracking-tight">
+            {translateUi("让每张照片，更接近你的想象")}
+          </h2>
+          <p className="mt-3 text-sm text-muted-foreground">
+            {translateUi("选择照片来源，开始你的创作。")}
+          </p>
         </div>
         <div className="grid gap-5 md:grid-cols-2">
           <Card className="rounded-2xl border-dashed bg-muted/15 py-0 shadow-none">
@@ -45,11 +54,11 @@ export function EditorStartPage({
               <div className="mb-5 flex size-14 items-center justify-center rounded-2xl bg-primary/8 text-foreground">
                 <Upload aria-hidden="true" className="size-6" strokeWidth={1.5} />
               </div>
-              <h3 className="text-lg font-medium">上传本地图片</h3>
+              <h3 className="text-lg font-medium">{translateUi("上传本地图片")}</h3>
               <p className="mt-2 text-xs leading-6 text-muted-foreground">
-                直接打开电脑中的照片，无需创建项目。
+                {translateUi("直接打开电脑中的照片，无需创建项目。")}
                 <br />
-                支持一次选择多张，也可以拖入此页面。
+                {translateUi("支持一次选择多张，也可以拖入此页面。")}
               </p>
               <Button
                 disabled={importing}
@@ -57,7 +66,7 @@ export function EditorStartPage({
                 className="mt-6 rounded-[10px] text-xs"
               >
                 <ImagePlus aria-hidden="true" className="size-4" />
-                {importing ? "正在打开照片…" : "选择本地图片"}
+                {importing ? translateUi("正在打开照片…") : translateUi("选择本地图片")}
               </Button>
             </CardContent>
           </Card>
@@ -66,11 +75,11 @@ export function EditorStartPage({
               <div className="mb-5 flex size-14 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
                 <FolderOpen aria-hidden="true" className="size-6" strokeWidth={1.5} />
               </div>
-              <h3 className="text-lg font-medium">从项目中选择</h3>
+              <h3 className="text-lg font-medium">{translateUi("从项目中选择")}</h3>
               <p className="mt-2 text-xs leading-6 text-muted-foreground">
-                打开已有项目，继续处理其中的照片。
+                {translateUi("打开已有项目，继续处理其中的照片。")}
                 <br />
-                保留项目中的照片和编辑进度。
+                {translateUi("保留项目中的照片和编辑进度。")}
               </p>
               <Button
                 variant="outline"
@@ -78,7 +87,7 @@ export function EditorStartPage({
                 className="mt-6 rounded-[10px] text-xs"
               >
                 <FolderOpen aria-hidden="true" className="size-4" />
-                选择项目
+                {translateUi("选择项目")}
               </Button>
             </CardContent>
           </Card>
@@ -90,7 +99,7 @@ export function EditorStartPage({
             className="mx-auto mt-6 text-xs text-muted-foreground"
           >
             <Images aria-hidden="true" className="size-4" />
-            继续编辑本地照片 · {localPhotoCount} 张
+            {translateUi("继续编辑本地照片 · {{v1}} 张", [localPhotoCount])}
             <ArrowRight aria-hidden="true" className="size-3.5" />
           </Button>
         )}
@@ -98,8 +107,8 @@ export function EditorStartPage({
       <Dialog open={chooseOpen} onOpenChange={setChooseOpen}>
         <DialogContent className="gap-5 rounded-2xl sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>选择要编辑的项目</DialogTitle>
-            <DialogDescription>选择项目后，直接进入照片编辑器。</DialogDescription>
+            <DialogTitle>{translateUi("选择要编辑的项目")}</DialogTitle>
+            <DialogDescription>{translateUi("选择项目后，直接进入照片编辑器。")}</DialogDescription>
           </DialogHeader>
           {projects.length ? (
             <ScrollArea className="min-h-0 [&_[data-slot=scroll-area-viewport]]:max-h-[60svh]">
@@ -128,8 +137,8 @@ export function EditorStartPage({
                         <span className="block truncate text-sm font-medium">{project.name}</span>
                         <span className="mt-1 block text-xs text-muted-foreground">
                           {project.photos.length
-                            ? `${project.photos.length} 张照片`
-                            : "暂无可编辑的照片"}
+                            ? translateUi("{{v1}} 张照片", [project.photos.length])
+                            : translateUi("暂无可编辑的照片")}
                         </span>
                       </span>
                       <ArrowRight
@@ -143,7 +152,7 @@ export function EditorStartPage({
             </ScrollArea>
           ) : (
             <p className="py-8 text-center text-sm text-muted-foreground">
-              还没有项目，可以先上传本地图片开始编辑。
+              {translateUi("还没有项目，可以先上传本地图片开始编辑。")}
             </p>
           )}
         </DialogContent>

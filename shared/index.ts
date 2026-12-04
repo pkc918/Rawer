@@ -1,4 +1,5 @@
 export * from "./agentProtocol.ts";
+export * from "./appLocale.ts";
 export type { LightParameters } from "./lightParameters.ts";
 export {
   mixerColorKeys,

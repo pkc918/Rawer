@@ -1,0 +1,132 @@
+{
+  "common": {
+    "close": "Close",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "change": "Change"
+  },
+  "navigation": {
+    "sidebar": "App sidebar",
+    "main": "Main navigation",
+    "home": "Home",
+    "projects": "Projects",
+    "editor": "Editor",
+    "toolbar": "Window toolbar",
+    "currentProject": "Current editing project",
+    "editingMode": "Editing mode",
+    "manualEdit": "Manual",
+    "aiEdit": "AI Assist",
+    "history": "Page navigation",
+    "back": "Go back",
+    "forward": "Go forward",
+    "lightTheme": "Switch to light theme",
+    "darkTheme": "Switch to dark theme",
+    "workspace": "Workspace"
+  },
+  "settings": {
+    "title": "Settings",
+    "description": "Manage general preferences and AI providers in Rawer.",
+    "search": "Search settings",
+    "categories": "Settings categories",
+    "app": "App",
+    "noMatches": "No matching settings",
+    "general": {
+      "title": "General",
+      "keywords": "general project storage folder image export folder download app language",
+      "directoryPreview": "Folder settings are a preview. Edits are kept until you quit.",
+      "projectDirectory": {
+        "label": "Project storage folder",
+        "description": "Where Rawer project folders are stored."
+      },
+      "exportDirectory": {
+        "label": "Image export folder",
+        "description": "Where edited images are downloaded."
+      },
+      "folderPlaceholder": "Enter a folder path",
+      "changeDirectory": "Change {{label}}",
+      "notSet": "Not set",
+      "language": "App language",
+      "languageDescription": "The display language for menus and controls."
+    },
+    "providers": {
+      "title": "Providers",
+      "keywords": "providers model configuration api key credentials",
+      "description": "Manage AI providers and their credentials.",
+      "retry": "Try again",
+      "loading": "Loading providers…",
+      "added": "Added",
+      "addedList": "Added providers",
+      "editAccount": "Edit {{provider}} {{account}}",
+      "enableAccount": "Enable {{provider}} {{account}}",
+      "accountDetails": "{{provider}} {{account}} details",
+      "unnamed": "Unnamed account",
+      "enabled": "Enabled",
+      "disabled": "Disabled",
+      "savingStatus": "Saving status",
+      "empty": "No providers added",
+      "add": "Add provider",
+      "browserPreview": "Browser preview uses sample settings. Use the Rawer desktop app to save real API keys.",
+      "saved": "Provider settings saved",
+      "removed": "Provider removed",
+      "loadFailed": "Couldn’t load provider settings. Try again.",
+      "updateFailed": "Couldn’t update the provider status. Try again.",
+      "available": "Available providers",
+      "categories": {
+        "partner": "Partners",
+        "provider": "Providers"
+      },
+      "select": "Select {{provider}}",
+      "allAdded": "All providers have been added",
+      "catalog": {
+        "title": "Models",
+        "refreshing": "Fetching models…",
+        "refresh": "Refresh list",
+        "saved": "Saved models",
+        "updated": "Updated {{date}}",
+        "description": "This list comes from the provider. Access depends on your account permissions and limits.",
+        "refreshFailed": "Couldn’t refresh the model list. Try again.",
+        "count_one": "{{count}} model",
+        "count_other": "{{count}} models",
+        "countWithError_one": "{{count}} model · Refresh failed",
+        "countWithError_other": "{{count}} models · Refresh failed",
+        "unsupported": "Model discovery unavailable",
+        "failed": "Couldn’t fetch models",
+        "preview": "Models can be fetched in the desktop app",
+        "notLoaded": "Models haven’t been fetched"
+      },
+      "errors": {
+        "requiredKey": "Enter an API key",
+        "keyWhitespace": "API keys cannot contain whitespace",
+        "keyTooLong": "API keys cannot exceed 2048 bytes",
+        "unsupportedProvider": "Unsupported model provider",
+        "accountNameTooLong": "Account labels cannot exceed 80 characters",
+        "missingAccount": "Account settings not found"
+      },
+      "editor": {
+        "configure": "Set up {{provider}}",
+        "edit": "Edit {{provider}}",
+        "setupDescription": "Enter your {{provider}} credentials to add this provider.",
+        "editDescription": "Edit the account label, replace the credentials, or remove this account.",
+        "accountLabel": "Account label (optional)",
+        "accountExample": "For example, Personal or Work",
+        "enterKey": "Enter {{provider}} API key",
+        "keepKey": "Leave blank to keep the current key",
+        "showKey": "Show API key",
+        "hideKey": "Hide API key",
+        "fetchHint": "Saving fetches the model list without sending chat or generation requests.",
+        "existingHint": "Your existing credentials are preserved until you save. The full key stays hidden.",
+        "endpoints": "API endpoints",
+        "endpoint": "Endpoint",
+        "secureStorage": "Your key is stored in this device’s system credential store.",
+        "preview": "Preview mode uses sample credentials.",
+        "remove": "Remove account",
+        "save": "Save changes",
+        "confirmRemove": "Remove {{provider}} {{account}}?",
+        "removeDescription": "This removes the settings and saved key for this account.",
+        "removing": "Removing…",
+        "saveFailed": "Couldn’t save settings. Try again.",
+        "removeFailed": "Couldn’t remove the account. Try again."
+      }
+    }
+  }
+}

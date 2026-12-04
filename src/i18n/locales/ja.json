@@ -1,0 +1,132 @@
+{
+  "common": {
+    "close": "閉じる",
+    "cancel": "キャンセル",
+    "confirm": "確定",
+    "change": "変更"
+  },
+  "navigation": {
+    "sidebar": "アプリのサイドバー",
+    "main": "メインナビゲーション",
+    "home": "ホーム",
+    "projects": "プロジェクト",
+    "editor": "編集",
+    "toolbar": "ウィンドウツールバー",
+    "currentProject": "編集中のプロジェクト",
+    "editingMode": "編集モード",
+    "manualEdit": "手動調整",
+    "aiEdit": "AI 調整",
+    "history": "ページナビゲーション",
+    "back": "戻る",
+    "forward": "進む",
+    "lightTheme": "ライトテーマに切り替え",
+    "darkTheme": "ダークテーマに切り替え",
+    "workspace": "ワークスペース"
+  },
+  "settings": {
+    "title": "設定",
+    "description": "Rawer の一般設定と AI プロバイダーを管理します。",
+    "search": "設定を検索",
+    "categories": "設定カテゴリ",
+    "app": "アプリ",
+    "noMatches": "一致する設定がありません",
+    "general": {
+      "title": "一般",
+      "keywords": "一般 プロジェクト 保存先 画像 書き出し ダウンロード アプリの言語",
+      "directoryPreview": "フォルダー設定はプレビューです。変更はアプリを終了するまで保持されます。",
+      "projectDirectory": {
+        "label": "プロジェクトの保存先",
+        "description": "Rawer のプロジェクトフォルダーを保存する場所です。"
+      },
+      "exportDirectory": {
+        "label": "画像の書き出し先",
+        "description": "編集した画像をダウンロードする場所です。"
+      },
+      "folderPlaceholder": "フォルダーのパスを入力",
+      "changeDirectory": "{{label}}を変更",
+      "notSet": "未設定",
+      "language": "アプリの言語",
+      "languageDescription": "メニューと操作項目の表示言語です。"
+    },
+    "providers": {
+      "title": "プロバイダー",
+      "keywords": "プロバイダー モデル設定 api key 認証情報",
+      "description": "登録済みの AI プロバイダーと認証情報を管理します。",
+      "retry": "再読み込み",
+      "loading": "プロバイダーを読み込み中…",
+      "added": "登録済み",
+      "addedList": "登録済みのプロバイダー",
+      "editAccount": "{{provider}} {{account}} を編集",
+      "enableAccount": "{{provider}} {{account}} を有効化",
+      "accountDetails": "{{provider}} {{account}} の詳細",
+      "unnamed": "名前未設定のアカウント",
+      "enabled": "有効",
+      "disabled": "無効",
+      "savingStatus": "状態を保存中",
+      "empty": "プロバイダーがまだ登録されていません",
+      "add": "プロバイダーを追加",
+      "browserPreview": "ブラウザーのプレビューではサンプル設定を使用します。実際の API キーは Rawer デスクトップアプリで保存してください。",
+      "saved": "プロバイダー設定を保存しました",
+      "removed": "プロバイダーを削除しました",
+      "loadFailed": "プロバイダー設定を読み込めませんでした。もう一度お試しください。",
+      "updateFailed": "プロバイダーの状態を更新できませんでした。もう一度お試しください。",
+      "available": "追加できるプロバイダー",
+      "categories": {
+        "partner": "パートナー",
+        "provider": "プロバイダー"
+      },
+      "select": "{{provider}} を選択",
+      "allAdded": "すべてのプロバイダーが登録済みです",
+      "catalog": {
+        "title": "モデル一覧",
+        "refreshing": "モデルを取得中…",
+        "refresh": "一覧を更新",
+        "saved": "保存済みのモデル",
+        "updated": "更新日時 {{date}}",
+        "description": "プロバイダーから提供されたモデル一覧です。利用できるモデルはアカウントの権限と上限に応じます。",
+        "refreshFailed": "モデル一覧を更新できませんでした。もう一度お試しください。",
+        "count_one": "{{count}} 件のモデル",
+        "count_other": "{{count}} 件のモデル",
+        "countWithError_one": "{{count}} 件のモデル · 更新に失敗",
+        "countWithError_other": "{{count}} 件のモデル · 更新に失敗",
+        "unsupported": "モデルの取得に対応していません",
+        "failed": "モデル一覧を取得できませんでした",
+        "preview": "モデル一覧はデスクトップアプリで取得できます",
+        "notLoaded": "モデルはまだ取得されていません"
+      },
+      "errors": {
+        "requiredKey": "API キーを入力してください",
+        "keyWhitespace": "API キーには空白文字を含められません",
+        "keyTooLong": "API キーは 2048 バイト以内にしてください",
+        "unsupportedProvider": "対応していないモデルプロバイダーです",
+        "accountNameTooLong": "アカウント名は 80 文字以内にしてください",
+        "missingAccount": "アカウント設定が見つかりません"
+      },
+      "editor": {
+        "configure": "{{provider}} を設定",
+        "edit": "{{provider}} を編集",
+        "setupDescription": "{{provider}} の認証情報を入力して追加します。",
+        "editDescription": "アカウントのラベルや認証情報を変更するか、アカウントを削除します。",
+        "accountLabel": "アカウント名（任意）",
+        "accountExample": "例：個人用、仕事用",
+        "enterKey": "{{provider}} の API キーを入力",
+        "keepKey": "空欄のままにすると現在のキーを保持します",
+        "showKey": "API キーを表示",
+        "hideKey": "API キーを非表示",
+        "fetchHint": "保存するとモデル一覧を取得します。会話や生成のリクエストは送信しません。",
+        "existingHint": "保存するまで現在の認証情報が保持されます。キー全体は表示されません。",
+        "endpoints": "API エンドポイント",
+        "endpoint": "接続先",
+        "secureStorage": "キーはこの端末のシステム資格情報ストアに保存されます。",
+        "preview": "プレビューモードではサンプルの認証情報を使用します。",
+        "remove": "アカウントを削除",
+        "save": "変更を保存",
+        "confirmRemove": "{{provider}} {{account}} を削除しますか？",
+        "removeDescription": "このアカウントの設定と保存済みキーを削除します。",
+        "removing": "削除中…",
+        "saveFailed": "設定を保存できませんでした。もう一度お試しください。",
+        "removeFailed": "アカウントを削除できませんでした。もう一度お試しください。"
+      }
+    }
+  }
+}

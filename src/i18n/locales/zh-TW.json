@@ -1,0 +1,132 @@
+{
+  "common": {
+    "close": "關閉",
+    "cancel": "取消",
+    "confirm": "確定",
+    "change": "變更"
+  },
+  "navigation": {
+    "sidebar": "應用程式側欄",
+    "main": "主導覽",
+    "home": "首頁",
+    "projects": "專案",
+    "editor": "編輯",
+    "toolbar": "視窗工具列",
+    "currentProject": "目前編輯的專案",
+    "editingMode": "調色模式",
+    "manualEdit": "手動調色",
+    "aiEdit": "AI 調色",
+    "history": "頁面導覽",
+    "back": "返回",
+    "forward": "前進",
+    "lightTheme": "切換為淺色主題",
+    "darkTheme": "切換為深色主題",
+    "workspace": "產品工作區"
+  },
+  "settings": {
+    "title": "設定",
+    "description": "管理 Rawer 的一般設定與供應商設定。",
+    "search": "搜尋設定",
+    "categories": "設定類別",
+    "app": "應用程式",
+    "noMatches": "沒有符合的設定",
+    "general": {
+      "title": "一般",
+      "keywords": "一般 專案儲存目錄 專案路徑 圖片匯出目錄 下載 應用程式語言",
+      "directoryPreview": "目錄設定僅供預覽，變更保留至應用程式關閉。",
+      "projectDirectory": {
+        "label": "專案儲存目錄",
+        "description": "Rawer 專案資料夾的儲存位置。"
+      },
+      "exportDirectory": {
+        "label": "圖片匯出目錄",
+        "description": "下載編輯後圖片的目的位置。"
+      },
+      "folderPlaceholder": "輸入資料夾路徑",
+      "changeDirectory": "變更{{label}}",
+      "notSet": "未設定",
+      "language": "應用程式語言",
+      "languageDescription": "選單與控制項的顯示語言。"
+    },
+    "providers": {
+      "title": "供應商",
+      "keywords": "供應商 模型設定 api key 廠商",
+      "description": "管理已新增的 AI 供應商與存取憑證。",
+      "retry": "重新讀取",
+      "loading": "正在讀取供應商…",
+      "added": "已新增",
+      "addedList": "已新增的供應商",
+      "editAccount": "編輯 {{provider}} {{account}}",
+      "enableAccount": "啟用 {{provider}} {{account}}",
+      "accountDetails": "{{provider}} {{account}} 詳情",
+      "unnamed": "未命名帳號",
+      "enabled": "已啟用",
+      "disabled": "已停用",
+      "savingStatus": "正在儲存狀態",
+      "empty": "尚未新增供應商",
+      "add": "新增供應商",
+      "browserPreview": "瀏覽器預覽使用模擬設定。請在 Rawer 桌面版儲存實際金鑰。",
+      "saved": "供應商設定已儲存",
+      "removed": "供應商已移除",
+      "loadFailed": "無法讀取供應商設定，請再試一次。",
+      "updateFailed": "無法更新供應商狀態，請再試一次。",
+      "available": "可新增的供應商",
+      "categories": {
+        "partner": "合作夥伴",
+        "provider": "供應商"
+      },
+      "select": "選擇 {{provider}}",
+      "allAdded": "所有供應商均已新增",
+      "catalog": {
+        "title": "模型清單",
+        "refreshing": "正在取得…",
+        "refresh": "重新整理清單",
+        "saved": "已儲存的模型",
+        "updated": "更新於 {{date}}",
+        "description": "供應商傳回的模型清單，實際使用取決於帳號權限與額度。",
+        "refreshFailed": "無法更新模型清單，請再試一次。",
+        "count_one": "{{count}} 個模型",
+        "count_other": "{{count}} 個模型",
+        "countWithError_one": "{{count}} 個模型 · 更新失敗",
+        "countWithError_other": "{{count}} 個模型 · 更新失敗",
+        "unsupported": "目前不支援查詢模型",
+        "failed": "模型清單取得失敗",
+        "preview": "模型清單僅能在桌面版取得",
+        "notLoaded": "尚未取得模型"
+      },
+      "errors": {
+        "requiredKey": "請輸入 API 金鑰",
+        "keyWhitespace": "API 金鑰不能包含空白字元",
+        "keyTooLong": "API 金鑰不能超過 2048 位元組",
+        "unsupportedProvider": "不支援的模型供應商",
+        "accountNameTooLong": "帳號備註不能超過 80 個字元",
+        "missingAccount": "找不到帳號設定"
+      },
+      "editor": {
+        "configure": "設定 {{provider}}",
+        "edit": "編輯 {{provider}}",
+        "setupDescription": "輸入 {{provider}} 的存取憑證以完成新增。",
+        "editDescription": "修改帳號備註、替換存取憑證，或移除此帳號設定。",
+        "accountLabel": "帳號備註（選填）",
+        "accountExample": "例如：個人帳號、工作帳號",
+        "enterKey": "輸入 {{provider}} API 金鑰",
+        "keepKey": "留空以保留目前的金鑰",
+        "showKey": "顯示 API 金鑰",
+        "hideKey": "隱藏 API 金鑰",
+        "fetchHint": "儲存後會自動取得模型清單，無須傳送對話或生成請求。",
+        "existingHint": "完整金鑰不會顯示，儲存前會保留原有憑證。",
+        "endpoints": "API 端點",
+        "endpoint": "端點",
+        "secureStorage": "金鑰僅儲存在此裝置的系統憑證儲存區。",
+        "preview": "預覽模式不會儲存實際金鑰。",
+        "remove": "移除帳號",
+        "save": "儲存變更",
+        "confirmRemove": "移除 {{provider}} {{account}}？",
+        "removeDescription": "只會刪除此帳號的設定和已儲存的金鑰，其他帳號不受影響。",
+        "removing": "正在移除…",
+        "saveFailed": "儲存失敗，請再試一次。",
+        "removeFailed": "移除失敗，請再試一次。"
+      }
+    }
+  }
+}

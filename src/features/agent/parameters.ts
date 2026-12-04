@@ -2,7 +2,7 @@ import type { AgentParameterChanges, AgentPhotoParameters, AgentReply } from "@r
 import type { ProjectPhoto } from "@/features/projects/types";
 import { createPhotoEditorState, type EditorParameters } from "@/features/editor/editor-parameters";
 import { applyColorChanges } from "@/features/editor/color-parameters";
-import { isAgentRemovalChanges } from "@rawer/shared";
+import { isAgentMaskChanges, isAgentRemovalChanges } from "@rawer/shared";
 
 /** Validate photo-specific units before handing edits to the state updater. */
 export function prepareAgentParameterChanges(
@@ -21,6 +21,7 @@ export function prepareAgentParameterChanges(
     | "cropChanges"
     | "geometryChanges"
     | "removalChanges"
+    | "maskChanges"
   >,
   photo: ProjectPhoto,
 ): AgentParameterChanges {
@@ -30,6 +31,8 @@ export function prepareAgentParameterChanges(
   }
   if (reply.removalChanges !== undefined && !isAgentRemovalChanges(reply.removalChanges))
     throw new Error("Agent 返回了无效的移去操作");
+  if (reply.maskChanges !== undefined && !isAgentMaskChanges(reply.maskChanges))
+    throw new Error("Agent 返回了无效的蒙版操作");
   return {
     grading: reply.gradingChanges,
     details: reply.detailChanges,
@@ -44,10 +47,11 @@ export function prepareAgentParameterChanges(
     crop: reply.cropChanges,
     geometry: reply.geometryChanges,
     removal: reply.removalChanges,
+    maskOperations: reply.maskChanges,
   };
 }
 
-/** Retouch strokes are editor-only data. The Agent receives the rendered photo. */
+/** The Agent receives rendered pixels and separate mask summaries. */
 export function encodeAgentPhotoParameters({
   masks: _masks,
   retouch: _retouch,

@@ -3,8 +3,8 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { sendAgentMessage } from "./send";
 import { prepareAgentRequest } from "./request";
 import { publishToAgent } from "./transport";
-import { defaultCrop, defaultGeometry } from "@rawer/shared";
-import type { AgentReply, AgentSendRequest } from "@rawer/shared";
+import { defaultCrop, defaultGeometry, defaultMaskAdjustments } from "@rawer/shared";
+import type { AgentMaskChange, AgentReply, AgentSendRequest } from "@rawer/shared";
 import { agentPhoto } from "../../../tests/fixtures/agentPhoto";
 
 vi.mock("@tauri-apps/api/core", () => ({
@@ -126,6 +126,56 @@ describe("Agent send snapshots", () => {
         throw new Error("照片已被修改");
       }),
     ).rejects.toThrow("照片已被修改");
+  });
+  it("forwards mask previews and rejects unvalidated completed mask operations", async () => {
+    const request = await prepareAgentRequest(draft());
+    const masks: AgentMaskChange[] = [{ kind: "sky", adjustments: { highlights: -15 } }];
+    const result = { ...completed(request), maskChanges: masks };
+    const snapshot = agentPhoto();
+    snapshot.masks = {
+      items: [
+        {
+          id: "sky",
+          name: "天空",
+          source: "sky",
+          enabled: true,
+          inverted: false,
+          adjustments: { ...defaultMaskAdjustments, highlights: -15 },
+        },
+      ],
+      creation: [{ kind: "sky", status: "created", id: "sky" }],
+    };
+    const preview = vi.fn(async () => snapshot);
+    const done = deferred<AgentReply>();
+    vi.mocked(invoke).mockImplementation(async (command, args) => {
+      if (command === "submit_agent_preview") {
+        expect(args).toMatchObject({ response: { snapshot, previewId: "sky-preview" } });
+        done.resolve(result);
+        return undefined;
+      }
+      const { onEvent } = args as { onEvent: { onmessage: (value: unknown) => void } };
+      const { requestId, conversationId, photoId } = request;
+      const event = {
+        type: "preview",
+        requestId,
+        conversationId,
+        photoId,
+        previewId: "sky-preview",
+      };
+      onEvent.onmessage({
+        ...event,
+        changes: { maskOperations: [{ kind: "sky", adjustments: { highlights: -101 } }] },
+      });
+      onEvent.onmessage({ ...event, changes: { maskOperations: masks } });
+      return done.promise;
+    });
+    await expect(publishToAgent(request, undefined, preview)).resolves.toEqual(result);
+    expect(preview).toHaveBeenCalledExactlyOnceWith({ maskOperations: masks });
+    vi.mocked(invoke).mockResolvedValueOnce({
+      ...result,
+      maskChanges: [{ kind: "sky", adjustments: {}, field: {} }],
+    });
+    await expect(publishToAgent(request)).rejects.toThrow("Agent 返回了无效的蒙版操作");
   });
   it("returns validated calibration changes", async () => {
     const request = await prepareAgentRequest(draft());

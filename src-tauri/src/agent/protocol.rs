@@ -62,6 +62,43 @@ pub struct AgentRemovalPreview {
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct AgentMaskAdjustments {
+    pub(super) exposure: f64,
+    pub(super) shadows: f64,
+    pub(super) highlights: f64,
+    pub(super) saturation: f64,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct AgentMaskSummary {
+    pub(super) id: String,
+    pub(super) name: String,
+    pub(super) source: String,
+    pub(super) enabled: bool,
+    pub(super) inverted: bool,
+    pub(super) adjustments: AgentMaskAdjustments,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct AgentSmartMaskResult {
+    pub(super) kind: String,
+    pub(super) status: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) id: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct AgentMaskPreview {
+    pub(super) items: Vec<AgentMaskSummary>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) creation: Option<Vec<AgentSmartMaskResult>>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AgentPhotoSnapshot {
     pub(super) is_raw: bool,
@@ -74,6 +111,8 @@ pub struct AgentPhotoSnapshot {
     pub(super) rendered_crop: Option<serde_json::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) removal: Option<AgentRemovalPreview>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) masks: Option<AgentMaskPreview>,
     pub(super) image: AgentPreviewImage,
 }
 

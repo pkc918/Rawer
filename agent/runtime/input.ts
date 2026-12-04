@@ -4,6 +4,14 @@ import { orientedAspect } from "@rawer/shared";
 
 const previewMarker = "[Rawer photo preview]";
 
+const maskCreationStatus = {
+  created: "已创建",
+  modelRequired: "本地分割模型未安装，可在手动蒙版面板安装",
+  notFound: "未检测到目标区域",
+  limit: "已达到蒙版数量或数据容量上限",
+  unavailable: "本地智能选区生成失败",
+} as const;
+
 /** Retain only the previous generated preview; keep user reference attachments intact. */
 export async function trimPhotoHistory(session: MemorySession): Promise<void> {
   const items = await session.getItems();
@@ -44,6 +52,10 @@ export function photoInput(photo: AgentPhotoSnapshot, text: string): AgentInputI
             `当前参数：${parameters}`,
             photo.geometry ? `当前几何参数：${JSON.stringify(photo.geometry)}。` : "",
             photo.renderedCrop ? `预览实际裁剪框：${JSON.stringify(photo.renderedCrop)}。` : "",
+            photo.masks?.items.length ? `当前蒙版：${JSON.stringify(photo.masks.items)}。` : "",
+            ...(photo.masks?.creation?.map(
+              ({ kind, status }) => `本轮智能蒙版 ${kind}：${maskCreationStatus[status]}。`,
+            ) ?? []),
             photo.removal?.markedCount ? `当前有 ${photo.removal.markedCount} 笔待移去标记。` : "",
             photo.removal?.removedMarks === undefined
               ? ""

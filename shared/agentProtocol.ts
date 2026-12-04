@@ -16,6 +16,7 @@ import type { CalibrationChanges } from "./calibrationParameters.ts";
 import type { CropSettings } from "./cropParameters.ts";
 import type { GeometrySettings } from "./geometryParameters.ts";
 import type { AgentRemovalChanges } from "./removalParameters.ts";
+import type { AgentMaskChange } from "./maskParameters.ts";
 import type { AgentPhotoSnapshot } from "./agentPhoto.ts";
 
 export type AgentParameterChanges = {
@@ -32,6 +33,7 @@ export type AgentParameterChanges = {
   crop?: CropSettings;
   geometry?: GeometrySettings;
   removal?: AgentRemovalChanges;
+  maskOperations?: AgentMaskChange[];
 };
 
 export type AgentPreviewChanges = AgentParameterChanges & { resolveUpright?: true };
@@ -110,6 +112,7 @@ export type AgentReply = {
   cropChanges?: CropSettings;
   geometryChanges?: GeometrySettings;
   removalChanges?: AgentRemovalChanges;
+  maskChanges?: AgentMaskChange[];
 };
 
 /** Native-to-Node only. Never returned to the WebView or retained in conversation history. */

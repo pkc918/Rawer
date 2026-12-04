@@ -1,17 +1,19 @@
 import type { Point } from "./canvas-viewport";
 import { decodeMaskField, maxMaskFieldBytes, type MaskField } from "./mask-field";
+import {
+  defaultMaskAdjustments,
+  maskAdjustmentRanges,
+  maskTools,
+  maxMaskLabelLength,
+  maxMasks,
+  rangeMaskKinds,
+  smartMaskKinds,
+  type MaskAdjustments,
+} from "@rawer/shared";
 
-export type MaskTool = "brush" | "linear" | "radial";
-export const rangeMaskKinds = ["color", "luminance", "depth"] as const;
+export { defaultMaskAdjustments, maxMasks, rangeMaskKinds, smartMaskKinds, type MaskAdjustments };
+export type MaskTool = (typeof maskTools)[number];
 export type RangeMaskKind = (typeof rangeMaskKinds)[number];
-export const smartMaskKinds = [
-  "subject",
-  "sky",
-  "background",
-  "landscape",
-  "object",
-  "people",
-] as const;
 export type SmartMaskKind = (typeof smartMaskKinds)[number];
 export type RangeMaskShape = {
   kind: "range";
@@ -36,8 +38,6 @@ export type MaskShape =
 
 export type MaskOperation = "add" | "subtract" | "intersect";
 export type MaskComponent = MaskShape & { operation: MaskOperation };
-export const defaultMaskAdjustments = { exposure: 0, shadows: 0, highlights: 0, saturation: 0 };
-export type MaskAdjustments = typeof defaultMaskAdjustments;
 export type PhotoMask = {
   id: string;
   name: string;
@@ -48,7 +48,6 @@ export type PhotoMask = {
 };
 export type MaskSettings = { items: PhotoMask[] };
 
-export const maxMasks = 16;
 export const maxMaskComponents = 64;
 export const maxMaskPoints = 2048;
 export const maxMaskTotalPoints = 16384;
@@ -77,11 +76,11 @@ export function validateMasks(settings: MaskSettings) {
       !mask ||
       typeof mask.id !== "string" ||
       !mask.id ||
-      mask.id.length > 80 ||
+      mask.id.length > maxMaskLabelLength ||
       ids.has(mask.id) ||
       typeof mask.name !== "string" ||
       !mask.name ||
-      mask.name.length > 80 ||
+      mask.name.length > maxMaskLabelLength ||
       typeof mask.enabled !== "boolean" ||
       typeof mask.inverted !== "boolean" ||
       !mask.adjustments ||
@@ -91,9 +90,9 @@ export function validateMasks(settings: MaskSettings) {
     )
       invalid();
     ids.add(mask.id);
-    for (const key of Object.keys(defaultMaskAdjustments) as (keyof MaskAdjustments)[]) {
-      const limit = key === "exposure" ? 5 : 100;
-      if (!range(mask.adjustments[key], -limit, limit)) invalid();
+    for (const key of Object.keys(maskAdjustmentRanges) as (keyof MaskAdjustments)[]) {
+      const [min, max] = maskAdjustmentRanges[key];
+      if (!range(mask.adjustments[key], min, max)) invalid();
     }
     for (const shape of mask.components) {
       if (!shape || !(["add", "subtract", "intersect"] as const).includes(shape.operation))
@@ -128,7 +127,7 @@ export function validateMasks(settings: MaskSettings) {
         } else if (
           !smartMaskKinds.includes(shape.source) ||
           (shape.label !== undefined &&
-            (typeof shape.label !== "string" || shape.label.length > 80))
+            (typeof shape.label !== "string" || shape.label.length > maxMaskLabelLength))
         )
           invalid();
       } else invalid();

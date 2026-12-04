@@ -7,11 +7,12 @@ import {
   createPhotoEditorState,
 } from "@/features/editor/editor-parameters";
 
-const { renders, sources, oldFrame, newFrame } = vi.hoisted(() => ({
+const { renders, sources, oldFrame, newFrame, maskFrame } = vi.hoisted(() => ({
   renders: vi.fn(),
   sources: [] as unknown[],
   oldFrame: { width: 800, height: 600, label: "old" },
   newFrame: { width: 1920, height: 1080, label: "new" },
+  maskFrame: { width: 1920, height: 1080, label: "before masks" },
 }));
 vi.mock("@/features/editor/raw-preview-cache", () => ({
   RawPreviewResource: class {
@@ -25,7 +26,9 @@ vi.mock("@/features/editor/raw-preview-cache", () => ({
     }
     request(values: unknown) {
       renders(values);
-      queueMicrotask(() => this.listener?.({ busy: false, frame: { canvas: newFrame } }));
+      queueMicrotask(() =>
+        this.listener?.({ busy: false, frame: { canvas: newFrame, maskSource: maskFrame } }),
+      );
     }
     start() {
       return Promise.resolve();
@@ -49,6 +52,7 @@ function environment() {
   sources.length = 0;
   renders.mockClear();
   vi.stubGlobal("window", globalThis);
+  vi.stubGlobal("HTMLImageElement", class {});
   vi.stubGlobal("document", {
     createElement: () => ({
       width: 0,
@@ -135,6 +139,30 @@ it("reads the uncropped RAW pixels for detection and reuses them for a crop-only
   const snapshot = await renderer.render(cropped, false, readPixels);
   expect(readPixels.mock.lastCall?.[0]).toMatchObject({ width: 512, height: 288 });
   expect(snapshot.image).toMatchObject({ width: 960, height: 1080 });
+  expect(renders).toHaveBeenCalledOnce();
+  renderer.dispose();
+});
+
+it("reads smart-mask pixels from the cached frame before masks and crop", async () => {
+  environment();
+  const renderer = new AgentPreviewRenderer();
+  const base = attachPhotoEditorState({
+    id: "raw",
+    name: "photo.ARW",
+    isRaw: true,
+    assetId: "original",
+  });
+  const crop = { ...base.editorState!.values.crop, x: 0.25, width: 0.5 };
+  const photo = applyPhotoParameterEdit(base, undefined, {
+    type: "agent",
+    changes: { crop },
+  })!.photo;
+  expect((await renderer.render(photo)).image).toMatchObject({ width: 960, height: 1080 });
+  sources.length = 0;
+  const readMaskPixels = vi.fn();
+  await renderer.render(photo, false, undefined, readMaskPixels);
+  expect(sources).toEqual([maskFrame]);
+  expect(readMaskPixels).toHaveBeenCalledWith(expect.objectContaining({ width: 768, height: 432 }));
   expect(renders).toHaveBeenCalledOnce();
   renderer.dispose();
 });

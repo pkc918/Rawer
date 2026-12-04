@@ -82,7 +82,7 @@ export async function streamReply(
       rendered = JSON.stringify(collectParameterChanges(context.parameters));
       input = photoInput(
         snapshot,
-        `这是第 ${round + 1} 次调整后的真实效果预览，参数已用于本次渲染。请检查是否符合最初需求。${round + 1 === MAX_AGENT_PREVIEW_ROUNDS ? "已达到调整上限，请直接给出最终结论，不再修改。" : "若无需再调整，直接给出最终结论；如需微调，只修改必要的目标值。"}`,
+        `这是第 ${round + 1} 次本地编辑的真实预览。请检查画面、当前参数和编辑结果是否符合最初需求。${round + 1 === MAX_AGENT_PREVIEW_ROUNDS ? "已达到调整上限，请直接给出最终结论，不再修改。" : "若无需再调整，直接给出最终结论；如需微调，只修改必要的目标值。"}`,
       );
       onChunk("\n\n");
     }

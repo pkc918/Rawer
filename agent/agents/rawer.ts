@@ -3,6 +3,7 @@ import type { AgentGenerateRequest } from "@rawer/shared";
 import { rawerInstructions } from "../prompts/rawer.ts";
 import type { ToolContext } from "../tools/context.ts";
 import { removalTool } from "../tools/removal.ts";
+import { maskAdjustmentTool, smartMaskTool } from "../tools/masks.ts";
 import { adjustmentAgentTool } from "./adjustments.ts";
 import { cropAgentTool } from "./crop.ts";
 
@@ -21,7 +22,7 @@ export function createRawer(request: RawerOptions) {
   return new Agent<ToolContext>({
     name: "rawer",
     ...rawerConfig(request),
-    tools: [adjustmentAgentTool, cropAgentTool, removalTool],
+    tools: [adjustmentAgentTool, cropAgentTool, removalTool, maskAdjustmentTool, smartMaskTool],
     modelSettings: {
       maxTokens: 2048,
     },

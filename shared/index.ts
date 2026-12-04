@@ -57,3 +57,4 @@ export * from "./agentPhoto.ts";
 export * from "./cropParameters.ts";
 export * from "./geometryParameters.ts";
 export * from "./removalParameters.ts";
+export * from "./maskParameters.ts";

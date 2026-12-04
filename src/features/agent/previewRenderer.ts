@@ -6,6 +6,7 @@ import { BitmapPreviewRenderer } from "@/features/editor/bitmap-preview-renderer
 import { RawPreviewResource } from "@/features/editor/raw-preview-cache";
 import { renderCropCanvas, sameCrop } from "@/features/editor/crop";
 import { orientedUpright } from "@/features/editor/upright";
+import { captureMaskPixels } from "@/features/editor/mask-ranges";
 import {
   editorParametersToAdjustments,
   createPhotoEditorState,
@@ -70,6 +71,7 @@ export class AgentPreviewRenderer {
     rawKey?: string;
     snapshot: AgentPhotoSnapshot;
     source: HTMLCanvasElement;
+    maskSource: HTMLCanvasElement;
   };
   private disposed = false;
   private cancel?: () => void;
@@ -78,6 +80,7 @@ export class AgentPreviewRenderer {
     photo: ProjectPhoto,
     resolveUpright = false,
     readPixels?: (pixels: ImageData) => void,
+    readMaskPixels?: (pixels: ImageData) => void,
   ): Promise<AgentPhotoSnapshot> {
     if (this.disposed) throw new Error("预览已结束");
     const state = createPhotoEditorState(photo);
@@ -86,19 +89,28 @@ export class AgentPreviewRenderer {
     const rawKey = photo.isRaw
       ? JSON.stringify([photo.assetId, { ...values, crop: undefined, geometry: undefined }])
       : undefined;
-    if (this.last?.key === key) {
-      if (readPixels) readPixels(analysisPixels(this.last.source));
-      return { ...this.last.snapshot, parameters: encodeAgentPhotoParameters(state.values) };
+    const captureSelection = async (source: HTMLCanvasElement) => {
+      const pixels = await captureMaskPixels(source);
+      if (this.disposed) throw new Error("预览已结束");
+      readMaskPixels?.(pixels);
+    };
+    const last = this.last;
+    if (last?.key === key) {
+      if (readPixels) readPixels(analysisPixels(last.source));
+      if (readMaskPixels) await captureSelection(last.maskSource);
+      return { ...last.snapshot, parameters: encodeAgentPhotoParameters(state.values) };
     }
     let source!: HTMLCanvasElement;
-    const encodeFrame = (canvas: HTMLCanvasElement) => {
+    let maskSource!: HTMLCanvasElement;
+    const encodeFrame = (canvas: HTMLCanvasElement, unmasked = canvas) => {
       const snapshot = encode(canvas, state, Boolean(photo.isRaw), resolveUpright);
       source = canvas;
+      maskSource = unmasked;
       return snapshot;
     };
     let snapshot: AgentPhotoSnapshot;
-    if (rawKey !== undefined && this.last?.rawKey === rawKey) {
-      snapshot = encodeFrame(this.last.source);
+    if (rawKey !== undefined && last?.rawKey === rawKey) {
+      snapshot = encodeFrame(last.source, last.maskSource);
     } else if (photo.isRaw) {
       if (!photo.assetId) throw new Error("此 RAW 缺少原片");
       this.raw ??= new RawPreviewResource(photo.assetId);
@@ -121,7 +133,7 @@ export class AgentPreviewRenderer {
           if (value.error) finish(new Error("无法显影 Agent 预览"));
           else if (!value.busy && value.frame) {
             try {
-              finish(undefined, encodeFrame(value.frame.canvas));
+              finish(undefined, encodeFrame(value.frame.canvas, value.frame.maskSource));
             } catch {
               finish(new Error("无法生成 Agent 预览"));
             }
@@ -151,11 +163,13 @@ export class AgentPreviewRenderer {
       if (this.disposed) throw new Error("预览已结束");
       this.image = image;
       this.bitmap ??= new BitmapPreviewRenderer();
-      snapshot = encodeFrame(this.bitmap.render(this.image, values, Infinity, false).canvas);
+      const frame = this.bitmap.render(this.image, values, Infinity, false);
+      snapshot = encodeFrame(frame.canvas, frame.maskSource);
     }
     if (this.disposed) throw new Error("预览已结束");
     if (readPixels) readPixels(analysisPixels(source));
-    this.last = { key, rawKey, snapshot, source };
+    if (readMaskPixels) await captureSelection(maskSource);
+    this.last = { key, rawKey, snapshot, source, maskSource };
     return snapshot;
   }
   private loadImage(url: string): Promise<HTMLImageElement> {

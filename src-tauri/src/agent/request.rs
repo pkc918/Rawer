@@ -1,6 +1,63 @@
-use super::protocol::{AgentPhotoSnapshot, AgentPreviewResult, AgentSendRequest};
+use super::protocol::{AgentMaskPreview, AgentPhotoSnapshot, AgentPreviewResult, AgentSendRequest};
+use std::collections::HashMap;
 
 const MAX_RETOUCH_STROKES: u32 = 128;
+const MAX_MASKS: usize = 16;
+const SMART_MASK_KINDS: [&str; 3] = ["sky", "subject", "background"];
+
+fn valid_masks(masks: &AgentMaskPreview) -> bool {
+    if masks.items.len() > MAX_MASKS {
+        return false;
+    }
+    let valid_label = |value: &str| (1..=80).contains(&value.encode_utf16().count());
+    let mut sources = HashMap::new();
+    for mask in &masks.items {
+        let source = mask.source.as_str();
+        let adjustments = &mask.adjustments;
+        if !valid_label(&mask.id)
+            || !valid_label(&mask.name)
+            || !(SMART_MASK_KINDS.contains(&source)
+                || matches!(
+                    source,
+                    "brush"
+                        | "linear"
+                        | "radial"
+                        | "color"
+                        | "luminance"
+                        | "depth"
+                        | "landscape"
+                        | "object"
+                        | "people"
+                ))
+            || !(-5.0..=5.0).contains(&adjustments.exposure)
+            || ![
+                adjustments.shadows,
+                adjustments.highlights,
+                adjustments.saturation,
+            ]
+            .iter()
+            .all(|value| (-100.0..=100.0).contains(value))
+            || sources.insert(mask.id.as_str(), source).is_some()
+        {
+            return false;
+        }
+    }
+    masks.creation.as_ref().is_none_or(|results| {
+        results.len() <= SMART_MASK_KINDS.len()
+            && results.iter().enumerate().all(|(index, result)| {
+                let kind = result.kind.as_str();
+                SMART_MASK_KINDS.contains(&kind)
+                    && !results[..index]
+                        .iter()
+                        .any(|previous| previous.kind == kind)
+                    && match (result.status.as_str(), result.id.as_deref()) {
+                        ("created", Some(id)) => sources.get(id) == Some(&kind),
+                        ("modelRequired" | "notFound" | "limit" | "unavailable", None) => true,
+                        _ => false,
+                    }
+            })
+    })
+}
 
 fn valid_photo(photo: &AgentPhotoSnapshot) -> bool {
     let image = &photo.image;
@@ -21,6 +78,7 @@ fn valid_photo(photo: &AgentPhotoSnapshot) -> bool {
         && photo
             .source_aspect
             .is_none_or(|aspect| aspect.is_finite() && aspect > 0.0)
+        && photo.masks.as_ref().is_none_or(valid_masks)
         && photo.removal.as_ref().is_none_or(|removal| {
             removal.marked_count <= MAX_RETOUCH_STROKES
                 && removal
@@ -100,6 +158,7 @@ mod tests {
                 "geometry":{"upright":"off","vertical":0,"horizontal":0,"rotate":0,"aspect":0,"scale":100,"offsetX":0,"offsetY":0,"orientation":{"turns":1,"flipX":true,"flipY":false}},
                 "renderedCrop":{"x":0,"y":0.1,"width":1,"height":0.8,"angle":0,"aspect":null,"locked":false},
                 "removal":{"markedCount":0,"removedMarks":1,"removedDust":0},
+                "masks":{"items":[{"id":"mask","name":"天空","source":"sky","enabled":true,"inverted":false,"adjustments":{"exposure":-0.5,"shadows":0.0,"highlights":-15.0,"saturation":0.0}}],"creation":[{"kind":"sky","status":"created","id":"mask"},{"kind":"subject","status":"notFound"}]},
                 "image":{"mimeType":"image/jpeg","width":800,"height":1000,"dataBase64":"/9j/2Q=="}
             }
         });
@@ -111,6 +170,15 @@ mod tests {
         let mut invalid = result.clone();
         invalid["snapshot"]["removal"]["removedDust"] = json!(129);
         assert!(prepare_preview(serde_json::from_value(invalid).unwrap()).is_err());
+        let mut invalid = result.clone();
+        invalid["snapshot"]["masks"]["creation"][0]["id"] = json!("other-photo");
+        assert!(prepare_preview(serde_json::from_value(invalid).unwrap()).is_err());
+        let mut invalid = result.clone();
+        invalid["snapshot"]["masks"]["items"][0]["adjustments"]["highlights"] = json!(200);
+        assert!(prepare_preview(serde_json::from_value(invalid).unwrap()).is_err());
+        let mut invalid = result.clone();
+        invalid["snapshot"]["masks"]["items"][0]["components"] = json!([]);
+        assert!(serde_json::from_value::<AgentPreviewResult>(invalid).is_err());
         result["snapshot"]["sourceAspect"] = json!(0);
         assert!(prepare_preview(serde_json::from_value(result).unwrap()).is_err());
     }

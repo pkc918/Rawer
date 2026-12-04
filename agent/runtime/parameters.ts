@@ -20,6 +20,7 @@ const replyFields = {
   crop: "cropChanges",
   geometry: "geometryChanges",
   removal: "removalChanges",
+  maskOperations: "maskChanges",
 } as const satisfies Record<keyof AgentParameterChanges, keyof AgentReply>;
 
 export function createToolContext(photo?: AgentPhotoSnapshot): ToolContext {

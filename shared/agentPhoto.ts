@@ -24,6 +24,7 @@ import {
   type AgentRemovalPreview,
 } from "./removalParameters.ts";
 import type { AgentParameterChanges, AgentPreviewChanges } from "./agentProtocol.ts";
+import { isAgentMaskChanges, isAgentMaskPreview, type AgentMaskPreview } from "./maskParameters.ts";
 
 export type AgentPhotoParameters = {
   light: LightParameters;
@@ -49,6 +50,7 @@ export type AgentPhotoSnapshot = {
   /** Effective frame when the geometry constraint changes the stored crop. */
   renderedCrop?: CropSettings;
   removal?: AgentRemovalPreview;
+  masks?: AgentMaskPreview;
   image: { mimeType: "image/jpeg"; width: number; height: number; dataBase64: string };
 };
 const record = (v: unknown): v is Record<string, unknown> =>
@@ -82,6 +84,7 @@ export function isAgentParameterChanges(v: unknown): v is AgentParameterChanges 
     crop: isCropSettings,
     geometry: isGeometrySettings,
     removal: isAgentRemovalChanges,
+    maskOperations: isAgentMaskChanges,
   };
   return (
     record(v) &&
@@ -189,11 +192,13 @@ export function isAgentPhotoSnapshot(v: unknown): v is AgentPhotoSnapshot {
           "geometry",
           "renderedCrop",
           "removal",
+          "masks",
         ].includes(key),
     ) ||
     (v.geometry !== undefined && !isGeometrySettings(v.geometry)) ||
     (v.renderedCrop !== undefined && !isCropSettings(v.renderedCrop)) ||
     (v.removal !== undefined && !isAgentRemovalPreview(v.removal)) ||
+    (v.masks !== undefined && !isAgentMaskPreview(v.masks)) ||
     (v.sourceAspect !== undefined &&
       (typeof v.sourceAspect !== "number" ||
         !Number.isFinite(v.sourceAspect) ||

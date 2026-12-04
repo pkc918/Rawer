@@ -4,8 +4,13 @@ import { beforeEach, expect, it, vi } from "vite-plus/test";
 import { streamReply } from "./streamReply.ts";
 import { lightTool, type ToolContext } from "../tools/index.ts";
 import { removalTool } from "../tools/removal.ts";
+import { maskAdjustmentTool, smartMaskTool } from "../tools/masks.ts";
 import { agentPhoto } from "../../tests/fixtures/agentPhoto.ts";
-import type { AgentGenerateRequest } from "@rawer/shared";
+import {
+  defaultMaskAdjustments,
+  type AgentGenerateRequest,
+  type AgentMaskSummary,
+} from "@rawer/shared";
 
 const { run } = vi.hoisted(() => ({ run: vi.fn() }));
 vi.mock("./modelRunner.ts", () => ({ createModelRunner: () => ({ run }) }));
@@ -27,6 +32,75 @@ const result = (text: string) => ({
 });
 beforeEach(() => {
   run.mockReset();
+});
+
+it("stages precise local mask commands, describes selection failures, and refines a generated mask by ID", async () => {
+  const input = request();
+  input.prompt = "调亮画笔蒙版，再压暗天空和背景";
+  const existing: AgentMaskSummary = {
+    id: "manual",
+    name: "画笔蒙版",
+    source: "brush",
+    enabled: true,
+    inverted: false,
+    adjustments: defaultMaskAdjustments,
+  };
+  input.photo!.masks = { items: [existing] };
+  const defaults = { exposure: null, shadows: null, highlights: null, saturation: null };
+  const setMask = (context: RunContext<ToolContext>, id: string, exposure: number) =>
+    maskAdjustmentTool.invoke(
+      context,
+      JSON.stringify({ id, adjustments: { ...defaults, exposure } }),
+    );
+  const create = (context: RunContext<ToolContext>, kind: string) =>
+    smartMaskTool.invoke(
+      context,
+      JSON.stringify({ kind, adjustments: { ...defaults, exposure: -0.4 } }),
+    );
+  run
+    .mockImplementationOnce(async (agent, _input, { context }: { context: ToolContext }) => {
+      expect(agent.tools).toEqual(expect.arrayContaining([maskAdjustmentTool, smartMaskTool]));
+      const toolContext = new RunContext(context);
+      await expect(setMask(toolContext, "unknown", 0.5)).resolves.toContain("没有该 ID");
+      await expect(setMask(toolContext, "manual", 6)).resolves.toBe("蒙版调整参数无效。");
+      expect(context.parameters.maskOperations).toBeUndefined();
+      await setMask(toolContext, "manual", 0.5);
+      await create(toolContext, "sky");
+      await create(toolContext, "background");
+      return result("先进行局部调整。");
+    })
+    .mockImplementationOnce(async (_agent, modelInput, { context }: { context: ToolContext }) => {
+      const toolContext = new RunContext(context);
+      expect(JSON.stringify(modelInput)).toContain("未检测到目标区域");
+      await expect(create(toolContext, "background")).resolves.toContain("本轮未能创建");
+      await setMask(toolContext, "new-sky", -0.7);
+      return result("再压暗一些天空。");
+    })
+    .mockResolvedValueOnce(result("已调亮画笔区域并压暗天空，未检测到背景选区。"));
+  const snapshot = agentPhoto();
+  snapshot.masks = {
+    items: [existing, { ...existing, name: "天空", id: "new-sky", source: "sky" }],
+    creation: [
+      { kind: "sky", status: "created", id: "new-sky" },
+      { kind: "background", status: "notFound" },
+    ],
+  };
+  const preview = vi.fn(async () => snapshot);
+  const reply = await streamReply(
+    input,
+    { apiKey: "secret", baseURL: "https://example.test/v1" },
+    () => {},
+    preview,
+  );
+  const commands = (exposure: number) => [
+    { id: "manual", adjustments: { exposure: 0.5 } },
+    { kind: "sky", adjustments: { exposure } },
+    { kind: "background", adjustments: { exposure: -0.4 } },
+  ];
+  expect(preview).toHaveBeenCalledTimes(2);
+  expect(preview).toHaveBeenNthCalledWith(1, { maskOperations: commands(-0.4) });
+  expect(preview).toHaveBeenNthCalledWith(2, { maskOperations: commands(-0.7) });
+  expect(reply.maskChanges).toEqual(commands(-0.7));
 });
 
 it("requests local removal through the preview loop and reports only the matching completed operations", async () => {

@@ -310,8 +310,8 @@ export function attachPhotoEditorState(photo: ProjectPhoto): ProjectPhoto {
 }
 
 export type PhotoEditSnapshot = EditorParameters & { geometry?: GeometrySettings };
-export type AgentEditorChanges = Omit<AgentParameterChanges, "removal"> &
-  Partial<Pick<EditorParameters, "retouch" | "blemishes">>;
+export type AgentEditorChanges = Omit<AgentParameterChanges, "removal" | "maskOperations"> &
+  Partial<Pick<EditorParameters, "retouch" | "blemishes" | "masks">>;
 
 function editSnapshot(values: EditorParameters, geometry?: GeometrySettings): PhotoEditSnapshot {
   return geometry ? { ...values, geometry } : values;
@@ -384,6 +384,7 @@ export function applyPhotoParameterEdit(
             : action.type === "agent"
               ? {
                   ...state.values,
+                  masks: action.changes.masks ?? state.values.masks,
                   retouch: action.changes.retouch ?? state.values.retouch,
                   blemishes: action.changes.blemishes ?? state.values.blemishes,
                   grading: action.changes.grading

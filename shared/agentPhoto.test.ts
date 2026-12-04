@@ -7,6 +7,7 @@ import {
 import { defaultGeometry } from "./geometryParameters.ts";
 import { agentPhoto } from "../tests/fixtures/agentPhoto.ts";
 import { parseRequest } from "../agent/ipc/parseRequest.ts";
+import { defaultMaskAdjustments, type AgentMaskSummary } from "./maskParameters.ts";
 
 it("accepts complete bitmap and RAW parameter snapshots", () => {
   const photo = agentPhoto();
@@ -116,6 +117,40 @@ it("accepts only bounded removal counts and explicit operations", () => {
   expect(isAgentPreviewChanges({ removal: { dust: true, marked: true } })).toBe(true);
   for (const removal of [{}, { marked: false }, { dust: true, points: [] }])
     expect(isAgentPreviewChanges({ removal })).toBe(false);
+});
+
+it("accepts compact mask summaries and bounded operations, and rejects pixel data and duplicate targets", () => {
+  const item: AgentMaskSummary = {
+    id: "mask",
+    name: "天空",
+    source: "sky",
+    enabled: true,
+    inverted: false,
+    adjustments: defaultMaskAdjustments,
+  };
+  const creation = [{ kind: "sky", status: "created", id: "mask" }];
+  const photo = agentPhoto();
+  expect(isAgentPhotoSnapshot({ ...photo, masks: { items: [item], creation } })).toBe(true);
+  for (const masks of [
+    { items: [item, item] },
+    { items: [{ ...item, components: [] }] },
+    { items: [{ ...item, adjustments: { exposure: 0 } }] },
+    { items: [item], creation: [{ ...creation[0], id: "unknown" }] },
+  ])
+    expect(isAgentPhotoSnapshot({ ...photo, masks })).toBe(false);
+  const edit = { id: "mask", adjustments: { exposure: 0 } };
+  expect(
+    isAgentPreviewChanges({ maskOperations: [edit, { kind: "background", adjustments: {} }] }),
+  ).toBe(true);
+  for (const masks of [
+    [],
+    [edit, edit],
+    [{ id: "mask", adjustments: {} }],
+    [{ kind: "people", adjustments: {} }],
+    [{ kind: "sky", adjustments: { exposure: 5.1 } }],
+    [{ kind: "sky", adjustments: {}, field: {} }],
+  ])
+    expect(isAgentPreviewChanges({ maskOperations: masks })).toBe(false);
 });
 
 it("allows Upright analysis only for an active geometry preview", () => {

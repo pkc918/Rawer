@@ -7,13 +7,21 @@ import {
   createPhotoEditorState,
 } from "@/features/editor/editor-parameters";
 import { agentPhoto } from "../../../tests/fixtures/agentPhoto";
-import { defaultGeometry, type AgentReply, type GeometrySettings } from "@rawer/shared";
+import {
+  defaultGeometry,
+  defaultMaskAdjustments,
+  type AgentMaskChange,
+  type AgentReply,
+  type GeometrySettings,
+} from "@rawer/shared";
 import { dustStroke } from "@/features/editor/retouch";
 import {
   createPhotoEditDocument,
   readPhotoEditDocument,
 } from "@/features/editor/photo-edit-document";
 import { defaultAdjustments } from "@/features/editor/editor-state";
+import { SmartMaskModelRequired, SmartMaskSession } from "@/features/editor/smart-masks";
+import type { PhotoMask } from "@/features/editor/masks";
 
 const reply = (exposure: number): AgentReply => ({
   type: "completed",
@@ -37,6 +45,145 @@ function dustPixels(hasDust = true): ImageData {
   }
   return { width, height, data, colorSpace: "srgb" };
 }
+
+it("previews existing and generated masks together and saves only the most recent preview as one undo", async () => {
+  const existing: PhotoMask = {
+    id: "brush",
+    name: "画笔蒙版",
+    enabled: true,
+    inverted: true,
+    adjustments: { ...defaultMaskAdjustments, highlights: 15 },
+    components: [
+      { kind: "brush", operation: "add", points: [{ x: 0.4, y: 0.2 }], radius: 0.05, feather: 0.6 },
+    ],
+  };
+  const base = attachPhotoEditorState({
+    id: "photo",
+    name: "photo.jpg",
+    adjustments: { ...defaultAdjustments, masks: { items: [existing] } },
+  });
+  const analysis = vi.spyOn(SmartMaskSession.prototype, "analyze").mockResolvedValue({
+    width: 4,
+    height: 4,
+    labels: Uint8Array.of(3, 3, 3, 3, 0, 13, 13, 0, 0, 13, 13, 0, 0, 0, 0, 0),
+  });
+  let current = base;
+  let history: Parameters<typeof applyPhotoParameterEdit>[1];
+  const onCommit = vi.fn((changes, baseValues) => {
+    const edit = applyPhotoParameterEdit(current, undefined, {
+      type: "agent",
+      changes,
+      baseValues,
+    })!;
+    current = edit.photo;
+    history = edit.history;
+  });
+  const onPreview = vi.fn();
+  const session = createAgentPhotoSession(
+    "r",
+    { photo: base, getPhoto: () => current, onCommit, onPreview },
+    {
+      render: async (_photo, _upright, _readPixels, readMaskPixels) => {
+        readMaskPixels?.(dustPixels(false));
+        return agentPhoto();
+      },
+      dispose: vi.fn(),
+    },
+  );
+  try {
+    const initial = await session.initial();
+    expect(initial.masks?.items).toEqual([
+      {
+        id: "brush",
+        name: "画笔蒙版",
+        source: "brush",
+        enabled: true,
+        inverted: true,
+        adjustments: existing.adjustments,
+      },
+    ]);
+    const changes: AgentMaskChange[] = [
+      { id: "brush", adjustments: { exposure: 0.5 } },
+      { kind: "sky", adjustments: { highlights: -20 } },
+      { kind: "subject", adjustments: { shadows: 15 } },
+      { kind: "background", adjustments: {} },
+    ];
+    const first = await session.preview({ maskOperations: changes });
+    expect(first.masks?.creation).toEqual(
+      changes.slice(1).map((change) => ({
+        kind: "kind" in change ? change.kind : undefined,
+        status: "created",
+        id: expect.any(String),
+      })),
+    );
+    expect(first.masks?.items[0].adjustments).toEqual({ ...existing.adjustments, exposure: 0.5 });
+    const refined: AgentMaskChange[] = changes.map((change) =>
+      "kind" in change && change.kind === "sky"
+        ? { ...change, adjustments: { highlights: -35 } }
+        : change,
+    );
+    const second = await session.preview({ maskOperations: refined });
+    expect(second.masks?.creation).toEqual(first.masks?.creation);
+    expect(second.masks?.items[1].adjustments.highlights).toBe(-35);
+    expect(analysis).toHaveBeenCalledOnce();
+    expect(current).toBe(base);
+    const { lightChanges: _light, ...done } = reply(0);
+    expect(() => session.commit({ ...done, maskChanges: changes })).toThrow("蒙版操作与预览不匹配");
+    expect(onCommit).not.toHaveBeenCalled();
+    session.commit({ ...done, maskChanges: refined });
+    expect(onCommit).toHaveBeenCalledOnce();
+    expect(current.editorState?.values.masks).toEqual(
+      onPreview.mock.lastCall?.[0].photo.editorState.values.masks,
+    );
+    expect(current.editorState?.values.masks.items[0].components).toEqual(existing.components);
+    expect(history?.past).toHaveLength(1);
+    const saved = createPhotoEditDocument(current);
+    expect(readPhotoEditDocument(base, saved).values.masks).toEqual(
+      current.editorState?.values.masks,
+    );
+    expect(applyPhotoParameterEdit(current, history, { type: "undo" })?.photo.editorState).toEqual(
+      base.editorState,
+    );
+  } finally {
+    session.dispose();
+    analysis.mockRestore();
+  }
+});
+
+it.each(["modelRequired", "notFound"] as const)(
+  "reports %s without committing a mask",
+  async (status) => {
+    const analysis = vi.spyOn(SmartMaskSession.prototype, "analyze");
+    if (status === "modelRequired") analysis.mockRejectedValue(new SmartMaskModelRequired());
+    else analysis.mockResolvedValue({ width: 4, height: 4, labels: new Uint8Array(16) });
+    const photo = attachPhotoEditorState({ id: "photo", name: "photo.jpg" });
+    const onCommit = vi.fn();
+    const session = createAgentPhotoSession(
+      "r",
+      { photo, getPhoto: () => photo, onCommit },
+      {
+        render: async (_photo, _upright, _readPixels, readMaskPixels) => {
+          readMaskPixels?.(dustPixels(false));
+          return agentPhoto();
+        },
+        dispose: vi.fn(),
+      },
+    );
+    try {
+      const masks: AgentMaskChange[] = [{ kind: "sky", adjustments: { exposure: -0.5 } }];
+      expect((await session.preview({ maskOperations: masks })).masks).toEqual({
+        items: [],
+        creation: [{ kind: "sky", status }],
+      });
+      const { lightChanges: _light, ...done } = reply(0);
+      session.commit({ ...done, maskChanges: masks });
+      expect(onCommit).not.toHaveBeenCalled();
+    } finally {
+      session.dispose();
+      analysis.mockRestore();
+    }
+  },
+);
 
 it("previews both removal operations using the captured marks, then saves them with color edits in one undo", async () => {
   const existing = dustStroke({ x: 0.2, y: 0.3 }, 0.02);

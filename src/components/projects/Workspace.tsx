@@ -415,7 +415,7 @@ export function Workspace() {
 
       {exportTarget && (
         <ExportPhotoDialog
-          sourceName={exportTarget.name}
+          photo={exportTarget}
           exporting={exporting}
           onClose={() => setExportTarget(undefined)}
           onExport={exportCurrentPhoto}

@@ -168,52 +168,64 @@ pub(crate) async fn choose_directory_setting(
     window: tauri::Window,
     setting: DirectorySetting,
 ) -> Result<Option<DirectorySnapshot>, String> {
-    #[cfg(desktop)]
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = window.state::<Mutex<DirectorySettings>>();
+        let current = {
+            let settings = state.lock().map_err(|_| "目录设置不可用")?;
+            match setting {
+                DirectorySetting::ProjectDirectory => settings.project_directory(),
+                DirectorySetting::ExportDirectory => settings.export_directory(),
+            }
+            .to_path_buf()
+        };
+        let Some(path) = pick_directory(&window, &current)? else {
+            return Ok(None);
+        };
+        let canonical = validate_directory(&path)?;
+        state
+            .lock()
+            .map_err(|_| "目录设置不可用")?
+            .set(setting, path, &canonical)
+            .map(Some)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+// Native picker dispatches to the main thread while the caller waits on a worker.
+#[cfg(desktop)]
+pub(crate) fn pick_directory(
+    window: &tauri::Window,
+    current: &Path,
+) -> Result<Option<PathBuf>, String> {
+    use tauri_plugin_dialog::DialogExt;
+
+    let mut dialog = window.dialog().file().set_can_create_directories(true);
+    #[cfg(any(windows, target_os = "macos"))]
     {
-        use tauri_plugin_dialog::DialogExt;
-
-        tauri::async_runtime::spawn_blocking(move || {
-            let state = window.state::<Mutex<DirectorySettings>>();
-            let current = {
-                let settings = state.lock().map_err(|_| "目录设置不可用")?;
-                match setting {
-                    DirectorySetting::ProjectDirectory => settings.project_directory(),
-                    DirectorySetting::ExportDirectory => settings.export_directory(),
-                }
-                .to_path_buf()
-            };
-
-            let mut dialog = window.dialog().file().set_can_create_directories(true);
-            #[cfg(any(windows, target_os = "macos"))]
-            {
-                dialog = dialog.set_parent(&window);
-            }
-            let current: PathBuf = current.components().collect();
-            if let Some(directory) = current.ancestors().find(|directory| directory.is_dir()) {
-                dialog = dialog.set_directory(directory);
-            }
-            let Some(folder) = dialog.blocking_pick_folder() else {
-                return Ok(None);
-            };
-            let path = folder
+        dialog = dialog.set_parent(window);
+    }
+    let current: PathBuf = current.components().collect();
+    if let Some(directory) = current.ancestors().find(|directory| directory.is_dir()) {
+        dialog = dialog.set_directory(directory);
+    }
+    dialog
+        .blocking_pick_folder()
+        .map(|folder| {
+            folder
                 .simplified()
                 .into_path()
-                .map_err(|error| error.to_string())?;
-            let canonical = validate_directory(&path)?;
-            state
-                .lock()
-                .map_err(|_| "目录设置不可用")?
-                .set(setting, path, &canonical)
-                .map(Some)
+                .map_err(|error| error.to_string())
         })
-        .await
-        .map_err(|error| error.to_string())?
-    }
-    #[cfg(not(desktop))]
-    {
-        let _ = (window, setting);
-        Err("当前平台不支持选择文件夹".into())
-    }
+        .transpose()
+}
+
+#[cfg(not(desktop))]
+pub(crate) fn pick_directory(
+    _window: &tauri::Window,
+    _current: &Path,
+) -> Result<Option<PathBuf>, String> {
+    Err("当前平台不支持选择文件夹".into())
 }
 
 #[cfg(test)]
@@ -279,12 +291,16 @@ mod tests {
                 &canonical,
             )
             .unwrap();
-        let file =
-            photo_export::write_edited_png(settings.export_directory(), "photo.jpg", |out| {
+        let file = photo_export::write_export(
+            settings.export_directory(),
+            "photo-edited",
+            photo_export::PhotoFormat::Png,
+            |out| {
                 out.write_all(b"test image")
                     .map_err(|error| error.to_string())
-            })
-            .unwrap();
+            },
+        )
+        .unwrap();
         let file = PathBuf::from(file);
         assert_eq!(file.parent(), Some(custom_export.as_path()));
         assert_eq!(fs::read(file).unwrap(), b"test image");

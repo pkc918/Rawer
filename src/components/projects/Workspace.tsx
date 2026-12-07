@@ -5,9 +5,12 @@ import { AppShell } from "@/components/layout/AppShell";
 import { ProductLayout } from "@/components/layout/ProductLayout";
 import { Card } from "@/components/ui/card";
 import { EditorPage } from "@/components/editor/EditorPage";
+import { ExportPhotoDialog } from "@/components/editor/ExportPhotoDialog";
 import { EditorStartPage } from "@/components/editor/EditorStartPage";
 import { useLocalEditor } from "@/features/editor/use-local-editor";
-import { exportPhoto } from "@/features/editor/export-photo";
+import { canExportPhoto, exportPhoto } from "@/features/editor/export-photo";
+import type { PhotoExportOptions } from "@/features/editor/export-options";
+import type { ProjectPhoto } from "@/features/projects/types";
 import { hasAdjustments } from "@/features/editor/adjustments";
 import {
   createEditorSession,
@@ -48,6 +51,7 @@ export function Workspace() {
   const localEditor = useLocalEditor();
   const storageError = libraryStorageError || localEditor.storageError;
   const [exporting, setExporting] = useState(false);
+  const [exportTarget, setExportTarget] = useState<ProjectPhoto>();
   const [editorMode, setEditorMode] = useState<EditorMode>("manual");
   const [history, setHistory] = useState<WorkspaceHistory>({
     entries: [null],
@@ -196,14 +200,13 @@ export function Workspace() {
     setIsDragging(true);
   }
 
-  async function exportCurrentPhoto() {
-    if (!activePhoto || exporting) return;
+  async function exportCurrentPhoto(options: PhotoExportOptions) {
+    if (!exportTarget || exporting) return;
     setExporting(true);
     try {
-      const path = await exportPhoto(activePhoto);
+      const path = await exportPhoto(exportTarget, options);
       setNotice(path ? `已导出至 ${path}` : "已生成导出图片");
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : String(error));
+      setExportTarget(undefined);
     } finally {
       setExporting(false);
     }
@@ -288,7 +291,7 @@ export function Workspace() {
                       canUndo: Boolean(activeEditHistory?.past.length),
                       canRedo: Boolean(activeEditHistory?.future.length),
                       canReset: hasAdjustments(activePhoto.adjustments),
-                      canExport: Boolean(activePhoto.previewUrl),
+                      canExport: canExportPhoto(activePhoto),
                       exporting,
                       onUndo: () => {
                         if (isLocalEditor) localEditor.applyEdit(activePhoto.id, { type: "undo" });
@@ -302,7 +305,7 @@ export function Workspace() {
                         if (isLocalEditor) localEditor.applyEdit(activePhoto.id, { type: "reset" });
                         else if (editingProject) resetPhotoEdit(editingProject.id, activePhoto.id);
                       },
-                      onExport: exportCurrentPhoto,
+                      onExport: () => setExportTarget(activePhoto),
                     }
                   : undefined
               }
@@ -410,6 +413,14 @@ export function Workspace() {
         }}
       />
 
+      {exportTarget && (
+        <ExportPhotoDialog
+          sourceName={exportTarget.name}
+          exporting={exporting}
+          onClose={() => setExportTarget(undefined)}
+          onExport={exportCurrentPhoto}
+        />
+      )}
       {createOpen && (
         <ProjectNameDialog
           open

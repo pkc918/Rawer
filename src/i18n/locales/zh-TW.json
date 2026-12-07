@@ -23,6 +23,19 @@
     "darkTheme": "切換為深色主題",
     "workspace": "產品工作區"
   },
+  "photoExport": {
+    "title": "匯出圖片",
+    "fileName": "檔案名稱",
+    "format": "匯出格式",
+    "directory": "本次儲存位置",
+    "loadingDirectory": "正在讀取匯出目錄…",
+    "chooseDirectory": "選擇資料夾",
+    "browserDirectory": "瀏覽器的下載位置",
+    "invalidFileName": "請輸入有效的檔案名稱",
+    "confirm": "匯出",
+    "exporting": "正在匯出…",
+    "directoryLoadError": "無法讀取匯出目錄"
+  },
   "settings": {
     "title": "設定",
     "description": "管理 Rawer 的一般設定與供應商設定。",

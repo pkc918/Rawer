@@ -23,6 +23,19 @@
     "darkTheme": "Switch to dark theme",
     "workspace": "Workspace"
   },
+  "photoExport": {
+    "title": "Export image",
+    "fileName": "File name",
+    "format": "Format",
+    "directory": "Save this export to",
+    "loadingDirectory": "Loading export folder…",
+    "chooseDirectory": "Choose a folder",
+    "browserDirectory": "Browser download location",
+    "invalidFileName": "Enter a valid file name",
+    "confirm": "Export",
+    "exporting": "Exporting…",
+    "directoryLoadError": "Could not load the export folder"
+  },
   "settings": {
     "title": "Settings",
     "description": "Manage general preferences and AI providers in Rawer.",

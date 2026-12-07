@@ -1,7 +1,8 @@
 //! Application adapter: asset lookup, bounded preview cache, IPC and export I/O.
 //! Color mathematics and RAW decoding live in the independent rawer-engine crate.
 use crate::{
-    directory_settings, library_root, photo_export,
+    library_root,
+    photo_export::{self, ExportOptions, PhotoFormat},
     photo_library::{self, LibraryRoot},
 };
 #[cfg(test)]
@@ -243,6 +244,31 @@ mod tests {
     use super::*;
 
     #[test]
+    fn renders_png_and_jpeg_with_the_selected_encoder() {
+        let image = LinearImage::new(3, 2, vec![[0.4, 0.3, 0.2]; 6]).unwrap();
+        let adjustments = Adjustments::default();
+        for (format, expected, color) in [
+            (
+                PhotoFormat::Png,
+                image::ImageFormat::Png,
+                image::ColorType::Rgb16,
+            ),
+            (
+                PhotoFormat::Jpeg,
+                image::ImageFormat::Jpeg,
+                image::ColorType::Rgb8,
+            ),
+        ] {
+            let mut bytes = Vec::new();
+            write_rendered_export(&image, &adjustments, format, &mut bytes).unwrap();
+            assert_eq!(image::guess_format(&bytes).unwrap(), expected);
+            let rendered = image::load_from_memory(&bytes).unwrap();
+            assert_eq!((rendered.width(), rendered.height()), (3, 2));
+            assert_eq!(rendered.color(), color);
+        }
+    }
+
+    #[test]
     fn user_adjustments_change_output_without_mutating_source() {
         let image =
             LinearImage::new(3, 1, vec![[0.18; 3], [-0.1, 0.4, 2.0], [0.2, 0.1, 0.3]]).unwrap();
@@ -355,34 +381,47 @@ pub async fn export_raw_photo(
     app: tauri::AppHandle,
     asset_id: String,
     adjustments: Adjustments,
+    options: ExportOptions,
 ) -> Result<String, String> {
     adjustments.validate()?;
     let root = library_root(&app)?;
-    let output = directory_settings::export_directory(&app)?;
+    let output = options.output_directory(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         let service = app.state::<Mutex<RawRenderService>>();
         let _guard = service.lock().map_err(|_| "显影服务不可用")?;
-        export_to(&root, &asset_id, &adjustments, &output)
+        let asset = photo_library::load_photo(&root, &asset_id)?;
+        if !asset.is_raw {
+            return Err("此显影入口仅支持相机 RAW 文件".into());
+        }
+        let image = decode_raw(Path::new(&asset.original_path))?.image;
+        photo_export::write_export(&output, &options.file_name, options.format, |out| {
+            write_rendered_export(&image, &adjustments, options.format, out)
+        })
     })
     .await
     .map_err(|e| e.to_string())?
 }
 
-pub(crate) fn export_to(
-    root: &LibraryRoot,
-    id: &str,
+fn write_rendered_export(
+    image: &LinearImage,
     adjustments: &Adjustments,
-    output: &Path,
-) -> Result<String, String> {
-    adjustments.validate()?;
-    let asset = photo_library::load_photo(root, id)?;
-    if !asset.is_raw {
-        return Err("此显影入口仅支持相机 RAW 文件".into());
+    format: PhotoFormat,
+    output: impl Write,
+) -> Result<(), String> {
+    match format {
+        PhotoFormat::Png => write_export_png(image, adjustments, OutputDepth::Sixteen, output),
+        PhotoFormat::Jpeg => {
+            let mut png = Vec::new();
+            write_export_png(image, adjustments, OutputDepth::Eight, &mut png)?;
+            let rendered = image::load_from_memory_with_format(&png, image::ImageFormat::Png)
+                .map_err(|error| error.to_string())?;
+            drop(png);
+            let rgb = rendered.into_rgb8();
+            image::codecs::jpeg::JpegEncoder::new_with_quality(output, 92)
+                .encode_image(&rgb)
+                .map_err(|error| error.to_string())
+        }
     }
-    let image = decode_raw(Path::new(&asset.original_path))?.image;
-    photo_export::write_edited_png(output, &asset.name, |out| {
-        write_export_png(&image, adjustments, OutputDepth::Sixteen, out)
-    })
 }
 
 #[tauri::command]

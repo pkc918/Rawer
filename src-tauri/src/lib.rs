@@ -242,6 +242,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             directory_settings::get_directory_settings,
             directory_settings::choose_directory_setting,
+            photo_export::choose_export_directory,
             photo_export::export_bitmap_photo,
             import_photo,
             load_photo,

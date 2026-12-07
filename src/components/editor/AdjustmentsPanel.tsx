@@ -317,6 +317,7 @@ export function AdjustmentsPanel({
               variant="toolbar"
               size="icon"
               aria-label={exportLabel}
+              aria-haspopup="dialog"
               disabled={!editorActions?.canExport || exporting}
               onClick={editorActions?.onExport}
               className="size-9"

@@ -3,6 +3,7 @@ import type { PhotoAdjustments, ProjectPhoto } from "@/features/projects/types";
 import { geometryMatrix, hasGeometry, invertGeometry, transposePhoto } from "./geometry";
 import { constrainGeometryCrop, resolveCrop } from "./crop";
 import { retouchStrokes } from "./retouch";
+import type { PhotoExportOptions } from "./export-options";
 import { engineAdjustments } from "./adjustments";
 import type { RawParameters } from "./raw-parameters";
 import type { RawWhiteBalanceCalibration } from "./white-balance";
@@ -79,7 +80,7 @@ export const rawEngine = {
       assetId,
       adjustments: nativeAdjustments(adjustments),
     }),
-  export: async (assetId: string, adjustments?: PhotoAdjustments) => {
+  export: async (assetId: string, options: PhotoExportOptions, adjustments?: PhotoAdjustments) => {
     const native = nativeAdjustments(adjustments);
     let inverse;
     const geometry = adjustments?.geometry;
@@ -97,6 +98,7 @@ export const rawEngine = {
     }
     return invoke<string>("export_raw_photo", {
       assetId,
+      options,
       adjustments: { ...native, ...(inverse ? { geometry: inverse, transpose } : {}) },
     });
   },

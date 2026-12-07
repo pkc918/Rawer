@@ -73,12 +73,14 @@ describe("native binary image transfer", () => {
       constrainCrop: true,
       scale: 75,
     };
+    const options = { fileName: "Mountain edit", format: "jpeg", directory: "/exports" } as const;
     await expect(
-      rawEngine.export("photo", { ...baseline, crop: defaultCrop, geometry }),
+      rawEngine.export("photo", options, { ...baseline, crop: defaultCrop, geometry }),
     ).resolves.toBe("edited.png");
     expect(calls).toHaveBeenNthCalledWith(1, "prepare_raw_photo", { assetId: "photo" });
     expect(calls).toHaveBeenNthCalledWith(2, "export_raw_photo", {
       assetId: "photo",
+      options,
       adjustments: expect.objectContaining({
         transpose: true,
         crop: expect.objectContaining({

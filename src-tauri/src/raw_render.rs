@@ -1,7 +1,7 @@
 //! Application adapter: asset lookup, bounded preview cache, IPC and export I/O.
 //! Color mathematics and RAW decoding live in the independent rawer-engine crate.
 use crate::{
-    library_root,
+    directory_settings, library_root, photo_export,
     photo_library::{self, LibraryRoot},
 };
 #[cfg(test)]
@@ -12,8 +12,7 @@ use rawer_engine::{
 use serde::Serialize;
 use std::{
     collections::VecDeque,
-    fs::{self, OpenOptions},
-    io::{BufWriter, Write},
+    io::Write,
     path::Path,
     sync::{Arc, Mutex},
 };
@@ -359,11 +358,7 @@ pub async fn export_raw_photo(
 ) -> Result<String, String> {
     adjustments.validate()?;
     let root = library_root(&app)?;
-    let output = app
-        .path()
-        .picture_dir()
-        .map_err(|e| e.to_string())?
-        .join("Rawer");
+    let output = directory_settings::export_directory(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         let service = app.state::<Mutex<RawRenderService>>();
         let _guard = service.lock().map_err(|_| "显影服务不可用")?;
@@ -385,38 +380,9 @@ pub(crate) fn export_to(
         return Err("此显影入口仅支持相机 RAW 文件".into());
     }
     let image = decode_raw(Path::new(&asset.original_path))?.image;
-    fs::create_dir_all(output).map_err(|e| e.to_string())?;
-    let name = Path::new(&asset.name)
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .unwrap_or("photo")
-        .chars()
-        .map(|c| {
-            if c.is_control() || "/\\:".contains(c) {
-                '_'
-            } else {
-                c
-            }
-        })
-        .collect::<String>();
-    let path = output.join(format!(
-        "{name}-edited-{}.png",
-        uuid::Uuid::new_v4().simple()
-    ));
-    let file = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&path)
-        .map_err(|e| e.to_string())?;
-    let mut out = BufWriter::new(file);
-    let result = write_export_png(&image, adjustments, OutputDepth::Sixteen, &mut out)
-        .and_then(|()| out.flush().map_err(|e| e.to_string()));
-    drop(out);
-    if let Err(e) = result {
-        let _ = fs::remove_file(&path);
-        return Err(e);
-    }
-    Ok(path.to_string_lossy().into_owned())
+    photo_export::write_edited_png(output, &asset.name, |out| {
+        write_export_png(&image, adjustments, OutputDepth::Sixteen, out)
+    })
 }
 
 #[tauri::command]

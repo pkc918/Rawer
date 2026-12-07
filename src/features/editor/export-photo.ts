@@ -1,3 +1,4 @@
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { renderMasks } from "./mask-renderer";
 import { retouchStrokes } from "./retouch";
 import { renderRetouch } from "./retouch-renderer";
@@ -33,6 +34,12 @@ export async function exportPhoto(photo: ProjectPhoto): Promise<string | undefin
       "image/png",
     );
   });
+
+  if (isTauri()) {
+    return invoke<string>("export_bitmap_photo", new Uint8Array(await blob.arrayBuffer()), {
+      headers: { "x-file-name": encodeURIComponent(photo.name) },
+    });
+  }
 
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");

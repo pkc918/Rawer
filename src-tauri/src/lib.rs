@@ -3,6 +3,7 @@ mod atomic_file;
 mod directory_settings;
 mod model_settings;
 mod photo_edits;
+mod photo_export;
 mod photo_library;
 mod provider_models;
 mod raw_render;
@@ -241,6 +242,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             directory_settings::get_directory_settings,
             directory_settings::choose_directory_setting,
+            photo_export::export_bitmap_photo,
             import_photo,
             load_photo,
             load_workspace,

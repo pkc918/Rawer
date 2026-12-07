@@ -13,6 +13,7 @@ use uuid::Uuid;
 #[serde(rename_all = "camelCase")]
 struct DirectoryPreferences {
     project_directory: Option<PathBuf>,
+    export_directory: Option<PathBuf>,
 }
 
 impl DirectoryPreferences {
@@ -29,6 +30,7 @@ pub(crate) struct DirectorySettings {
     path: PathBuf,
     preferences: DirectoryPreferences,
     default_library: LibraryRoot,
+    default_export_directory: PathBuf,
     active_library: LibraryRoot,
 }
 
@@ -36,12 +38,14 @@ pub(crate) struct DirectorySettings {
 #[serde(rename_all = "camelCase")]
 pub(crate) enum DirectorySetting {
     ProjectDirectory,
+    ExportDirectory,
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct DirectorySnapshot {
     project_directory: PathBuf,
+    export_directory: PathBuf,
     project_restart_required: bool,
 }
 
@@ -50,10 +54,17 @@ impl DirectorySettings {
         let paths = app.path();
         let path = paths.app_config_dir()?.join("directory-preferences.json");
         let default_library = LibraryRoot::new(paths.app_data_dir()?.join("photo-library"));
-        Ok(Self::read(path, default_library)?)
+        let pictures = paths
+            .picture_dir()
+            .or_else(|_| paths.home_dir().map(|path| path.join("Pictures")))?;
+        Ok(Self::read(path, default_library, pictures.join("Rawer"))?)
     }
 
-    fn read(path: PathBuf, default_library: LibraryRoot) -> Result<Self, String> {
+    fn read(
+        path: PathBuf,
+        default_library: LibraryRoot,
+        default_export_directory: PathBuf,
+    ) -> Result<Self, String> {
         let preferences = DirectoryPreferences::read(&path)?;
         let active_library = preferences
             .project_directory
@@ -64,6 +75,7 @@ impl DirectorySettings {
             path,
             preferences,
             default_library,
+            default_export_directory,
             active_library,
         })
     }
@@ -75,9 +87,17 @@ impl DirectorySettings {
             .unwrap_or(self.default_library.projects_directory())
     }
 
+    fn export_directory(&self) -> &Path {
+        self.preferences
+            .export_directory
+            .as_deref()
+            .unwrap_or(&self.default_export_directory)
+    }
+
     fn snapshot(&self) -> DirectorySnapshot {
         DirectorySnapshot {
             project_directory: self.project_directory().to_path_buf(),
+            export_directory: self.export_directory().to_path_buf(),
             project_restart_required: self.project_directory()
                 != self.active_library.projects_directory(),
         }
@@ -94,6 +114,10 @@ impl DirectorySettings {
             DirectorySetting::ProjectDirectory => (
                 &mut next.project_directory,
                 self.default_library.projects_directory(),
+            ),
+            DirectorySetting::ExportDirectory => (
+                &mut next.export_directory,
+                self.default_export_directory.as_path(),
             ),
         };
         *preference = (path != default
@@ -126,6 +150,12 @@ pub(crate) fn library_root(app: &tauri::AppHandle) -> Result<LibraryRoot, String
     Ok(settings.active_library.clone())
 }
 
+pub(crate) fn export_directory(app: &tauri::AppHandle) -> Result<PathBuf, String> {
+    let settings = app.state::<Mutex<DirectorySettings>>();
+    let settings = settings.lock().map_err(|_| "目录设置不可用")?;
+    Ok(settings.export_directory().to_path_buf())
+}
+
 #[tauri::command]
 pub(crate) fn get_directory_settings(
     settings: tauri::State<'_, Mutex<DirectorySettings>>,
@@ -148,6 +178,7 @@ pub(crate) async fn choose_directory_setting(
                 let settings = state.lock().map_err(|_| "目录设置不可用")?;
                 match setting {
                     DirectorySetting::ProjectDirectory => settings.project_directory(),
+                    DirectorySetting::ExportDirectory => settings.export_directory(),
                 }
                 .to_path_buf()
             };
@@ -188,7 +219,8 @@ pub(crate) async fn choose_directory_setting(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::photo_library;
+    use crate::{photo_export, photo_library};
+    use std::io::Write;
 
     struct TestDirectory(PathBuf);
 
@@ -199,17 +231,26 @@ mod tests {
     }
 
     #[test]
-    fn projects_switch_on_restart() {
+    fn exports_switch_on_save_and_projects_switch_on_restart() {
         let temp = TestDirectory(std::env::temp_dir().join(format!("rawer-{}", Uuid::new_v4())));
         let config = temp.0.join("config/directories.json");
         let default_library = LibraryRoot::new(temp.0.join("data/photo-library"));
-        let reopen = || DirectorySettings::read(config.clone(), default_library.clone()).unwrap();
+        let default_export = temp.0.join("Pictures/Rawer");
+        let reopen = || {
+            DirectorySettings::read(
+                config.clone(),
+                default_library.clone(),
+                default_export.clone(),
+            )
+            .unwrap()
+        };
         let mut settings = reopen();
         let defaults = settings.snapshot();
         assert_eq!(
             defaults.project_directory,
             default_library.projects_directory()
         );
+        assert_eq!(defaults.export_directory, default_export);
         assert!(!defaults.project_restart_required);
         let original = photo_library::create_project(&settings.active_library, "Original").unwrap();
 
@@ -228,7 +269,28 @@ mod tests {
         assert!(pending.project_restart_required);
         assert_eq!(settings.active_library, default_library);
 
+        let custom_export = temp.0.join("Custom exports");
+        fs::create_dir_all(&custom_export).unwrap();
+        let canonical = validate_directory(&custom_export).unwrap();
+        settings
+            .set(
+                DirectorySetting::ExportDirectory,
+                custom_export.clone(),
+                &canonical,
+            )
+            .unwrap();
+        let file =
+            photo_export::write_edited_png(settings.export_directory(), "photo.jpg", |out| {
+                out.write_all(b"test image")
+                    .map_err(|error| error.to_string())
+            })
+            .unwrap();
+        let file = PathBuf::from(file);
+        assert_eq!(file.parent(), Some(custom_export.as_path()));
+        assert_eq!(fs::read(file).unwrap(), b"test image");
+
         let restarted = reopen();
+        assert_eq!(restarted.export_directory(), custom_export);
         assert!(!restarted.snapshot().project_restart_required);
         let catalog = photo_library::load_workspace(&restarted.active_library)
             .unwrap()

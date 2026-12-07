@@ -9,12 +9,13 @@ import {
 } from "@/components/ui/select";
 import { appLanguages, defaultLocale } from "@/i18n";
 
-const directorySettings = ["projectDirectory"] as const;
+const directorySettings = ["projectDirectory", "exportDirectory"] as const;
 
 export type DirectoryKey = (typeof directorySettings)[number];
 
 export type DirectoryValues = {
   projectDirectory: string;
+  exportDirectory: string;
   projectRestartRequired: boolean;
 };
 

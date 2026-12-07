@@ -19,7 +19,7 @@ export type GeneralSettingsValues = {
 };
 
 const settingRow =
-  "grid min-w-0 items-center gap-x-4 gap-y-2 py-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]";
+  "grid min-w-0 items-center gap-x-4 gap-y-1.5 py-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]";
 
 function DirectorySetting({
   setting,
@@ -46,23 +46,22 @@ function DirectorySetting({
   return (
     <div className={settingRow}>
       <div>
-        <p id={labelId} className="text-sm font-medium">
+        <p id={labelId} className="text-xs font-medium">
           {label}
         </p>
-        <p id={descriptionId} className="mt-0.5 text-xs leading-5 text-muted-foreground">
+        <p id={descriptionId} className="mt-0.5 text-[10px] leading-3.5 text-muted-foreground">
           {t(`settings.general.${setting}.description`)}
         </p>
       </div>
-      <div className="flex min-w-0 max-w-full items-center justify-end gap-3 sm:justify-self-end">
-        <span className="min-w-0 truncate text-sm text-muted-foreground" title={value || undefined}>
+      <div className="flex min-w-0 items-center justify-end gap-2">
+        <span className="min-w-0 truncate text-xs text-muted-foreground" title={value || undefined}>
           {value || t("settings.general.notSet")}
         </span>
         <Button
           ref={changeButton}
           type="button"
           variant="secondary"
-          size="sm"
-          className="rounded-lg"
+          size="xs"
           aria-label={t("settings.general.changeDirectory", { label })}
           aria-expanded={draft !== undefined}
           aria-controls={draft !== undefined ? formId : undefined}
@@ -138,12 +137,12 @@ export function GeneralSettings({
         ))}
         <div className={settingRow}>
           <div>
-            <label htmlFor="settings-language" className="text-sm font-medium">
+            <label htmlFor="settings-language" className="text-xs font-medium">
               {t("settings.general.language")}
             </label>
             <p
               id="settings-language-description"
-              className="mt-0.5 text-xs leading-5 text-muted-foreground"
+              className="mt-0.5 text-[10px] leading-3.5 text-muted-foreground"
             >
               {t("settings.general.languageDescription")}
             </p>
@@ -156,7 +155,7 @@ export function GeneralSettings({
               id="settings-language"
               aria-describedby="settings-language-description"
               size="sm"
-              className="min-w-26 justify-self-end rounded-lg shadow-none"
+              className="min-w-26 justify-self-end rounded-lg text-xs shadow-none"
             >
               <SelectValue />
             </SelectTrigger>

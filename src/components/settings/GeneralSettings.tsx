@@ -1,7 +1,5 @@
-import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -11,105 +9,80 @@ import {
 } from "@/components/ui/select";
 import { appLanguages, defaultLocale } from "@/i18n";
 
-const directorySettings = ["projectDirectory", "exportDirectory"] as const;
+const directorySettings = ["projectDirectory"] as const;
 
-export type GeneralSettingsValues = {
+export type DirectoryKey = (typeof directorySettings)[number];
+
+export type DirectoryValues = {
   projectDirectory: string;
-  exportDirectory: string;
+  projectRestartRequired: boolean;
 };
 
 const settingRow =
   "grid min-w-0 items-center gap-x-4 gap-y-1.5 py-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]";
+const settingDescription = "mt-0.5 text-[10px] leading-3.5 text-muted-foreground";
+
+export type DirectoryChange = { setting: DirectoryKey; error?: string };
 
 function DirectorySetting({
   setting,
   value,
+  busy,
+  error,
   onChange,
 }: {
-  setting: (typeof directorySettings)[number];
+  setting: DirectoryKey;
   value: string;
-  onChange: (value: string) => void;
+  busy: boolean;
+  error?: string;
+  onChange: () => void;
 }) {
   const { t } = useTranslation();
-  const [draft, setDraft] = useState<string>();
-  const changeButton = useRef<HTMLButtonElement>(null);
   const label = t(`settings.general.${setting}.label`);
-  const labelId = `${setting}-label`;
-  const descriptionId = `${setting}-description`;
-  const formId = `${setting}-edit`;
-
-  function closeEditor() {
-    setDraft(undefined);
-    changeButton.current?.focus();
-  }
 
   return (
     <div className={settingRow}>
       <div>
-        <p id={labelId} className="text-xs font-medium">
-          {label}
-        </p>
-        <p id={descriptionId} className="mt-0.5 text-[10px] leading-3.5 text-muted-foreground">
-          {t(`settings.general.${setting}.description`)}
-        </p>
+        <p className="text-xs font-medium">{label}</p>
+        <p className={settingDescription}>{t(`settings.general.${setting}.description`)}</p>
       </div>
       <div className="flex min-w-0 items-center justify-end gap-2">
-        <span className="min-w-0 truncate text-xs text-muted-foreground" title={value || undefined}>
-          {value || t("settings.general.notSet")}
+        <span className="min-w-0 truncate text-xs text-muted-foreground" title={value}>
+          {value}
         </span>
         <Button
-          ref={changeButton}
           type="button"
           variant="secondary"
           size="xs"
           aria-label={t("settings.general.changeDirectory", { label })}
-          aria-expanded={draft !== undefined}
-          aria-controls={draft !== undefined ? formId : undefined}
-          onClick={() => setDraft(draft === undefined ? value : undefined)}
+          aria-haspopup="dialog"
+          aria-disabled={busy}
+          onClick={onChange}
         >
           {t("common.change")}
         </Button>
       </div>
-      {draft !== undefined && (
-        <form
-          id={formId}
-          className="flex min-w-0 flex-wrap items-center justify-end gap-2 sm:col-span-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            onChange(draft);
-            closeEditor();
-          }}
-        >
-          <Input
-            aria-labelledby={labelId}
-            aria-describedby={descriptionId}
-            autoFocus
-            autoComplete="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            placeholder={t("settings.general.folderPlaceholder")}
-            value={draft}
-            onChange={(event) => setDraft(event.currentTarget.value)}
-            className="flex-auto basis-full text-sm sm:basis-48"
-          />
-          <Button type="button" variant="ghost" size="sm" onClick={closeEditor}>
-            {t("common.cancel")}
-          </Button>
-          <Button type="submit" size="sm">
-            {t("common.confirm")}
-          </Button>
-        </form>
+      {error && (
+        <p role="alert" className="text-right text-xs text-destructive sm:col-span-2">
+          {error}
+        </p>
       )}
     </div>
   );
 }
 
 export function GeneralSettings({
+  desktop,
   values,
+  loadFailed,
+  change,
   onChange,
 }: {
-  values: GeneralSettingsValues;
-  onChange: (values: GeneralSettingsValues) => void;
+  desktop: boolean;
+  values?: DirectoryValues;
+  loadFailed: boolean;
+  change?: DirectoryChange;
+  onChange: (setting: DirectoryKey) => void;
 }) {
   const { t, i18n } = useTranslation();
   return (
@@ -122,28 +95,40 @@ export function GeneralSettings({
         >
           {t("settings.general.title")}
         </h2>
-        <p className="mt-1 text-xs leading-5 text-muted-foreground">
-          {t("settings.general.directoryPreview")}
-        </p>
+        {!desktop && (
+          <p className="mt-1 text-xs leading-5 text-muted-foreground">
+            {t("settings.general.desktopDirectories")}
+          </p>
+        )}
+        {loadFailed && (
+          <p role="alert" className="mt-1 text-xs leading-5 text-destructive">
+            {t("settings.general.directoryLoadError")}
+          </p>
+        )}
+        {values?.projectRestartRequired && (
+          <p role="status" className="mt-1 text-xs leading-5 text-muted-foreground">
+            {t("settings.general.projectRestartRequired")}
+          </p>
+        )}
       </header>
       <div className="divide-y divide-border/70 border-y border-border/70">
-        {directorySettings.map((setting) => (
-          <DirectorySetting
-            key={setting}
-            setting={setting}
-            value={values[setting]}
-            onChange={(value) => onChange({ ...values, [setting]: value })}
-          />
-        ))}
+        {values &&
+          directorySettings.map((setting) => (
+            <DirectorySetting
+              key={setting}
+              setting={setting}
+              value={values[setting]}
+              busy={change !== undefined && change.error === undefined}
+              error={change?.setting === setting ? change.error : undefined}
+              onChange={() => onChange(setting)}
+            />
+          ))}
         <div className={settingRow}>
           <div>
             <label htmlFor="settings-language" className="text-xs font-medium">
               {t("settings.general.language")}
             </label>
-            <p
-              id="settings-language-description"
-              className="mt-0.5 text-[10px] leading-3.5 text-muted-foreground"
-            >
+            <p id="settings-language-description" className={settingDescription}>
               {t("settings.general.languageDescription")}
             </p>
           </div>

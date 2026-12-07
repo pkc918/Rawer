@@ -33,18 +33,18 @@
     "general": {
       "title": "一般",
       "keywords": "一般 專案儲存目錄 專案路徑 圖片匯出目錄 下載 應用程式語言",
-      "directoryPreview": "目錄設定僅供預覽，變更保留至應用程式關閉。",
+      "desktopDirectories": "目錄設定可在桌面版使用。",
+      "directoryLoadError": "無法讀取目錄設定。",
+      "projectRestartRequired": "重新啟動後將使用新的專案目錄。現有專案會保留在原目錄。",
       "projectDirectory": {
         "label": "專案儲存目錄",
-        "description": "Rawer 專案資料夾的儲存位置。"
+        "description": "Rawer 專案資料夾的存放位置。變更後需重新啟動應用程式。"
       },
       "exportDirectory": {
         "label": "圖片匯出目錄",
         "description": "下載編輯後圖片的目的位置。"
       },
-      "folderPlaceholder": "輸入資料夾路徑",
       "changeDirectory": "變更{{label}}",
-      "notSet": "未設定",
       "language": "應用程式語言",
       "languageDescription": "選單與控制項的顯示語言。"
     },

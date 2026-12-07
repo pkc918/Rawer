@@ -33,18 +33,18 @@
     "general": {
       "title": "常规",
       "keywords": "常规 项目存储目录 项目地址 图片导出目录 下载 应用语言",
-      "directoryPreview": "目录设置仅供预览，修改保留至应用关闭。",
+      "desktopDirectories": "目录设置在桌面版可用。",
+      "directoryLoadError": "无法读取目录设置。",
+      "projectRestartRequired": "重启后将使用新的项目目录。已有项目保留在原目录。",
       "projectDirectory": {
         "label": "项目存储目录",
-        "description": "Rawer 项目文件夹的存放位置。"
+        "description": "Rawer 项目文件夹的存放位置。更改后需重启应用。"
       },
       "exportDirectory": {
         "label": "图片导出目录",
         "description": "下载编辑后图片的目标位置。"
       },
-      "folderPlaceholder": "输入文件夹路径",
       "changeDirectory": "更改{{label}}",
-      "notSet": "未设置",
       "language": "应用语言",
       "languageDescription": "菜单和控件的显示语言。"
     },

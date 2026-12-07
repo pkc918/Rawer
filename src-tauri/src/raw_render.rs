@@ -1,6 +1,9 @@
 //! Application adapter: asset lookup, bounded preview cache, IPC and export I/O.
 //! Color mathematics and RAW decoding live in the independent rawer-engine crate.
-use crate::{library_root, photo_library};
+use crate::{
+    library_root,
+    photo_library::{self, LibraryRoot},
+};
 #[cfg(test)]
 use rawer_engine::write_source_png;
 use rawer_engine::{
@@ -64,7 +67,7 @@ pub struct RawRenderService {
 impl RawRenderService {
     pub(crate) fn prepare(
         &mut self,
-        root: &Path,
+        root: &LibraryRoot,
         id: &str,
     ) -> Result<(Arc<LinearImage>, RawPreviewInfo), String> {
         if self
@@ -125,7 +128,7 @@ impl RawRenderService {
 
     pub(crate) fn working_image(
         &mut self,
-        root: &Path,
+        root: &LibraryRoot,
         id: &str,
         adjustments: &Adjustments,
     ) -> Result<Arc<LinearImage>, String> {
@@ -136,7 +139,7 @@ impl RawRenderService {
 
     fn detail_pixels(
         &mut self,
-        root: &Path,
+        root: &LibraryRoot,
         asset_id: &str,
         center_x: f64,
         center_y: f64,
@@ -286,18 +289,18 @@ mod tests {
             ..Default::default()
         };
         // This path deliberately does not contain a library or RAW file.
-        let root = Path::new("/nonexistent-rawer-detail-cache-test");
+        let root = LibraryRoot::new("/nonexistent-rawer-detail-cache-test".into());
         let left = service
-            .detail_pixels(root, "sample", 0.0, 0.5, 4, 2, &Adjustments::default())
+            .detail_pixels(&root, "sample", 0.0, 0.5, 4, 2, &Adjustments::default())
             .unwrap();
         let right = service
-            .detail_pixels(root, "sample", 1.0, 0.5, 4, 2, &Adjustments::default())
+            .detail_pixels(&root, "sample", 1.0, 0.5, 4, 2, &Adjustments::default())
             .unwrap();
         assert_ne!(left, right);
         assert_eq!(&right[16..20], &4_u32.to_le_bytes());
         assert_eq!(
             service
-                .detail_pixels(root, "sample", 1.0, 0.5, 4, 2, &Adjustments::default())
+                .detail_pixels(&root, "sample", 1.0, 0.5, 4, 2, &Adjustments::default())
                 .unwrap(),
             right
         );
@@ -371,7 +374,7 @@ pub async fn export_raw_photo(
 }
 
 pub(crate) fn export_to(
-    root: &Path,
+    root: &LibraryRoot,
     id: &str,
     adjustments: &Adjustments,
     output: &Path,

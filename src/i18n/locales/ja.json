@@ -33,18 +33,18 @@
     "general": {
       "title": "一般",
       "keywords": "一般 プロジェクト 保存先 画像 書き出し ダウンロード アプリの言語",
-      "directoryPreview": "フォルダー設定はプレビューです。変更はアプリを終了するまで保持されます。",
+      "desktopDirectories": "フォルダー設定はデスクトップ版で利用できます。",
+      "directoryLoadError": "フォルダー設定を読み込めませんでした。",
+      "projectRestartRequired": "再起動後に新しいプロジェクトフォルダーが使用されます。既存のプロジェクトは元の場所に残ります。",
       "projectDirectory": {
         "label": "プロジェクトの保存先",
-        "description": "Rawer のプロジェクトフォルダーを保存する場所です。"
+        "description": "Rawer のプロジェクトフォルダーの保存先です。変更は再起動後に反映されます。"
       },
       "exportDirectory": {
         "label": "画像の書き出し先",
         "description": "編集した画像をダウンロードする場所です。"
       },
-      "folderPlaceholder": "フォルダーのパスを入力",
       "changeDirectory": "{{label}}を変更",
-      "notSet": "未設定",
       "language": "アプリの言語",
       "languageDescription": "メニューと操作項目の表示言語です。"
     },

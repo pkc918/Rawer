@@ -30,6 +30,7 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 rawer-engine = { path = "crates/rawer-engine" }
 tauri = { version = "2", features = ["protocol-asset"] }
+tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

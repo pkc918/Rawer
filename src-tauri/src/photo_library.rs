@@ -25,6 +25,43 @@ const METADATA_DIRECTORY: &str = "metadata";
 const ASSET_CACHE_VERSION: u32 = 3;
 const DEFAULT_PROJECT_NAME: &str = "默认项目";
 
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub(crate) struct LibraryRoot {
+    projects: PathBuf,
+    data: PathBuf,
+    discover_folders: bool,
+}
+
+impl LibraryRoot {
+    pub(crate) fn new(data: PathBuf) -> Self {
+        Self {
+            projects: data.join(PROJECTS_DIRECTORY),
+            data,
+            discover_folders: true,
+        }
+    }
+
+    pub(crate) fn at_projects_directory(projects: PathBuf) -> Self {
+        Self {
+            data: projects.join(".rawer-library"),
+            projects,
+            discover_folders: false,
+        }
+    }
+
+    pub(crate) fn projects_directory(&self) -> &Path {
+        &self.projects
+    }
+
+    pub(crate) fn asset_directory(&self) -> &Path {
+        if self.discover_folders {
+            &self.data
+        } else {
+            &self.projects
+        }
+    }
+}
+
 const RAW_EXTENSIONS: &[&str] = &[
     "3fr", "ari", "arq", "arw", "cr2", "cr3", "crw", "dcs", "dcr", "dng", "erf", "fff", "iiq",
     "kdc", "mef", "mos", "mrw", "nef", "nrw", "orf", "pef", "raf", "raw", "rw2", "rwl", "sr2",
@@ -120,9 +157,9 @@ struct CachedPhoto {
 // Folder contents stay authoritative, but photo lookups should not rescan every
 // project for each render, thumbnail, or edit save. The index is rebuilt only
 // after a structural operation or an explicit workspace refresh.
-static PHOTO_INDEX: LazyLock<Mutex<HashMap<PathBuf, HashMap<String, CachedPhoto>>>> =
+static PHOTO_INDEX: LazyLock<Mutex<HashMap<LibraryRoot, HashMap<String, CachedPhoto>>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
-static PROJECT_INDEX: LazyLock<Mutex<HashMap<PathBuf, HashMap<String, PathBuf>>>> =
+static PROJECT_INDEX: LazyLock<Mutex<HashMap<LibraryRoot, HashMap<String, PathBuf>>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -324,12 +361,8 @@ fn created_iso(path: &Path) -> String {
         .unwrap_or_else(|_| now_iso())
 }
 
-fn projects_root(root: &Path) -> PathBuf {
-    root.join(PROJECTS_DIRECTORY)
-}
-
-fn local_project_root(root: &Path) -> PathBuf {
-    root.join(LOCAL_PROJECT_DIRECTORY)
+fn local_project_root(root: &LibraryRoot) -> PathBuf {
+    root.data.join(LOCAL_PROJECT_DIRECTORY)
 }
 
 fn meta_root(project: &Path) -> PathBuf {
@@ -450,11 +483,11 @@ fn read_manifest(project: &Path) -> Result<ProjectManifest, String> {
     Ok(manifest)
 }
 
-fn project_dirs(root: &Path) -> Result<Vec<(PathBuf, ProjectManifest)>, String> {
-    let directory = projects_root(root);
-    ensure_project_directory(&directory)?;
+fn project_dirs(root: &LibraryRoot) -> Result<Vec<(PathBuf, ProjectManifest)>, String> {
+    let directory = root.projects_directory();
+    ensure_project_directory(directory)?;
     let mut projects = Vec::new();
-    for entry in fs::read_dir(&directory).map_err(|error| error.to_string())? {
+    for entry in fs::read_dir(directory).map_err(|error| error.to_string())? {
         let entry = entry.map_err(|error| error.to_string())?;
         if !entry
             .file_type()
@@ -471,12 +504,15 @@ fn project_dirs(root: &Path) -> Result<Vec<(PathBuf, ProjectManifest)>, String> 
             continue;
         }
         let path = entry.path();
+        if !root.discover_folders && !manifest_path(&path).is_file() {
+            continue;
+        }
         projects.push((path.clone(), read_manifest(&path)?));
     }
     Ok(projects)
 }
 
-fn managed_dirs(root: &Path) -> Result<Vec<(PathBuf, ProjectManifest)>, String> {
+fn managed_dirs(root: &LibraryRoot) -> Result<Vec<(PathBuf, ProjectManifest)>, String> {
     let mut projects = project_dirs(root)?;
     let local = local_project_root(root);
     if local.is_dir() {
@@ -485,7 +521,7 @@ fn managed_dirs(root: &Path) -> Result<Vec<(PathBuf, ProjectManifest)>, String> 
     Ok(projects)
 }
 
-fn invalidate_workspace_index(root: &Path) {
+fn invalidate_workspace_index(root: &LibraryRoot) {
     if let Ok(mut index) = PHOTO_INDEX.lock() {
         index.remove(root);
     }
@@ -494,7 +530,7 @@ fn invalidate_workspace_index(root: &Path) {
     }
 }
 
-fn build_photo_index(root: &Path) -> Result<HashMap<String, CachedPhoto>, String> {
+fn build_photo_index(root: &LibraryRoot) -> Result<HashMap<String, CachedPhoto>, String> {
     let mut index = HashMap::new();
     for (directory, manifest) in managed_dirs(root)? {
         for record in manifest.photos {
@@ -507,7 +543,7 @@ fn build_photo_index(root: &Path) -> Result<HashMap<String, CachedPhoto>, String
     Ok(index)
 }
 
-fn ensure_photo_index(root: &Path) -> Result<(), String> {
+fn ensure_photo_index(root: &LibraryRoot) -> Result<(), String> {
     let ready = PHOTO_INDEX
         .lock()
         .map_err(|_| "照片索引不可用")?
@@ -519,11 +555,11 @@ fn ensure_photo_index(root: &Path) -> Result<(), String> {
     PHOTO_INDEX
         .lock()
         .map_err(|_| "照片索引不可用")?
-        .insert(root.to_path_buf(), built);
+        .insert(root.clone(), built);
     Ok(())
 }
 
-fn photo_location(root: &Path, id: &str) -> Result<Option<CachedPhoto>, String> {
+fn photo_location(root: &LibraryRoot, id: &str) -> Result<Option<CachedPhoto>, String> {
     ensure_photo_index(root)?;
     Ok(PHOTO_INDEX
         .lock()
@@ -533,7 +569,7 @@ fn photo_location(root: &Path, id: &str) -> Result<Option<CachedPhoto>, String> 
         .cloned())
 }
 
-fn cached_photos(root: &Path) -> Result<Vec<CachedPhoto>, String> {
+fn cached_photos(root: &LibraryRoot) -> Result<Vec<CachedPhoto>, String> {
     ensure_photo_index(root)?;
     Ok(PHOTO_INDEX
         .lock()
@@ -543,7 +579,7 @@ fn cached_photos(root: &Path) -> Result<Vec<CachedPhoto>, String> {
         .unwrap_or_default())
 }
 
-fn ensure_project_index(root: &Path) -> Result<(), String> {
+fn ensure_project_index(root: &LibraryRoot) -> Result<(), String> {
     let ready = PROJECT_INDEX
         .lock()
         .map_err(|_| "项目索引不可用")?
@@ -558,11 +594,11 @@ fn ensure_project_index(root: &Path) -> Result<(), String> {
     PROJECT_INDEX
         .lock()
         .map_err(|_| "项目索引不可用")?
-        .insert(root.to_path_buf(), index);
+        .insert(root.clone(), index);
     Ok(())
 }
 
-fn cache_photo_entry(root: &Path, directory: &Path, record: &PhotoRecord) {
+fn cache_photo_entry(root: &LibraryRoot, directory: &Path, record: &PhotoRecord) {
     if let Ok(mut index) = PHOTO_INDEX.lock()
         && let Some(photos) = index.get_mut(root)
     {
@@ -576,7 +612,7 @@ fn cache_photo_entry(root: &Path, directory: &Path, record: &PhotoRecord) {
     }
 }
 
-fn remove_cached_photo(root: &Path, id: &str) {
+fn remove_cached_photo(root: &LibraryRoot, id: &str) {
     if let Ok(mut index) = PHOTO_INDEX.lock()
         && let Some(photos) = index.get_mut(root)
     {
@@ -584,7 +620,7 @@ fn remove_cached_photo(root: &Path, id: &str) {
     }
 }
 
-fn cache_project_entry(root: &Path, id: &str, directory: &Path) {
+fn cache_project_entry(root: &LibraryRoot, id: &str, directory: &Path) {
     if let Ok(mut index) = PROJECT_INDEX.lock()
         && let Some(projects) = index.get_mut(root)
     {
@@ -592,7 +628,7 @@ fn cache_project_entry(root: &Path, id: &str, directory: &Path) {
     }
 }
 
-fn move_cached_project(root: &Path, id: &str, from: &Path, to: &Path) {
+fn move_cached_project(root: &LibraryRoot, id: &str, from: &Path, to: &Path) {
     cache_project_entry(root, id, to);
     if let Ok(mut index) = PHOTO_INDEX.lock()
         && let Some(photos) = index.get_mut(root)
@@ -605,7 +641,7 @@ fn move_cached_project(root: &Path, id: &str, from: &Path, to: &Path) {
     }
 }
 
-fn remove_cached_project(root: &Path, id: &str, directory: &Path) {
+fn remove_cached_project(root: &LibraryRoot, id: &str, directory: &Path) {
     if let Ok(mut index) = PROJECT_INDEX.lock()
         && let Some(projects) = index.get_mut(root)
     {
@@ -618,7 +654,7 @@ fn remove_cached_project(root: &Path, id: &str, directory: &Path) {
     }
 }
 
-fn find_project_dir(root: &Path, id: &str) -> Result<Option<PathBuf>, String> {
+fn find_project_dir(root: &LibraryRoot, id: &str) -> Result<Option<PathBuf>, String> {
     ensure_project_index(root)?;
     Ok(PROJECT_INDEX
         .lock()
@@ -629,7 +665,7 @@ fn find_project_dir(root: &Path, id: &str) -> Result<Option<PathBuf>, String> {
 }
 
 fn find_photo_entry(
-    root: &Path,
+    root: &LibraryRoot,
     id: &str,
 ) -> Result<Option<(PathBuf, ProjectManifest, PhotoRecord)>, String> {
     let Some(cached) = photo_location(root, id)? else {
@@ -877,7 +913,7 @@ fn stored_photo(directory: &Path, id: &str, record: &PhotoRecord) -> Result<Stor
 }
 
 fn import_into_directory(
-    root: &Path,
+    root: &LibraryRoot,
     directory: &Path,
     name: &str,
     bytes: &[u8],
@@ -909,11 +945,11 @@ fn import_into_directory(
     stored_photo(directory, &id, &record)
 }
 
-pub fn create_project(root: &Path, name: &str) -> Result<CatalogProject, String> {
-    let projects = projects_root(root);
-    ensure_project_directory(&projects)?;
+pub fn create_project(root: &LibraryRoot, name: &str) -> Result<CatalogProject, String> {
+    let projects = root.projects_directory();
+    ensure_project_directory(projects)?;
     let name = safe_project_name(name)?;
-    let directory = projects.join(unique_directory_name(&projects, &name));
+    let directory = projects.join(unique_directory_name(projects, &name));
     ensure_project_directory(&directory)?;
     let manifest = ProjectManifest {
         version: 1,
@@ -926,7 +962,7 @@ pub fn create_project(root: &Path, name: &str) -> Result<CatalogProject, String>
     load_project(&directory)
 }
 
-pub fn rename_project(root: &Path, id: &str, name: &str) -> Result<CatalogProject, String> {
+pub fn rename_project(root: &LibraryRoot, id: &str, name: &str) -> Result<CatalogProject, String> {
     let directory = find_project_dir(root, id)?.ok_or("项目不存在")?;
     let name = safe_project_name(name)?;
     let parent = directory.parent().ok_or("无效的项目目录")?;
@@ -946,14 +982,14 @@ pub fn rename_project(root: &Path, id: &str, name: &str) -> Result<CatalogProjec
     load_project(&target)
 }
 
-pub fn delete_project(root: &Path, id: &str) -> Result<(), String> {
+pub fn delete_project(root: &LibraryRoot, id: &str) -> Result<(), String> {
     let directory = find_project_dir(root, id)?.ok_or("项目不存在")?;
     fs::remove_dir_all(&directory).map_err(|error| format!("无法删除项目文件夹：{error}"))?;
     remove_cached_project(root, id, &directory);
     Ok(())
 }
 
-pub fn delete_photo(root: &Path, id: &str) -> Result<(), String> {
+pub fn delete_photo(root: &LibraryRoot, id: &str) -> Result<(), String> {
     let Some((directory, mut manifest, record)) = find_photo_entry(root, id)? else {
         return Err("照片不存在".into());
     };
@@ -976,13 +1012,13 @@ pub fn delete_photo(root: &Path, id: &str) -> Result<(), String> {
     Ok(())
 }
 
-pub fn import_photo(root: &Path, name: &str, bytes: &[u8]) -> Result<StoredPhoto, String> {
+pub fn import_photo(root: &LibraryRoot, name: &str, bytes: &[u8]) -> Result<StoredPhoto, String> {
     let directory = local_project_root(root);
     import_into_directory(root, &directory, name, bytes)
 }
 
 pub fn import_project_photo(
-    root: &Path,
+    root: &LibraryRoot,
     project_id: &str,
     name: &str,
     bytes: &[u8],
@@ -991,7 +1027,7 @@ pub fn import_project_photo(
     import_into_directory(root, &directory, name, bytes)
 }
 
-pub fn load_photo(root: &Path, id: &str) -> Result<StoredPhoto, String> {
+pub fn load_photo(root: &LibraryRoot, id: &str) -> Result<StoredPhoto, String> {
     let Some(cached) = photo_location(root, id)? else {
         return Err("照片不存在".into());
     };
@@ -999,7 +1035,7 @@ pub fn load_photo(root: &Path, id: &str) -> Result<StoredPhoto, String> {
 }
 
 /// Local reopening reuses the original and its sidecar, not a fresh asset with empty edits.
-pub fn reopen_photo(root: &Path, name: &str, bytes: &[u8]) -> Result<StoredPhoto, String> {
+pub fn reopen_photo(root: &LibraryRoot, name: &str, bytes: &[u8]) -> Result<StoredPhoto, String> {
     let mut candidates = Vec::new();
     for cached in cached_photos(root)? {
         if cached.record.file != name {
@@ -1021,13 +1057,19 @@ pub fn reopen_photo(root: &Path, name: &str, bytes: &[u8]) -> Result<StoredPhoto
     import_photo(root, name, bytes)
 }
 
-pub fn save_photo_edits(root: &Path, id: &str, document: &PhotoEditDocument) -> Result<(), String> {
+pub fn save_photo_edits(
+    root: &LibraryRoot,
+    id: &str,
+    document: &PhotoEditDocument,
+) -> Result<(), String> {
     let photo = load_photo(root, id)?;
     photo_edits::save(Path::new(&photo.original_path), id, document)
 }
 
-pub fn load_workspace(root: &Path) -> Result<Option<Vec<CatalogProject>>, String> {
-    migrate_legacy_library(root)?;
+pub fn load_workspace(root: &LibraryRoot) -> Result<Option<Vec<CatalogProject>>, String> {
+    if root.discover_folders {
+        migrate_legacy_library(root)?;
+    }
     invalidate_workspace_index(root);
     let mut directories = project_dirs(root)?;
     if directories.is_empty() {
@@ -1047,7 +1089,7 @@ pub fn load_workspace(root: &Path) -> Result<Option<Vec<CatalogProject>>, String
 }
 
 /// Keep the old IPC shape, but structure is owned by the project folder commands.
-pub fn save_workspace(root: &Path, projects: Vec<CatalogProject>) -> Result<(), String> {
+pub fn save_workspace(root: &LibraryRoot, projects: Vec<CatalogProject>) -> Result<(), String> {
     for project in projects {
         for photo in &project.photos {
             let Some(id) = &photo.asset_id else {
@@ -1072,10 +1114,10 @@ pub fn save_workspace(root: &Path, projects: Vec<CatalogProject>) -> Result<(), 
     Ok(())
 }
 
-fn migrate_legacy_library(root: &Path) -> Result<(), String> {
-    let projects = projects_root(root);
+fn migrate_legacy_library(root: &LibraryRoot) -> Result<(), String> {
+    let projects = root.projects_directory();
     let has_projects = projects.is_dir()
-        && fs::read_dir(&projects).ok().is_some_and(|entries| {
+        && fs::read_dir(projects).ok().is_some_and(|entries| {
             entries.flatten().any(|entry| {
                 entry.file_type().is_ok_and(|kind| kind.is_dir())
                     && !entry.file_name().to_string_lossy().starts_with('.')
@@ -1084,14 +1126,14 @@ fn migrate_legacy_library(root: &Path) -> Result<(), String> {
     if has_projects {
         return Ok(());
     }
-    let catalog_path = root.join("workspace.json");
+    let catalog_path = root.data.join("workspace.json");
     if !catalog_path.is_file() {
         return Ok(());
     }
     let catalog: LegacyCatalog =
         serde_json::from_slice(&fs::read(&catalog_path).map_err(|error| error.to_string())?)
             .map_err(|error| format!("旧照片库索引损坏：{error}"))?;
-    ensure_project_directory(&projects)?;
+    ensure_project_directory(projects)?;
     for project in catalog.projects {
         if project.id.starts_with("demo-")
             && !project.photos.iter().any(|photo| photo.asset_id.is_some())
@@ -1099,7 +1141,7 @@ fn migrate_legacy_library(root: &Path) -> Result<(), String> {
             continue;
         }
         let project_directory = projects.join(unique_directory_name(
-            &projects,
+            projects,
             &safe_project_name(&project.name).unwrap_or_else(|_| "未命名项目".into()),
         ));
         ensure_project_directory(&project_directory)?;
@@ -1113,7 +1155,7 @@ fn migrate_legacy_library(root: &Path) -> Result<(), String> {
             let Some(asset_id) = photo.asset_id else {
                 continue;
             };
-            let asset_directory = root.join("assets").join(&asset_id);
+            let asset_directory = root.data.join("assets").join(&asset_id);
             let record: LegacyAssetRecord = match fs::read(asset_directory.join("metadata.json"))
                 .ok()
                 .and_then(|bytes| serde_json::from_slice(&bytes).ok())
@@ -1148,18 +1190,18 @@ fn migrate_legacy_library(root: &Path) -> Result<(), String> {
 mod tests {
     use super::*;
 
-    struct TestLibrary(PathBuf);
+    struct TestLibrary(LibraryRoot);
     impl TestLibrary {
         fn new() -> Self {
-            Self(
-                std::env::temp_dir()
-                    .join(format!("rawer-library-test-{}", Uuid::new_v4().simple())),
-            )
+            Self(LibraryRoot::new(std::env::temp_dir().join(format!(
+                "rawer-library-test-{}",
+                Uuid::new_v4().simple()
+            ))))
         }
     }
     impl Drop for TestLibrary {
         fn drop(&mut self) {
-            let _ = fs::remove_dir_all(&self.0);
+            let _ = fs::remove_dir_all(&self.0.data);
         }
     }
 
@@ -1174,7 +1216,7 @@ mod tests {
         assert_eq!(loaded.len(), 1);
         assert_eq!(loaded[0].name, DEFAULT_PROJECT_NAME);
         assert!(loaded[0].photos.is_empty());
-        let folder = projects_root(&library.0).join(DEFAULT_PROJECT_NAME);
+        let folder = library.0.projects_directory().join(DEFAULT_PROJECT_NAME);
         assert!(folder.join(".rawer").join(MANIFEST_FILE).is_file());
         assert_eq!(load_workspace(&library.0).unwrap().unwrap().len(), 1);
     }
@@ -1187,7 +1229,7 @@ mod tests {
             DEFAULT_PROJECT_NAME
         );
         let project = create_project(&library.0, "山野之间").unwrap();
-        let folder = projects_root(&library.0).join(&project.name);
+        let folder = library.0.projects_directory().join(&project.name);
         assert!(folder.is_dir());
         let photo =
             import_project_photo(&library.0, &project.id, "照片.DNG", &dng_fixture()).unwrap();
@@ -1211,7 +1253,7 @@ mod tests {
     fn external_images_are_discovered_and_non_images_are_ignored() {
         let library = TestLibrary::new();
         let project = create_project(&library.0, "Folder").unwrap();
-        let folder = projects_root(&library.0).join(&project.name);
+        let folder = library.0.projects_directory().join(&project.name);
         fs::write(folder.join("notes.txt"), b"ignore").unwrap();
         fs::write(folder.join(".DS_Store"), b"ignore").unwrap();
         let image = image::DynamicImage::new_rgb8(2, 2);
@@ -1241,9 +1283,11 @@ mod tests {
         let renamed = rename_project(&library.0, &project.id, "After").unwrap();
         assert_eq!(renamed.name, "After");
         assert_eq!(renamed.id, project.id);
-        assert!(!projects_root(&library.0).join("Before").exists());
+        assert!(!library.0.projects_directory().join("Before").exists());
         assert!(
-            projects_root(&library.0)
+            library
+                .0
+                .projects_directory()
                 .join("After")
                 .join("photo.DNG")
                 .is_file()
@@ -1309,7 +1353,7 @@ mod tests {
     #[test]
     fn legacy_assets_are_copied_into_project_folders_on_first_scan() {
         let library = TestLibrary::new();
-        let asset = library.0.join("assets").join("legacy-asset");
+        let asset = library.0.data.join("assets").join("legacy-asset");
         fs::create_dir_all(&asset).unwrap();
         fs::write(asset.join("original.DNG"), dng_fixture()).unwrap();
         write_json(
@@ -1318,7 +1362,7 @@ mod tests {
         )
         .unwrap();
         write_json(
-            &library.0.join("workspace.json"),
+            &library.0.data.join("workspace.json"),
             &serde_json::json!({
                 "version": 3,
                 "projects": [{
@@ -1344,7 +1388,9 @@ mod tests {
             Some("legacy-asset")
         );
         assert!(
-            projects_root(&library.0)
+            library
+                .0
+                .projects_directory()
                 .join("旧项目")
                 .join("旧照片.DNG")
                 .is_file()

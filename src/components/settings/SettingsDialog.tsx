@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { Blocks, Search, Settings } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
@@ -12,7 +13,12 @@ import { Button } from "@/components/ui/button";
 import { IconTooltip } from "@/components/ui/icon-tooltip";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { GeneralSettings, type GeneralSettingsValues } from "./GeneralSettings";
+import {
+  GeneralSettings,
+  type DirectoryChange,
+  type DirectoryKey,
+  type DirectoryValues,
+} from "./GeneralSettings";
 import { ModelSettings } from "./ModelSettings";
 
 const sections = [
@@ -24,19 +30,45 @@ export function SettingsDialog() {
   const { t, i18n } = useTranslation();
   const [search, setSearch] = useState("");
   const [section, setSection] = useState<(typeof sections)[number]["id"]>("general");
-  const [general, setGeneral] = useState<GeneralSettingsValues>({
-    projectDirectory: "",
-    exportDirectory: "",
-  });
+  const desktop = isTauri();
+  const [directories, setDirectories] = useState<DirectoryValues>();
+  const [directoryLoadFailed, setDirectoryLoadFailed] = useState(false);
+  const [directoryChange, setDirectoryChange] = useState<DirectoryChange>();
   useEffect(() => setSearch(""), [i18n.resolvedLanguage]);
   const query = search.trim().toLowerCase();
   const matches = sections.filter(({ id }) => t(`settings.${id}.keywords`).includes(query));
 
+  function loadDirectories() {
+    setDirectoryLoadFailed(false);
+    void invoke<DirectoryValues>("get_directory_settings").then(setDirectories, () =>
+      setDirectoryLoadFailed(true),
+    );
+  }
+
+  async function changeDirectory(setting: DirectoryKey) {
+    if (directoryChange && directoryChange.error === undefined) return;
+    setDirectoryChange({ setting });
+    try {
+      const saved = await invoke<DirectoryValues | null>("choose_directory_setting", { setting });
+      if (saved) setDirectories(saved);
+      setDirectoryChange(undefined);
+    } catch (error) {
+      setDirectoryChange({
+        setting,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
   return (
     <Dialog
       onOpenChange={(open) => {
-        if (open) setSection("general");
-        else setSearch("");
+        if (open) {
+          setSection("general");
+          if (desktop && !directories) loadDirectories();
+        } else {
+          setSearch("");
+        }
       }}
     >
       <IconTooltip label={t("settings.title")} side="right">
@@ -108,7 +140,13 @@ export function SettingsDialog() {
         <ScrollArea key={section} className="min-h-0 min-w-0" id="settings-content">
           <div className="px-5 py-5 sm:px-6 md:py-6">
             {section === "general" ? (
-              <GeneralSettings values={general} onChange={setGeneral} />
+              <GeneralSettings
+                desktop={desktop}
+                values={directories}
+                loadFailed={directoryLoadFailed}
+                change={directoryChange}
+                onChange={(setting) => void changeDirectory(setting)}
+              />
             ) : (
               <ModelSettings />
             )}

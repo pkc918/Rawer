@@ -1,5 +1,6 @@
 mod agent;
 mod atomic_file;
+mod directory_settings;
 mod model_settings;
 mod photo_edits;
 mod photo_library;
@@ -9,15 +10,9 @@ mod window;
 mod xmp_edits;
 
 use agent::{AgentProcess, protocol::AgentSendRequest};
+use directory_settings::library_root;
 use std::sync::Mutex;
 use tauri::Manager;
-
-fn library_root(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
-    app.path()
-        .app_data_dir()
-        .map(|path| path.join("photo-library"))
-        .map_err(|e| e.to_string())
-}
 
 #[tauri::command]
 async fn import_photo(
@@ -52,7 +47,7 @@ async fn import_photo(
                 .into_owned()
         })
         .filter(|value| !value.is_empty());
-    tauri::async_runtime::spawn_blocking(move || {
+    let photo = tauri::async_runtime::spawn_blocking(move || {
         if reuse {
             photo_library::reopen_photo(&root, &name, &bytes)
         } else if let Some(project_id) = project_id {
@@ -62,7 +57,8 @@ async fn import_photo(
         }
     })
     .await
-    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())??;
+    allow_photo_preview(&app, photo)
 }
 
 #[tauri::command]
@@ -71,9 +67,44 @@ async fn load_photo(
     id: String,
 ) -> Result<photo_library::StoredPhoto, String> {
     let root = library_root(&app)?;
-    tauri::async_runtime::spawn_blocking(move || photo_library::load_photo(&root, &id))
+    let photo = tauri::async_runtime::spawn_blocking(move || photo_library::load_photo(&root, &id))
         .await
-        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())??;
+    allow_photo_preview(&app, photo)
+}
+
+fn allow_photo_preview(
+    app: &tauri::AppHandle,
+    mut photo: photo_library::StoredPhoto,
+) -> Result<photo_library::StoredPhoto, String> {
+    if let Some(path) = &mut photo.preview_path {
+        // The asset protocol rejects parent components even when the OS can open the file.
+        if std::path::Path::new(path.as_str())
+            .components()
+            .any(|part| part == std::path::Component::ParentDir)
+        {
+            *path = std::fs::canonicalize(path.as_str())
+                .map_err(|error| error.to_string())?
+                .to_string_lossy()
+                .into_owned();
+        }
+        let scope = app.asset_protocol_scope();
+        if !scope.is_allowed(path.as_str()) {
+            let resolved =
+                std::fs::canonicalize(path.as_str()).map_err(|error| error.to_string())?;
+            let library = library_root(app)?
+                .asset_directory()
+                .canonicalize()
+                .map_err(|error| error.to_string())?;
+            if !resolved.starts_with(library) {
+                return Err("图片预览不在项目存储目录内".into());
+            }
+            scope
+                .allow_file(resolved)
+                .map_err(|error| error.to_string())?;
+        }
+    }
+    Ok(photo)
 }
 
 #[tauri::command]
@@ -184,7 +215,11 @@ pub fn run() {
         .manage(window::StartupState::default())
         .manage(Mutex::new(raw_render::RawRenderService::default()))
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
+            app.manage(Mutex::new(directory_settings::DirectorySettings::load(
+                app.handle(),
+            )?));
             if let Some(main) = app.get_webview_window("main") {
                 window::initialize(&main, app.state::<window::ZoomState>().inner())?;
                 // Never leave an invisible app if the WebView fails to boot.
@@ -204,6 +239,8 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            directory_settings::get_directory_settings,
+            directory_settings::choose_directory_setting,
             import_photo,
             load_photo,
             load_workspace,

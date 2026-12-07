@@ -33,18 +33,18 @@
     "general": {
       "title": "General",
       "keywords": "general project storage folder image export folder download app language",
-      "directoryPreview": "Folder settings are a preview. Edits are kept until you quit.",
+      "desktopDirectories": "Folder settings are available in the desktop app.",
+      "directoryLoadError": "Could not load folder settings.",
+      "projectRestartRequired": "Restart to use the new project folder. Existing projects stay in their original location.",
       "projectDirectory": {
         "label": "Project storage folder",
-        "description": "Where Rawer project folders are stored."
+        "description": "Where Rawer stores project folders. Changes apply after restart."
       },
       "exportDirectory": {
         "label": "Image export folder",
         "description": "Where edited images are downloaded."
       },
-      "folderPlaceholder": "Enter a folder path",
       "changeDirectory": "Change {{label}}",
-      "notSet": "Not set",
       "language": "App language",
       "languageDescription": "The display language for menus and controls."
     },

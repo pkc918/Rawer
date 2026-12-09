@@ -52,7 +52,7 @@ Rawer 是一个专注于照片编辑的 Agent。你可以用自然语言描述�
 感谢每一位参与 Rawer 的贡献者。
 
 <a href="https://github.com/pkc918/Rawer/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=pkc918/Rawer" alt="Rawer 贡献者头像" />
+  <img src="https://contrib.rocks/image?repo=pkc918/rawer" alt="Rawer 贡献者头像" />
 </a>
 
 ## 鸣谢

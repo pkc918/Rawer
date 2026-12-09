@@ -52,7 +52,7 @@ The desktop app supports the following RAW formats:
 Thank you to everyone who contributes to Rawer.
 
 <a href="https://github.com/pkc918/Rawer/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=pkc918/Rawer" alt="Rawer contributors" />
+  <img src="https://contrib.rocks/image?repo=pkc918/rawer" alt="Rawer contributors" />
 </a>
 
 ## Acknowledgements

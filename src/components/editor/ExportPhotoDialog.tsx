@@ -101,7 +101,6 @@ export function ExportPhotoDialog({
   const busy = exporting || choosing;
   const canExport = Boolean(fileName && (!desktop || directory) && !busy);
   const missingDirectory = desktop && !loadingDirectory && !directory;
-  const contentAspect = width && height && width > 0 && height > 0 ? width / height : 3 / 2;
 
   useEffect(() => {
     void setWindowControlsHidden(true).catch(() => undefined);
@@ -245,25 +244,31 @@ export function ExportPhotoDialog({
                 </div>
               </div>
 
-              <div className="island flex h-[8.5rem] min-w-0 shrink-0 flex-col overflow-hidden rounded-2xl">
+              <div className="island flex h-30 min-w-0 shrink-0 flex-col overflow-hidden rounded-2xl">
                 <div className="min-h-0 flex-1 overflow-x-auto overflow-y-hidden p-1.5 pb-2">
                   <div
                     role="list"
                     aria-label={t("photoExport.item")}
-                    className="flex h-full w-max min-w-full items-stretch gap-2"
+                    className="flex h-full w-max min-w-full items-center gap-2"
                   >
                     <div
                       role="listitem"
                       aria-current="true"
                       aria-label={photo.name}
                       title={photo.name}
-                      style={{ aspectRatio: contentAspect }}
-                      className="relative flex h-full shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted/40 ring-2 ring-foreground/70 ring-offset-2 ring-offset-background"
+                      className="relative flex h-15 w-auto shrink-0 items-center justify-center"
                     >
                       {preview ? (
-                        <img src={preview} alt="" className="size-full object-cover" />
+                        <img
+                          src={preview}
+                          alt=""
+                          draggable={false}
+                          className="h-full w-auto rounded-lg bg-muted/40 object-contain ring-2 ring-foreground/70 ring-offset-2 ring-offset-background"
+                        />
                       ) : (
-                        <ImageIcon aria-hidden="true" className="size-5 text-muted-foreground" />
+                        <div className="flex h-full w-20 items-center justify-center rounded-lg bg-muted/40 ring-2 ring-foreground/70 ring-offset-2 ring-offset-background">
+                          <ImageIcon aria-hidden="true" className="size-5 text-muted-foreground" />
+                        </div>
                       )}
                     </div>
                   </div>

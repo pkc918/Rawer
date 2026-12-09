@@ -127,7 +127,7 @@ pub fn write_png(
     depth: OutputDepth,
     out: impl Write,
 ) -> Result<()> {
-    write_image_png(image, p, depth, out, false)
+    write_image_png(image, p, depth, out, false, None)
 }
 
 /// Crop is an output transform; preview/detail buffers remain in full-image coordinates.
@@ -137,7 +137,19 @@ pub fn write_export_png(
     depth: OutputDepth,
     out: impl Write,
 ) -> Result<()> {
-    write_image_png(image, p, depth, out, true)
+    write_image_png(image, p, depth, out, true, None)
+}
+
+/// Export with an explicit output size. Resizing happens after the full adjustment
+/// pipeline so crops, geometry and detail processing keep source coordinates.
+pub fn write_export_png_sized(
+    image: &LinearImage,
+    p: &Adjustments,
+    depth: OutputDepth,
+    size: (u32, u32),
+    out: impl Write,
+) -> Result<()> {
+    write_image_png(image, p, depth, out, true, Some(size))
 }
 
 fn write_image_png(
@@ -146,6 +158,7 @@ fn write_image_png(
     depth: OutputDepth,
     out: impl Write,
     crop_output: bool,
+    output_size: Option<(u32, u32)>,
 ) -> Result<()> {
     p.validate()?;
     let white_balance = if !image.system_rendered
@@ -296,7 +309,18 @@ fn write_image_png(
     } else {
         (0, 0, frame_width, frame_height)
     };
+    let (output_width, output_height) = output_size.unwrap_or((width, height));
+    if output_width == 0
+        || output_height == 0
+        || output_width > 32_768
+        || output_height > 32_768
+        || output_width as u64 * output_height as u64 > crate::image::MAX_PIXELS as u64
+    {
+        return Err("无效或过大的导出尺寸（最多 8000 万像素）".into());
+    }
+    let resized = output_width != width || output_height != height;
     let resample = geometry.is_some()
+        || resized
         || crop.is_some_and(|p| {
             p.angle != 0.0
                 || [
@@ -326,7 +350,7 @@ fn write_image_png(
     };
     let mut mask_top = 0;
     let mut mask_end = 0;
-    let mut encoder = png::Encoder::new(out, width, height);
+    let mut encoder = png::Encoder::new(out, output_width, output_height);
     encoder.set_color(if geometry.is_some() {
         png::ColorType::Rgba
     } else {
@@ -403,11 +427,11 @@ fn write_image_png(
             }
         }
         if resample {
-            for y in 0..height {
+            for y in 0..output_height {
                 row.clear();
-                for x in 0..width {
-                    let u = (x as f64 + 0.5) / width as f64;
-                    let v = (y as f64 + 0.5) / height as f64;
+                for x in 0..output_width {
+                    let u = (x as f64 + 0.5) / output_width as f64;
+                    let v = (y as f64 + 0.5) / output_height as f64;
                     let mut point = crop.map_or((u, v), |crop| {
                         crop.source_point(
                             crop.x + u * crop.width,
@@ -457,6 +481,39 @@ fn write_image_png(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn export_resizes_to_the_requested_output_dimensions() {
+        let image = LinearImage::new(8, 4, vec![[0.18; 3]; 32]).unwrap();
+        let decode = |bytes| {
+            let mut reader = png::Decoder::new(std::io::Cursor::new(bytes))
+                .read_info()
+                .unwrap();
+            let mut out = vec![0; reader.output_buffer_size().unwrap()];
+            let info = reader.next_frame(&mut out).unwrap();
+            (info, out)
+        };
+        let mut bytes = Vec::new();
+        write_export_png_sized(
+            &image,
+            &Adjustments::default(),
+            OutputDepth::Eight,
+            (3, 2),
+            &mut bytes,
+        )
+        .unwrap();
+        let (info, pixels) = decode(bytes);
+        assert_eq!((info.width, info.height), (3, 2));
+        assert_eq!(pixels.len(), 3 * 2 * 3);
+        assert!(write_export_png_sized(
+            &image,
+            &Adjustments::default(),
+            OutputDepth::Eight,
+            (0, 2),
+            &mut Vec::new(),
+        )
+        .is_err());
+    }
 
     #[test]
     fn rotated_export_is_opaque_full_precision_and_keeps_the_center_pixel() {

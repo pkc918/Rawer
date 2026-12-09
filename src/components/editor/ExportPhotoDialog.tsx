@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
-import { Image as ImageIcon, Plus } from "lucide-react";
+import { Image as ImageIcon, Link2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -21,6 +22,15 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { exportPreviewUrl, type ExportPreviewSource } from "@/features/editor/export-preview";
+import {
+  exportBaseSize,
+  exportSizeFromHeight,
+  exportSizeFromPercent,
+  exportSizeFromWidth,
+  exportSizePercent,
+  isValidExportSize,
+  type ExportImageSize,
+} from "@/features/editor/export-size";
 import {
   defaultExportName,
   exportExtensions,
@@ -34,8 +44,9 @@ import { uiMessage } from "@/i18n/uiText";
 import { setWindowControlsHidden } from "@/lib/native-window";
 import { cn } from "@/lib/utils";
 
-const compactField = "h-8 min-w-0 rounded-lg px-2.5 text-xs md:text-xs";
 const fieldGrid = "grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2";
+const plainNumberInput =
+  "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none";
 type PreviewMode = "preview" | "compare";
 
 function ExportSection({ title, children }: { title: string; children: ReactNode }) {
@@ -53,25 +64,116 @@ function ExportSection({ title, children }: { title: string; children: ReactNode
   );
 }
 
-function DimensionsPanel({ title, scalable }: { title: string; scalable?: boolean }) {
+function ImageSizePanel({
+  base,
+  width,
+  height,
+  scale,
+  disabled,
+  invalid,
+  onWidthChange,
+  onHeightChange,
+  onScaleChange,
+}: {
+  base?: ExportImageSize;
+  width: string;
+  height: string;
+  scale: string;
+  disabled: boolean;
+  invalid: boolean;
+  onWidthChange: (value: string) => void;
+  onHeightChange: (value: string) => void;
+  onScaleChange: (value: string) => void;
+}) {
   const { t } = useTranslation();
   const id = useId();
+  const unavailable = disabled || !base;
   return (
-    <ExportSection title={title}>
-      <fieldset disabled aria-label={title}>
-        <div className={cn(fieldGrid, "text-xs text-muted-foreground")}>
-          <label htmlFor={`${id}-width`}>{t("photoExport.width")}</label>
-          <Input id={`${id}-width`} placeholder="—" className={cn(compactField, "w-full")} />
-          <label htmlFor={`${id}-height`}>{t("photoExport.height")}</label>
-          <Input id={`${id}-height`} placeholder="—" className={cn(compactField, "w-full")} />
-          {scalable && (
-            <>
-              <label htmlFor={`${id}-scale`}>{t("photoExport.scale")}</label>
-              <Input id={`${id}-scale`} placeholder="100%" className={cn(compactField, "w-full")} />
-            </>
-          )}
+    <ExportSection title={t("photoExport.imageSize")}>
+      <div className="space-y-2">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+          <InputGroup
+            data-disabled={unavailable}
+            className="h-8 rounded-lg bg-transparent dark:bg-transparent"
+          >
+            <InputGroupAddon align="inline-start" className="pl-2.5 text-xs">
+              {t("photoExport.width")}
+            </InputGroupAddon>
+            <InputGroupInput
+              id={`${id}-width`}
+              type="number"
+              inputMode="numeric"
+              min={1}
+              step={1}
+              value={width}
+              disabled={unavailable}
+              aria-invalid={invalid}
+              placeholder="—"
+              onChange={(event) => onWidthChange(event.target.value)}
+              className={cn(plainNumberInput, "h-8 px-1 text-xs md:text-xs")}
+            />
+            <InputGroupAddon align="inline-end" className="pr-2.5 text-[10px]">
+              px
+            </InputGroupAddon>
+          </InputGroup>
+          <span
+            role="img"
+            aria-label={t("photoExport.lockedRatio")}
+            title={t("photoExport.lockedRatio")}
+            className="grid size-5 shrink-0 place-items-center rounded-full bg-foreground/5 text-muted-foreground"
+          >
+            <Link2 aria-hidden="true" strokeWidth={1.8} className="size-3" />
+          </span>
+          <InputGroup
+            data-disabled={unavailable}
+            className="h-8 rounded-lg bg-transparent dark:bg-transparent"
+          >
+            <InputGroupAddon align="inline-start" className="pl-2.5 text-xs">
+              {t("photoExport.height")}
+            </InputGroupAddon>
+            <InputGroupInput
+              id={`${id}-height`}
+              type="number"
+              inputMode="numeric"
+              min={1}
+              step={1}
+              value={height}
+              disabled={unavailable}
+              aria-invalid={invalid}
+              placeholder="—"
+              onChange={(event) => onHeightChange(event.target.value)}
+              className={cn(plainNumberInput, "h-8 px-1 text-xs md:text-xs")}
+            />
+            <InputGroupAddon align="inline-end" className="pr-2.5 text-[10px]">
+              px
+            </InputGroupAddon>
+          </InputGroup>
         </div>
-      </fieldset>
+        <InputGroup
+          data-disabled={unavailable}
+          className="h-8 rounded-lg bg-transparent dark:bg-transparent"
+        >
+          <InputGroupAddon align="inline-start" className="pl-2.5 text-xs">
+            {t("photoExport.scale")}
+          </InputGroupAddon>
+          <InputGroupInput
+            id={`${id}-scale`}
+            type="number"
+            inputMode="numeric"
+            min={1}
+            step={1}
+            value={scale}
+            disabled={unavailable}
+            aria-invalid={invalid}
+            placeholder="100"
+            onChange={(event) => onScaleChange(event.target.value)}
+            className={cn(plainNumberInput, "h-8 px-1 text-xs md:text-xs")}
+          />
+          <InputGroupAddon align="inline-end" className="pr-3 text-xs">
+            %
+          </InputGroupAddon>
+        </InputGroup>
+      </div>
     </ExportSection>
   );
 }
@@ -97,14 +199,61 @@ export function ExportPhotoDialog({
     () => exportPreviewUrl(exportPreview, photo.adjustments) ?? sourcePreview,
     [exportPreview, photo.adjustments, sourcePreview],
   );
-  const { width, height } = photo.metadata ?? {};
   const [name, setName] = useState(() => defaultExportName(photo.name));
   const [format, setFormat] = useState<PhotoExportFormat>("png");
   const [error, setError] = useState("");
   const [previewMode, setPreviewMode] = useState<PreviewMode>("preview");
+  const [imageWidth, setImageWidth] = useState("");
+  const [imageHeight, setImageHeight] = useState("");
+  const [imageScale, setImageScale] = useState("100");
+  const [loadedBaseSize, setLoadedBaseSize] = useState<ExportImageSize>();
+  const metadataBaseSize = useMemo(
+    () => exportBaseSize(photo.metadata?.width, photo.metadata?.height, photo.adjustments),
+    [photo.metadata?.width, photo.metadata?.height, photo.adjustments],
+  );
+  const baseSize = metadataBaseSize ?? loadedBaseSize;
+  const parsedImageSize = useMemo<ExportImageSize | undefined>(() => {
+    if (!imageWidth.trim() || !imageHeight.trim()) return;
+    const nextWidth = Number(imageWidth);
+    const nextHeight = Number(imageHeight);
+    return Number.isFinite(nextWidth) && Number.isFinite(nextHeight)
+      ? { width: nextWidth, height: nextHeight }
+      : undefined;
+  }, [imageHeight, imageWidth]);
+  const imageSizeInvalid = Boolean(baseSize && !isValidExportSize(parsedImageSize));
+  const exportImageSize = isValidExportSize(parsedImageSize) ? parsedImageSize : undefined;
+  const summarySize = exportImageSize ?? baseSize;
   const fileName = exportFileName(name);
   const busy = exporting;
-  const canExport = Boolean(fileName && !busy);
+  const canExport = Boolean(fileName && !busy && !imageSizeInvalid);
+
+  useEffect(() => {
+    if (metadataBaseSize) {
+      setLoadedBaseSize(undefined);
+      return;
+    }
+    const source = photo.previewUrl ?? photo.thumbnailUrl;
+    if (!source) return;
+    let cancelled = false;
+    const image = new Image();
+    image.onload = () => {
+      if (!cancelled)
+        setLoadedBaseSize(
+          exportBaseSize(image.naturalWidth, image.naturalHeight, photo.adjustments),
+        );
+    };
+    image.src = source;
+    return () => {
+      cancelled = true;
+    };
+  }, [metadataBaseSize, photo.adjustments, photo.previewUrl, photo.thumbnailUrl]);
+
+  useEffect(() => {
+    if (!baseSize) return;
+    setImageWidth(String(baseSize.width));
+    setImageHeight(String(baseSize.height));
+    setImageScale("100");
+  }, [baseSize]);
 
   useEffect(() => {
     void setWindowControlsHidden(true).catch(() => undefined);
@@ -117,7 +266,11 @@ export function ExportPhotoDialog({
     if (!canExport || !fileName) return;
     setError("");
     try {
-      await onExport({ fileName, format });
+      await onExport({
+        fileName,
+        format,
+        ...(exportImageSize ? { imageSize: exportImageSize } : {}),
+      });
     } catch (error) {
       setError(error instanceof Error ? error.message : String(error));
     }
@@ -126,6 +279,35 @@ export function ExportPhotoDialog({
   function changeFormat(value: PhotoExportFormat) {
     setFormat(value);
     setName((current) => exportFileName(current) ?? current);
+  }
+
+  function changeImageWidth(value: string) {
+    setImageWidth(value);
+    const width = Number(value);
+    if (!baseSize || !Number.isFinite(width) || width < 1) return;
+    const size = exportSizeFromWidth(baseSize, width);
+    setImageWidth(String(size.width));
+    setImageHeight(String(size.height));
+    setImageScale(String(exportSizePercent(baseSize, size)));
+  }
+
+  function changeImageHeight(value: string) {
+    setImageHeight(value);
+    const height = Number(value);
+    if (!baseSize || !Number.isFinite(height) || height < 1) return;
+    const size = exportSizeFromHeight(baseSize, height);
+    setImageWidth(String(size.width));
+    setImageHeight(String(size.height));
+    setImageScale(String(exportSizePercent(baseSize, size)));
+  }
+
+  function changeImageScale(value: string) {
+    setImageScale(value);
+    const percent = Number(value);
+    if (!baseSize || !Number.isFinite(percent) || percent <= 0) return;
+    const size = exportSizeFromPercent(baseSize, percent);
+    setImageWidth(String(size.width));
+    setImageHeight(String(size.height));
   }
 
   return (
@@ -251,57 +433,29 @@ export function ExportPhotoDialog({
                     </div>
                   </div>
                 </div>
-                <div
-                  role="toolbar"
-                  aria-label={t("photoExport.scale")}
-                  className="flex h-12 shrink-0 items-center justify-between gap-3 border-t border-foreground/10 px-3"
-                >
+                <div className="flex h-12 shrink-0 items-center border-t border-foreground/10 px-3">
                   <div className="flex min-w-0 items-center gap-2">
                     <h3 className="shrink-0 text-xs font-medium">{t("photoExport.item")}</h3>
                     <p className="min-w-0 truncate text-[10px] text-muted-foreground">
                       {photo.name} · {format.toUpperCase()}
-                      {width && height ? ` · ${width} × ${height}` : ""}
+                      {summarySize ? ` · ${summarySize.width} × ${summarySize.height}` : ""}
                     </p>
                   </div>
-                  <fieldset
-                    disabled
-                    className="flex shrink-0 items-center gap-2"
-                    aria-label={t("photoExport.scale")}
-                  >
-                    <span className="text-xs font-medium">{t("photoExport.scale")}</span>
-                    <div className="flex items-center gap-1.5">
-                      <Input
-                        aria-label={t("photoExport.scale")}
-                        placeholder="1×"
-                        className={cn(compactField, "h-7 w-14 text-center")}
-                      />
-                      <Input
-                        aria-label={t("photoExport.suffix")}
-                        placeholder={t("photoExport.suffix")}
-                        className={cn(compactField, "h-7 w-24")}
-                      />
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-xs"
-                        disabled
-                        aria-label={t("photoExport.addScale")}
-                      >
-                        <Plus aria-hidden="true" />
-                      </Button>
-                    </div>
-                  </fieldset>
                 </div>
               </div>
             </section>
 
             <aside className="island min-h-0 min-w-0 space-y-2 overflow-y-auto overscroll-contain p-1.5 [scrollbar-gutter:stable]">
-              {(!fileName || error) && (
+              {(!fileName || imageSizeInvalid || error) && (
                 <p
                   role="alert"
                   className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
                 >
-                  {!fileName ? t("photoExport.invalidFileName") : uiMessage(error)}
+                  {!fileName
+                    ? t("photoExport.invalidFileName")
+                    : imageSizeInvalid
+                      ? t("photoExport.invalidImageSize")
+                      : uiMessage(error)}
                 </p>
               )}
               <ExportSection title={t("photoExport.fileSettings")}>
@@ -347,8 +501,17 @@ export function ExportPhotoDialog({
                   </Select>
                 </div>
               </ExportSection>
-              <DimensionsPanel title={t("photoExport.imageSize")} scalable />
-              <DimensionsPanel title={t("photoExport.canvasSize")} />
+              <ImageSizePanel
+                base={baseSize}
+                width={imageWidth}
+                height={imageHeight}
+                scale={imageScale}
+                disabled={busy}
+                invalid={imageSizeInvalid}
+                onWidthChange={changeImageWidth}
+                onHeightChange={changeImageHeight}
+                onScaleChange={changeImageScale}
+              />
               <ExportSection title={t("photoExport.metadata")}>
                 <p className="text-xs text-muted-foreground">{t("photoExport.copyright")}</p>
               </ExportSection>

@@ -35,7 +35,15 @@ impl PhotoFormat {
 pub(crate) struct ExportOptions {
     pub(crate) file_name: String,
     pub(crate) format: PhotoFormat,
+    pub(crate) image_size: Option<ImageSize>,
     directory: Option<PathBuf>,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ImageSize {
+    pub(crate) width: u32,
+    pub(crate) height: u32,
 }
 
 impl ExportOptions {

@@ -8,7 +8,8 @@ use crate::{
 #[cfg(test)]
 use rawer_engine::write_source_png;
 use rawer_engine::{
-    Adjustments, LinearImage, OutputDepth, decode_raw, write_export_png, write_png,
+    Adjustments, LinearImage, OutputDepth, decode_raw, write_export_png, write_export_png_sized,
+    write_png,
 };
 use serde::Serialize;
 use std::{
@@ -260,7 +261,7 @@ mod tests {
             ),
         ] {
             let mut bytes = Vec::new();
-            write_rendered_export(&image, &adjustments, format, &mut bytes).unwrap();
+            write_rendered_export(&image, &adjustments, format, None, &mut bytes).unwrap();
             assert_eq!(image::guess_format(&bytes).unwrap(), expected);
             let rendered = image::load_from_memory(&bytes).unwrap();
             assert_eq!((rendered.width(), rendered.height()), (3, 2));
@@ -394,8 +395,9 @@ pub async fn export_raw_photo(
             return Err("此显影入口仅支持相机 RAW 文件".into());
         }
         let image = decode_raw(Path::new(&asset.original_path))?.image;
+        let image_size = options.image_size.map(|size| (size.width, size.height));
         photo_export::write_export(&output, &options.file_name, options.format, |out| {
-            write_rendered_export(&image, &adjustments, options.format, out)
+            write_rendered_export(&image, &adjustments, options.format, image_size, out)
         })
     })
     .await
@@ -406,13 +408,16 @@ fn write_rendered_export(
     image: &LinearImage,
     adjustments: &Adjustments,
     format: PhotoFormat,
+    image_size: Option<(u32, u32)>,
     output: impl Write,
 ) -> Result<(), String> {
     match format {
-        PhotoFormat::Png => write_export_png(image, adjustments, OutputDepth::Sixteen, output),
+        PhotoFormat::Png => {
+            write_adjusted_png(image, adjustments, OutputDepth::Sixteen, image_size, output)
+        }
         PhotoFormat::Jpeg => {
             let mut png = Vec::new();
-            write_export_png(image, adjustments, OutputDepth::Eight, &mut png)?;
+            write_adjusted_png(image, adjustments, OutputDepth::Eight, image_size, &mut png)?;
             let rendered = image::load_from_memory_with_format(&png, image::ImageFormat::Png)
                 .map_err(|error| error.to_string())?;
             drop(png);
@@ -421,6 +426,19 @@ fn write_rendered_export(
                 .encode_image(&rgb)
                 .map_err(|error| error.to_string())
         }
+    }
+}
+
+fn write_adjusted_png(
+    image: &LinearImage,
+    adjustments: &Adjustments,
+    depth: OutputDepth,
+    image_size: Option<(u32, u32)>,
+    output: impl Write,
+) -> Result<(), String> {
+    match image_size {
+        Some(size) => write_export_png_sized(image, adjustments, depth, size, output),
+        None => write_export_png(image, adjustments, depth, output),
     }
 }
 

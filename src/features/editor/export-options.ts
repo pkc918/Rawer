@@ -1,3 +1,5 @@
+import type { ExportImageSize } from "./export-size";
+
 export const photoExportFormats = ["png", "jpeg"] as const;
 
 export type PhotoExportFormat = (typeof photoExportFormats)[number];
@@ -5,6 +7,7 @@ export type PhotoExportFormat = (typeof photoExportFormats)[number];
 export type PhotoExportOptions = {
   fileName: string;
   format: PhotoExportFormat;
+  imageSize?: ExportImageSize;
   directory?: string;
 };
 

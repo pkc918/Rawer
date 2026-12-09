@@ -40,7 +40,7 @@ pub use params::{Adjustments, ENGINE_VERSION};
 pub use retouch::RetouchStroke;
 pub use temperature::{WhiteBalanceCalibration, WhiteBalanceCoordinates};
 pub use user_adjustments::{
-    OutputDepth, render_png, write_export_png, write_png, write_source_png,
+    OutputDepth, render_png, write_export_png, write_export_png_sized, write_png, write_source_png,
 };
 pub use white_balance::WhiteBalanceInput;
 

@@ -123,6 +123,11 @@ export function ExportPhotoDialog({
     }
   }
 
+  function changeFormat(value: PhotoExportFormat) {
+    setFormat(value);
+    setName((current) => exportFileName(current) ?? current);
+  }
+
   return (
     <Dialog
       open
@@ -324,11 +329,7 @@ export function ExportPhotoDialog({
                   <label htmlFor={formatId} className="text-xs font-medium">
                     {t("photoExport.format")}
                   </label>
-                  <Select
-                    value={format}
-                    disabled={busy}
-                    onValueChange={(value: PhotoExportFormat) => setFormat(value)}
-                  >
+                  <Select value={format} disabled={busy} onValueChange={changeFormat}>
                     <SelectTrigger
                       id={formatId}
                       size="sm"

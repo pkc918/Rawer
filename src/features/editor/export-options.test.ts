@@ -8,6 +8,8 @@ it("suggests a file name based on the source photo", () => {
 
 it("keeps directory separators and high-risk device names out of export names", () => {
   expect(exportFileName(" 夏日.v2.JPG ")).toBe("夏日.v2");
+  expect(exportFileName("photo.PNG")).toBe("photo");
+  expect(exportFileName("photo.jpeg")).toBe("photo");
   for (const invalid of ["", "..", "../test", "a\\b", "CON", "LPT².example"]) {
     expect(exportFileName(invalid)).toBeUndefined();
   }

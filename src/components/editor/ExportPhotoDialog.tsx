@@ -33,6 +33,7 @@ import {
 } from "@/features/editor/export-size";
 import {
   defaultExportName,
+  exportMetadataFor,
   exportExtensions,
   exportFileName,
   photoExportFormats,
@@ -48,6 +49,7 @@ const fieldGrid = "grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-x-3 gap-
 const plainNumberInput =
   "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none";
 type PreviewMode = "preview" | "compare";
+type MetadataMode = "none" | "copyright";
 
 function ExportSection({ title, children }: { title: string; children: ReactNode }) {
   const titleId = useId();
@@ -178,6 +180,88 @@ function ImageSizePanel({
   );
 }
 
+function MetadataPanel({
+  mode,
+  available,
+  disabled,
+  onChange,
+}: {
+  mode: MetadataMode;
+  available: boolean;
+  disabled: boolean;
+  onChange: (mode: MetadataMode) => void;
+}) {
+  const { t } = useTranslation();
+  const id = useId();
+  const options = [
+    {
+      value: "none" as const,
+      label: t("photoExport.metadataNone"),
+      description: t("photoExport.metadataNoneDescription"),
+    },
+    {
+      value: "copyright" as const,
+      label: t("photoExport.copyright"),
+      description: t("photoExport.metadataCopyrightDescription"),
+    },
+  ];
+  return (
+    <ExportSection title={t("photoExport.metadata")}>
+      <fieldset disabled={disabled}>
+        <legend className="sr-only">{t("photoExport.metadata")}</legend>
+        <div className="space-y-1">
+          {options.map((option) => {
+            const selected = mode === option.value;
+            return (
+              <label
+                key={option.value}
+                className={cn(
+                  "flex cursor-pointer items-start gap-2 rounded-lg px-2 py-1.5 transition-colors",
+                  selected ? "bg-foreground/[0.045]" : "hover:bg-foreground/[0.03]",
+                )}
+              >
+                <input
+                  type="radio"
+                  name={`${id}-metadata`}
+                  value={option.value}
+                  checked={selected}
+                  onChange={() => onChange(option.value)}
+                  className="peer sr-only"
+                />
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border transition-colors peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring/50",
+                    selected ? "border-primary" : "border-muted-foreground/40",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "size-1.5 rounded-full bg-primary transition-transform",
+                      selected ? "scale-100" : "scale-0",
+                    )}
+                  />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-xs font-medium text-foreground">{option.label}</span>
+                  <span className="mt-0.5 block text-[10px] leading-4 text-muted-foreground">
+                    {option.description}
+                  </span>
+                </span>
+              </label>
+            );
+          })}
+        </div>
+      </fieldset>
+      {mode === "copyright" && !available && (
+        <p className="mt-2 text-[10px] leading-4 text-muted-foreground">
+          {t("photoExport.metadataUnavailable")}
+        </p>
+      )}
+    </ExportSection>
+  );
+}
+
 export function ExportPhotoDialog({
   photo,
   exportPreview,
@@ -206,6 +290,7 @@ export function ExportPhotoDialog({
   const [imageWidth, setImageWidth] = useState("");
   const [imageHeight, setImageHeight] = useState("");
   const [imageScale, setImageScale] = useState("100");
+  const [metadataMode, setMetadataMode] = useState<MetadataMode>("none");
   const [loadedBaseSize, setLoadedBaseSize] = useState<ExportImageSize>();
   const metadataBaseSize = useMemo(
     () => exportBaseSize(photo.metadata?.width, photo.metadata?.height, photo.adjustments),
@@ -223,6 +308,7 @@ export function ExportPhotoDialog({
   const imageSizeInvalid = Boolean(baseSize && !isValidExportSize(parsedImageSize));
   const exportImageSize = isValidExportSize(parsedImageSize) ? parsedImageSize : undefined;
   const summarySize = exportImageSize ?? baseSize;
+  const exportMetadata = useMemo(() => exportMetadataFor(photo.metadata), [photo.metadata]);
   const fileName = exportFileName(name);
   const busy = exporting;
   const canExport = Boolean(fileName && !busy && !imageSizeInvalid);
@@ -270,6 +356,7 @@ export function ExportPhotoDialog({
         fileName,
         format,
         ...(exportImageSize ? { imageSize: exportImageSize } : {}),
+        ...(metadataMode === "copyright" && exportMetadata ? { metadata: exportMetadata } : {}),
       });
     } catch (error) {
       setError(error instanceof Error ? error.message : String(error));
@@ -512,9 +599,12 @@ export function ExportPhotoDialog({
                 onHeightChange={changeImageHeight}
                 onScaleChange={changeImageScale}
               />
-              <ExportSection title={t("photoExport.metadata")}>
-                <p className="text-xs text-muted-foreground">{t("photoExport.copyright")}</p>
-              </ExportSection>
+              <MetadataPanel
+                mode={metadataMode}
+                available={Boolean(exportMetadata)}
+                disabled={busy}
+                onChange={setMetadataMode}
+              />
               <ExportSection title={t("photoExport.colorSpace")}>
                 <div className="grid gap-2 text-xs text-muted-foreground">
                   <label className="flex items-center gap-2">

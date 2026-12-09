@@ -46,6 +46,10 @@
     "height": "高度",
     "metadata": "中繼資料",
     "copyright": "版權與聯絡資訊",
+    "metadataNone": "無",
+    "metadataNoneDescription": "不寫入版權或聯絡資訊",
+    "metadataCopyrightDescription": "寫入來源影像中的作者、版權與聯絡方式",
+    "metadataUnavailable": "來源影像未包含可寫入的版權或聯絡資訊。",
     "colorSpace": "色彩空間",
     "convertToSrgb": "轉換為 sRGB",
     "embedColorProfile": "嵌入色彩描述檔"

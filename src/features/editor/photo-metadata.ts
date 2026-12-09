@@ -1,3 +1,13 @@
+export type CreatorContactInfo = {
+  city?: string;
+  country?: string;
+  address?: string;
+  postalCode?: string;
+  phone?: string;
+  email?: string;
+  website?: string;
+};
+
 export type PhotoMetadata = {
   iso?: number;
   focalLength?: number;
@@ -14,10 +24,38 @@ export type PhotoMetadata = {
   orientation?: number;
   bitDepth?: number;
   whiteBalanceCoefficients?: number[];
+  artist?: string;
+  copyright?: string;
+  description?: string;
+  credit?: string;
+  creatorContactInfo?: CreatorContactInfo;
 };
 
 function positiveNumber(value: unknown): number | undefined {
   return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : undefined;
+}
+
+function textValue(value: unknown): string | undefined {
+  if (typeof value === "string") return value.trim() || undefined;
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  if (Array.isArray(value)) return textValue(value[0]);
+  if (value && typeof value === "object" && "value" in value)
+    return textValue((value as { value?: unknown }).value);
+}
+
+function contactInfo(value: unknown): CreatorContactInfo | undefined {
+  if (!value || typeof value !== "object") return;
+  const source = value as Record<string, unknown>;
+  const info = {
+    city: textValue(source.CiAdrCity),
+    country: textValue(source.CiAdrCtry),
+    address: textValue(source.CiAdrExtadr),
+    postalCode: textValue(source.CiAdrPcode),
+    phone: textValue(source.CiTelWork),
+    email: textValue(source.CiEmailWork),
+    website: textValue(source.CiUrlWork),
+  };
+  return Object.values(info).some(Boolean) ? info : undefined;
 }
 
 export async function readPhotoMetadata(
@@ -26,24 +64,37 @@ export async function readPhotoMetadata(
   try {
     const { parse } = await import("exifr");
     const tags: Record<string, unknown> | undefined = await parse(source, {
-      pick: [
-        "ISO",
-        "FocalLength",
-        "FNumber",
-        "ExposureTime",
-        "LensInfo",
-        "DNGLensInfo",
-        "Make",
-        "Model",
-        "LensModel",
-        "DateTimeOriginal",
-        "ExifImageWidth",
-        "ExifImageHeight",
-        "ImageWidth",
-        "ImageHeight",
-        "Orientation",
-        "ExposureCompensation",
-      ],
+      tiff: {
+        pick: [
+          "Make",
+          "Model",
+          "ImageWidth",
+          "ImageHeight",
+          "Orientation",
+          "Artist",
+          "Copyright",
+          "ImageDescription",
+        ],
+      },
+      exif: {
+        pick: [
+          "ISO",
+          "FocalLength",
+          "FNumber",
+          "ExposureTime",
+          "LensInfo",
+          "DNGLensInfo",
+          "LensModel",
+          "DateTimeOriginal",
+          "ExifImageWidth",
+          "ExifImageHeight",
+          "Orientation",
+          "ExposureCompensation",
+        ],
+      },
+      xmp: {
+        pick: ["creator", "rights", "description", "Credit", "CreatorContactInfo"],
+      },
       gps: false,
       translateValues: false,
     });
@@ -74,6 +125,11 @@ export async function readPhotoMetadata(
         typeof tags.ExposureCompensation === "number" && Number.isFinite(tags.ExposureCompensation)
           ? tags.ExposureCompensation
           : undefined,
+      artist: textValue(tags.Artist ?? tags.creator),
+      copyright: textValue(tags.Copyright ?? tags.rights),
+      description: textValue(tags.ImageDescription ?? tags.description),
+      credit: textValue(tags.Credit),
+      creatorContactInfo: contactInfo(tags.CreatorContactInfo),
     };
   } catch {
     // Missing EXIF, unsupported formats, and unreadable files all have an empty info row.

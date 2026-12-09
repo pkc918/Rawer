@@ -13,6 +13,7 @@ use crate::{
     photo_edits::{self, PhotoEditDocument},
 };
 use exif::{In, Reader, Tag, Value};
+use quick_xml::{Reader as XmlReader, events::Event};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -22,7 +23,7 @@ const META_DIRECTORY: &str = ".rawer";
 const MANIFEST_FILE: &str = "project.json";
 const PREVIEWS_DIRECTORY: &str = "previews";
 const METADATA_DIRECTORY: &str = "metadata";
-const ASSET_CACHE_VERSION: u32 = 3;
+const ASSET_CACHE_VERSION: u32 = 4;
 const DEFAULT_PROJECT_NAME: &str = "默认项目";
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
@@ -74,6 +75,18 @@ const IMAGE_EXTENSIONS: &[&str] = &[
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct CreatorContactInfo {
+    pub city: Option<String>,
+    pub country: Option<String>,
+    pub address: Option<String>,
+    pub postal_code: Option<String>,
+    pub phone: Option<String>,
+    pub email: Option<String>,
+    pub website: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PhotoMetadata {
     pub iso: Option<f64>,
     pub focal_length: Option<f64>,
@@ -90,6 +103,11 @@ pub struct PhotoMetadata {
     pub orientation: Option<u16>,
     pub bit_depth: Option<usize>,
     pub white_balance_coefficients: Option<Vec<f32>>,
+    pub artist: Option<String>,
+    pub copyright: Option<String>,
+    pub description: Option<String>,
+    pub credit: Option<String>,
+    pub creator_contact_info: Option<CreatorContactInfo>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -283,6 +301,9 @@ fn read_standard_metadata(bytes: &[u8]) -> PhotoMetadata {
         metadata.captured_at = exif_text(&exif, Tag::DateTimeOriginal);
         metadata.orientation = exif_number(&exif, Tag::Orientation).map(|value| value as u16);
         metadata.bit_depth = exif_number(&exif, Tag::BitsPerSample).map(|value| value as usize);
+        metadata.artist = exif_text(&exif, Tag::Artist);
+        metadata.copyright = exif_text(&exif, Tag::Copyright);
+        metadata.description = exif_text(&exif, Tag::ImageDescription);
         metadata.width = exif_number(&exif, Tag::PixelXDimension)
             .or_else(|| exif_number(&exif, Tag::ImageWidth))
             .map(|value| value as u32);
@@ -296,11 +317,164 @@ fn read_standard_metadata(bytes: &[u8]) -> PhotoMetadata {
             metadata.lens_range = lens_range(values[0].to_f64(), values[1].to_f64());
         }
     }
+    let xmp = read_xmp_metadata(bytes);
+    metadata.artist = metadata.artist.or(xmp.artist);
+    metadata.copyright = metadata.copyright.or(xmp.copyright);
+    metadata.description = metadata.description.or(xmp.description);
+    metadata.credit = xmp.credit;
+    metadata.creator_contact_info = xmp.creator_contact_info;
     if let Ok(reader) = image::ImageReader::new(Cursor::new(bytes)).with_guessed_format()
         && let Ok((width, height)) = reader.into_dimensions()
     {
         metadata.width = Some(width);
         metadata.height = Some(height);
+    }
+    metadata
+}
+
+fn xmp_segment(bytes: &[u8]) -> Option<&[u8]> {
+    let range = |start: &[u8], end: &[u8]| {
+        let offset = bytes.windows(start.len()).position(|part| part == start)?;
+        let rest = &bytes[offset..];
+        let length = rest.windows(end.len()).position(|part| part == end)?;
+        Some(&rest[..length + end.len()])
+    };
+    range(b"<x:xmpmeta", b"</x:xmpmeta>").or_else(|| range(b"<rdf:RDF", b"</rdf:RDF>"))
+}
+
+fn xml_local_name(name: &str) -> String {
+    name.rsplit(':').next().unwrap_or(name).to_owned()
+}
+
+fn set_xmp_value(metadata: &mut PhotoMetadata, name: &str, text: &str, parents: &[String]) {
+    let text = text.trim();
+    if text.is_empty() {
+        return;
+    }
+    let within = |parent: &str| parents.iter().any(|name| name == parent);
+    match name {
+        "creator" => {
+            metadata.artist.get_or_insert_with(|| text.to_owned());
+        }
+        "rights" => {
+            metadata.copyright.get_or_insert_with(|| text.to_owned());
+        }
+        "description" => {
+            metadata.description.get_or_insert_with(|| text.to_owned());
+        }
+        "li" if within("creator") => {
+            metadata.artist.get_or_insert_with(|| text.to_owned());
+        }
+        "li" if within("rights") => {
+            metadata.copyright.get_or_insert_with(|| text.to_owned());
+        }
+        "li" if within("description") => {
+            metadata.description.get_or_insert_with(|| text.to_owned());
+        }
+        "Credit" => {
+            metadata.credit.get_or_insert_with(|| text.to_owned());
+        }
+        _ => {}
+    };
+    if !name.starts_with("Ci") {
+        return;
+    }
+    let contact = metadata
+        .creator_contact_info
+        .get_or_insert_with(Default::default);
+    match name {
+        "CiAdrCity" => {
+            contact.city.get_or_insert_with(|| text.to_owned());
+        }
+        "CiAdrCtry" => {
+            contact.country.get_or_insert_with(|| text.to_owned());
+        }
+        "CiAdrExtadr" => {
+            contact.address.get_or_insert_with(|| text.to_owned());
+        }
+        "CiAdrPcode" => {
+            contact.postal_code.get_or_insert_with(|| text.to_owned());
+        }
+        "CiTelWork" => {
+            contact.phone.get_or_insert_with(|| text.to_owned());
+        }
+        "CiEmailWork" => {
+            contact.email.get_or_insert_with(|| text.to_owned());
+        }
+        "CiUrlWork" => {
+            contact.website.get_or_insert_with(|| text.to_owned());
+        }
+        _ => {}
+    };
+}
+
+fn read_xmp_metadata(bytes: &[u8]) -> PhotoMetadata {
+    let mut metadata = PhotoMetadata::default();
+    let Some(segment) = xmp_segment(bytes).filter(|segment| segment.len() <= 16 * 1024 * 1024)
+    else {
+        return metadata;
+    };
+    let Some(xml) = std::str::from_utf8(segment).ok() else {
+        return metadata;
+    };
+    let mut reader = XmlReader::from_str(xml);
+    let mut stack: Vec<(String, String)> = Vec::new();
+    let mut events = 0;
+    loop {
+        events += 1;
+        if events > 100_000 || stack.len() > 128 {
+            break;
+        }
+        match reader.read_event() {
+            Ok(Event::Start(element)) => {
+                stack.push((xml_local_name(element.name().as_ref()), String::new()));
+            }
+            Ok(Event::Text(value)) => {
+                if let Some((_, text)) = stack.last_mut() {
+                    text.push_str(&value.xml10_content());
+                }
+            }
+            Ok(Event::CData(value)) => {
+                if let Some((_, text)) = stack.last_mut() {
+                    text.push_str(&value.xml10_content());
+                }
+            }
+            Ok(Event::GeneralRef(value)) => {
+                if let Some((_, text)) = stack.last_mut() {
+                    let escaped = format!("&{};", value.as_ref());
+                    if let Ok(decoded) = quick_xml::escape::unescape(&escaped) {
+                        text.push_str(&decoded);
+                    }
+                }
+            }
+            Ok(Event::End(_)) => {
+                let Some((name, text)) = stack.pop() else {
+                    break;
+                };
+                let parents = stack
+                    .iter()
+                    .map(|(name, _)| name.clone())
+                    .collect::<Vec<_>>();
+                set_xmp_value(&mut metadata, &name, &text, &parents);
+            }
+            Ok(Event::Eof) | Err(_) => break,
+            _ => {}
+        }
+    }
+    if metadata
+        .creator_contact_info
+        .as_ref()
+        .is_some_and(|contact| {
+            contact.city.is_none()
+                && contact.country.is_none()
+                && contact.address.is_none()
+                && contact.postal_code.is_none()
+                && contact.phone.is_none()
+                && contact.email.is_none()
+                && contact.website.is_none()
+        })
+    {
+        metadata.creator_contact_info = None;
     }
     metadata
 }
@@ -1664,6 +1838,41 @@ mod tests {
         assert_eq!(metadata.aperture, Some(5.6));
         assert_eq!(metadata.exposure_time, Some(1.0 / 125.0));
         assert_eq!(metadata.focal_length, Some(50.0));
+    }
+
+    #[test]
+    fn reads_copyright_and_contact_information_from_xmp() {
+        let xml = br#"<x:xmpmeta xmlns:x="adobe:ns:meta/">
+          <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+            <rdf:Description rdf:about=""
+              xmlns:dc="http://purl.org/dc/elements/1.1/"
+              xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/"
+              xmlns:Iptc4xmpCore="http://iptc.org/std/Iptc4xmpCore/1.0/xmlns/">
+              <dc:creator><rdf:Seq><rdf:li>Jane Doe</rdf:li></rdf:Seq></dc:creator>
+              <dc:rights><rdf:Alt><rdf:li xml:lang="x-default">Copyright Jane</rdf:li></rdf:Alt></dc:rights>
+              <dc:description><rdf:Alt><rdf:li xml:lang="x-default">A test photo</rdf:li></rdf:Alt></dc:description>
+              <photoshop:Credit>Jane Studio</photoshop:Credit>
+              <Iptc4xmpCore:CreatorContactInfo rdf:parseType="Resource">
+                <Iptc4xmpCore:CiAdrCity>Shanghai</Iptc4xmpCore:CiAdrCity>
+                <Iptc4xmpCore:CiAdrCtry>China</Iptc4xmpCore:CiAdrCtry>
+                <Iptc4xmpCore:CiEmailWork>jane@example.com</Iptc4xmpCore:CiEmailWork>
+                <Iptc4xmpCore:CiTelWork>123456</Iptc4xmpCore:CiTelWork>
+                <Iptc4xmpCore:CiUrlWork>https://example.com</Iptc4xmpCore:CiUrlWork>
+              </Iptc4xmpCore:CreatorContactInfo>
+            </rdf:Description>
+          </rdf:RDF>
+        </x:xmpmeta>"#;
+        let metadata = read_standard_metadata(xml);
+        assert_eq!(metadata.artist.as_deref(), Some("Jane Doe"));
+        assert_eq!(metadata.copyright.as_deref(), Some("Copyright Jane"));
+        assert_eq!(metadata.description.as_deref(), Some("A test photo"));
+        assert_eq!(metadata.credit.as_deref(), Some("Jane Studio"));
+        let contact = metadata.creator_contact_info.unwrap();
+        assert_eq!(contact.city.as_deref(), Some("Shanghai"));
+        assert_eq!(contact.country.as_deref(), Some("China"));
+        assert_eq!(contact.email.as_deref(), Some("jane@example.com"));
+        assert_eq!(contact.phone.as_deref(), Some("123456"));
+        assert_eq!(contact.website.as_deref(), Some("https://example.com"));
     }
 
     #[test]

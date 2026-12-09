@@ -1,7 +1,7 @@
 //! Application adapter: asset lookup, bounded preview cache, IPC and export I/O.
 //! Color mathematics and RAW decoding live in the independent rawer-engine crate.
 use crate::{
-    library_root,
+    export_metadata, library_root,
     photo_export::{self, ExportOptions, PhotoFormat},
     photo_library::{self, LibraryRoot},
 };
@@ -396,8 +396,15 @@ pub async fn export_raw_photo(
         }
         let image = decode_raw(Path::new(&asset.original_path))?.image;
         let image_size = options.image_size.map(|size| (size.width, size.height));
+        let metadata = options.metadata.as_ref();
         photo_export::write_export(&output, &options.file_name, options.format, |out| {
-            write_rendered_export(&image, &adjustments, options.format, image_size, out)
+            let mut bytes = Vec::new();
+            write_rendered_export(&image, &adjustments, options.format, image_size, &mut bytes)?;
+            let bytes = match metadata {
+                Some(metadata) => export_metadata::embed(bytes, options.format, metadata)?,
+                None => bytes,
+            };
+            out.write_all(&bytes).map_err(|error| error.to_string())
         })
     })
     .await

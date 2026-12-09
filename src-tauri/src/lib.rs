@@ -1,6 +1,7 @@
 mod agent;
 mod atomic_file;
 mod directory_settings;
+mod export_metadata;
 mod model_settings;
 mod photo_edits;
 mod photo_export;

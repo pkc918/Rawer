@@ -1,4 +1,4 @@
-use crate::directory_settings;
+use crate::{directory_settings, export_metadata};
 use serde::Deserialize;
 use std::{
     fs::{self, OpenOptions},
@@ -36,6 +36,7 @@ pub(crate) struct ExportOptions {
     pub(crate) file_name: String,
     pub(crate) format: PhotoFormat,
     pub(crate) image_size: Option<ImageSize>,
+    pub(crate) metadata: Option<export_metadata::ExportMetadata>,
     directory: Option<PathBuf>,
 }
 
@@ -152,6 +153,10 @@ pub(crate) async fn export_bitmap_photo(
     }
     let bytes = bytes.clone();
     tauri::async_runtime::spawn_blocking(move || {
+        let bytes = match options.metadata.as_ref() {
+            Some(metadata) => export_metadata::embed(bytes, options.format, metadata)?,
+            None => bytes,
+        };
         write_export(&output, &options.file_name, options.format, |writer| {
             writer.write_all(&bytes).map_err(|error| error.to_string())
         })

@@ -42,6 +42,7 @@
     "targets": "all",
     "externalBin": ["binaries/rawer-agent"],
     "macOS": {
+      "signingIdentity": "-",
       "entitlements": "Entitlements.plist"
     },
     "icon": [

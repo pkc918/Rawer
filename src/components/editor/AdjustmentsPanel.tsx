@@ -319,7 +319,7 @@ export function AdjustmentsPanel({
               aria-label={exportLabel}
               aria-haspopup="dialog"
               disabled={!editorActions?.canExport || exporting}
-              onClick={editorActions?.onExport}
+              onClick={() => editorActions?.onExport()}
               className="size-9"
             >
               {exporting ? (

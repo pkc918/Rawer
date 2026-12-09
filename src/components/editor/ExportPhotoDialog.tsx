@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { Image as ImageIcon, Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { chooseExportDirectory, getExportDirectory } from "@/features/editor/export-photo";
+import { exportPreviewUrl, type ExportPreviewSource } from "@/features/editor/export-preview";
 import {
   defaultExportName,
   exportExtensions,
@@ -67,11 +68,13 @@ function DimensionsPanel({ title, scalable }: { title: string; scalable?: boolea
 
 export function ExportPhotoDialog({
   photo,
+  exportPreview,
   exporting,
   onClose,
   onExport,
 }: {
-  photo: Pick<ProjectPhoto, "name" | "previewUrl" | "thumbnailUrl" | "metadata">;
+  photo: Pick<ProjectPhoto, "name" | "previewUrl" | "thumbnailUrl" | "metadata" | "adjustments">;
+  exportPreview?: ExportPreviewSource;
   exporting: boolean;
   onClose: () => void;
   onExport: (options: PhotoExportOptions) => Promise<void>;
@@ -81,8 +84,11 @@ export function ExportPhotoDialog({
   const formatId = useId();
   const directoryId = useId();
   const desktop = isTauri();
-  const preview = photo.previewUrl || photo.thumbnailUrl;
-  const thumbnail = photo.thumbnailUrl || photo.previewUrl;
+  const sourcePreview = photo.previewUrl || photo.thumbnailUrl;
+  const preview = useMemo(
+    () => exportPreviewUrl(exportPreview, photo.adjustments) ?? sourcePreview,
+    [exportPreview, photo.adjustments, sourcePreview],
+  );
   const { width, height } = photo.metadata ?? {};
   const [name, setName] = useState(() => defaultExportName(photo.name));
   const [format, setFormat] = useState<PhotoExportFormat>("png");
@@ -197,7 +203,7 @@ export function ExportPhotoDialog({
                         <figure className="grid min-h-0 grid-rows-[minmax(0,1fr)_auto] gap-1">
                           <div className="grid min-h-0 place-items-center overflow-hidden">
                             <img
-                              src={thumbnail ?? preview}
+                              src={sourcePreview}
                               alt={photo.name}
                               draggable={false}
                               className="size-full min-h-0 min-w-0 object-contain"
@@ -254,8 +260,8 @@ export function ExportPhotoDialog({
                       style={{ aspectRatio: contentAspect }}
                       className="relative flex h-full shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted/40 ring-2 ring-foreground/70 ring-offset-2 ring-offset-background"
                     >
-                      {thumbnail ? (
-                        <img src={thumbnail} alt="" className="size-full object-cover" />
+                      {preview ? (
+                        <img src={preview} alt="" className="size-full object-cover" />
                       ) : (
                         <ImageIcon aria-hidden="true" className="size-5 text-muted-foreground" />
                       )}

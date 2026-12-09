@@ -9,6 +9,7 @@ import { ExportPhotoDialog } from "@/components/editor/ExportPhotoDialog";
 import { EditorStartPage } from "@/components/editor/EditorStartPage";
 import { useLocalEditor } from "@/features/editor/use-local-editor";
 import { canExportPhoto, exportPhoto } from "@/features/editor/export-photo";
+import type { ExportPreviewSource } from "@/features/editor/export-preview";
 import type { PhotoExportOptions } from "@/features/editor/export-options";
 import type { ProjectPhoto } from "@/features/projects/types";
 import { hasAdjustments } from "@/features/editor/adjustments";
@@ -52,6 +53,7 @@ export function Workspace() {
   const storageError = libraryStorageError || localEditor.storageError;
   const [exporting, setExporting] = useState(false);
   const [exportTarget, setExportTarget] = useState<ProjectPhoto>();
+  const [exportPreview, setExportPreview] = useState<ExportPreviewSource>();
   const [editorMode, setEditorMode] = useState<EditorMode>("manual");
   const [history, setHistory] = useState<WorkspaceHistory>({
     entries: [null],
@@ -207,6 +209,7 @@ export function Workspace() {
       const path = await exportPhoto(exportTarget, options);
       setNotice(path ? `已导出至 ${path}` : "已生成导出图片");
       setExportTarget(undefined);
+      setExportPreview(undefined);
     } finally {
       setExporting(false);
     }
@@ -305,7 +308,10 @@ export function Workspace() {
                         if (isLocalEditor) localEditor.applyEdit(activePhoto.id, { type: "reset" });
                         else if (editingProject) resetPhotoEdit(editingProject.id, activePhoto.id);
                       },
-                      onExport: () => setExportTarget(activePhoto),
+                      onExport: (preview) => {
+                        setExportPreview(preview);
+                        setExportTarget(activePhoto);
+                      },
                     }
                   : undefined
               }
@@ -416,8 +422,12 @@ export function Workspace() {
       {exportTarget && (
         <ExportPhotoDialog
           photo={exportTarget}
+          exportPreview={exportPreview}
           exporting={exporting}
-          onClose={() => setExportTarget(undefined)}
+          onClose={() => {
+            setExportTarget(undefined);
+            setExportPreview(undefined);
+          }}
           onExport={exportCurrentPhoto}
         />
       )}

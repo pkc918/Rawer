@@ -3,6 +3,7 @@ import { Fragment } from "react";
 import { Redo2, RotateCcw, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { IconTooltip } from "@/components/ui/icon-tooltip";
+import type { ExportPreviewSource } from "@/features/editor/export-preview";
 
 export type EditorToolbarProps = {
   canUndo: boolean;
@@ -13,7 +14,7 @@ export type EditorToolbarProps = {
   onUndo: () => void;
   onRedo: () => void;
   onReset: () => void;
-  onExport: () => void;
+  onExport: (preview?: ExportPreviewSource) => void;
 };
 
 export function EditorToolbar({

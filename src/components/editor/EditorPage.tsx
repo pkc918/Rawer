@@ -733,6 +733,11 @@ export function EditorPage({
   const actions = editorActions && {
     ...editorActions,
     canExport: active?.isRaw ? rawPreview.ready && !rawPreview.busy : editorActions.canExport,
+    onExport: () =>
+      editorActions.onExport({
+        canvas: frame?.canvas,
+        previewUrl: displayed?.previewUrl,
+      }),
   };
   const index = photos.findIndex((photo) => photo.id === active?.id);
   useEffect(() => {

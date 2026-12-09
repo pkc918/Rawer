@@ -47,6 +47,10 @@ Rawer 是一个专注于照片编辑的 Agent。你可以用自然语言描述�
 | Hasselblad（哈苏）                          | `.3fr`、`.fff` |
 | DNG                                         | `.dng`         |
 
+## 参与贡献
+
+开发环境、代码规范、测试与 PR 流程请参阅 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
 ## 贡献者
 
 感谢每一位参与 Rawer 的贡献者。

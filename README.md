@@ -47,6 +47,10 @@ The desktop app supports the following RAW formats:
 | Hasselblad          | `.3fr`, `.fff` |
 | DNG                 | `.dng`         |
 
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, coding conventions, tests, and pull request guidelines.
+
 ## Contributors
 
 Thank you to everyone who contributes to Rawer.

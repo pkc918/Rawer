@@ -27,10 +27,6 @@
     "title": "画像を書き出す",
     "fileName": "ファイル名",
     "format": "書き出し形式",
-    "directory": "今回の保存先",
-    "loadingDirectory": "書き出しフォルダーを読み込み中…",
-    "chooseDirectory": "フォルダーを選択",
-    "browserDirectory": "ブラウザーのダウンロード先",
     "invalidFileName": "有効なファイル名を入力してください",
     "confirm": "書き出す",
     "exporting": "書き出し中…",
@@ -53,8 +49,7 @@
     "copyright": "著作権と連絡先情報",
     "colorSpace": "色空間",
     "convertToSrgb": "sRGB に変換",
-    "embedColorProfile": "カラープロファイルを埋め込む",
-    "directoryLoadError": "書き出しフォルダーを読み込めませんでした"
+    "embedColorProfile": "カラープロファイルを埋め込む"
   },
   "settings": {
     "title": "設定",

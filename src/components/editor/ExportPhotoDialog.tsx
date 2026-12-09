@@ -1,5 +1,4 @@
-import { useEffect, useId, useMemo, useState } from "react";
-import { isTauri } from "@tauri-apps/api/core";
+import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { Image as ImageIcon, Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -21,7 +20,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { chooseExportDirectory, getExportDirectory } from "@/features/editor/export-photo";
 import { exportPreviewUrl, type ExportPreviewSource } from "@/features/editor/export-preview";
 import {
   defaultExportName,
@@ -36,33 +34,45 @@ import { uiMessage } from "@/i18n/uiText";
 import { setWindowControlsHidden } from "@/lib/native-window";
 import { cn } from "@/lib/utils";
 
-const exportPanel = "min-w-0 rounded-xl bg-background/50 p-3 dark:bg-white/[0.04]";
-const panelTitle = "mb-2.5 text-xs font-semibold";
 const compactField = "h-8 min-w-0 rounded-lg px-2.5 text-xs md:text-xs";
+const fieldGrid = "grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2";
 type PreviewMode = "preview" | "compare";
+
+function ExportSection({ title, children }: { title: string; children: ReactNode }) {
+  const titleId = useId();
+  return (
+    <section
+      aria-labelledby={titleId}
+      className="min-w-0 space-y-2 rounded-xl bg-background/50 p-2.5 dark:bg-white/[0.04]"
+    >
+      <h3 id={titleId} className="text-xs font-semibold">
+        {title}
+      </h3>
+      {children}
+    </section>
+  );
+}
 
 function DimensionsPanel({ title, scalable }: { title: string; scalable?: boolean }) {
   const { t } = useTranslation();
+  const id = useId();
   return (
-    <fieldset disabled aria-label={title} className={exportPanel}>
-      <h3 className={panelTitle}>{title}</h3>
-      <div className="grid grid-cols-2 gap-2.5 text-xs text-muted-foreground">
-        <label className="grid gap-1.5">
-          {t("photoExport.width")}
-          <Input placeholder="—" className={compactField} />
-        </label>
-        <label className="grid gap-1.5">
-          {t("photoExport.height")}
-          <Input placeholder="—" className={compactField} />
-        </label>
-        {scalable && (
-          <label className="col-span-2 grid gap-1.5">
-            {t("photoExport.scale")}
-            <Input placeholder="100%" className={compactField} />
-          </label>
-        )}
-      </div>
-    </fieldset>
+    <ExportSection title={title}>
+      <fieldset disabled aria-label={title}>
+        <div className={cn(fieldGrid, "text-xs text-muted-foreground")}>
+          <label htmlFor={`${id}-width`}>{t("photoExport.width")}</label>
+          <Input id={`${id}-width`} placeholder="—" className={cn(compactField, "w-full")} />
+          <label htmlFor={`${id}-height`}>{t("photoExport.height")}</label>
+          <Input id={`${id}-height`} placeholder="—" className={cn(compactField, "w-full")} />
+          {scalable && (
+            <>
+              <label htmlFor={`${id}-scale`}>{t("photoExport.scale")}</label>
+              <Input id={`${id}-scale`} placeholder="100%" className={cn(compactField, "w-full")} />
+            </>
+          )}
+        </div>
+      </fieldset>
+    </ExportSection>
   );
 }
 
@@ -82,8 +92,6 @@ export function ExportPhotoDialog({
   const { t } = useTranslation();
   const nameId = useId();
   const formatId = useId();
-  const directoryId = useId();
-  const desktop = isTauri();
   const sourcePreview = photo.previewUrl || photo.thumbnailUrl;
   const preview = useMemo(
     () => exportPreviewUrl(exportPreview, photo.adjustments) ?? sourcePreview,
@@ -92,15 +100,11 @@ export function ExportPhotoDialog({
   const { width, height } = photo.metadata ?? {};
   const [name, setName] = useState(() => defaultExportName(photo.name));
   const [format, setFormat] = useState<PhotoExportFormat>("png");
-  const [directory, setDirectory] = useState<string>();
-  const [loadingDirectory, setLoadingDirectory] = useState(desktop);
-  const [choosing, setChoosing] = useState(false);
   const [error, setError] = useState("");
   const [previewMode, setPreviewMode] = useState<PreviewMode>("preview");
   const fileName = exportFileName(name);
-  const busy = exporting || choosing;
-  const canExport = Boolean(fileName && (!desktop || directory) && !busy);
-  const missingDirectory = desktop && !loadingDirectory && !directory;
+  const busy = exporting;
+  const canExport = Boolean(fileName && !busy);
 
   useEffect(() => {
     void setWindowControlsHidden(true).catch(() => undefined);
@@ -109,42 +113,11 @@ export function ExportPhotoDialog({
     };
   }, []);
 
-  useEffect(() => {
-    if (!desktop) return;
-    let current = true;
-    void getExportDirectory()
-      .then(
-        (value) => {
-          if (current) setDirectory(value);
-        },
-        () => undefined,
-      )
-      .finally(() => {
-        if (current) setLoadingDirectory(false);
-      });
-    return () => {
-      current = false;
-    };
-  }, [desktop]);
-
-  async function chooseDirectory() {
-    setChoosing(true);
-    setError("");
-    try {
-      const chosen = await chooseExportDirectory(directory);
-      if (chosen) setDirectory(chosen);
-    } catch (error) {
-      setError(error instanceof Error ? error.message : String(error));
-    } finally {
-      setChoosing(false);
-    }
-  }
-
   async function submit() {
     if (!canExport || !fileName) return;
     setError("");
     try {
-      await onExport({ fileName, format, directory });
+      await onExport({ fileName, format });
     } catch (error) {
       setError(error instanceof Error ? error.message : String(error));
     }
@@ -317,109 +290,68 @@ export function ExportPhotoDialog({
               </div>
             </section>
 
-            <aside className="island min-h-0 min-w-0 space-y-2.5 overflow-y-auto overscroll-contain p-2.5 [scrollbar-gutter:stable]">
-              {(!fileName || error || missingDirectory) && (
+            <aside className="island min-h-0 min-w-0 space-y-2 overflow-y-auto overscroll-contain p-1.5 [scrollbar-gutter:stable]">
+              {(!fileName || error) && (
                 <p
                   role="alert"
                   className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
                 >
-                  {!fileName
-                    ? t("photoExport.invalidFileName")
-                    : error
-                      ? uiMessage(error)
-                      : t("photoExport.directoryLoadError")}
+                  {!fileName ? t("photoExport.invalidFileName") : uiMessage(error)}
                 </p>
               )}
-              <section className={exportPanel}>
-                <h3 className={panelTitle}>{t("photoExport.fileSettings")}</h3>
-                <div className="grid gap-3">
-                  <div className="grid gap-1.5">
-                    <label htmlFor={nameId} className="text-xs font-medium">
-                      {t("photoExport.fileName")}
-                    </label>
-                    <div className="relative">
-                      <Input
-                        id={nameId}
-                        value={name}
-                        disabled={busy}
-                        aria-invalid={!fileName}
-                        spellCheck={false}
-                        onChange={(event) => setName(event.target.value)}
-                        onBlur={() => {
-                          if (fileName) setName(fileName);
-                        }}
-                        className="h-8 rounded-lg pr-12 text-xs md:text-xs"
-                      />
-                      <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-muted-foreground">
-                        {exportExtensions[format]}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="grid gap-1.5">
-                    <label htmlFor={formatId} className="text-xs font-medium">
-                      {t("photoExport.format")}
-                    </label>
-                    <Select
-                      value={format}
+              <ExportSection title={t("photoExport.fileSettings")}>
+                <div className={fieldGrid}>
+                  <label htmlFor={nameId} className="text-xs font-medium">
+                    {t("photoExport.fileName")}
+                  </label>
+                  <div className="relative min-w-0">
+                    <Input
+                      id={nameId}
+                      value={name}
                       disabled={busy}
-                      onValueChange={(value: PhotoExportFormat) => setFormat(value)}
+                      aria-invalid={!fileName}
+                      spellCheck={false}
+                      onChange={(event) => setName(event.target.value)}
+                      onBlur={() => {
+                        if (fileName) setName(fileName);
+                      }}
+                      className="h-8 w-full rounded-lg pr-12 text-xs md:text-xs"
+                    />
+                    <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-muted-foreground">
+                      {exportExtensions[format]}
+                    </span>
+                  </div>
+                  <label htmlFor={formatId} className="text-xs font-medium">
+                    {t("photoExport.format")}
+                  </label>
+                  <Select
+                    value={format}
+                    disabled={busy}
+                    onValueChange={(value: PhotoExportFormat) => setFormat(value)}
+                  >
+                    <SelectTrigger
+                      id={formatId}
+                      size="sm"
+                      className="h-8 w-full rounded-lg text-xs"
                     >
-                      <SelectTrigger id={formatId} size="sm" className="w-full rounded-lg text-xs">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent position="popper">
-                        {photoExportFormats.map((format) => (
-                          <SelectItem key={format} value={format}>
-                            {format.toUpperCase()}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="grid gap-1.5">
-                    <p id={directoryId} className="text-xs font-medium">
-                      {t("photoExport.directory")}
-                    </p>
-                    <div className="flex min-w-0 items-center gap-2 rounded-lg border border-border/70 px-2.5 py-1">
-                      <p
-                        aria-labelledby={directoryId}
-                        className="min-w-0 flex-1 truncate py-1 text-xs text-muted-foreground"
-                        title={directory}
-                      >
-                        {desktop
-                          ? (directory ??
-                            t(
-                              loadingDirectory
-                                ? "photoExport.loadingDirectory"
-                                : "photoExport.chooseDirectory",
-                            ))
-                          : t("photoExport.browserDirectory")}
-                      </p>
-                      {desktop && (
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          size="xs"
-                          aria-label={t("photoExport.chooseDirectory")}
-                          aria-haspopup="dialog"
-                          disabled={busy || loadingDirectory}
-                          onClick={() => void chooseDirectory()}
-                        >
-                          {t("common.change")}
-                        </Button>
-                      )}
-                    </div>
-                  </div>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent position="popper">
+                      {photoExportFormats.map((format) => (
+                        <SelectItem key={format} value={format}>
+                          {format.toUpperCase()}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
-              </section>
+              </ExportSection>
               <DimensionsPanel title={t("photoExport.imageSize")} scalable />
               <DimensionsPanel title={t("photoExport.canvasSize")} />
-              <section className={exportPanel}>
-                <h3 className={panelTitle}>{t("photoExport.metadata")}</h3>
+              <ExportSection title={t("photoExport.metadata")}>
                 <p className="text-xs text-muted-foreground">{t("photoExport.copyright")}</p>
-              </section>
-              <section className={exportPanel}>
-                <h3 className={panelTitle}>{t("photoExport.colorSpace")}</h3>
+              </ExportSection>
+              <ExportSection title={t("photoExport.colorSpace")}>
                 <div className="grid gap-2 text-xs text-muted-foreground">
                   <label className="flex items-center gap-2">
                     <Checkbox disabled /> {t("photoExport.convertToSrgb")}
@@ -428,7 +360,7 @@ export function ExportPhotoDialog({
                     <Checkbox disabled /> {t("photoExport.embedColorProfile")}
                   </label>
                 </div>
-              </section>
+              </ExportSection>
             </aside>
           </div>
 

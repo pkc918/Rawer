@@ -27,10 +27,6 @@
     "title": "Export image",
     "fileName": "File name",
     "format": "Format",
-    "directory": "Save this export to",
-    "loadingDirectory": "Loading export folder…",
-    "chooseDirectory": "Choose a folder",
-    "browserDirectory": "Browser download location",
     "invalidFileName": "Enter a valid file name",
     "confirm": "Export",
     "exporting": "Exporting…",
@@ -53,8 +49,7 @@
     "copyright": "Copyright and contact info",
     "colorSpace": "Color space",
     "convertToSrgb": "Convert to sRGB",
-    "embedColorProfile": "Embed color profile",
-    "directoryLoadError": "Could not load the export folder"
+    "embedColorProfile": "Embed color profile"
   },
   "settings": {
     "title": "Settings",

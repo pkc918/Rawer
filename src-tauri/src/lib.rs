@@ -267,6 +267,7 @@ pub fn run() {
             raw_render::export_raw_photo,
             window::set_window_theme,
             window::toggle_window_zoom,
+            window::set_window_controls_hidden,
             window::prepare_startup,
             window::finish_startup,
         ])

@@ -20,9 +20,8 @@ fn shell_color(theme: tauri::Theme) -> Color {
     }
 }
 
-fn set_startup_chrome(window: &WebviewWindow, hidden: bool) -> tauri::Result<()> {
-    window.set_shadow(!hidden)?;
-    #[cfg(target_os = "macos")]
+#[cfg(target_os = "macos")]
+fn set_window_buttons_hidden(window: &WebviewWindow, hidden: bool) -> tauri::Result<()> {
     window.with_webview(move |platform| {
         use objc2_app_kit::NSWindowButton;
         // SAFETY: this callback runs on the UI thread with a live native handle.
@@ -36,7 +35,13 @@ fn set_startup_chrome(window: &WebviewWindow, hidden: bool) -> tauri::Result<()>
                 button.setHidden(hidden);
             }
         }
-    })?;
+    })
+}
+
+fn set_startup_chrome(window: &WebviewWindow, hidden: bool) -> tauri::Result<()> {
+    window.set_shadow(!hidden)?;
+    #[cfg(target_os = "macos")]
+    set_window_buttons_hidden(window, hidden)?;
     #[cfg(not(target_os = "macos"))]
     window.set_decorations(!hidden)?;
     Ok(())
@@ -184,6 +189,15 @@ pub fn toggle_window_zoom(
         }
         .map_err(|error| error.to_string())
     }
+}
+
+#[tauri::command]
+pub fn set_window_controls_hidden(window: WebviewWindow, hidden: bool) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    set_window_buttons_hidden(&window, hidden).map_err(|error| error.to_string())?;
+    #[cfg(not(target_os = "macos"))]
+    let _ = (window, hidden);
+    Ok(())
 }
 
 #[cfg(target_os = "macos")]

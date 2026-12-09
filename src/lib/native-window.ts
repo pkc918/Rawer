@@ -10,6 +10,11 @@ export async function toggleWindowZoom(): Promise<void> {
   await invoke("toggle_window_zoom");
 }
 
+export async function setWindowControlsHidden(hidden: boolean): Promise<void> {
+  if (!isTauri()) return;
+  await invoke("set_window_controls_hidden", { hidden });
+}
+
 export async function prepareStartupWindow(): Promise<boolean> {
   return isTauri() ? invoke<boolean>("prepare_startup") : true;
 }

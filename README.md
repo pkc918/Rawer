@@ -18,31 +18,30 @@ Rawer is an Agent focused on photo editing. Describe the look you want in natura
 
 ## Features
 
-- **RAW development** — Start with your camera originals. A native development engine and real-time GPU previews bring out the light and color in your photos.
-- **Versatile editing tools** — Adjust exposure, white balance, curves, color mixing, and color grading, then refine your image with detail, optics, and lens blur controls.
-- **Nondestructive editing** — Keep your originals intact and save edits separately. Reset adjustments, undo changes, and compare with the original as you work.
-- **Projects and photo management** — Every project is a local folder. Imports copy originals into it, renaming renames the folder, and photos can be managed directly in your file browser.
-- **High-quality export** — Export full-resolution PNG images, with 8-bit and 16-bit PNG options for developed RAW photos.
-- **AI editing and teaching** — Describe the result you want and let the Agent use Rawer's editing tools to make adjustments. Enable teaching mode for explanations of the editing choices and how each parameter affects your photo.
+- **RAW development** — Open camera originals with a native RAW engine and GPU-accelerated real-time previews.
+- **Tonal and color editing** — Adjust light, white balance, curves, color mixer with on-photo targeting, color grading, effects, detail, optics, lens blur, and calibration, with module reset, copy/paste, and before/after comparison.
+- **Crop and geometry** — Crop with aspect ratios, straighten, rotate or flip, and correct perspective with Upright and guided geometry tools.
+- **Masks and selections** — Paint brush, linear, and radial masks; use color, luminance, and depth ranges; or create smart masks for subjects, sky, background, landscapes, objects, and people.
+- **Retouching** — Remove, heal, and clone spots and objects, with automatic dust detection.
+- **AI editing and teaching** — Describe the result you want and let the Agent apply adjustments, crop, masks, lens blur, and retouching. Teaching mode explains the choices, and chat supports attachments, model selection, and multiple AI providers.
+- **Nondestructive workflow** — Save edits in an XMP sidecar beside each original, undo and redo changes, compare with the original, and monitor the histogram and clipping warnings while moving between photos in the filmstrip.
+- **Projects and export** — Organize photos in local project folders and export full-resolution PNG (16-bit for RAW) or JPEG.
 
 ## Supported formats
 
-The desktop RAW engine supports the formats below. Compatibility depends on the camera model, shooting mode, and compression method.
+The desktop app supports the following RAW formats:
 
-| Brand / type        | RAW formats    | Current support                                                                                                                                           |
-| ------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Canon               | `.cr2`         | Full-resolution lossless JPEG RAW, plus sRAW / mRAW.                                                                                                      |
-| Canon               | `.cr3`         | Single-image, four-plane RGGB CRX files; sequences and other sensor layouts are unsupported.                                                              |
-| Sony                | `.arw`         | Uncompressed, lossless JPEG, and cRAW (ARW 2). Compressed RAW 2 and reduced-size M / S lossless files are unsupported.                                    |
-| Nikon               | `.nef`, `.nrw` | Uncompressed and lossless JPEG data; NEF also supports 12 / 14-bit lossless and lossy compression. High Efficiency / High Efficiency* NEF is unsupported. |
-| Fujifilm            | `.raf`         | Bayer and X-Trans data, including uncompressed, lossless, and lossy compression.                                                                          |
-| Panasonic / Leica   | `.rw2`         | RawFormat 3 / 4 compressed and RawFormat 5 packed data; RawFormat 6 and later are unsupported.                                                            |
-| Olympus / OM System | `.orf`         | Uncompressed 16-bit data; compressed ORF is unsupported.                                                                                                  |
-| Pentax / Ricoh      | `.pef`         | Uncompressed and lossless JPEG data; proprietary compressed PEF is unsupported.                                                                           |
-| Hasselblad          | `.3fr`, `.fff` | Uncompressed 16-bit decoding only; compressed files are unsupported. X2D II 100C originals exceed the engine's current 80 MP limit.                       |
-| DNG                 | `.dng`         | Uncompressed, Deflate, lossless JPEG, lossy JPEG, and JPEG XL; Bayer CFA and LinearRaw. Some DNG features remain unsupported.                             |
-
-RAW processing is limited to 80 million sensor pixels and 256 MiB per file and requires the desktop app. See the [decoder support matrix](src-tauri/vendor/rawer-raw/README.md#support-matrix) and [Rawer's CR3 integration](docs/color-engine.md) for details.
+| Brand / type        | RAW formats    |
+| ------------------- | -------------- |
+| Canon               | `.cr2`, `.cr3` |
+| Sony                | `.arw`         |
+| Nikon               | `.nef`, `.nrw` |
+| Fujifilm            | `.raf`         |
+| Panasonic / Leica   | `.rw2`         |
+| Olympus / OM System | `.orf`         |
+| Pentax / Ricoh      | `.pef`         |
+| Hasselblad          | `.3fr`, `.fff` |
+| DNG                 | `.dng`         |
 
 ## Contributors
 

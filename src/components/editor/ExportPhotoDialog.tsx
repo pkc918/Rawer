@@ -292,8 +292,14 @@ export function ExportPhotoDialog({
   const [metadataMode, setMetadataMode] = useState<MetadataMode>("none");
   const [loadedBaseSize, setLoadedBaseSize] = useState<ExportImageSize>();
   const metadataBaseSize = useMemo(
-    () => exportBaseSize(photo.metadata?.width, photo.metadata?.height, photo.adjustments),
-    [photo.metadata?.width, photo.metadata?.height, photo.adjustments],
+    () =>
+      exportBaseSize(
+        photo.metadata?.width,
+        photo.metadata?.height,
+        photo.adjustments,
+        photo.metadata?.orientation,
+      ),
+    [photo.metadata?.width, photo.metadata?.height, photo.metadata?.orientation, photo.adjustments],
   );
   const baseSize = metadataBaseSize ?? loadedBaseSize;
   const parsedImageSize = useMemo<ExportImageSize | undefined>(() => {

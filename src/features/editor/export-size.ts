@@ -12,10 +12,12 @@ export function exportBaseSize(
   width?: number,
   height?: number,
   adjustments?: PhotoAdjustments,
+  orientation?: number,
 ): ExportImageSize | undefined {
   if (!positiveInteger(width) || !positiveInteger(height)) return;
   const crop = resolveCrop(adjustments?.crop);
-  const transposed = transposePhoto(adjustments?.geometry);
+  const swappedByExif = typeof orientation === "number" && orientation >= 5 && orientation <= 8;
+  const transposed = swappedByExif !== transposePhoto(adjustments?.geometry);
   const frameWidth = transposed ? height : width;
   const frameHeight = transposed ? width : height;
   return {

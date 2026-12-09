@@ -16,6 +16,10 @@ Rawer is an Agent focused on photo editing. Describe the look you want in natura
   <img src="https://img.shields.io/badge/Windows-0078D4?style=flat-square" alt="Windows" />
 </p>
 
+<p align="center">
+  <img src="docs/assets/rawer-light-dark.png" alt="Rawer light and dark interface comparison" width="880" />
+</p>
+
 ## Features
 
 - **RAW development** — Open camera originals with a native RAW engine and GPU-accelerated real-time previews.
@@ -25,7 +29,7 @@ Rawer is an Agent focused on photo editing. Describe the look you want in natura
 - **Retouching** — Remove, heal, and clone spots and objects, with automatic dust detection.
 - **AI editing and teaching** — Describe the result you want and let the Agent apply adjustments, crop, masks, lens blur, and retouching. Teaching mode explains the choices, and chat supports attachments, model selection, and multiple AI providers.
 - **Nondestructive workflow** — Save edits in an XMP sidecar beside each original, undo and redo changes, compare with the original, and monitor the histogram and clipping warnings while moving between photos in the filmstrip.
-- **Projects and export** — Organize photos in local project folders and export full-resolution PNG (16-bit for RAW) or JPEG.
+- **Projects and export** — Organize photos in local project folders; preview the rendered result; resize by width, height, or percentage; optionally write copyright and contact metadata; and export PNG (16-bit for RAW) or JPEG.
 
 ## Supported formats
 

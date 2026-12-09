@@ -2,7 +2,6 @@ import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { Image as ImageIcon, Link2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -605,16 +604,6 @@ export function ExportPhotoDialog({
                 disabled={busy}
                 onChange={setMetadataMode}
               />
-              <ExportSection title={t("photoExport.colorSpace")}>
-                <div className="grid gap-2 text-xs text-muted-foreground">
-                  <label className="flex items-center gap-2">
-                    <Checkbox disabled /> {t("photoExport.convertToSrgb")}
-                  </label>
-                  <label className="flex items-center gap-2">
-                    <Checkbox disabled /> {t("photoExport.embedColorProfile")}
-                  </label>
-                </div>
-              </ExportSection>
             </aside>
           </div>
 

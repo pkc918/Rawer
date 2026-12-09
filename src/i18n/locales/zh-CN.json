@@ -49,10 +49,7 @@
     "metadataNone": "无",
     "metadataNoneDescription": "不写入版权或联系信息",
     "metadataCopyrightDescription": "写入源图中的作者、版权与联系方式",
-    "metadataUnavailable": "源图未包含可写入的版权或联系信息。",
-    "colorSpace": "色彩空间",
-    "convertToSrgb": "转换为 sRGB",
-    "embedColorProfile": "嵌入颜色配置文件"
+    "metadataUnavailable": "源图未包含可写入的版权或联系信息。"
   },
   "settings": {
     "title": "设置",

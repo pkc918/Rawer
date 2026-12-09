@@ -49,10 +49,7 @@
     "metadataNone": "なし",
     "metadataNoneDescription": "著作権や連絡先情報を書き込まない",
     "metadataCopyrightDescription": "元画像の作成者、著作権、連絡先を書き込む",
-    "metadataUnavailable": "元画像に書き込める著作権または連絡先情報がありません。",
-    "colorSpace": "色空間",
-    "convertToSrgb": "sRGB に変換",
-    "embedColorProfile": "カラープロファイルを埋め込む"
+    "metadataUnavailable": "元画像に書き込める著作権または連絡先情報がありません。"
   },
   "settings": {
     "title": "設定",

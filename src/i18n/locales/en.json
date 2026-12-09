@@ -49,10 +49,7 @@
     "metadataNone": "None",
     "metadataNoneDescription": "Do not write copyright or contact information",
     "metadataCopyrightDescription": "Write the source creator, copyright, and contact details",
-    "metadataUnavailable": "The source photo has no copyright or contact information to write.",
-    "colorSpace": "Color space",
-    "convertToSrgb": "Convert to sRGB",
-    "embedColorProfile": "Embed color profile"
+    "metadataUnavailable": "The source photo has no copyright or contact information to write."
   },
   "settings": {
     "title": "Settings",

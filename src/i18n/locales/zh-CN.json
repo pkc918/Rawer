@@ -122,13 +122,56 @@
         "preview": "模型列表仅在桌面端获取",
         "notLoaded": "尚未获取模型"
       },
+      "custom": {
+        "open": "自定义供应商",
+        "title": "添加自定义供应商",
+        "editTitle": "编辑自定义供应商",
+        "description": "连接 OpenAI Chat、OpenAI Responses、Anthropic 或 Gemini 兼容服务。",
+        "editDescription": "修改兼容接口、端点或账号备注。API Key 留空时保留当前凭据。",
+        "edit": "编辑端点",
+        "providerName": "供应商名称",
+        "providerNameExample": "例如：公司中转站",
+        "protocol": "兼容接口",
+        "protocols": {
+          "openai-chat": "OpenAI 兼容",
+          "openai-responses": "OpenAI Responses",
+          "anthropic": "Anthropic 兼容",
+          "gemini": "Gemini 兼容"
+        },
+        "protocolHints": {
+          "openai-chat": "使用 Chat Completions 发送请求，并从 /models 自动获取模型。",
+          "openai-responses": "使用 Responses API 发送请求，并从 /models 自动获取模型。",
+          "anthropic": "使用 Anthropic Messages 格式聊天，并使用 Anthropic 鉴权头从 /models 获取模型。",
+          "gemini": "使用 Gemini 的鉴权头和响应格式从 /models 获取模型。"
+        },
+        "authHints": {
+          "openai-chat": "模型请求使用 Authorization Bearer 发送 API Key。",
+          "openai-responses": "请求和模型列表都使用 Authorization Bearer 发送 API Key。",
+          "anthropic": "模型列表和聊天请求都使用 x-api-key 与 anthropic-version 请求头。",
+          "gemini": "模型列表请求使用 x-goog-api-key 请求头。"
+        },
+        "baseUrl": "Base URL",
+        "baseUrlHint": "填写包含版本路径的接口根地址。HTTPS 地址可直接使用，HTTP 仅允许本机地址。",
+        "modelsFetchedAutomatically": "保存后会根据所选兼容接口自动从 /models 获取模型，不支持手工填写模型 ID。",
+        "discoveryOnly": "当前版本仅支持获取该接口的模型列表，聊天调用尚未接入。",
+        "enterKey": "输入自定义供应商 API Key",
+        "adding": "正在添加…",
+        "addAndFetch": "保存并获取模型",
+        "saveAndFetch": "保存并重新获取模型",
+        "saveFailed": "无法添加自定义供应商，请重试。"
+      },
       "errors": {
         "requiredKey": "请输入 API Key",
         "keyWhitespace": "API Key 不能包含空白字符",
         "keyTooLong": "API Key 不能超过 2048 字节",
         "unsupportedProvider": "不支持的模型厂商",
         "accountNameTooLong": "账号备注不能超过 80 个字符",
-        "missingAccount": "账号配置不存在"
+        "missingAccount": "账号配置不存在",
+        "customProviderNameRequired": "请输入供应商名称",
+        "customProviderNameTooLong": "供应商名称不能超过 80 个字符",
+        "baseUrlRequired": "请输入 Base URL",
+        "invalidProviderUrl": "请输入有效的供应商地址",
+        "unsupportedCompatibility": "不支持的兼容接口"
       },
       "editor": {
         "configure": "配置 {{provider}}",
@@ -149,6 +192,7 @@
         "preview": "当前为预览模式，不会保存真实 Key。",
         "remove": "移除账号",
         "save": "保存修改",
+        "saving": "正在保存…",
         "confirmRemove": "移除 {{provider}} {{account}}？",
         "removeDescription": "仅删除此账号配置及其保存的 Key，不影响同一供应商的其他账号。",
         "removing": "正在移除…",

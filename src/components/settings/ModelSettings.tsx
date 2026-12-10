@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
-import { ChevronDown, ChevronRight, LoaderCircle, Plus } from "lucide-react";
+import { ChevronDown, ChevronRight, LoaderCircle, Plus, ServerCog } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { uiMessage } from "@/i18n/uiText";
 import { Button } from "@/components/ui/button";
@@ -20,10 +20,12 @@ import { cn } from "@/lib/utils";
 import { ProviderIcon } from "./ProviderIcon";
 import { ProviderEditor } from "./ProviderEditor";
 import { ProviderPicker } from "./ProviderPicker";
+import { CustomProviderEditor } from "./CustomProviderEditor";
 
 export function ModelSettings() {
   const { t } = useTranslation();
   const [addOpen, setAddOpen] = useState(false);
+  const [customEditor, setCustomEditor] = useState<{ account?: ProviderStatus } | null>(null);
   const [statuses, setStatuses] = useState<ProviderStatus[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -206,21 +208,39 @@ export function ModelSettings() {
         </p>
       )}
       <Collapsible open={addOpen} onOpenChange={setAddOpen} className="pt-3">
-        <CollapsibleTrigger asChild>
+        <div className="flex items-center justify-between gap-3">
+          <CollapsibleTrigger asChild>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={loading || Boolean(loadError) || Boolean(busyId)}
+              className="group -ml-2 gap-2 text-muted-foreground"
+            >
+              <Plus aria-hidden="true" className="size-3.5" />
+              {t("settings.providers.add")}
+              <ChevronDown
+                aria-hidden="true"
+                className="size-3.5 transition-transform group-data-[state=open]:rotate-180"
+              />
+            </Button>
+          </CollapsibleTrigger>
           <Button
-            variant="ghost"
+            type="button"
+            variant="outline"
             size="sm"
             disabled={loading || Boolean(loadError) || Boolean(busyId)}
-            className="group -ml-2 gap-2 text-muted-foreground"
+            className="gap-2"
+            onClick={() => {
+              setError("");
+              setNotice("");
+              setEditor(null);
+              setCustomEditor({});
+            }}
           >
-            <Plus aria-hidden="true" className="size-3.5" />
-            {t("settings.providers.add")}
-            <ChevronDown
-              aria-hidden="true"
-              className="size-3.5 transition-transform group-data-[state=open]:rotate-180"
-            />
+            <ServerCog aria-hidden="true" className="size-3.5" />
+            {t("settings.providers.custom.open")}
           </Button>
-        </CollapsibleTrigger>
+        </div>
         <CollapsibleContent>
           <div className="pt-3">
             <ProviderPicker
@@ -255,6 +275,10 @@ export function ModelSettings() {
           providerId={editor.providerId}
           account={editor.account}
           onClose={() => setEditor(null)}
+          onEditCustom={(account) => {
+            setEditor(null);
+            setCustomEditor({ account });
+          }}
           onUpdated={(status) => {
             setStatuses((current) =>
               current.map((item) => (item.id === status.id ? status : item)),
@@ -276,6 +300,21 @@ export function ModelSettings() {
             setStatuses((current) => current.filter((item) => item.id !== id));
             setNotice(t("settings.providers.removed"));
             setEditor(null);
+          }}
+        />
+      )}
+      {customEditor && (
+        <CustomProviderEditor
+          account={customEditor.account}
+          onClose={() => setCustomEditor(null)}
+          onSaved={(status) => {
+            setStatuses((current) =>
+              current.some(({ id }) => id === status.id)
+                ? current.map((item) => (item.id === status.id ? status : item))
+                : [...current, status],
+            );
+            setNotice(t("settings.providers.saved"));
+            setCustomEditor(null);
           }}
         />
       )}

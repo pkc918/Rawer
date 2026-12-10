@@ -122,13 +122,56 @@
         "preview": "Models can be fetched in the desktop app",
         "notLoaded": "Models haven’t been fetched"
       },
+      "custom": {
+        "open": "Custom provider",
+        "title": "Add custom provider",
+        "editTitle": "Edit custom provider",
+        "description": "Connect an OpenAI Chat, OpenAI Responses, Anthropic, or Gemini compatible service.",
+        "editDescription": "Change the compatibility protocol, endpoint, or account label. Leave the API key blank to keep the current credential.",
+        "edit": "Edit endpoint",
+        "providerName": "Provider name",
+        "providerNameExample": "For example, Company gateway",
+        "protocol": "Compatibility protocol",
+        "protocols": {
+          "openai-chat": "OpenAI compatible",
+          "openai-responses": "OpenAI Responses",
+          "anthropic": "Anthropic compatible",
+          "gemini": "Gemini compatible"
+        },
+        "protocolHints": {
+          "openai-chat": "Sends requests with Chat Completions and fetches models from /models.",
+          "openai-responses": "Sends requests with the Responses API and fetches models from /models.",
+          "anthropic": "Uses Anthropic Messages for chat and Anthropic auth headers to discover models from /models.",
+          "gemini": "Fetches models from /models with Gemini headers and response parsing."
+        },
+        "authHints": {
+          "openai-chat": "Model requests send the API key with Authorization Bearer.",
+          "openai-responses": "Requests and model discovery send the API key with Authorization Bearer.",
+          "anthropic": "Model discovery and chat requests send x-api-key and anthropic-version headers.",
+          "gemini": "Model discovery sends the x-goog-api-key header."
+        },
+        "baseUrl": "Base URL",
+        "baseUrlHint": "Enter the API root including its version path. HTTPS works directly. HTTP is allowed only for loopback hosts.",
+        "modelsFetchedAutomatically": "Models are fetched automatically from /models using the selected protocol. Manual model IDs are not supported.",
+        "discoveryOnly": "This version can fetch models for this protocol. Chat calls are not available yet.",
+        "enterKey": "Enter the custom provider API key",
+        "adding": "Adding…",
+        "addAndFetch": "Save and fetch models",
+        "saveAndFetch": "Save and refresh models",
+        "saveFailed": "Couldn’t add the custom provider. Try again."
+      },
       "errors": {
         "requiredKey": "Enter an API key",
         "keyWhitespace": "API keys cannot contain whitespace",
         "keyTooLong": "API keys cannot exceed 2048 bytes",
         "unsupportedProvider": "Unsupported model provider",
         "accountNameTooLong": "Account labels cannot exceed 80 characters",
-        "missingAccount": "Account settings not found"
+        "missingAccount": "Account settings not found",
+        "customProviderNameRequired": "Enter a provider name",
+        "customProviderNameTooLong": "Provider names cannot exceed 80 characters",
+        "baseUrlRequired": "Enter a base URL",
+        "invalidProviderUrl": "Enter a valid provider URL",
+        "unsupportedCompatibility": "Unsupported compatibility protocol"
       },
       "editor": {
         "configure": "Set up {{provider}}",
@@ -149,6 +192,7 @@
         "preview": "Preview mode uses sample credentials.",
         "remove": "Remove account",
         "save": "Save changes",
+        "saving": "Saving…",
         "confirmRemove": "Remove {{provider}} {{account}}?",
         "removeDescription": "This removes the settings and saved key for this account.",
         "removing": "Removing…",

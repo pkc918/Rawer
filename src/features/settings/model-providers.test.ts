@@ -12,6 +12,9 @@ import {
   refreshProviderModels,
   modelCatalogSummary,
   availableModelGroups,
+  modelProvidersFor,
+  providerForStatus,
+  saveCustomProvider,
   sortProviderModels,
   type ProviderStatus,
 } from "./model-providers";
@@ -108,6 +111,49 @@ describe("available chat models", () => {
     ]);
   });
 
+  it("includes saved custom providers in model groups", () => {
+    const customProvider = {
+      id: "custom-50c590bd42c94a8bbfc2f68aa96f2c4e",
+      name: "Team gateway",
+      protocol: "openai-chat",
+      baseUrl: "https://models.example.com/v1",
+      modelDiscoveryUrl: "https://models.example.com/v1/models",
+    };
+    const status = modelAccount({
+      id: "custom-account",
+      providerId: customProvider.id,
+      customProvider,
+    });
+    expect(providerForStatus(status)?.name).toBe("Team gateway");
+    expect(modelProvidersFor([status]).map(({ id }) => id)).toContain(customProvider.id);
+    expect(availableModelGroups([status])[0].provider.name).toBe("Team gateway");
+
+    const anthropic = modelAccount({
+      id: "anthropic-account",
+      providerId: "custom-anthropic",
+      customProvider: {
+        ...customProvider,
+        id: "custom-anthropic",
+        name: "Anthropic gateway",
+        protocol: "anthropic",
+      },
+    });
+    expect(providerForStatus(anthropic)?.modelDiscovery?.format).toBe("anthropic");
+    expect(availableModelGroups([anthropic])[0].provider.name).toBe("Anthropic gateway");
+
+    const gemini = modelAccount({
+      id: "gemini-account",
+      providerId: "custom-gemini",
+      customProvider: {
+        ...customProvider,
+        id: "custom-gemini",
+        protocol: "gemini",
+      },
+    });
+    expect(providerForStatus(gemini)?.modelDiscovery?.format).toBe("google");
+    expect(availableModelGroups([gemini])).toEqual([]);
+  });
+
   it("retains the last saved catalog after a refresh failure and removes duplicate model rows", () => {
     const [group] = availableModelGroups([
       modelAccount({
@@ -143,6 +189,29 @@ describe("model provider credentials", () => {
       expect(provider.icon).toBeTruthy();
       expect(Object.values(ProviderCategory)).toContain(provider.category);
     }
+    const ids = new Set(modelProviders.map(({ id }) => id));
+    for (const id of [
+      "meta",
+      "kimi-code",
+      "zai",
+      "stepfun",
+      "longcat",
+      "baidu-qianfan",
+      "huaweicloud",
+      "qwen-token-plan",
+      "bailian-token-plan",
+      "alibaba-token-plan",
+      "qwencloud-token-plan",
+      "qwencloud",
+      "volcengine",
+      "xiaomi",
+      "teleai",
+      "tencent-cloud",
+      "ollama-cloud",
+      "nous",
+      "bedrock-mantle",
+    ])
+      expect(ids.has(id)).toBe(true);
   });
   beforeEach(() => {
     vi.clearAllMocks();
@@ -242,6 +311,28 @@ describe("model provider credentials", () => {
     await expect(setProviderEnabled(status.id, true)).rejects.toThrow("账号配置不存在");
   });
 
+  it("retains custom provider settings when its account details change in preview", async () => {
+    vi.mocked(isTauri).mockReturnValue(false);
+    const custom = await saveCustomProvider({
+      providerName: "Team gateway",
+      accountName: "Work",
+      protocol: "openai-chat",
+      baseUrl: "https://models.example.com/v1",
+      apiKey: "custom-secret",
+    });
+    const updated = await saveProviderKey(
+      custom.providerId,
+      "",
+      "Renamed",
+      custom.id,
+      custom.customProvider,
+    );
+    expect(updated.accountName).toBe("Renamed");
+    expect(updated.customProvider).toEqual(custom.customProvider);
+    expect(providerForStatus(updated)?.name).toBe("Team gateway");
+    expect(addedProviders(await loadProviderStatuses())).toHaveLength(1);
+  });
+
   it("routes edits to the selected account and supports keeping its current key", async () => {
     await saveProviderKey("deepseek", "", "工作账号", "account-2");
     expect(invoke).toHaveBeenCalledWith("save_model_provider_key", {
@@ -249,6 +340,28 @@ describe("model provider credentials", () => {
       accountId: "account-2",
       accountName: "工作账号",
       apiKey: null,
+    });
+  });
+
+  it("sends normalized custom provider settings to native storage", async () => {
+    const result = { id: "custom-account", configured: true };
+    vi.mocked(invoke).mockResolvedValueOnce(result);
+    await expect(
+      saveCustomProvider({
+        providerName: " Team gateway ",
+        accountName: " Work ",
+        protocol: "openai-responses",
+        baseUrl: " https://models.example.com/v1/ ",
+        apiKey: " custom-secret ",
+      }),
+    ).resolves.toBe(result);
+    expect(invoke).toHaveBeenCalledWith("save_custom_model_provider", {
+      providerName: "Team gateway",
+      accountName: "Work",
+      protocol: "openai-responses",
+      baseUrl: "https://models.example.com/v1",
+      apiKey: "custom-secret",
+      accountId: null,
     });
   });
 

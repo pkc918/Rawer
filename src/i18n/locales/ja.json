@@ -122,13 +122,56 @@
         "preview": "モデル一覧はデスクトップアプリで取得できます",
         "notLoaded": "モデルはまだ取得されていません"
       },
+      "custom": {
+        "open": "カスタムプロバイダー",
+        "title": "カスタムプロバイダーを追加",
+        "editTitle": "カスタムプロバイダーを編集",
+        "description": "OpenAI Chat、OpenAI Responses、Anthropic、Gemini 互換サービスに接続します。",
+        "editDescription": "互換プロトコル、接続先、アカウント名を変更します。API キーを空欄にすると現在の認証情報を保持します。",
+        "edit": "接続先を編集",
+        "providerName": "プロバイダー名",
+        "providerNameExample": "例：社内ゲートウェイ",
+        "protocol": "互換プロトコル",
+        "protocols": {
+          "openai-chat": "OpenAI 互換",
+          "openai-responses": "OpenAI Responses",
+          "anthropic": "Anthropic 互換",
+          "gemini": "Gemini 互換"
+        },
+        "protocolHints": {
+          "openai-chat": "Chat Completions でリクエストし、/models からモデルを取得します。",
+          "openai-responses": "Responses API でリクエストし、/models からモデルを取得します。",
+          "anthropic": "Anthropic Messages でチャットし、Anthropic の認証ヘッダーで /models からモデルを取得します。",
+          "gemini": "Gemini のヘッダーと応答形式で /models からモデルを取得します。"
+        },
+        "authHints": {
+          "openai-chat": "モデル取得では Authorization Bearer で API キーを送信します。",
+          "openai-responses": "リクエストとモデル取得の両方で Authorization Bearer を使用します。",
+          "anthropic": "モデル取得とチャットの両方で x-api-key と anthropic-version ヘッダーを使用します。",
+          "gemini": "モデル取得では x-goog-api-key ヘッダーを使用します。"
+        },
+        "baseUrl": "Base URL",
+        "baseUrlHint": "バージョンパスを含む API ルートを入力します。HTTPS はそのまま利用でき、HTTP はループバックホストだけに使用できます。",
+        "modelsFetchedAutomatically": "保存すると選択したプロトコルで /models からモデルを自動取得します。手動のモデル ID は使用できません。",
+        "discoveryOnly": "現在のバージョンではこのプロトコルのモデル一覧を取得できます。チャット呼び出しは未対応です。",
+        "enterKey": "カスタムプロバイダーの API キーを入力",
+        "adding": "追加中…",
+        "addAndFetch": "保存してモデルを取得",
+        "saveAndFetch": "保存してモデルを再取得",
+        "saveFailed": "カスタムプロバイダーを追加できませんでした。もう一度お試しください。"
+      },
       "errors": {
         "requiredKey": "API キーを入力してください",
         "keyWhitespace": "API キーには空白文字を含められません",
         "keyTooLong": "API キーは 2048 バイト以内にしてください",
         "unsupportedProvider": "対応していないモデルプロバイダーです",
         "accountNameTooLong": "アカウント名は 80 文字以内にしてください",
-        "missingAccount": "アカウント設定が見つかりません"
+        "missingAccount": "アカウント設定が見つかりません",
+        "customProviderNameRequired": "プロバイダー名を入力してください",
+        "customProviderNameTooLong": "プロバイダー名は 80 文字以内にしてください",
+        "baseUrlRequired": "Base URL を入力してください",
+        "invalidProviderUrl": "有効なプロバイダー URL を入力してください",
+        "unsupportedCompatibility": "未対応の互換プロトコルです"
       },
       "editor": {
         "configure": "{{provider}} を設定",
@@ -149,6 +192,7 @@
         "preview": "プレビューモードではサンプルの認証情報を使用します。",
         "remove": "アカウントを削除",
         "save": "変更を保存",
+        "saving": "保存中…",
         "confirmRemove": "{{provider}} {{account}} を削除しますか？",
         "removeDescription": "このアカウントの設定と保存済みキーを削除します。",
         "removing": "削除中…",

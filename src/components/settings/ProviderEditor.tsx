@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
-import { Eye, EyeOff, LoaderCircle, LockKeyhole, Trash2 } from "lucide-react";
+import { Eye, EyeOff, LoaderCircle, LockKeyhole, Pencil, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { uiMessage } from "@/i18n/uiText";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,7 @@ import {
 import {
   deleteProviderKey,
   modelProviders,
+  providerForStatus,
   saveProviderKey,
   type ProviderId,
   type ProviderStatus,
@@ -38,6 +39,7 @@ export function ProviderEditor({
   onSaved,
   onRemoved,
   onUpdated,
+  onEditCustom,
 }: {
   providerId: ProviderId;
   account?: ProviderStatus;
@@ -45,6 +47,7 @@ export function ProviderEditor({
   onSaved: (status: ProviderStatus) => void;
   onRemoved: (id: ProviderId) => void;
   onUpdated: (status: ProviderStatus) => void;
+  onEditCustom: (account: ProviderStatus) => void;
 }) {
   const { t } = useTranslation();
   const selected = providerId;
@@ -55,14 +58,18 @@ export function ProviderEditor({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [removeOpen, setRemoveOpen] = useState(false);
-  const provider = modelProviders.find(({ id }) => id === selected)!;
+  const provider =
+    (account ? providerForStatus(account) : undefined) ??
+    modelProviders.find(({ id }) => id === selected)!;
 
   async function save() {
     if (busy || !selected) return;
     setBusy(true);
     setError("");
     try {
-      onSaved(await saveProviderKey(selected, draft, accountName, account?.id));
+      onSaved(
+        await saveProviderKey(selected, draft, accountName, account?.id, account?.customProvider),
+      );
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -130,7 +137,20 @@ export function ProviderEditor({
           >
             <div className="flex items-center gap-3 rounded-xl bg-muted/40 p-3">
               <ProviderIcon provider={provider} />
-              <span className="text-sm font-medium">{provider.name}</span>
+              <span className="min-w-0 flex-1 truncate text-sm font-medium">{provider.name}</span>
+              {account?.customProvider && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={busy}
+                  className="gap-1.5 text-muted-foreground"
+                  onClick={() => onEditCustom(account)}
+                >
+                  <Pencil className="size-3.5" aria-hidden="true" />
+                  {t("settings.providers.custom.edit")}
+                </Button>
+              )}
             </div>
             <div>
               <label htmlFor="provider-account-name" className="mb-2 block text-sm font-medium">

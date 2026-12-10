@@ -3,6 +3,15 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { TFunction } from "i18next";
 import { i18n } from "@/i18n";
 import catalog from "./providers.json";
+import {
+  normalizeCustomProviderDraft,
+  validateApiKey,
+  type CustomProviderDefinition,
+  type CustomProviderDraft,
+  type CustomProviderProtocol,
+} from "./providerParameters";
+
+export { validateApiKey };
 
 export enum ProviderCategory {
   Partner = "partner",
@@ -59,6 +68,7 @@ export type ModelCatalog = {
 export type ProviderStatus = {
   id: ProviderAccountId;
   providerId: ProviderId;
+  customProvider?: CustomProviderDefinition | null;
   accountName: string;
   configured: boolean;
   enabled: boolean;
@@ -69,9 +79,57 @@ export type ProviderStatus = {
 // The preview retains only display metadata, never the API key itself.
 const previewStatuses = new Map<ProviderAccountId, ProviderStatus>();
 
+function customModelProvider(definition: CustomProviderDefinition): ModelProvider {
+  const icon = icons["../../assets/providers/custom.svg"];
+  if (!icon) throw new Error("Invalid custom provider icon");
+  const discoveryFormat =
+    definition.protocol === "anthropic"
+      ? "anthropic"
+      : definition.protocol === "gemini"
+        ? "google"
+        : "openai";
+  const endpointName = {
+    "openai-chat": "OpenAI Chat",
+    "openai-responses": "OpenAI Responses",
+    anthropic: "Anthropic Messages",
+    gemini: "Gemini API",
+  }[definition.protocol];
+  return {
+    id: definition.id,
+    name: definition.name,
+    icon,
+    monochrome: true,
+    category: ProviderCategory.Provider,
+    modelDiscovery: definition.modelDiscoveryUrl
+      ? { url: definition.modelDiscoveryUrl, format: discoveryFormat }
+      : null,
+    endpoints: [{ name: endpointName, url: definition.baseUrl }],
+  };
+}
+
+export function customProviderSupportsChat(protocol: CustomProviderProtocol): boolean {
+  return protocol === "openai-chat" || protocol === "openai-responses" || protocol === "anthropic";
+}
+
+export function modelProvidersFor(statuses: readonly ProviderStatus[]): ModelProvider[] {
+  const providers = new Map(modelProviders.map((provider) => [provider.id, provider]));
+  for (const status of statuses) {
+    const custom = status.customProvider;
+    if (custom && !providers.has(custom.id)) providers.set(custom.id, customModelProvider(custom));
+  }
+  return [...providers.values()];
+}
+
+export function providerForStatus(status: ProviderStatus): ModelProvider | undefined {
+  return (
+    modelProviders.find(({ id }) => id === status.providerId) ??
+    (status.customProvider ? customModelProvider(status.customProvider) : undefined)
+  );
+}
+
 export function addedProviders(statuses: ProviderStatus[]) {
   return statuses.flatMap((status) => {
-    const provider = modelProviders.find(({ id }) => id === status.providerId);
+    const provider = providerForStatus(status);
     return status.configured && provider ? [{ ...provider, ...status }] : [];
   });
 }
@@ -83,9 +141,13 @@ export type AvailableModel = ProviderModel & {
 };
 
 export function availableModelGroups(statuses: ProviderStatus[]) {
-  return modelProviders.flatMap((provider) => {
+  return modelProvidersFor(statuses).flatMap((provider) => {
     const accounts = statuses.filter(
-      (status) => status.providerId === provider.id && status.configured && status.enabled,
+      (status) =>
+        status.providerId === provider.id &&
+        status.configured &&
+        status.enabled &&
+        (!status.customProvider || customProviderSupportsChat(status.customProvider.protocol)),
     );
     const models = accounts.flatMap((account) => {
       const seen = new Set<string>();
@@ -113,22 +175,17 @@ export async function loadProviderStatuses(): Promise<ProviderStatus[]> {
   return [...previewStatuses.values()];
 }
 
-export function validateApiKey(value: string): string {
-  const key = value.trim();
-  if (!key) throw new Error(i18n.t("settings.providers.errors.requiredKey"));
-  if (/\s/.test(key)) throw new Error(i18n.t("settings.providers.errors.keyWhitespace"));
-  if (new TextEncoder().encode(key).length > 2048)
-    throw new Error(i18n.t("settings.providers.errors.keyTooLong"));
-  return key;
-}
-
 export async function saveProviderKey(
   providerId: ProviderId,
   value: string,
   accountName = "",
   accountId?: ProviderAccountId,
+  customProvider?: CustomProviderDefinition | null,
 ): Promise<ProviderStatus> {
-  if (!modelProviders.some(({ id }) => id === providerId))
+  if (
+    !modelProviders.some(({ id }) => id === providerId) &&
+    (!customProvider || customProvider.id !== providerId)
+  )
     throw new Error(i18n.t("settings.providers.errors.unsupportedProvider"));
   const name = accountName.trim();
   if (Array.from(name).length > 80)
@@ -148,6 +205,7 @@ export async function saveProviderKey(
   const status: ProviderStatus = {
     id: accountId ?? createId(),
     providerId,
+    customProvider: previous?.customProvider ?? customProvider,
     accountName: name,
     modelCatalog:
       apiKey === null
@@ -158,6 +216,53 @@ export async function saveProviderKey(
     maskedKey:
       apiKey === null
         ? previous!.maskedKey
+        : chars.length > 8
+          ? `••••${chars.slice(-4).join("")}`
+          : "••••••••",
+  };
+  previewStatuses.set(status.id, status);
+  return status;
+}
+
+export async function saveCustomProvider(
+  draft: CustomProviderDraft,
+  accountId?: ProviderAccountId,
+): Promise<ProviderStatus> {
+  const input = normalizeCustomProviderDraft(draft, accountId);
+  if (isTauri())
+    return invoke("save_custom_model_provider", {
+      providerName: input.providerName,
+      accountName: input.accountName,
+      protocol: input.protocol,
+      baseUrl: input.baseUrl,
+      apiKey: input.apiKey,
+      accountId: accountId ?? null,
+    });
+
+  const previous = accountId ? previewStatuses.get(accountId) : undefined;
+  if (accountId && !previous?.customProvider)
+    throw new Error(i18n.t("settings.providers.errors.missingAccount"));
+  const id = accountId ?? createId();
+  const providerId = previous?.customProvider?.id ?? `custom-${createId()}`;
+  const customProvider: CustomProviderDefinition = {
+    id: providerId,
+    name: input.providerName,
+    protocol: input.protocol,
+    baseUrl: input.baseUrl,
+    modelDiscoveryUrl: input.modelDiscoveryUrl,
+  };
+  const chars = Array.from(input.apiKey ?? "");
+  const status: ProviderStatus = {
+    id,
+    providerId,
+    customProvider,
+    accountName: input.accountName,
+    modelCatalog: { models: [], state: "preview", updatedAt: null, error: null },
+    configured: true,
+    enabled: previous?.enabled ?? true,
+    maskedKey:
+      input.apiKey === null && previous
+        ? previous.maskedKey
         : chars.length > 8
           ? `••••${chars.slice(-4).join("")}`
           : "••••••••",

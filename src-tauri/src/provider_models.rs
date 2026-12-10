@@ -192,6 +192,25 @@ fn http_error(status: u16) -> DiscoveryError {
         _ => DiscoveryError::Network,
     }
 }
+fn is_loopback_host(host: &str) -> bool {
+    host.eq_ignore_ascii_case("localhost")
+        || host == "127.0.0.1"
+        || host.eq_ignore_ascii_case("[::1]")
+        || host == "::1"
+}
+pub(crate) fn is_supported_api_url(url: &reqwest::Url) -> bool {
+    let scheme_allowed = match url.scheme() {
+        "https" => true,
+        "http" => url.host_str().is_some_and(is_loopback_host),
+        _ => false,
+    };
+    scheme_allowed
+        && url.host_str().is_some()
+        && url.username().is_empty()
+        && url.password().is_none()
+        && url.query().is_none()
+        && url.fragment().is_none()
+}
 fn request(
     client: &reqwest::blocking::Client,
     config: &ModelDiscovery,
@@ -199,12 +218,7 @@ fn request(
     cursor: Option<&str>,
 ) -> Result<reqwest::blocking::RequestBuilder, DiscoveryError> {
     let mut url = reqwest::Url::parse(&config.url).map_err(|_| DiscoveryError::InvalidResponse)?;
-    if url.scheme() != "https"
-        || !url.username().is_empty()
-        || url.password().is_some()
-        || url.query().is_some()
-        || url.fragment().is_some()
-    {
+    if !is_supported_api_url(&url) {
         return Err(DiscoveryError::InvalidResponse);
     }
     match config.format {
@@ -436,5 +450,30 @@ mod tests {
             fetch_models(None, "test-key-secret"),
             Err(DiscoveryError::Unsupported)
         );
+    }
+    #[test]
+    fn allows_http_only_for_loopback_provider_addresses() {
+        for url in [
+            "https://example.com/v1/models",
+            "http://localhost:11434/v1/models",
+            "http://127.0.0.1:8080/v1/models",
+            "http://[::1]:8080/v1/models",
+        ] {
+            assert!(
+                is_supported_api_url(&reqwest::Url::parse(url).unwrap()),
+                "{url}"
+            );
+        }
+        for url in [
+            "http://example.com/v1/models",
+            "file:///tmp/models",
+            "https://user:secret@example.com/v1/models",
+            "https://example.com/v1/models?token=secret",
+        ] {
+            assert!(
+                !is_supported_api_url(&reqwest::Url::parse(url).unwrap()),
+                "{url}"
+            );
+        }
     }
 }

@@ -6,7 +6,7 @@ import { uiMessage } from "@/i18n/uiText";
 import { Button } from "@/components/ui/button";
 import {
   modelCatalogSummary,
-  modelProviders,
+  providerForStatus,
   refreshProviderModels,
   sortProviderModels,
   type ProviderStatus,
@@ -28,9 +28,7 @@ export function ProviderModels({
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const catalog = account.modelCatalog;
-  const canRefresh =
-    isTauri() &&
-    Boolean(modelProviders.find(({ id }) => id === account.providerId)?.modelDiscovery);
+  const canRefresh = isTauri() && Boolean(providerForStatus(account)?.modelDiscovery);
   async function refresh() {
     setRefreshing(true);
     onBusyChange(true);

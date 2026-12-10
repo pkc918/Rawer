@@ -1,5 +1,6 @@
 use crate::provider_models::{
-    DiscoveryError, ModelCatalog, ModelDiscovery, ModelSyncState, ProviderModel, fetch_models,
+    DiscoveryError, ModelCatalog, ModelDiscovery, ModelFormat, ModelSyncState, ProviderModel,
+    fetch_models, is_supported_api_url,
 };
 use keyring::{Entry, Error};
 use serde::{Deserialize, Serialize};
@@ -33,6 +34,49 @@ struct ProviderEndpoint {
     name: String,
     url: String,
 }
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum CustomProviderProtocol {
+    OpenaiChat,
+    OpenaiResponses,
+    Anthropic,
+    Gemini,
+}
+impl Default for CustomProviderProtocol {
+    fn default() -> Self {
+        Self::OpenaiChat
+    }
+}
+impl CustomProviderProtocol {
+    fn model_format(&self) -> ModelFormat {
+        match self {
+            Self::OpenaiChat | Self::OpenaiResponses => ModelFormat::Openai,
+            Self::Anthropic => ModelFormat::Anthropic,
+            Self::Gemini => ModelFormat::Google,
+        }
+    }
+    fn agent_protocol(&self) -> Option<crate::agent::protocol::AgentApiProtocol> {
+        match self {
+            Self::OpenaiChat => Some(crate::agent::protocol::AgentApiProtocol::OpenaiChat),
+            Self::OpenaiResponses => {
+                Some(crate::agent::protocol::AgentApiProtocol::OpenaiResponses)
+            }
+            Self::Anthropic => Some(crate::agent::protocol::AgentApiProtocol::Anthropic),
+            Self::Gemini => None,
+        }
+    }
+}
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+struct CustomProviderDefinition {
+    id: String,
+    name: String,
+    #[serde(default)]
+    protocol: CustomProviderProtocol,
+    base_url: String,
+    #[serde(default)]
+    model_discovery_url: Option<String>,
+}
 fn providers() -> &'static [ProviderDefinition] {
     static CATALOG: OnceLock<Vec<ProviderDefinition>> = OnceLock::new();
     CATALOG.get_or_init(|| {
@@ -47,6 +91,82 @@ fn validate_provider(id: &str) -> Result<(), String> {
         Err("不支持的模型厂商".into())
     }
 }
+fn normalize_custom_url(value: &str) -> Result<String, String> {
+    let value = value.trim();
+    if value.is_empty() {
+        return Err("请输入 Base URL".into());
+    }
+    let url = reqwest::Url::parse(value).map_err(|_| "请输入有效的供应商地址".to_string())?;
+    if !is_supported_api_url(&url) {
+        return Err("请输入有效的供应商地址".into());
+    }
+    Ok(value.trim_end_matches('/').to_owned())
+}
+fn normalize_custom_provider(
+    id: Option<String>,
+    name: &str,
+    protocol: CustomProviderProtocol,
+    base_url: &str,
+) -> Result<CustomProviderDefinition, String> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err("请输入供应商名称".into());
+    }
+    if name.chars().count() > 80 {
+        return Err("供应商名称不能超过 80 个字符".into());
+    }
+    let id = id.unwrap_or_else(|| format!("custom-{}", uuid::Uuid::new_v4().simple()));
+    let suffix = id.strip_prefix("custom-").ok_or("自定义供应商标识无效")?;
+    if suffix.is_empty() || uuid::Uuid::parse_str(suffix).is_err() {
+        return Err("自定义供应商标识无效".into());
+    }
+    if providers().iter().any(|provider| provider.id == id) {
+        return Err("自定义供应商标识与内置供应商冲突".into());
+    }
+    let base_url = normalize_custom_url(base_url)?;
+    let model_discovery_url = if base_url.ends_with("/models") {
+        base_url.clone()
+    } else {
+        format!("{base_url}/models")
+    };
+    Ok(CustomProviderDefinition {
+        id,
+        name: name.into(),
+        protocol,
+        base_url,
+        model_discovery_url: Some(model_discovery_url),
+    })
+}
+fn validate_custom_provider(provider: &CustomProviderDefinition) -> Result<(), String> {
+    let normalized = normalize_custom_provider(
+        Some(provider.id.clone()),
+        &provider.name,
+        provider.protocol.clone(),
+        &provider.base_url,
+    )?;
+    if normalized.id != provider.id
+        || normalized.name != provider.name
+        || normalized.protocol != provider.protocol
+        || normalized.base_url != provider.base_url
+    {
+        return Err("自定义供应商配置未规范化".into());
+    }
+    if let Some(url) = &provider.model_discovery_url {
+        normalize_custom_url(url)?;
+    }
+    Ok(())
+}
+fn validate_account_provider(account: &ProviderAccount) -> Result<(), String> {
+    match &account.custom_provider {
+        Some(provider) if provider.id == account.provider_id => validate_custom_provider(provider),
+        Some(_) => Err("自定义供应商标识不一致".into()),
+        None => validate_provider(&account.provider_id),
+    }
+}
+fn reset_account_catalog(account: &mut ProviderAccount) {
+    account.model_catalog = ModelCatalog::default();
+    account.model_sync_version = uuid::Uuid::new_v4().simple().to_string();
+}
 static CREDENTIAL_ACCESS: Mutex<()> = Mutex::new(());
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
@@ -54,6 +174,8 @@ static CREDENTIAL_ACCESS: Mutex<()> = Mutex::new(());
 struct ProviderAccount {
     id: String,
     provider_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    custom_provider: Option<CustomProviderDefinition>,
     account_name: String,
     enabled: bool,
     #[serde(default)]
@@ -71,11 +193,13 @@ enum StoredPreferences {
     Accounts(Preferences),
     Legacy(BTreeMap<String, bool>),
 }
-#[derive(Serialize)]
+#[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProviderStatus {
     id: String,
     provider_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    custom_provider: Option<CustomProviderDefinition>,
     account_name: String,
     configured: bool,
     enabled: bool,
@@ -107,6 +231,7 @@ fn status(account: &ProviderAccount, secret: Option<&str>) -> ProviderStatus {
     ProviderStatus {
         id: account.id.clone(),
         provider_id: account.provider_id.clone(),
+        custom_provider: account.custom_provider.clone(),
         account_name: account.account_name.clone(),
         configured: masked_key.is_some(),
         enabled: account.enabled,
@@ -170,7 +295,7 @@ fn read_preferences(path: &Path) -> Result<StoredPreferences, String> {
     if let StoredPreferences::Accounts(preferences) = &stored {
         let mut ids = std::collections::HashSet::new();
         for account in &preferences.accounts {
-            validate_provider(&account.provider_id)?;
+            validate_account_provider(account)?;
             if !ids.insert(&account.id)
                 || (account.id != account.provider_id
                     && uuid::Uuid::parse_str(&account.id).is_err())
@@ -192,6 +317,7 @@ fn load_preferences(path: &Path, store: &impl Credentials) -> Result<Preferences
                     preferences.accounts.push(ProviderAccount {
                         id: provider.id.clone(),
                         provider_id: provider.id.clone(),
+                        custom_provider: None,
                         account_name: String::new(),
                         enabled: enabled.get(&provider.id).copied().unwrap_or(true),
                         model_catalog: ModelCatalog::default(),
@@ -226,6 +352,47 @@ fn agent_base_url(provider: &ProviderDefinition) -> Result<&str, String> {
         return Err("模型厂商接口配置无效".into());
     }
     Ok(endpoint.url.trim_end_matches('/'))
+}
+fn account_agent_connection_config(
+    account: &ProviderAccount,
+) -> Result<(String, crate::agent::protocol::AgentApiProtocol), String> {
+    if let Some(provider) = &account.custom_provider {
+        validate_custom_provider(provider)?;
+        let protocol = provider
+            .protocol
+            .agent_protocol()
+            .ok_or("此兼容接口目前仅支持获取模型列表，聊天调用尚未接入")?;
+        return Ok((provider.base_url.clone(), protocol));
+    }
+    let provider = providers()
+        .iter()
+        .find(|provider| provider.id == account.provider_id)
+        .ok_or("不支持的模型厂商，请重新选择")?;
+    Ok((
+        agent_base_url(provider)?.to_owned(),
+        crate::agent::protocol::AgentApiProtocol::OpenaiChat,
+    ))
+}
+fn account_model_discovery(account: &ProviderAccount) -> Result<Option<ModelDiscovery>, String> {
+    if let Some(provider) = &account.custom_provider {
+        validate_custom_provider(provider)?;
+        return Ok(Some(ModelDiscovery {
+            url: provider.model_discovery_url.clone().unwrap_or_else(|| {
+                if provider.base_url.ends_with("/models") {
+                    provider.base_url.clone()
+                } else {
+                    format!("{}/models", provider.base_url)
+                }
+            }),
+            format: provider.protocol.model_format(),
+        }));
+    }
+    Ok(providers()
+        .iter()
+        .find(|provider| provider.id == account.provider_id)
+        .ok_or("不支持的模型厂商")?
+        .model_discovery
+        .clone())
 }
 
 fn agent_model_priority(model: &ProviderModel) -> Option<u8> {
@@ -302,7 +469,6 @@ fn resolve_agent_model_from_preferences(
     };
     let (account, model) = match selection {
         Some(selection) => {
-            validate_provider(&selection.provider_id)?;
             let account = preferences
                 .accounts
                 .iter()
@@ -311,6 +477,7 @@ fn resolve_agent_model_from_preferences(
             if account.provider_id != selection.provider_id {
                 return Err("所选账号与模型厂商不匹配，请重新选择模型".into());
             }
+            validate_account_provider(account)?;
             if !account.enabled {
                 return Err("所选模型账号已停用，请在模型设置中启用或选择其他账号".into());
             }
@@ -326,12 +493,7 @@ fn resolve_agent_model_from_preferences(
             .accounts
             .iter()
             .filter(|account| account.enabled)
-            .filter(|account| {
-                providers()
-                    .iter()
-                    .find(|provider| provider.id == account.provider_id)
-                    .is_some_and(|provider| agent_base_url(provider).is_ok())
-            })
+            .filter(|account| account_agent_connection_config(account).is_ok())
             .flat_map(|account| {
                 account
                     .model_catalog
@@ -347,11 +509,7 @@ fn resolve_agent_model_from_preferences(
                 "无法自动选择聊天模型，请在模型设置中启用账号、更新模型列表并手动选择聊天模型",
             )?,
     };
-    let provider = providers()
-        .iter()
-        .find(|provider| provider.id == account.provider_id)
-        .ok_or("不支持的模型厂商，请重新选择模型")?;
-    let base_url = agent_base_url(provider)?.to_owned();
+    let (base_url, protocol) = account_agent_connection_config(account)?;
     let api_key = store
         .read(&account.id)
         .map_err(|_| "无法读取所选账号的 API Key，请解锁系统凭据存储后重试")?
@@ -363,7 +521,11 @@ fn resolve_agent_model_from_preferences(
             account_id: account.id.clone(),
             model_id: model.id.clone(),
         },
-        crate::agent::protocol::AgentConnection { api_key, base_url },
+        crate::agent::protocol::AgentConnection {
+            api_key,
+            base_url,
+            protocol,
+        },
     ))
 }
 
@@ -402,7 +564,6 @@ fn save_account(
     account_name: &str,
     api_key: Option<&str>,
 ) -> Result<ProviderStatus, String> {
-    validate_provider(provider_id)?;
     let name = account_name.trim();
     if name.chars().count() > 80 {
         return Err("账号备注不能超过 80 个字符".into());
@@ -419,21 +580,25 @@ fn save_account(
             .find(|account| account.id == id && account.provider_id == provider_id)
             .cloned()
             .ok_or("账号配置不存在")?,
-        None => ProviderAccount {
-            id: uuid::Uuid::new_v4().simple().to_string(),
-            provider_id: provider_id.into(),
-            account_name: String::new(),
-            enabled: true,
-            model_catalog: ModelCatalog::default(),
-            model_sync_version: String::new(),
-        },
+        None => {
+            validate_provider(provider_id)?;
+            ProviderAccount {
+                id: uuid::Uuid::new_v4().simple().to_string(),
+                provider_id: provider_id.into(),
+                custom_provider: None,
+                account_name: String::new(),
+                enabled: true,
+                model_catalog: ModelCatalog::default(),
+                model_sync_version: String::new(),
+            }
+        }
     };
+    validate_account_provider(&account)?;
     let previous = store.read(&account.id)?;
     let secret = key.or(previous.as_deref()).ok_or("请输入 API Key")?;
     account.account_name = name.into();
     if key.is_some() {
-        account.model_catalog = ModelCatalog::default();
-        account.model_sync_version = uuid::Uuid::new_v4().simple().to_string();
+        reset_account_catalog(&mut account);
     }
     if let Some(existing) = preferences
         .accounts
@@ -441,6 +606,99 @@ fn save_account(
         .find(|item| item.id == account.id)
     {
         *existing = account.clone();
+    } else {
+        preferences.accounts.push(account.clone());
+    }
+    if key.is_some() {
+        store.save(&account.id, secret)?;
+    }
+    if let Err(error) = persist(path, &preferences) {
+        if key.is_some() {
+            restore(store, &account.id, previous.as_deref())
+                .map_err(|_| "保存配置失败，且无法恢复原凭据，请重新检查此账号")?;
+        }
+        return Err(error);
+    }
+    Ok(status(&account, Some(secret)))
+}
+fn save_custom_account(
+    path: &Path,
+    store: &impl Credentials,
+    account_id: Option<&str>,
+    provider_name: &str,
+    protocol: CustomProviderProtocol,
+    base_url: &str,
+    account_name: &str,
+    api_key: Option<&str>,
+) -> Result<ProviderStatus, String> {
+    let name = account_name.trim();
+    if name.chars().count() > 80 {
+        return Err("账号备注不能超过 80 个字符".into());
+    }
+    let key = api_key.map(validate_key).transpose()?;
+    if account_id.is_none() && key.is_none() {
+        return Err("请输入 API Key".into());
+    }
+    let pending_provider = if account_id.is_none() {
+        Some(normalize_custom_provider(
+            None,
+            provider_name,
+            protocol.clone(),
+            base_url,
+        )?)
+    } else {
+        None
+    };
+    let mut preferences = load_preferences(path, store)?;
+    let existing = account_id
+        .map(|id| {
+            preferences
+                .accounts
+                .iter()
+                .find(|account| account.id == id)
+                .cloned()
+                .ok_or("账号配置不存在")
+        })
+        .transpose()?;
+    if existing
+        .as_ref()
+        .is_some_and(|account| account.custom_provider.is_none())
+    {
+        return Err("内置供应商不能使用自定义供应商配置".into());
+    }
+    let custom_provider = match pending_provider {
+        Some(provider) => provider,
+        None => normalize_custom_provider(
+            existing
+                .as_ref()
+                .and_then(|account| account.custom_provider.as_ref())
+                .map(|provider| provider.id.clone()),
+            provider_name,
+            protocol,
+            base_url,
+        )?,
+    };
+    let mut account = existing.unwrap_or_else(|| ProviderAccount {
+        id: uuid::Uuid::new_v4().simple().to_string(),
+        provider_id: custom_provider.id.clone(),
+        custom_provider: Some(custom_provider.clone()),
+        account_name: String::new(),
+        enabled: true,
+        model_catalog: ModelCatalog::default(),
+        model_sync_version: String::new(),
+    });
+    let previous = store.read(&account.id)?;
+    let secret = key.or(previous.as_deref()).ok_or("请输入 API Key")?;
+    account.provider_id = custom_provider.id.clone();
+    account.custom_provider = Some(custom_provider);
+    account.account_name = name.into();
+    reset_account_catalog(&mut account);
+    if let Some(stored) = preferences
+        .accounts
+        .iter_mut()
+        .find(|item| item.id == account.id)
+    {
+        *stored = account.clone();
     } else {
         preferences.accounts.push(account.clone());
     }
@@ -546,6 +804,46 @@ pub async fn save_model_provider_key(
     .map_err(|_| "保存模型配置失败".to_string())?
 }
 #[tauri::command]
+pub async fn save_custom_model_provider(
+    app: tauri::AppHandle,
+    provider_name: String,
+    account_id: Option<String>,
+    account_name: String,
+    protocol: CustomProviderProtocol,
+    base_url: String,
+    api_key: Option<String>,
+) -> Result<ProviderStatus, String> {
+    let path = preferences_path(&app)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut saved = {
+            let _guard = CREDENTIAL_ACCESS.lock().map_err(|_| "凭据存储暂时不可用")?;
+            save_custom_account(
+                &path,
+                &SystemCredentials,
+                account_id.as_deref(),
+                &provider_name,
+                protocol,
+                &base_url,
+                &account_name,
+                api_key.as_deref(),
+            )?
+        };
+        match refresh_models(&path, &saved.id) {
+            Ok(updated) => saved = updated,
+            Err(_) => {
+                // The definition and credential are committed. Report a usable
+                // account and let the user retry discovery from its details.
+                saved.model_catalog.state = ModelSyncState::Error;
+                saved.model_catalog.error =
+                    Some("账号已保存，但模型列表更新失败，请在详情中重试".into());
+            }
+        }
+        Ok(saved)
+    })
+    .await
+    .map_err(|_| "保存自定义供应商失败".to_string())?
+}
+#[tauri::command]
 pub async fn set_model_provider_enabled(
     app: tauri::AppHandle,
     account_id: String,
@@ -590,12 +888,7 @@ fn begin_refresh(
         .find(|item| item.id == account_id)
         .ok_or("账号配置不存在")?;
     let secret = store.read(account_id)?.ok_or("请先保存此账号的 API Key")?;
-    let config = providers()
-        .iter()
-        .find(|item| item.id == account.provider_id)
-        .ok_or("不支持的模型厂商")?
-        .model_discovery
-        .clone();
+    let config = account_model_discovery(account)?;
     account.model_sync_version = uuid::Uuid::new_v4().simple().to_string();
     let ticket = ModelRefresh {
         account_id: account.id.clone(),
@@ -677,6 +970,7 @@ mod tests {
         ProviderAccount {
             id: uuid::Uuid::new_v4().simple().to_string(),
             provider_id: provider.into(),
+            custom_provider: None,
             account_name: String::new(),
             enabled: true,
             model_catalog: ModelCatalog {
@@ -780,7 +1074,7 @@ mod tests {
                 chosen.id.as_str(),
                 "deepseek-chat",
                 true,
-                "不支持",
+                "不匹配",
             ),
             ("deepseek", "missing", "deepseek-chat", true, "不存在"),
             ("deepseek", chosen.id.as_str(), "invented", true, "已保存"),
@@ -1079,6 +1373,7 @@ mod tests {
         let status = ProviderStatus {
             id: "account-1".into(),
             provider_id: "deepseek".into(),
+            custom_provider: None,
             account_name: "工作账号".into(),
             configured: true,
             enabled: false,
@@ -1099,6 +1394,7 @@ mod tests {
         let account = ProviderAccount {
             id: "deepseek".into(),
             provider_id: "deepseek".into(),
+            custom_provider: None,
             account_name: String::new(),
             enabled: false,
             model_catalog: ModelCatalog::default(),
@@ -1111,6 +1407,7 @@ mod tests {
         let account = ProviderAccount {
             id: "deepseek".into(),
             provider_id: "deepseek".into(),
+            custom_provider: None,
             account_name: String::new(),
             enabled: false,
             model_catalog: ModelCatalog::default(),
@@ -1144,6 +1441,155 @@ mod tests {
             ))
             .join("preferences.json")
     }
+    #[test]
+    fn custom_provider_is_persisted_resolved_and_keeps_its_key_out_of_the_config() {
+        let path = test_path();
+        let store = MemoryCredentials::default();
+        let saved = save_custom_account(
+            &path,
+            &store,
+            None,
+            " Team gateway ",
+            CustomProviderProtocol::OpenaiResponses,
+            " http://localhost:11434/v1/ ",
+            " Work ",
+            Some("test-custom-secret"),
+        )
+        .unwrap();
+
+        let custom = saved.custom_provider.as_ref().unwrap();
+        assert_eq!(custom.name, "Team gateway");
+        assert_eq!(custom.protocol, CustomProviderProtocol::OpenaiResponses);
+        assert_eq!(custom.base_url, "http://localhost:11434/v1");
+        assert_eq!(
+            custom.model_discovery_url.as_deref(),
+            Some("http://localhost:11434/v1/models")
+        );
+        assert_eq!(saved.model_catalog.state, ModelSyncState::NotLoaded);
+        let StoredPreferences::Accounts(mut preferences) = read_preferences(&path).unwrap() else {
+            panic!("expected account preferences");
+        };
+        assert_eq!(
+            account_model_discovery(preferences.accounts.first().unwrap())
+                .unwrap()
+                .unwrap()
+                .format,
+            crate::provider_models::ModelFormat::Openai
+        );
+        preferences.accounts[0].model_catalog = ModelCatalog {
+            models: vec![ProviderModel {
+                id: "chat-model".into(),
+                name: "Chat Model".into(),
+                created_at: None,
+            }],
+            state: ModelSyncState::Ready,
+            updated_at: Some(1),
+            error: None,
+        };
+        persist(&path, &preferences).unwrap();
+
+        let persisted = fs::read_to_string(&path).unwrap();
+        assert!(persisted.contains("\"customProvider\""));
+        assert!(!persisted.contains("test-custom-secret"));
+        let selection = crate::agent::protocol::AgentModelSelection {
+            provider_id: saved.provider_id.clone(),
+            account_id: saved.id.clone(),
+            model_id: "chat-model".into(),
+        };
+        let (resolved, connection) =
+            resolve_agent_model_from_preferences(&path, &store, Some(&selection)).unwrap();
+        assert_eq!(resolved.provider_id, saved.provider_id);
+        assert_eq!(connection.base_url, "http://localhost:11434/v1");
+        assert_eq!(connection.api_key, "test-custom-secret");
+        assert_eq!(
+            connection.protocol,
+            crate::agent::protocol::AgentApiProtocol::OpenaiResponses
+        );
+
+        delete_account(&path, &store, &saved.id).unwrap();
+        assert!(load_statuses(&path, &store).unwrap().is_empty());
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn custom_provider_rejects_remote_http_and_unsafe_urls() {
+        let path = test_path();
+        let store = MemoryCredentials::default();
+        for base_url in [
+            "http://example.com/v1",
+            "https://user:secret@example.com/v1",
+            "file:///tmp/models",
+        ] {
+            let error = save_custom_account(
+                &path,
+                &store,
+                None,
+                "Custom",
+                CustomProviderProtocol::OpenaiChat,
+                base_url,
+                "",
+                Some("test-secret"),
+            )
+            .unwrap_err();
+            assert!(error.contains("有效的供应商地址"), "{error}");
+            assert!(store.0.borrow().is_empty());
+        }
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn custom_provider_uses_protocol_specific_model_discovery_and_chat_support() {
+        let path = test_path();
+        let store = MemoryCredentials::default();
+        for (protocol, expected_format, chat_supported) in [
+            (
+                CustomProviderProtocol::OpenaiChat,
+                ModelFormat::Openai,
+                true,
+            ),
+            (
+                CustomProviderProtocol::OpenaiResponses,
+                ModelFormat::Openai,
+                true,
+            ),
+            (
+                CustomProviderProtocol::Anthropic,
+                ModelFormat::Anthropic,
+                true,
+            ),
+            (CustomProviderProtocol::Gemini, ModelFormat::Google, false),
+        ] {
+            let saved = save_custom_account(
+                &path,
+                &store,
+                None,
+                "Custom",
+                protocol,
+                "https://models.example.com/v1",
+                "",
+                Some("test-secret"),
+            )
+            .unwrap();
+            let StoredPreferences::Accounts(preferences) = read_preferences(&path).unwrap() else {
+                panic!("expected account preferences");
+            };
+            let account = preferences
+                .accounts
+                .iter()
+                .find(|account| account.id == saved.id)
+                .unwrap();
+            assert_eq!(
+                account_model_discovery(account).unwrap().unwrap().format,
+                expected_format
+            );
+            assert_eq!(
+                account_agent_connection_config(account).is_ok(),
+                chat_supported
+            );
+        }
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
     #[test]
     fn multiple_accounts_survive_reload_and_mutate_independently() {
         let path = test_path();
@@ -1383,24 +1829,46 @@ mod tests {
         fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
     #[test]
-    fn loads_preexisting_accounts_without_model_fields_and_marks_unsupported_discovery() {
+    fn preexisting_custom_accounts_default_to_openai_chat() {
         let path = test_path();
         let store = MemoryCredentials::default();
-        store.save("minimax", "test-key").unwrap();
-        crate::atomic_file::write_json(&path, &serde_json::json!({"accounts":[{"id":"minimax","providerId":"minimax","accountName":"旧账号","enabled":true}]})).unwrap();
-        let old = load_statuses(&path, &store).unwrap();
-        assert_eq!(old[0].model_catalog.state, ModelSyncState::NotLoaded);
-        let ticket = begin_refresh(&path, &store, "minimax").unwrap();
-        let updated = complete_refresh(
+        let account_id = "50c590bd-42c9-4a8b-bfc2-f68aa96f2c4e";
+        let provider_id = "custom-50c590bd42c94a8bbfc2f68aa96f2c4e";
+        store.save(account_id, "test-key").unwrap();
+        crate::atomic_file::write_json(
             &path,
-            &store,
-            &ticket,
-            fetch_models(ticket.config.as_ref(), &ticket.secret),
+            &serde_json::json!({"accounts":[{
+                "id": account_id,
+                "providerId": provider_id,
+                "customProvider": {
+                    "id": provider_id,
+                    "name": "Legacy provider",
+                    "baseUrl": "https://models.example.com/v1",
+                    "modelDiscoveryUrl": null,
+                    "manualModels": ["ignored-legacy-model"]
+                },
+                "accountName": "旧账号",
+                "enabled": true
+            }]}),
         )
         .unwrap();
-        assert_eq!(updated.model_catalog.state, ModelSyncState::Unsupported);
-        assert!(updated.model_catalog.models.is_empty());
-        assert!(updated.configured);
+        let old = load_statuses(&path, &store).unwrap();
+        assert_eq!(old[0].model_catalog.state, ModelSyncState::NotLoaded);
+        assert_eq!(
+            old[0].custom_provider.as_ref().unwrap().protocol,
+            CustomProviderProtocol::OpenaiChat
+        );
+        assert!(old[0].configured);
+        let StoredPreferences::Accounts(preferences) = read_preferences(&path).unwrap() else {
+            panic!("expected account preferences");
+        };
+        assert_eq!(
+            account_model_discovery(preferences.accounts.first().unwrap())
+                .unwrap()
+                .unwrap()
+                .url,
+            "https://models.example.com/v1/models"
+        );
         fs::remove_dir_all(path.parent().unwrap()).unwrap();
     }
 }

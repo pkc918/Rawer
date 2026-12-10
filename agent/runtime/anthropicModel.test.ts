@@ -2,6 +2,7 @@ import type { ModelRequest, StreamEvent } from "@openai/agents";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 import {
   AnthropicMessagesModel,
+  anthropicAuthHeaders,
   anthropicMessagesUrl,
   buildAnthropicRequest,
 } from "./anthropicModel.ts";
@@ -55,6 +56,19 @@ it("maps Rawer messages, images and tools to the Anthropic Messages format", () 
   expect(anthropicMessagesUrl("https://api.anthropic.com/v1/")).toBe(
     "https://api.anthropic.com/v1/messages",
   );
+  expect(anthropicMessagesUrl("https://api.anthropic.com")).toBe(
+    "https://api.anthropic.com/v1/messages",
+  );
+  expect(anthropicMessagesUrl("https://api.deepseek.com/anthropic")).toBe(
+    "https://api.deepseek.com/anthropic/v1/messages",
+  );
+  expect(anthropicAuthHeaders("https://api.anthropic.com", "test-secret")).toEqual({
+    "x-api-key": "test-secret",
+  });
+  expect(anthropicAuthHeaders("https://api.deepseek.com/anthropic", "test-secret")).toEqual({
+    "x-api-key": "test-secret",
+    Authorization: "Bearer test-secret",
+  });
   expect(buildAnthropicRequest(modelRequest(), "claude-test", true)).toEqual({
     model: "claude-test",
     max_tokens: 2_048,

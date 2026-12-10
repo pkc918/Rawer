@@ -93,7 +93,20 @@ function trimUrl(baseUrl: string): string {
 
 export function anthropicMessagesUrl(baseUrl: string): string {
   const normalized = trimUrl(baseUrl);
-  return normalized.endsWith("/messages") ? normalized : `${normalized}/messages`;
+  if (normalized.endsWith("/messages")) return normalized;
+  if (normalized.endsWith("/v1")) return `${normalized}/messages`;
+  return `${normalized}/v1/messages`;
+}
+
+export function anthropicAuthHeaders(baseUrl: string, apiKey: string): Record<string, string> {
+  const host = new URL(baseUrl).hostname.toLowerCase();
+  const firstParty =
+    host === "api.anthropic.com" ||
+    host.endsWith(".anthropic.com") ||
+    (host.startsWith("bedrock-") && host.endsWith(".amazonaws.com"));
+  return firstParty
+    ? { "x-api-key": apiKey }
+    : { "x-api-key": apiKey, Authorization: `Bearer ${apiKey}` };
 }
 
 function textBlock(text: string): AnthropicTextBlock {
@@ -520,7 +533,7 @@ export class AnthropicMessagesModel implements Model {
         "content-type": "application/json",
         accept: "text/event-stream",
         "anthropic-version": ANTHROPIC_VERSION,
-        "x-api-key": this.#apiKey,
+        ...anthropicAuthHeaders(this.#baseUrl, this.#apiKey),
       },
       body: JSON.stringify(buildAnthropicRequest(request, this.#model, true)),
       signal: request.signal,

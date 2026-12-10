@@ -211,6 +211,12 @@ pub(crate) fn is_supported_api_url(url: &reqwest::Url) -> bool {
         && url.query().is_none()
         && url.fragment().is_none()
 }
+fn anthropic_accepts_bearer_auth(url: &reqwest::Url) -> bool {
+    let host = url.host_str().unwrap_or_default().to_ascii_lowercase();
+    host != "api.anthropic.com"
+        && !host.ends_with(".anthropic.com")
+        && !(host.starts_with("bedrock-") && host.ends_with(".amazonaws.com"))
+}
 fn request(
     client: &reqwest::blocking::Client,
     config: &ModelDiscovery,
@@ -243,14 +249,29 @@ fn request(
     let mut key =
         reqwest::header::HeaderValue::from_str(secret).map_err(|_| DiscoveryError::Auth)?;
     key.set_sensitive(true);
+    let bearer = if config.format == ModelFormat::Anthropic && anthropic_accepts_bearer_auth(&url) {
+        let mut value = reqwest::header::HeaderValue::from_str(&format!("Bearer {secret}"))
+            .map_err(|_| DiscoveryError::Auth)?;
+        value.set_sensitive(true);
+        Some(value)
+    } else {
+        None
+    };
     let builder = client
         .get(url)
         .header(reqwest::header::ACCEPT, "application/json");
     Ok(match config.format {
         ModelFormat::Google => builder.header("x-goog-api-key", key),
-        ModelFormat::Anthropic => builder
-            .header("x-api-key", key)
-            .header("anthropic-version", "2023-06-01"),
+        ModelFormat::Anthropic => {
+            let builder = builder
+                .header("x-api-key", key)
+                .header("anthropic-version", "2023-06-01");
+            if let Some(bearer) = bearer {
+                builder.header(reqwest::header::AUTHORIZATION, bearer)
+            } else {
+                builder
+            }
+        }
         ModelFormat::Openai => builder.bearer_auth(secret),
     })
 }
@@ -450,6 +471,29 @@ mod tests {
             fetch_models(None, "test-key-secret"),
             Err(DiscoveryError::Unsupported)
         );
+
+        for (url, has_bearer) in [
+            ("https://api.anthropic.com/v1/models", false),
+            (
+                "https://bedrock-runtime.us-east-1.amazonaws.com/anthropic/v1/models",
+                false,
+            ),
+            ("https://api.deepseek.com/anthropic/models", true),
+        ] {
+            let config = ModelDiscovery {
+                url: url.into(),
+                format: ModelFormat::Anthropic,
+            };
+            let req = request(&client, &config, "test-key-secret", None)
+                .unwrap()
+                .build()
+                .unwrap();
+            assert_eq!(req.headers()["x-api-key"], "test-key-secret");
+            assert_eq!(
+                req.headers().get(reqwest::header::AUTHORIZATION).is_some(),
+                has_bearer
+            );
+        }
     }
     #[test]
     fn allows_http_only_for_loopback_provider_addresses() {

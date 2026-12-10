@@ -6,13 +6,19 @@
     "monochrome": false,
     "category": "provider",
     "modelDiscovery": {
-      "url": "https://api.deepseek.com/models",
+      "url": "https://api.deepseek.com/v1/models",
       "format": "openai"
     },
     "endpoints": [
       {
         "name": "OpenAI",
-        "url": "https://api.deepseek.com"
+        "protocol": "openai",
+        "url": "https://api.deepseek.com/v1"
+      },
+      {
+        "name": "Anthropic",
+        "protocol": "anthropic",
+        "url": "https://api.deepseek.com/anthropic"
       }
     ]
   },
@@ -29,10 +35,12 @@
     "endpoints": [
       {
         "name": "OpenAI",
+        "protocol": "openai",
         "url": "https://api.openai.com/v1"
       },
       {
         "name": "Responses",
+        "protocol": "openai",
         "url": "https://api.openai.com/v1"
       }
     ]
@@ -50,11 +58,8 @@
     "endpoints": [
       {
         "name": "Anthropic",
-        "url": "https://api.anthropic.com/v1"
-      },
-      {
-        "name": "OpenAI",
-        "url": "https://api.anthropic.com/v1"
+        "protocol": "anthropic",
+        "url": "https://api.anthropic.com"
       }
     ]
   },
@@ -71,10 +76,12 @@
     "endpoints": [
       {
         "name": "Gemini",
+        "protocol": "gemini",
         "url": "https://generativelanguage.googleapis.com/v1beta"
       },
       {
         "name": "OpenAI",
+        "protocol": "openai",
         "url": "https://generativelanguage.googleapis.com/v1beta/openai"
       }
     ]
@@ -91,8 +98,14 @@
     },
     "endpoints": [
       {
-        "name": "OpenAI（北京）",
+        "name": "OpenAI",
+        "protocol": "openai",
         "url": "https://dashscope.aliyuncs.com/compatible-mode/v1"
+      },
+      {
+        "name": "Anthropic",
+        "protocol": "anthropic",
+        "url": "https://dashscope.aliyuncs.com/apps/anthropic"
       }
     ]
   },
@@ -109,7 +122,13 @@
     "endpoints": [
       {
         "name": "OpenAI",
+        "protocol": "openai",
         "url": "https://api.moonshot.cn/v1"
+      },
+      {
+        "name": "Anthropic",
+        "protocol": "anthropic",
+        "url": "https://api.moonshot.cn/anthropic"
       }
     ]
   },
@@ -126,7 +145,13 @@
     "endpoints": [
       {
         "name": "OpenAI",
+        "protocol": "openai",
         "url": "https://open.bigmodel.cn/api/paas/v4"
+      },
+      {
+        "name": "Anthropic",
+        "protocol": "anthropic",
+        "url": "https://open.bigmodel.cn/api/anthropic"
       }
     ]
   },
@@ -137,13 +162,19 @@
     "monochrome": false,
     "category": "provider",
     "modelDiscovery": {
-      "url": "https://api.minimax.cn/v1/models",
+      "url": "https://api.minimax.io/v1/models",
       "format": "openai"
     },
     "endpoints": [
       {
         "name": "OpenAI",
-        "url": "https://api.minimax.cn/v1"
+        "protocol": "openai",
+        "url": "https://api.minimax.io/v1"
+      },
+      {
+        "name": "Anthropic",
+        "protocol": "anthropic",
+        "url": "https://api.minimax.io/anthropic"
       }
     ]
   },
@@ -160,7 +191,13 @@
     "endpoints": [
       {
         "name": "OpenAI",
+        "protocol": "openai",
         "url": "https://openrouter.ai/api/v1"
+      },
+      {
+        "name": "Anthropic",
+        "protocol": "anthropic",
+        "url": "https://openrouter.ai/api"
       }
     ]
   },
@@ -177,6 +214,7 @@
     "endpoints": [
       {
         "name": "OpenAI",
+        "protocol": "openai",
         "url": "https://api.groq.com/openai/v1"
       }
     ]
@@ -194,7 +232,13 @@
     "endpoints": [
       {
         "name": "OpenAI",
+        "protocol": "openai",
         "url": "https://api.x.ai/v1"
+      },
+      {
+        "name": "Anthropic",
+        "protocol": "anthropic",
+        "url": "https://api.x.ai"
       }
     ]
   },
@@ -211,6 +255,7 @@
     "endpoints": [
       {
         "name": "OpenAI",
+        "protocol": "openai",
         "url": "https://api.mistral.ai/v1"
       }
     ]
@@ -228,6 +273,7 @@
     "endpoints": [
       {
         "name": "OpenAI",
+        "protocol": "openai",
         "url": "https://api.together.xyz/v1"
       }
     ]
@@ -245,6 +291,7 @@
     "endpoints": [
       {
         "name": "OpenAI",
+        "protocol": "openai",
         "url": "https://api.siliconflow.cn/v1"
       }
     ]
@@ -262,6 +309,7 @@
     "endpoints": [
       {
         "name": "OpenAI",
+        "protocol": "openai",
         "url": "https://api-inference.modelscope.cn/v1"
       }
     ]
@@ -279,6 +327,7 @@
     "endpoints": [
       {
         "name": "OpenAI",
+        "protocol": "openai",
         "url": "https://api.cerebras.ai/v1"
       }
     ]
@@ -296,6 +345,7 @@
     "endpoints": [
       {
         "name": "OpenAI",
+        "protocol": "openai",
         "url": "https://api.meta.ai/v1"
       }
     ]
@@ -307,13 +357,19 @@
     "monochrome": true,
     "category": "provider",
     "modelDiscovery": {
-      "url": "https://api.kimi.com/coding/v1/models",
+      "url": "https://api.kimi.ai/coding/v1/models",
       "format": "openai"
     },
     "endpoints": [
       {
         "name": "OpenAI",
-        "url": "https://api.kimi.com/coding/v1"
+        "protocol": "openai",
+        "url": "https://api.kimi.ai/coding/v1"
+      },
+      {
+        "name": "Anthropic",
+        "protocol": "anthropic",
+        "url": "https://api.kimi.ai/coding"
       }
     ]
   },
@@ -330,7 +386,13 @@
     "endpoints": [
       {
         "name": "OpenAI",
+        "protocol": "openai",
         "url": "https://api.z.ai/api/paas/v4"
+      },
+      {
+        "name": "Anthropic",
+        "protocol": "anthropic",
+        "url": "https://api.z.ai/api/anthropic"
       }
     ]
   },
@@ -341,13 +403,19 @@
     "monochrome": true,
     "category": "provider",
     "modelDiscovery": {
-      "url": "https://api.stepfun.com/v1/models",
+      "url": "https://api.stepfun.ai/step_plan/v1/models",
       "format": "openai"
     },
     "endpoints": [
       {
         "name": "OpenAI",
-        "url": "https://api.stepfun.com/v1"
+        "protocol": "openai",
+        "url": "https://api.stepfun.ai/step_plan/v1"
+      },
+      {
+        "name": "Anthropic",
+        "protocol": "anthropic",
+        "url": "https://api.stepfun.ai/step_plan"
       }
     ]
   },
@@ -364,7 +432,13 @@
     "endpoints": [
       {
         "name": "OpenAI",
+        "protocol": "openai",
         "url": "https://api.longcat.chat/openai/v1"
+      },
+      {
+        "name": "Anthropic",
+        "protocol": "anthropic",
+        "url": "https://api.longcat.chat/anthropic"
       }
     ]
   },
@@ -381,7 +455,13 @@
     "endpoints": [
       {
         "name": "OpenAI",
+        "protocol": "openai",
         "url": "https://qianfan.baidubce.com/v2"
+      },
+      {
+        "name": "Anthropic",
+        "protocol": "anthropic",
+        "url": "https://qianfan.baidubce.com/anthropic"
       }
     ]
   },
@@ -398,7 +478,13 @@
     "endpoints": [
       {
         "name": "OpenAI",
+        "protocol": "openai",
         "url": "https://api.modelarts-maas.com/openai/v1"
+      },
+      {
+        "name": "Anthropic",
+        "protocol": "anthropic",
+        "url": "https://api.modelarts-maas.com/anthropic"
       }
     ]
   },
@@ -415,7 +501,13 @@
     "endpoints": [
       {
         "name": "OpenAI",
+        "protocol": "openai",
         "url": "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1"
+      },
+      {
+        "name": "Anthropic",
+        "protocol": "anthropic",
+        "url": "https://token-plan.maas.qianwenaiapi.com/apps/anthropic"
       }
     ]
   },
@@ -432,7 +524,13 @@
     "endpoints": [
       {
         "name": "OpenAI",
+        "protocol": "openai",
         "url": "https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1"
+      },
+      {
+        "name": "Anthropic",
+        "protocol": "anthropic",
+        "url": "https://token-plan.cn-beijing.maas.aliyuncs.com/apps/anthropic"
       }
     ]
   },
@@ -449,7 +547,13 @@
     "endpoints": [
       {
         "name": "OpenAI",
+        "protocol": "openai",
         "url": "https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1"
+      },
+      {
+        "name": "Anthropic",
+        "protocol": "anthropic",
+        "url": "https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic"
       }
     ]
   },
@@ -466,7 +570,13 @@
     "endpoints": [
       {
         "name": "OpenAI",
+        "protocol": "openai",
         "url": "https://token-plan.maas.qwencloudapi.com/compatible-mode/v1"
+      },
+      {
+        "name": "Anthropic",
+        "protocol": "anthropic",
+        "url": "https://token-plan.maas.qwencloudapi.com/apps/anthropic"
       }
     ]
   },
@@ -483,7 +593,13 @@
     "endpoints": [
       {
         "name": "OpenAI",
+        "protocol": "openai",
         "url": "https://ap-southeast-1.maas.qwencloudapi.com/compatible-mode/v1"
+      },
+      {
+        "name": "Anthropic",
+        "protocol": "anthropic",
+        "url": "https://ap-southeast-1.maas.qwencloudapi.com/apps/anthropic"
       }
     ]
   },
@@ -494,13 +610,19 @@
     "monochrome": false,
     "category": "provider",
     "modelDiscovery": {
-      "url": "https://ark.cn-beijing.volces.com/api/v3/models",
+      "url": "https://ark.cn-beijing.volces.com/api/coding/v3/models",
       "format": "openai"
     },
     "endpoints": [
       {
         "name": "OpenAI",
-        "url": "https://ark.cn-beijing.volces.com/api/v3"
+        "protocol": "openai",
+        "url": "https://ark.cn-beijing.volces.com/api/coding/v3"
+      },
+      {
+        "name": "Anthropic",
+        "protocol": "anthropic",
+        "url": "https://ark.cn-beijing.volces.com/api/coding"
       }
     ]
   },
@@ -511,30 +633,19 @@
     "monochrome": true,
     "category": "provider",
     "modelDiscovery": {
-      "url": "https://api.xiaomimimo.com/v1/models",
+      "url": "https://token-plan-cn.xiaomimimo.com/v1/models",
       "format": "openai"
     },
     "endpoints": [
       {
         "name": "OpenAI",
-        "url": "https://api.xiaomimimo.com/v1"
-      }
-    ]
-  },
-  {
-    "id": "teleai",
-    "name": "TeleAI",
-    "icon": "teleai-color.svg",
-    "monochrome": false,
-    "category": "provider",
-    "modelDiscovery": {
-      "url": "https://api-maas.teleai.com.cn/v1/models",
-      "format": "openai"
-    },
-    "endpoints": [
+        "protocol": "openai",
+        "url": "https://token-plan-cn.xiaomimimo.com/v1"
+      },
       {
-        "name": "OpenAI",
-        "url": "https://api-maas.teleai.com.cn/v1"
+        "name": "Anthropic",
+        "protocol": "anthropic",
+        "url": "https://token-plan-cn.xiaomimimo.com/anthropic"
       }
     ]
   },
@@ -551,7 +662,13 @@
     "endpoints": [
       {
         "name": "OpenAI",
+        "protocol": "openai",
         "url": "https://tokenhub.tencentmaas.com/v1"
+      },
+      {
+        "name": "Anthropic",
+        "protocol": "anthropic",
+        "url": "https://tokenhub.tencentmaas.com"
       }
     ]
   },
@@ -568,7 +685,13 @@
     "endpoints": [
       {
         "name": "OpenAI",
+        "protocol": "openai",
         "url": "https://ollama.com/v1"
+      },
+      {
+        "name": "Anthropic",
+        "protocol": "anthropic",
+        "url": "https://ollama.com"
       }
     ]
   },
@@ -585,6 +708,7 @@
     "endpoints": [
       {
         "name": "OpenAI",
+        "protocol": "openai",
         "url": "https://inference-api.nousresearch.com/v1"
       }
     ]
@@ -602,7 +726,13 @@
     "endpoints": [
       {
         "name": "OpenAI",
+        "protocol": "openai",
         "url": "https://bedrock-mantle.us-east-1.api.aws/v1"
+      },
+      {
+        "name": "Anthropic",
+        "protocol": "anthropic",
+        "url": "https://bedrock-mantle.us-east-1.api.aws/anthropic"
       }
     ]
   }

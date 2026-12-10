@@ -188,6 +188,11 @@ describe("model provider credentials", () => {
       expect(provider.name.trim()).not.toBe("");
       expect(provider.icon).toBeTruthy();
       expect(Object.values(ProviderCategory)).toContain(provider.category);
+      expect(provider.modelDiscovery).not.toBeNull();
+      for (const endpoint of provider.endpoints) {
+        expect(["openai", "anthropic", "gemini"]).toContain(endpoint.protocol);
+        expect(() => new URL(endpoint.url)).not.toThrow();
+      }
     }
     const ids = new Set(modelProviders.map(({ id }) => id));
     for (const id of [
@@ -205,13 +210,21 @@ describe("model provider credentials", () => {
       "qwencloud",
       "volcengine",
       "xiaomi",
-      "teleai",
       "tencent-cloud",
       "ollama-cloud",
       "nous",
       "bedrock-mantle",
     ])
       expect(ids.has(id)).toBe(true);
+
+    const anthropic = modelProviders.find((provider) => provider.id === "anthropic");
+    expect(anthropic?.endpoints).toEqual([
+      {
+        name: "Anthropic",
+        protocol: "anthropic",
+        url: "https://api.anthropic.com",
+      },
+    ]);
   });
   beforeEach(() => {
     vi.clearAllMocks();

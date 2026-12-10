@@ -19,6 +19,7 @@ export enum ProviderCategory {
 }
 
 export type ProviderId = string;
+export type ProviderEndpointProtocol = "openai" | "anthropic" | "gemini";
 export type ModelProvider = {
   id: ProviderId;
   name: string;
@@ -26,7 +27,7 @@ export type ModelProvider = {
   monochrome: boolean;
   category: ProviderCategory;
   modelDiscovery: { url: string; format: string } | null;
-  endpoints: { name: string; url: string }[];
+  endpoints: { name: string; protocol: ProviderEndpointProtocol; url: string }[];
 };
 
 const icons = import.meta.glob<string>("../../assets/providers/*.svg", {
@@ -94,6 +95,12 @@ function customModelProvider(definition: CustomProviderDefinition): ModelProvide
     anthropic: "Anthropic Messages",
     gemini: "Gemini API",
   }[definition.protocol];
+  const endpointProtocol: ProviderEndpointProtocol =
+    definition.protocol === "anthropic"
+      ? "anthropic"
+      : definition.protocol === "gemini"
+        ? "gemini"
+        : "openai";
   return {
     id: definition.id,
     name: definition.name,
@@ -103,7 +110,7 @@ function customModelProvider(definition: CustomProviderDefinition): ModelProvide
     modelDiscovery: definition.modelDiscoveryUrl
       ? { url: definition.modelDiscoveryUrl, format: discoveryFormat }
       : null,
-    endpoints: [{ name: endpointName, url: definition.baseUrl }],
+    endpoints: [{ name: endpointName, protocol: endpointProtocol, url: definition.baseUrl }],
   };
 }
 

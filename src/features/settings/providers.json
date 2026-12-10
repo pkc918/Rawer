@@ -81,11 +81,14 @@
   },
   {
     "id": "qwen",
-    "name": "通义千问",
+    "name": "Qwen",
     "icon": "qwen-color.svg",
     "monochrome": false,
     "category": "provider",
-    "modelDiscovery": null,
+    "modelDiscovery": {
+      "url": "https://dashscope.aliyuncs.com/compatible-mode/v1/models",
+      "format": "openai"
+    },
     "endpoints": [
       {
         "name": "OpenAI（北京）",
@@ -95,7 +98,7 @@
   },
   {
     "id": "moonshot",
-    "name": "Moonshot AI",
+    "name": "Kimi",
     "icon": "moonshot.svg",
     "monochrome": true,
     "category": "provider",
@@ -112,11 +115,14 @@
   },
   {
     "id": "zhipu",
-    "name": "智谱 AI",
+    "name": "Zhipu GLM",
     "icon": "zhipu-color.svg",
     "monochrome": false,
     "category": "provider",
-    "modelDiscovery": null,
+    "modelDiscovery": {
+      "url": "https://open.bigmodel.cn/api/paas/v4/models",
+      "format": "openai"
+    },
     "endpoints": [
       {
         "name": "OpenAI",
@@ -130,11 +136,473 @@
     "icon": "minimax-color.svg",
     "monochrome": false,
     "category": "provider",
-    "modelDiscovery": null,
+    "modelDiscovery": {
+      "url": "https://api.minimax.cn/v1/models",
+      "format": "openai"
+    },
     "endpoints": [
       {
         "name": "OpenAI",
         "url": "https://api.minimax.cn/v1"
+      }
+    ]
+  },
+  {
+    "id": "openrouter",
+    "name": "OpenRouter",
+    "icon": "openrouter.svg",
+    "monochrome": true,
+    "category": "provider",
+    "modelDiscovery": {
+      "url": "https://openrouter.ai/api/v1/models",
+      "format": "openai"
+    },
+    "endpoints": [
+      {
+        "name": "OpenAI",
+        "url": "https://openrouter.ai/api/v1"
+      }
+    ]
+  },
+  {
+    "id": "groq",
+    "name": "Groq",
+    "icon": "groq.svg",
+    "monochrome": true,
+    "category": "provider",
+    "modelDiscovery": {
+      "url": "https://api.groq.com/openai/v1/models",
+      "format": "openai"
+    },
+    "endpoints": [
+      {
+        "name": "OpenAI",
+        "url": "https://api.groq.com/openai/v1"
+      }
+    ]
+  },
+  {
+    "id": "xai",
+    "name": "xAI",
+    "icon": "xai.svg",
+    "monochrome": true,
+    "category": "provider",
+    "modelDiscovery": {
+      "url": "https://api.x.ai/v1/models",
+      "format": "openai"
+    },
+    "endpoints": [
+      {
+        "name": "OpenAI",
+        "url": "https://api.x.ai/v1"
+      }
+    ]
+  },
+  {
+    "id": "mistral",
+    "name": "Mistral AI",
+    "icon": "mistral.svg",
+    "monochrome": true,
+    "category": "provider",
+    "modelDiscovery": {
+      "url": "https://api.mistral.ai/v1/models",
+      "format": "openai"
+    },
+    "endpoints": [
+      {
+        "name": "OpenAI",
+        "url": "https://api.mistral.ai/v1"
+      }
+    ]
+  },
+  {
+    "id": "together",
+    "name": "Together AI",
+    "icon": "together.svg",
+    "monochrome": true,
+    "category": "provider",
+    "modelDiscovery": {
+      "url": "https://api.together.xyz/v1/models",
+      "format": "openai"
+    },
+    "endpoints": [
+      {
+        "name": "OpenAI",
+        "url": "https://api.together.xyz/v1"
+      }
+    ]
+  },
+  {
+    "id": "siliconcloud",
+    "name": "硅基流动",
+    "icon": "siliconcloud.svg",
+    "monochrome": true,
+    "category": "provider",
+    "modelDiscovery": {
+      "url": "https://api.siliconflow.cn/v1/models",
+      "format": "openai"
+    },
+    "endpoints": [
+      {
+        "name": "OpenAI",
+        "url": "https://api.siliconflow.cn/v1"
+      }
+    ]
+  },
+  {
+    "id": "modelscope",
+    "name": "ModelScope 魔搭",
+    "icon": "modelscope.svg",
+    "monochrome": true,
+    "category": "provider",
+    "modelDiscovery": {
+      "url": "https://api-inference.modelscope.cn/v1/models",
+      "format": "openai"
+    },
+    "endpoints": [
+      {
+        "name": "OpenAI",
+        "url": "https://api-inference.modelscope.cn/v1"
+      }
+    ]
+  },
+  {
+    "id": "cerebras",
+    "name": "Cerebras",
+    "icon": "cerebras.svg",
+    "monochrome": true,
+    "category": "provider",
+    "modelDiscovery": {
+      "url": "https://api.cerebras.ai/v1/models",
+      "format": "openai"
+    },
+    "endpoints": [
+      {
+        "name": "OpenAI",
+        "url": "https://api.cerebras.ai/v1"
+      }
+    ]
+  },
+  {
+    "id": "meta",
+    "name": "Meta",
+    "icon": "meta-color.svg",
+    "monochrome": false,
+    "category": "provider",
+    "modelDiscovery": {
+      "url": "https://api.meta.ai/v1/models",
+      "format": "openai"
+    },
+    "endpoints": [
+      {
+        "name": "OpenAI",
+        "url": "https://api.meta.ai/v1"
+      }
+    ]
+  },
+  {
+    "id": "kimi-code",
+    "name": "Kimi Code",
+    "icon": "moonshot.svg",
+    "monochrome": true,
+    "category": "provider",
+    "modelDiscovery": {
+      "url": "https://api.kimi.com/coding/v1/models",
+      "format": "openai"
+    },
+    "endpoints": [
+      {
+        "name": "OpenAI",
+        "url": "https://api.kimi.com/coding/v1"
+      }
+    ]
+  },
+  {
+    "id": "zai",
+    "name": "Z.ai",
+    "icon": "zai.svg",
+    "monochrome": true,
+    "category": "provider",
+    "modelDiscovery": {
+      "url": "https://api.z.ai/api/paas/v4/models",
+      "format": "openai"
+    },
+    "endpoints": [
+      {
+        "name": "OpenAI",
+        "url": "https://api.z.ai/api/paas/v4"
+      }
+    ]
+  },
+  {
+    "id": "stepfun",
+    "name": "StepFun",
+    "icon": "stepfun.svg",
+    "monochrome": true,
+    "category": "provider",
+    "modelDiscovery": {
+      "url": "https://api.stepfun.com/v1/models",
+      "format": "openai"
+    },
+    "endpoints": [
+      {
+        "name": "OpenAI",
+        "url": "https://api.stepfun.com/v1"
+      }
+    ]
+  },
+  {
+    "id": "longcat",
+    "name": "LongCat",
+    "icon": "longcat.svg",
+    "monochrome": true,
+    "category": "provider",
+    "modelDiscovery": {
+      "url": "https://api.longcat.chat/openai/v1/models",
+      "format": "openai"
+    },
+    "endpoints": [
+      {
+        "name": "OpenAI",
+        "url": "https://api.longcat.chat/openai/v1"
+      }
+    ]
+  },
+  {
+    "id": "baidu-qianfan",
+    "name": "Baidu Qianfan",
+    "icon": "baiducloud-color.svg",
+    "monochrome": false,
+    "category": "provider",
+    "modelDiscovery": {
+      "url": "https://qianfan.baidubce.com/v2/models",
+      "format": "openai"
+    },
+    "endpoints": [
+      {
+        "name": "OpenAI",
+        "url": "https://qianfan.baidubce.com/v2"
+      }
+    ]
+  },
+  {
+    "id": "huaweicloud",
+    "name": "Huawei Cloud",
+    "icon": "huaweicloud-color.svg",
+    "monochrome": false,
+    "category": "provider",
+    "modelDiscovery": {
+      "url": "https://api.modelarts-maas.com/openai/v1/models",
+      "format": "openai"
+    },
+    "endpoints": [
+      {
+        "name": "OpenAI",
+        "url": "https://api.modelarts-maas.com/openai/v1"
+      }
+    ]
+  },
+  {
+    "id": "qwen-token-plan",
+    "name": "Qwen Plan",
+    "icon": "qwen-color.svg",
+    "monochrome": false,
+    "category": "provider",
+    "modelDiscovery": {
+      "url": "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1/models",
+      "format": "openai"
+    },
+    "endpoints": [
+      {
+        "name": "OpenAI",
+        "url": "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1"
+      }
+    ]
+  },
+  {
+    "id": "bailian-token-plan",
+    "name": "Bailian Plan",
+    "icon": "bailian-color.svg",
+    "monochrome": false,
+    "category": "provider",
+    "modelDiscovery": {
+      "url": "https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1/models",
+      "format": "openai"
+    },
+    "endpoints": [
+      {
+        "name": "OpenAI",
+        "url": "https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1"
+      }
+    ]
+  },
+  {
+    "id": "alibaba-token-plan",
+    "name": "Alibaba Plan",
+    "icon": "bailian-color.svg",
+    "monochrome": false,
+    "category": "provider",
+    "modelDiscovery": {
+      "url": "https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1/models",
+      "format": "openai"
+    },
+    "endpoints": [
+      {
+        "name": "OpenAI",
+        "url": "https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1"
+      }
+    ]
+  },
+  {
+    "id": "qwencloud-token-plan",
+    "name": "Qwen Cloud Plan",
+    "icon": "qwen-color.svg",
+    "monochrome": false,
+    "category": "provider",
+    "modelDiscovery": {
+      "url": "https://token-plan.maas.qwencloudapi.com/compatible-mode/v1/models",
+      "format": "openai"
+    },
+    "endpoints": [
+      {
+        "name": "OpenAI",
+        "url": "https://token-plan.maas.qwencloudapi.com/compatible-mode/v1"
+      }
+    ]
+  },
+  {
+    "id": "qwencloud",
+    "name": "Qwen Cloud",
+    "icon": "qwen-color.svg",
+    "monochrome": false,
+    "category": "provider",
+    "modelDiscovery": {
+      "url": "https://ap-southeast-1.maas.qwencloudapi.com/compatible-mode/v1/models",
+      "format": "openai"
+    },
+    "endpoints": [
+      {
+        "name": "OpenAI",
+        "url": "https://ap-southeast-1.maas.qwencloudapi.com/compatible-mode/v1"
+      }
+    ]
+  },
+  {
+    "id": "volcengine",
+    "name": "Volcengine Ark",
+    "icon": "volcengine-color.svg",
+    "monochrome": false,
+    "category": "provider",
+    "modelDiscovery": {
+      "url": "https://ark.cn-beijing.volces.com/api/v3/models",
+      "format": "openai"
+    },
+    "endpoints": [
+      {
+        "name": "OpenAI",
+        "url": "https://ark.cn-beijing.volces.com/api/v3"
+      }
+    ]
+  },
+  {
+    "id": "xiaomi",
+    "name": "Xiaomi MiMo",
+    "icon": "xiaomimimo.svg",
+    "monochrome": true,
+    "category": "provider",
+    "modelDiscovery": {
+      "url": "https://api.xiaomimimo.com/v1/models",
+      "format": "openai"
+    },
+    "endpoints": [
+      {
+        "name": "OpenAI",
+        "url": "https://api.xiaomimimo.com/v1"
+      }
+    ]
+  },
+  {
+    "id": "teleai",
+    "name": "TeleAI",
+    "icon": "teleai-color.svg",
+    "monochrome": false,
+    "category": "provider",
+    "modelDiscovery": {
+      "url": "https://api-maas.teleai.com.cn/v1/models",
+      "format": "openai"
+    },
+    "endpoints": [
+      {
+        "name": "OpenAI",
+        "url": "https://api-maas.teleai.com.cn/v1"
+      }
+    ]
+  },
+  {
+    "id": "tencent-cloud",
+    "name": "Tencent Cloud",
+    "icon": "tencentcloud-color.svg",
+    "monochrome": false,
+    "category": "provider",
+    "modelDiscovery": {
+      "url": "https://tokenhub.tencentmaas.com/v1/models",
+      "format": "openai"
+    },
+    "endpoints": [
+      {
+        "name": "OpenAI",
+        "url": "https://tokenhub.tencentmaas.com/v1"
+      }
+    ]
+  },
+  {
+    "id": "ollama-cloud",
+    "name": "Ollama Cloud",
+    "icon": "ollama.svg",
+    "monochrome": true,
+    "category": "provider",
+    "modelDiscovery": {
+      "url": "https://ollama.com/v1/models",
+      "format": "openai"
+    },
+    "endpoints": [
+      {
+        "name": "OpenAI",
+        "url": "https://ollama.com/v1"
+      }
+    ]
+  },
+  {
+    "id": "nous",
+    "name": "Nous Portal",
+    "icon": "nousresearch.svg",
+    "monochrome": true,
+    "category": "provider",
+    "modelDiscovery": {
+      "url": "https://inference-api.nousresearch.com/v1/models",
+      "format": "openai"
+    },
+    "endpoints": [
+      {
+        "name": "OpenAI",
+        "url": "https://inference-api.nousresearch.com/v1"
+      }
+    ]
+  },
+  {
+    "id": "bedrock-mantle",
+    "name": "Bedrock Mantle",
+    "icon": "bedrock-color.svg",
+    "monochrome": false,
+    "category": "provider",
+    "modelDiscovery": {
+      "url": "https://bedrock-mantle.us-east-1.api.aws/v1/models",
+      "format": "openai"
+    },
+    "endpoints": [
+      {
+        "name": "OpenAI",
+        "url": "https://bedrock-mantle.us-east-1.api.aws/v1"
       }
     ]
   }

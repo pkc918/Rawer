@@ -126,29 +126,26 @@
         "open": "Custom provider",
         "title": "Add custom provider",
         "editTitle": "Edit custom provider",
-        "description": "Connect an OpenAI Chat, OpenAI Responses, Anthropic, or Gemini compatible service.",
+        "description": "Connect an OpenAI, Anthropic, or Gemini compatible service.",
         "editDescription": "Change the compatibility protocol, endpoint, or account label. Leave the API key blank to keep the current credential.",
         "edit": "Edit endpoint",
         "providerName": "Provider name",
         "providerNameExample": "For example, Company gateway",
         "protocol": "Compatibility protocol",
         "protocols": {
-          "openai-chat": "OpenAI compatible",
-          "openai-responses": "OpenAI Responses",
-          "anthropic": "Anthropic compatible",
-          "gemini": "Gemini compatible"
+          "openai-chat": "OpenAI",
+          "anthropic": "Anthropic",
+          "gemini": "Gemini"
         },
         "protocolHints": {
-          "openai-chat": "Sends requests with Chat Completions and fetches models from /models.",
-          "openai-responses": "Sends requests with the Responses API and fetches models from /models.",
+          "openai-chat": "Uses OpenAI Chat Completions compatibility and fetches models from /models.",
           "anthropic": "Uses Anthropic Messages for chat and Anthropic auth headers to discover models from /models.",
-          "gemini": "Fetches models from /models with Gemini headers and response parsing."
+          "gemini": "Uses Gemini generateContent for chat and Gemini responses to discover models from /models."
         },
         "authHints": {
-          "openai-chat": "Model requests send the API key with Authorization Bearer.",
-          "openai-responses": "Requests and model discovery send the API key with Authorization Bearer.",
-          "anthropic": "Model discovery and chat requests send x-api-key and anthropic-version headers.",
-          "gemini": "Model discovery sends the x-goog-api-key header."
+          "openai-chat": "Chat and model discovery requests send the API key with Authorization Bearer.",
+          "anthropic": "Official Anthropic uses x-api-key. Third-party compatible endpoints also receive Authorization Bearer for model discovery and chat.",
+          "gemini": "Chat and model discovery requests send the x-goog-api-key header."
         },
         "baseUrl": "Base URL",
         "baseUrlHint": "Enter the API root including its version path. HTTPS works directly. HTTP is allowed only for loopback hosts.",

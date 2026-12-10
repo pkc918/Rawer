@@ -51,7 +51,6 @@ describe("custom provider parameters", () => {
 
   it.each([
     ["openai-chat", "https://ai.example.com/v1/models"],
-    ["openai-responses", "https://ai.example.com/v1/models"],
     ["anthropic", "https://ai.example.com/v1/models"],
     ["gemini", "https://ai.example.com/v1/models"],
   ] as const)("derives the %s model discovery endpoint", (protocol, modelDiscoveryUrl) => {
@@ -59,6 +58,12 @@ describe("custom provider parameters", () => {
       normalizeCustomProviderDraft(draft({ protocol, baseUrl: "https://ai.example.com/v1/" }))
         .modelDiscoveryUrl,
     ).toBe(modelDiscoveryUrl);
+  });
+
+  it("keeps the retired Responses option available only for legacy configuration loading", () => {
+    expect(() => normalizeCustomProviderDraft(draft({ protocol: "openai-responses" }))).toThrow(
+      "不支持的兼容接口",
+    );
   });
 
   it("keeps the current key when editing without a replacement", () => {

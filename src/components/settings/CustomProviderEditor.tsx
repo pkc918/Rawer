@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
-import { Eye, EyeOff, LoaderCircle, LockKeyhole, ServerCog } from "lucide-react";
+import { Eye, EyeOff, LoaderCircle, LockKeyhole } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { uiMessage } from "@/i18n/uiText";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Dialog,
   DialogContent,
@@ -19,6 +20,7 @@ import {
 } from "@/features/settings/model-providers";
 import {
   customProviderProtocols,
+  isCustomProviderProtocol,
   type CustomProviderProtocol,
 } from "@/features/settings/providerParameters";
 
@@ -37,7 +39,7 @@ export function CustomProviderEditor({
   const [providerName, setProviderName] = useState(custom?.name ?? "");
   const [accountName, setAccountName] = useState(account?.accountName ?? "");
   const [protocol, setProtocol] = useState<CustomProviderProtocol>(
-    custom?.protocol ?? "openai-chat",
+    custom?.protocol === "openai-responses" ? "openai-chat" : (custom?.protocol ?? "openai-chat"),
   );
   const [baseUrl, setBaseUrl] = useState(custom?.baseUrl ?? "");
   const [apiKey, setApiKey] = useState("");
@@ -151,31 +153,30 @@ export function CustomProviderEditor({
             <span className="mb-2 block text-sm font-medium">
               {t("settings.providers.custom.protocol")}
             </span>
-            <div
-              role="radiogroup"
-              aria-label={t("settings.providers.custom.protocol")}
-              className="grid grid-cols-2 gap-1 rounded-xl bg-muted/60 p-1"
+            <Tabs
+              value={protocol}
+              onValueChange={(value) => {
+                if (!isCustomProviderProtocol(value)) return;
+                setProtocol(value);
+                setError("");
+              }}
             >
-              {customProviderProtocols.map((value) => (
-                <Button
-                  key={value}
-                  type="button"
-                  role="radio"
-                  aria-checked={protocol === value}
-                  variant={protocol === value ? "secondary" : "ghost"}
-                  size="sm"
-                  disabled={busy}
-                  className="h-9 justify-start gap-2 px-3 text-xs"
-                  onClick={() => {
-                    setProtocol(value);
-                    setError("");
-                  }}
-                >
-                  <ServerCog className="size-3.5" aria-hidden="true" />
-                  {t(`settings.providers.custom.protocols.${value}`)}
-                </Button>
-              ))}
-            </div>
+              <TabsList
+                aria-label={t("settings.providers.custom.protocol")}
+                className="grid h-10 w-full grid-cols-3 rounded-xl bg-muted/60 p-1"
+              >
+                {customProviderProtocols.map((value) => (
+                  <TabsTrigger
+                    key={value}
+                    value={value}
+                    disabled={busy}
+                    className="text-xs data-[state=active]:shadow-sm"
+                  >
+                    {t(`settings.providers.custom.protocols.${value}`)}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
             <p className="mt-2 text-xs leading-5 text-muted-foreground">
               {t(`settings.providers.custom.protocolHints.${protocol}`)}
             </p>

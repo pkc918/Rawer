@@ -1,13 +1,20 @@
 import { i18n } from "@/i18n";
 
-export const customProviderProtocols = [
-  "openai-chat",
-  "openai-responses",
-  "anthropic",
-  "gemini",
-] as const;
+export const customProviderProtocols = ["openai-chat", "anthropic", "gemini"] as const;
 
-export type CustomProviderProtocol = (typeof customProviderProtocols)[number];
+export type CustomProviderProtocol = (typeof customProviderProtocols)[number] | "openai-responses";
+
+export function isCustomProviderProtocol(value: string): value is CustomProviderProtocol {
+  return (
+    value === "openai-responses" || customProviderProtocols.some((protocol) => protocol === value)
+  );
+}
+
+export function isEditableCustomProviderProtocol(
+  value: CustomProviderProtocol,
+): value is (typeof customProviderProtocols)[number] {
+  return customProviderProtocols.some((protocol) => protocol === value);
+}
 
 export type CustomProviderDefinition = {
   id: string;
@@ -80,7 +87,7 @@ export function normalizeCustomProviderDraft(
   if (Array.from(accountName).length > 80)
     throw new Error(i18n.t("settings.providers.errors.accountNameTooLong"));
 
-  if (!customProviderProtocols.includes(draft.protocol))
+  if (!isEditableCustomProviderProtocol(draft.protocol))
     throw new Error(i18n.t("settings.providers.errors.unsupportedCompatibility"));
 
   const baseUrl = normalizeBaseUrl(draft.baseUrl);

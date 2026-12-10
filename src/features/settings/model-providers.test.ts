@@ -365,7 +365,7 @@ describe("model provider credentials", () => {
       saveCustomProvider({
         providerName: " Team gateway ",
         accountName: " Work ",
-        protocol: "openai-responses",
+        protocol: "openai-chat",
         baseUrl: " https://models.example.com/v1/ ",
         apiKey: " custom-secret ",
       }),
@@ -373,7 +373,7 @@ describe("model provider credentials", () => {
     expect(invoke).toHaveBeenCalledWith("save_custom_model_provider", {
       providerName: "Team gateway",
       accountName: "Work",
-      protocol: "openai-responses",
+      protocol: "openai-chat",
       baseUrl: "https://models.example.com/v1",
       apiKey: "custom-secret",
       accountId: null,

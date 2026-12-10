@@ -126,29 +126,26 @@
         "open": "自定义供应商",
         "title": "添加自定义供应商",
         "editTitle": "编辑自定义供应商",
-        "description": "连接 OpenAI Chat、OpenAI Responses、Anthropic 或 Gemini 兼容服务。",
+        "description": "连接 OpenAI、Anthropic 或 Gemini 兼容服务。",
         "editDescription": "修改兼容接口、端点或账号备注。API Key 留空时保留当前凭据。",
         "edit": "编辑端点",
         "providerName": "供应商名称",
         "providerNameExample": "例如：公司中转站",
         "protocol": "兼容接口",
         "protocols": {
-          "openai-chat": "OpenAI 兼容",
-          "openai-responses": "OpenAI Responses",
-          "anthropic": "Anthropic 兼容",
-          "gemini": "Gemini 兼容"
+          "openai-chat": "OpenAI",
+          "anthropic": "Anthropic",
+          "gemini": "Gemini"
         },
         "protocolHints": {
-          "openai-chat": "使用 Chat Completions 发送请求，并从 /models 自动获取模型。",
-          "openai-responses": "使用 Responses API 发送请求，并从 /models 自动获取模型。",
+          "openai-chat": "使用 OpenAI Chat Completions 兼容格式聊天，并从 /models 自动获取模型。",
           "anthropic": "使用 Anthropic Messages 格式聊天，并使用 Anthropic 鉴权头从 /models 获取模型。",
-          "gemini": "使用 Gemini 的鉴权头和响应格式从 /models 获取模型。"
+          "gemini": "使用 Gemini generateContent 格式聊天，并通过 Gemini 接口从 /models 获取模型。"
         },
         "authHints": {
-          "openai-chat": "模型请求使用 Authorization Bearer 发送 API Key。",
-          "openai-responses": "请求和模型列表都使用 Authorization Bearer 发送 API Key。",
-          "anthropic": "模型列表和聊天请求都使用 x-api-key 与 anthropic-version 请求头。",
-          "gemini": "模型列表请求使用 x-goog-api-key 请求头。"
+          "openai-chat": "聊天和模型列表请求都使用 Authorization Bearer 发送 API Key。",
+          "anthropic": "官方 Anthropic 使用 x-api-key；第三方兼容端点还会同时发送 Authorization Bearer，模型列表与聊天保持一致。",
+          "gemini": "聊天和模型列表请求都使用 x-goog-api-key 请求头。"
         },
         "baseUrl": "Base URL",
         "baseUrlHint": "填写包含版本路径的接口根地址。HTTPS 地址可直接使用，HTTP 仅允许本机地址。",

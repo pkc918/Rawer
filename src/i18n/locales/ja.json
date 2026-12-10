@@ -126,29 +126,26 @@
         "open": "カスタムプロバイダー",
         "title": "カスタムプロバイダーを追加",
         "editTitle": "カスタムプロバイダーを編集",
-        "description": "OpenAI Chat、OpenAI Responses、Anthropic、Gemini 互換サービスに接続します。",
+        "description": "OpenAI、Anthropic、Gemini 互換サービスに接続します。",
         "editDescription": "互換プロトコル、接続先、アカウント名を変更します。API キーを空欄にすると現在の認証情報を保持します。",
         "edit": "接続先を編集",
         "providerName": "プロバイダー名",
         "providerNameExample": "例：社内ゲートウェイ",
         "protocol": "互換プロトコル",
         "protocols": {
-          "openai-chat": "OpenAI 互換",
-          "openai-responses": "OpenAI Responses",
-          "anthropic": "Anthropic 互換",
-          "gemini": "Gemini 互換"
+          "openai-chat": "OpenAI",
+          "anthropic": "Anthropic",
+          "gemini": "Gemini"
         },
         "protocolHints": {
-          "openai-chat": "Chat Completions でリクエストし、/models からモデルを取得します。",
-          "openai-responses": "Responses API でリクエストし、/models からモデルを取得します。",
+          "openai-chat": "OpenAI Chat Completions 互換でチャットし、/models からモデルを取得します。",
           "anthropic": "Anthropic Messages でチャットし、Anthropic の認証ヘッダーで /models からモデルを取得します。",
-          "gemini": "Gemini のヘッダーと応答形式で /models からモデルを取得します。"
+          "gemini": "Gemini generateContent でチャットし、Gemini 応答形式で /models からモデルを取得します。"
         },
         "authHints": {
-          "openai-chat": "モデル取得では Authorization Bearer で API キーを送信します。",
-          "openai-responses": "リクエストとモデル取得の両方で Authorization Bearer を使用します。",
-          "anthropic": "モデル取得とチャットの両方で x-api-key と anthropic-version ヘッダーを使用します。",
-          "gemini": "モデル取得では x-goog-api-key ヘッダーを使用します。"
+          "openai-chat": "チャットとモデル取得の両方で Authorization Bearer を使用します。",
+          "anthropic": "公式 Anthropic は x-api-key を使用します。サードパーティ互換端点ではモデル取得とチャットの両方で Authorization Bearer も送信します。",
+          "gemini": "チャットとモデル取得の両方で x-goog-api-key ヘッダーを使用します。"
         },
         "baseUrl": "Base URL",
         "baseUrlHint": "バージョンパスを含む API ルートを入力します。HTTPS はそのまま利用でき、HTTP はループバックホストだけに使用できます。",

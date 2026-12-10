@@ -11,7 +11,7 @@ export function isCustomProviderProtocol(value: string): value is CustomProvider
 }
 
 export function isEditableCustomProviderProtocol(
-  value: CustomProviderProtocol,
+  value: string,
 ): value is (typeof customProviderProtocols)[number] {
   return customProviderProtocols.some((protocol) => protocol === value);
 }

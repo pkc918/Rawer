@@ -31,7 +31,6 @@ struct ProviderDefinition {
 }
 #[derive(Deserialize)]
 struct ProviderEndpoint {
-    name: String,
     protocol: ProviderEndpointProtocol,
     url: String,
 }
@@ -1457,9 +1456,9 @@ mod tests {
             for endpoint in &provider.endpoints {
                 assert!(
                     is_supported_api_url(&reqwest::Url::parse(&endpoint.url).unwrap()),
-                    "{} has an invalid {} endpoint",
+                    "{} has an invalid endpoint: {}",
                     provider.id,
-                    endpoint.name
+                    endpoint.url
                 );
             }
         }

@@ -21,6 +21,7 @@ import {
   customProviderSupportsChat,
   type ProviderStatus,
 } from "./model-providers";
+import type { CustomProviderDefinition } from "./providerParameters";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn(), isTauri: vi.fn() }));
 
@@ -115,7 +116,7 @@ describe("available chat models", () => {
   });
 
   it("includes saved custom providers in model groups", () => {
-    const customProvider = {
+    const customProvider: CustomProviderDefinition = {
       id: "custom-50c590bd42c94a8bbfc2f68aa96f2c4e",
       name: "Team gateway",
       protocol: "openai-chat",

@@ -21,8 +21,7 @@ import {
 } from "@/features/settings/model-providers";
 import {
   customProviderProtocols,
-  isCustomProviderProtocol,
-  type CustomProviderProtocol,
+  isEditableCustomProviderProtocol,
 } from "@/features/settings/providerParameters";
 import { ProviderModels } from "./ProviderModels";
 import { ProviderModelPreview } from "./ProviderModelPreview";
@@ -41,8 +40,8 @@ export function CustomProviderEditor({
   const [currentAccount, setCurrentAccount] = useState<ProviderStatus | undefined>(account);
   const [providerName, setProviderName] = useState(custom?.name ?? "");
   const [accountName, setAccountName] = useState(account?.accountName ?? "");
-  const [protocol, setProtocol] = useState<CustomProviderProtocol>(
-    custom?.protocol === "openai-responses" ? "openai-chat" : (custom?.protocol ?? "openai-chat"),
+  const [protocol, setProtocol] = useState<(typeof customProviderProtocols)[number]>(
+    customProviderProtocols.find((value) => value === custom?.protocol) ?? "openai-chat",
   );
   const [baseUrl, setBaseUrl] = useState(custom?.baseUrl ?? "");
   const [apiKey, setApiKey] = useState("");
@@ -166,7 +165,7 @@ export function CustomProviderEditor({
             <Tabs
               value={protocol}
               onValueChange={(value) => {
-                if (!isCustomProviderProtocol(value)) return;
+                if (!isEditableCustomProviderProtocol(value)) return;
                 setProtocol(value);
                 setPreviewVersion((version) => version + 1);
                 setError("");

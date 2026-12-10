@@ -37,11 +37,20 @@ const icons = import.meta.glob<string>("../../assets/providers/*.svg", {
   import: "default",
 });
 
+function isProviderEndpointProtocol(value: string): value is ProviderEndpointProtocol {
+  return value === "openai" || value === "anthropic" || value === "gemini";
+}
+
 export const modelProviders: ModelProvider[] = catalog.map((item) => {
   const category = Object.values(ProviderCategory).find((value) => value === item.category);
   const icon = icons[`../../assets/providers/${item.icon}`];
   if (!category || !icon) throw new Error(`Invalid provider catalog entry: ${item.id}`);
-  return { ...item, category, icon };
+  const endpoints = item.endpoints.map((endpoint) => {
+    if (!isProviderEndpointProtocol(endpoint.protocol))
+      throw new Error(`Invalid provider endpoint protocol: ${item.id}/${endpoint.name}`);
+    return { ...endpoint, protocol: endpoint.protocol };
+  });
+  return { ...item, category, icon, endpoints };
 });
 
 export type ProviderAccountId = string;

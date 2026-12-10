@@ -159,9 +159,6 @@
         "modelsFetchedAutomatically": "儲存前可預覽模型，儲存後也會依所選相容介面自動從 /models 取得模型；模型 ID 由供應商傳回。",
         "discoveryOnly": "目前版本僅支援取得此介面的模型清單，聊天呼叫尚未接入。",
         "enterKey": "輸入自訂供應商 API 金鑰",
-        "adding": "正在新增…",
-        "addAndFetch": "儲存並取得模型",
-        "saveAndFetch": "儲存並重新取得模型",
         "saveFailed": "無法新增自訂供應商，請再試一次。"
       },
       "errors": {

@@ -159,9 +159,6 @@
         "modelsFetchedAutomatically": "Preview models before saving. After saving, models are also fetched from /models using the selected protocol. Model IDs come from the provider.",
         "discoveryOnly": "This version can fetch models for this protocol. Chat calls are not available yet.",
         "enterKey": "Enter the custom provider API key",
-        "adding": "Adding…",
-        "addAndFetch": "Save and fetch models",
-        "saveAndFetch": "Save and refresh models",
         "saveFailed": "Couldn’t add the custom provider. Try again."
       },
       "errors": {

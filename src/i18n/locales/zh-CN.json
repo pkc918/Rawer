@@ -159,9 +159,6 @@
         "modelsFetchedAutomatically": "保存前可预览模型，保存后也会根据所选兼容接口自动从 /models 获取模型；模型 ID 由供应商返回。",
         "discoveryOnly": "当前版本仅支持获取该接口的模型列表，聊天调用尚未接入。",
         "enterKey": "输入自定义供应商 API Key",
-        "adding": "正在添加…",
-        "addAndFetch": "保存并获取模型",
-        "saveAndFetch": "保存并重新获取模型",
         "saveFailed": "无法添加自定义供应商，请重试。"
       },
       "errors": {

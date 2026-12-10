@@ -312,15 +312,7 @@ export function CustomProviderEditor({
               }
             >
               {busy && <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />}
-              {t(
-                adding
-                  ? busy
-                    ? "settings.providers.custom.adding"
-                    : "settings.providers.custom.addAndFetch"
-                  : busy
-                    ? "settings.providers.editor.saving"
-                    : "settings.providers.custom.saveAndFetch",
-              )}
+              {t(adding ? "settings.providers.add" : "settings.providers.editor.save")}
             </Button>
           </div>
         </form>

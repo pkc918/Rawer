@@ -115,7 +115,12 @@ function customModelProvider(definition: CustomProviderDefinition): ModelProvide
 }
 
 export function customProviderSupportsChat(protocol: CustomProviderProtocol): boolean {
-  return protocol === "openai-chat" || protocol === "openai-responses" || protocol === "anthropic";
+  return (
+    protocol === "openai-chat" ||
+    protocol === "openai-responses" ||
+    protocol === "anthropic" ||
+    protocol === "gemini"
+  );
 }
 
 export function modelProvidersFor(statuses: readonly ProviderStatus[]): ModelProvider[] {

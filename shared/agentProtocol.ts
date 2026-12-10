@@ -121,7 +121,7 @@ export type AgentReply = {
 export type AgentConnection = {
   apiKey: string;
   baseURL: string;
-  protocol?: "openai-chat" | "openai-responses" | "anthropic";
+  protocol?: "openai-chat" | "openai-responses" | "anthropic" | "gemini";
 };
 
 /** Native-to-Node envelope. Connection details never enter the conversation request. */

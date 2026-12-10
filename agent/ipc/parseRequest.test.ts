@@ -59,6 +59,14 @@ it("forwards supported locales and rejects invalid locale values", () => {
     },
     requestId: "request-1",
   });
+  const gemini = {
+    ...command,
+    connection: { ...command.connection, protocol: "gemini" },
+  };
+  expect(parseRequest(JSON.stringify(gemini))).toEqual({
+    command: gemini,
+    requestId: "request-1",
+  });
   expect(
     parseRequest(
       JSON.stringify({

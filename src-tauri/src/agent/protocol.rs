@@ -23,6 +23,7 @@ pub enum AgentApiProtocol {
     OpenaiChat,
     OpenaiResponses,
     Anthropic,
+    Gemini,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]

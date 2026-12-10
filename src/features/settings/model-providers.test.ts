@@ -16,6 +16,7 @@ import {
   providerForStatus,
   saveCustomProvider,
   sortProviderModels,
+  customProviderSupportsChat,
   type ProviderStatus,
 } from "./model-providers";
 
@@ -151,7 +152,8 @@ describe("available chat models", () => {
       },
     });
     expect(providerForStatus(gemini)?.modelDiscovery?.format).toBe("google");
-    expect(availableModelGroups([gemini])).toEqual([]);
+    expect(customProviderSupportsChat("gemini")).toBe(true);
+    expect(availableModelGroups([gemini])[0].provider.name).toBe("Team gateway");
   });
 
   it("retains the last saved catalog after a refresh failure and removes duplicate model rows", () => {

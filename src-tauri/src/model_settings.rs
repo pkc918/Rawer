@@ -32,7 +32,24 @@ struct ProviderDefinition {
 #[derive(Deserialize)]
 struct ProviderEndpoint {
     name: String,
+    protocol: ProviderEndpointProtocol,
     url: String,
+}
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+enum ProviderEndpointProtocol {
+    Openai,
+    Anthropic,
+    Gemini,
+}
+impl ProviderEndpointProtocol {
+    fn agent_protocol(self) -> Option<crate::agent::protocol::AgentApiProtocol> {
+        match self {
+            Self::Openai => Some(crate::agent::protocol::AgentApiProtocol::OpenaiChat),
+            Self::Anthropic => Some(crate::agent::protocol::AgentApiProtocol::Anthropic),
+            Self::Gemini => Some(crate::agent::protocol::AgentApiProtocol::Gemini),
+        }
+    }
 }
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 #[serde(rename_all = "kebab-case")]
@@ -62,7 +79,7 @@ impl CustomProviderProtocol {
                 Some(crate::agent::protocol::AgentApiProtocol::OpenaiResponses)
             }
             Self::Anthropic => Some(crate::agent::protocol::AgentApiProtocol::Anthropic),
-            Self::Gemini => None,
+            Self::Gemini => Some(crate::agent::protocol::AgentApiProtocol::Gemini),
         }
     }
 }
@@ -331,27 +348,23 @@ fn load_preferences(path: &Path, store: &impl Credentials) -> Result<Preferences
     }
 }
 
-fn agent_base_url(provider: &ProviderDefinition) -> Result<&str, String> {
+fn agent_connection_config(
+    provider: &ProviderDefinition,
+) -> Result<(&str, crate::agent::protocol::AgentApiProtocol), String> {
     let endpoint = provider
         .endpoints
         .iter()
-        .find(|endpoint| {
-            endpoint.name == "OpenAI"
-                || endpoint.name.starts_with("OpenAI（")
-                || endpoint.name.starts_with("OpenAI (")
-        })
-        .ok_or("此模型厂商尚未配置 OpenAI 兼容接口，请手动选择其他厂商的模型")?;
+        .find(|endpoint| endpoint.protocol.agent_protocol().is_some())
+        .ok_or("此模型厂商尚未配置可聊天的 OpenAI、Anthropic 或 Gemini 接口")?;
     let url = reqwest::Url::parse(&endpoint.url).map_err(|_| "模型厂商接口配置无效")?;
-    if url.scheme() != "https"
-        || url.host_str().is_none()
-        || !url.username().is_empty()
-        || url.password().is_some()
-        || url.query().is_some()
-        || url.fragment().is_some()
-    {
+    if !is_supported_api_url(&url) {
         return Err("模型厂商接口配置无效".into());
     }
-    Ok(endpoint.url.trim_end_matches('/'))
+    let protocol = endpoint
+        .protocol
+        .agent_protocol()
+        .expect("selected endpoint supports chat");
+    Ok((endpoint.url.trim_end_matches('/'), protocol))
 }
 fn account_agent_connection_config(
     account: &ProviderAccount,
@@ -368,10 +381,8 @@ fn account_agent_connection_config(
         .iter()
         .find(|provider| provider.id == account.provider_id)
         .ok_or("不支持的模型厂商，请重新选择")?;
-    Ok((
-        agent_base_url(provider)?.to_owned(),
-        crate::agent::protocol::AgentApiProtocol::OpenaiChat,
-    ))
+    let (base_url, protocol) = agent_connection_config(provider)?;
+    Ok((base_url.to_owned(), protocol))
 }
 fn account_model_discovery(account: &ProviderAccount) -> Result<Option<ModelDiscovery>, String> {
     if let Some(provider) = &account.custom_provider {
@@ -1001,18 +1012,47 @@ mod tests {
     #[test]
     fn agent_resolution_routes_only_the_selected_account_key_to_each_catalog_endpoint() {
         let path = test_path();
-        for (provider, base_url) in [
-            ("deepseek", "https://api.deepseek.com"),
-            ("openai", "https://api.openai.com/v1"),
-            ("anthropic", "https://api.anthropic.com/v1"),
+        for (provider, base_url, protocol) in [
+            (
+                "deepseek",
+                "https://api.deepseek.com/v1",
+                crate::agent::protocol::AgentApiProtocol::OpenaiChat,
+            ),
+            (
+                "openai",
+                "https://api.openai.com/v1",
+                crate::agent::protocol::AgentApiProtocol::OpenaiChat,
+            ),
+            (
+                "anthropic",
+                "https://api.anthropic.com",
+                crate::agent::protocol::AgentApiProtocol::Anthropic,
+            ),
             (
                 "google",
-                "https://generativelanguage.googleapis.com/v1beta/openai",
+                "https://generativelanguage.googleapis.com/v1beta",
+                crate::agent::protocol::AgentApiProtocol::Gemini,
             ),
-            ("qwen", "https://dashscope.aliyuncs.com/compatible-mode/v1"),
-            ("moonshot", "https://api.moonshot.cn/v1"),
-            ("zhipu", "https://open.bigmodel.cn/api/paas/v4"),
-            ("minimax", "https://api.minimax.cn/v1"),
+            (
+                "qwen",
+                "https://dashscope.aliyuncs.com/compatible-mode/v1",
+                crate::agent::protocol::AgentApiProtocol::OpenaiChat,
+            ),
+            (
+                "moonshot",
+                "https://api.moonshot.cn/v1",
+                crate::agent::protocol::AgentApiProtocol::OpenaiChat,
+            ),
+            (
+                "zhipu",
+                "https://open.bigmodel.cn/api/paas/v4",
+                crate::agent::protocol::AgentApiProtocol::OpenaiChat,
+            ),
+            (
+                "minimax",
+                "https://api.minimax.io/v1",
+                crate::agent::protocol::AgentApiProtocol::OpenaiChat,
+            ),
         ] {
             let other = resolution_account(provider, &["chat-a"]);
             let mut chosen = resolution_account(provider, &["chat-b"]);
@@ -1041,6 +1081,7 @@ mod tests {
             assert_eq!(resolved.model_id, "chat-b");
             assert_eq!(connection.base_url, base_url);
             assert_eq!(connection.api_key, "test-selected-secret");
+            assert_eq!(connection.protocol, protocol);
             assert_eq!(*store.reads.borrow(), vec![selection.account_id]);
             assert_eq!(fs::read(&path).unwrap(), before);
             assert!(!serde_json::to_string(&resolved).unwrap().contains("secret"));
@@ -1278,22 +1319,87 @@ mod tests {
     }
 
     #[test]
-    fn agent_endpoints_reject_unsupported_protocols_and_invalid_urls() {
-        for (name, url) in [
-            ("Responses", "https://api.openai.com/v1"),
-            ("Anthropic", "https://api.anthropic.com/v1"),
-            ("OpenAI", "http://example.com/v1"),
-            ("OpenAI", "https://user:password@example.com/v1"),
-            ("OpenAI", "https://example.com/v1?api_key=secret"),
-            ("OpenAI", "https://example.com/v1#fragment"),
+    fn agent_connection_config_selects_the_first_chat_endpoint_with_an_explicit_protocol() {
+        for (id, base_url, protocol) in [
+            (
+                "openai",
+                "https://api.openai.com/v1",
+                crate::agent::protocol::AgentApiProtocol::OpenaiChat,
+            ),
+            (
+                "google",
+                "https://generativelanguage.googleapis.com/v1beta",
+                crate::agent::protocol::AgentApiProtocol::Gemini,
+            ),
+            (
+                "anthropic",
+                "https://api.anthropic.com",
+                crate::agent::protocol::AgentApiProtocol::Anthropic,
+            ),
+            (
+                "deepseek",
+                "https://api.deepseek.com/v1",
+                crate::agent::protocol::AgentApiProtocol::OpenaiChat,
+            ),
+        ] {
+            let provider = providers()
+                .iter()
+                .find(|provider| provider.id == id)
+                .unwrap();
+            assert_eq!(
+                agent_connection_config(provider).unwrap(),
+                (base_url, protocol)
+            );
+        }
+
+        let gemini_only: ProviderDefinition = serde_json::from_value(serde_json::json!({
+            "id": "gemini-only",
+            "category": "provider",
+            "endpoints": [{
+                "name": "Gemini",
+                "protocol": "gemini",
+                "url": "https://generativelanguage.googleapis.com/v1beta"
+            }]
+        }))
+        .unwrap();
+        assert_eq!(
+            agent_connection_config(&gemini_only).unwrap(),
+            (
+                "https://generativelanguage.googleapis.com/v1beta",
+                crate::agent::protocol::AgentApiProtocol::Gemini
+            )
+        );
+        assert_eq!(
+            serde_json::to_string(&crate::agent::protocol::AgentApiProtocol::Gemini).unwrap(),
+            "\"gemini\""
+        );
+    }
+
+    #[test]
+    fn agent_endpoints_reject_invalid_urls_and_unknown_protocols() {
+        for (url, protocol) in [
+            ("http://example.com/v1", "openai"),
+            ("https://user:password@example.com/v1", "anthropic"),
+            ("https://example.com/v1?api_key=secret", "openai"),
+            ("https://example.com/v1#fragment", "anthropic"),
         ] {
             let provider: ProviderDefinition = serde_json::from_value(serde_json::json!({
                 "id": "unsupported", "category": "provider",
-                "endpoints": [{"name": name, "url": url}]
+                "endpoints": [{"name": "Endpoint", "protocol": protocol, "url": url}]
             }))
             .unwrap();
-            assert!(agent_base_url(&provider).is_err());
+            assert!(agent_connection_config(&provider).is_err());
         }
+
+        assert!(
+            serde_json::from_value::<ProviderDefinition>(serde_json::json!({
+                "id": "unsupported", "category": "provider",
+                "endpoints": [{
+                    "name": "OpenAI", "protocol": "unknown", "url": "https://example.com/v1"
+                }]
+            }))
+            .is_err()
+        );
     }
 
     #[test]
@@ -1306,6 +1412,27 @@ mod tests {
         assert!(serde_json::from_str::<ProviderCategory>("\"partner\"").is_ok());
         assert!(serde_json::from_str::<ProviderCategory>("\"provider\"").is_ok());
         assert!(serde_json::from_str::<ProviderCategory>("\"unknown\"").is_err());
+        for provider in catalog {
+            for endpoint in &provider.endpoints {
+                assert!(
+                    is_supported_api_url(&reqwest::Url::parse(&endpoint.url).unwrap()),
+                    "{} has an invalid {} endpoint",
+                    provider.id,
+                    endpoint.name
+                );
+            }
+        }
+        let anthropic = catalog
+            .iter()
+            .find(|provider| provider.id == "anthropic")
+            .unwrap();
+        assert_eq!(
+            agent_connection_config(anthropic).unwrap(),
+            (
+                "https://api.anthropic.com",
+                crate::agent::protocol::AgentApiProtocol::Anthropic
+            )
+        );
     }
 
     fn configured(entry: &Entry) -> Result<bool, String> {
@@ -1541,23 +1668,27 @@ mod tests {
     fn custom_provider_uses_protocol_specific_model_discovery_and_chat_support() {
         let path = test_path();
         let store = MemoryCredentials::default();
-        for (protocol, expected_format, chat_supported) in [
+        for (protocol, expected_format, expected_agent_protocol) in [
             (
                 CustomProviderProtocol::OpenaiChat,
                 ModelFormat::Openai,
-                true,
+                Some(crate::agent::protocol::AgentApiProtocol::OpenaiChat),
             ),
             (
                 CustomProviderProtocol::OpenaiResponses,
                 ModelFormat::Openai,
-                true,
+                Some(crate::agent::protocol::AgentApiProtocol::OpenaiResponses),
             ),
             (
                 CustomProviderProtocol::Anthropic,
                 ModelFormat::Anthropic,
-                true,
+                Some(crate::agent::protocol::AgentApiProtocol::Anthropic),
             ),
-            (CustomProviderProtocol::Gemini, ModelFormat::Google, false),
+            (
+                CustomProviderProtocol::Gemini,
+                ModelFormat::Google,
+                Some(crate::agent::protocol::AgentApiProtocol::Gemini),
+            ),
         ] {
             let saved = save_custom_account(
                 &path,
@@ -1583,8 +1714,10 @@ mod tests {
                 expected_format
             );
             assert_eq!(
-                account_agent_connection_config(account).is_ok(),
-                chat_supported
+                account_agent_connection_config(account)
+                    .ok()
+                    .map(|(_, protocol)| protocol),
+                expected_agent_protocol
             );
         }
         fs::remove_dir_all(path.parent().unwrap()).unwrap();

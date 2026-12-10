@@ -63,3 +63,19 @@ it("routes Anthropic requests through the Anthropic Messages adapter", () => {
   };
   expect(options.modelProvider.constructor.name).toBe("AnthropicProvider");
 });
+
+it("routes Gemini requests through the Gemini generateContent adapter", () => {
+  createModelRunner(
+    {
+      apiKey: "test-key",
+      baseURL: "https://generativelanguage.googleapis.com/v1beta",
+      protocol: "gemini",
+    },
+    "gemini-test",
+  );
+  expect(mocks.modelProvider).not.toHaveBeenCalled();
+  const options = mocks.runner.mock.calls[0]?.[0] as {
+    modelProvider: { constructor: { name: string } };
+  };
+  expect(options.modelProvider.constructor.name).toBe("GeminiProvider");
+});

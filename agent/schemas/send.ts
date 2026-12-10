@@ -36,7 +36,7 @@ export const generateSchema = z
       .object({
         apiKey: id,
         baseURL: z.url(),
-        protocol: z.enum(["openai-chat", "openai-responses", "anthropic"]).optional(),
+        protocol: z.enum(["openai-chat", "openai-responses", "anthropic", "gemini"]).optional(),
       })
       .strict(),
   })

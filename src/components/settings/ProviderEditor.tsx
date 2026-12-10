@@ -24,6 +24,7 @@ import {
 import {
   deleteProviderKey,
   modelProviders,
+  previewProviderModels,
   providerForStatus,
   saveProviderKey,
   type ProviderId,
@@ -31,6 +32,7 @@ import {
 } from "@/features/settings/model-providers";
 import { ProviderModels } from "./ProviderModels";
 import { ProviderIcon } from "./ProviderIcon";
+import { ProviderModelPreview } from "./ProviderModelPreview";
 
 export function ProviderEditor({
   providerId,
@@ -57,6 +59,7 @@ export function ProviderEditor({
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [previewVersion, setPreviewVersion] = useState(0);
   const [removeOpen, setRemoveOpen] = useState(false);
   const provider =
     (account ? providerForStatus(account) : undefined) ??
@@ -183,6 +186,7 @@ export function ProviderEditor({
                   value={draft}
                   onChange={(event) => {
                     setDraft(event.target.value);
+                    setPreviewVersion((version) => version + 1);
                     setError("");
                   }}
                   placeholder={
@@ -238,12 +242,20 @@ export function ProviderEditor({
                 ))}
               </dl>
             </section>
-            {account && (
+            {account ? (
               <ProviderModels
                 account={account}
                 busy={busy}
                 onBusyChange={setBusy}
                 onUpdated={onUpdated}
+              />
+            ) : (
+              <ProviderModelPreview
+                apiKey={draft}
+                busy={busy}
+                resetKey={previewVersion}
+                onBusyChange={setBusy}
+                load={() => previewProviderModels(selected, draft)}
               />
             )}
             {error && !removeOpen && (

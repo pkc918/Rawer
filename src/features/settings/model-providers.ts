@@ -4,6 +4,7 @@ import type { TFunction } from "i18next";
 import { i18n } from "@/i18n";
 import catalog from "./providers.json";
 import {
+  normalizeCustomProviderEndpoint,
   normalizeCustomProviderDraft,
   validateApiKey,
   type CustomProviderDefinition,
@@ -281,6 +282,30 @@ export async function saveCustomProvider(
   };
   previewStatuses.set(status.id, status);
   return status;
+}
+
+export async function previewProviderModels(
+  providerId: ProviderId,
+  value: string,
+): Promise<ProviderModel[]> {
+  if (!modelProviders.some(({ id }) => id === providerId))
+    throw new Error(i18n.t("settings.providers.errors.unsupportedProvider"));
+  const apiKey = validateApiKey(value);
+  if (!isTauri()) throw new Error(i18n.t("settings.providers.catalog.preview"));
+  return invoke("preview_model_provider_models", { providerId, apiKey });
+}
+
+export async function previewCustomProviderModels(
+  draft: Pick<CustomProviderDraft, "protocol" | "baseUrl" | "apiKey">,
+): Promise<ProviderModel[]> {
+  const endpoint = normalizeCustomProviderEndpoint(draft.protocol, draft.baseUrl);
+  const apiKey = validateApiKey(draft.apiKey);
+  if (!isTauri()) throw new Error(i18n.t("settings.providers.catalog.preview"));
+  return invoke("preview_custom_model_provider_models", {
+    protocol: endpoint.protocol,
+    baseUrl: endpoint.baseUrl,
+    apiKey,
+  });
 }
 
 export async function setProviderEnabled(

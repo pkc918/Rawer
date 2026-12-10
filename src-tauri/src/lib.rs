@@ -257,6 +257,8 @@ pub fn run() {
             send_to_agent,
             submit_agent_preview,
             model_settings::load_model_provider_statuses,
+            model_settings::preview_model_provider_models,
+            model_settings::preview_custom_model_provider_models,
             model_settings::save_model_provider_key,
             model_settings::save_custom_model_provider,
             model_settings::delete_model_provider_key,

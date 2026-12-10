@@ -307,14 +307,13 @@ export function ModelSettings() {
         <CustomProviderEditor
           account={customEditor.account}
           onClose={() => setCustomEditor(null)}
-          onSaved={(status) => {
+          onUpdated={(status) => {
             setStatuses((current) =>
               current.some(({ id }) => id === status.id)
                 ? current.map((item) => (item.id === status.id ? status : item))
                 : [...current, status],
             );
             setNotice(t("settings.providers.saved"));
-            setCustomEditor(null);
           }}
         />
       )}

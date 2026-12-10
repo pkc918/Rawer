@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import {
   customProviderSupportsChat,
+  previewCustomProviderModels,
   saveCustomProvider,
   type ProviderStatus,
 } from "@/features/settings/model-providers";
@@ -23,19 +24,21 @@ import {
   isCustomProviderProtocol,
   type CustomProviderProtocol,
 } from "@/features/settings/providerParameters";
+import { ProviderModels } from "./ProviderModels";
+import { ProviderModelPreview } from "./ProviderModelPreview";
 
 export function CustomProviderEditor({
   account,
   onClose,
-  onSaved,
+  onUpdated,
 }: {
   account?: ProviderStatus;
   onClose: () => void;
-  onSaved: (status: ProviderStatus) => void;
+  onUpdated: (status: ProviderStatus) => void;
 }) {
   const { t } = useTranslation();
-  const adding = !account;
   const custom = account?.customProvider;
+  const [currentAccount, setCurrentAccount] = useState<ProviderStatus | undefined>(account);
   const [providerName, setProviderName] = useState(custom?.name ?? "");
   const [accountName, setAccountName] = useState(account?.accountName ?? "");
   const [protocol, setProtocol] = useState<CustomProviderProtocol>(
@@ -46,24 +49,29 @@ export function CustomProviderEditor({
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [previewVersion, setPreviewVersion] = useState(0);
 
   async function save() {
     if (busy) return;
     setBusy(true);
     setError("");
     try {
-      onSaved(
-        await saveCustomProvider(
-          {
-            providerName,
-            accountName,
-            protocol,
-            baseUrl,
-            apiKey,
-          },
-          account?.id,
-        ),
+      const status = await saveCustomProvider(
+        {
+          providerName,
+          accountName,
+          protocol,
+          baseUrl,
+          apiKey,
+        },
+        currentAccount?.id,
       );
+      setCurrentAccount(status);
+      setProviderName(status.customProvider?.name ?? providerName);
+      setAccountName(status.accountName);
+      setApiKey("");
+      setVisible(false);
+      onUpdated(status);
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -76,6 +84,8 @@ export function CustomProviderEditor({
       setBusy(false);
     }
   }
+
+  const adding = !currentAccount;
 
   return (
     <Dialog
@@ -158,6 +168,7 @@ export function CustomProviderEditor({
               onValueChange={(value) => {
                 if (!isCustomProviderProtocol(value)) return;
                 setProtocol(value);
+                setPreviewVersion((version) => version + 1);
                 setError("");
               }}
             >
@@ -199,6 +210,7 @@ export function CustomProviderEditor({
               disabled={busy}
               onChange={(event) => {
                 setBaseUrl(event.target.value);
+                setPreviewVersion((version) => version + 1);
                 setError("");
               }}
               placeholder="https://ai.example.com/v1"
@@ -226,6 +238,7 @@ export function CustomProviderEditor({
                 value={apiKey}
                 onChange={(event) => {
                   setApiKey(event.target.value);
+                  setPreviewVersion((version) => version + 1);
                   setError("");
                 }}
                 placeholder={t(
@@ -269,9 +282,28 @@ export function CustomProviderEditor({
                 : "settings.providers.editor.preview",
             )}
           </p>
+          {currentAccount ? (
+            <ProviderModels
+              account={currentAccount}
+              busy={busy}
+              onBusyChange={setBusy}
+              onUpdated={(status) => {
+                setCurrentAccount(status);
+                onUpdated(status);
+              }}
+            />
+          ) : (
+            <ProviderModelPreview
+              apiKey={apiKey}
+              busy={busy}
+              resetKey={previewVersion}
+              onBusyChange={setBusy}
+              load={() => previewCustomProviderModels({ protocol, baseUrl, apiKey })}
+            />
+          )}
           <div className="flex items-center justify-end gap-3 pt-1">
             <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>
-              {t("common.cancel")}
+              {t(currentAccount ? "common.close" : "common.cancel")}
             </Button>
             <Button
               type="submit"

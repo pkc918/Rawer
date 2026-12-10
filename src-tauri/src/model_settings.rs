@@ -101,12 +101,20 @@ fn providers() -> &'static [ProviderDefinition] {
             .expect("invalid bundled provider catalog")
     })
 }
+fn provider_definition(id: &str) -> Result<&'static ProviderDefinition, String> {
+    providers()
+        .iter()
+        .find(|provider| provider.id == id)
+        .ok_or_else(|| "不支持的模型厂商".into())
+}
 fn validate_provider(id: &str) -> Result<(), String> {
-    if providers().iter().any(|provider| provider.id == id) {
-        Ok(())
-    } else {
-        Err("不支持的模型厂商".into())
-    }
+    provider_definition(id).map(|_| ())
+}
+fn builtin_model_discovery(provider_id: &str) -> Result<ModelDiscovery, String> {
+    provider_definition(provider_id)?
+        .model_discovery
+        .clone()
+        .ok_or_else(|| "此供应商暂未接入模型列表查询".into())
 }
 fn normalize_custom_url(value: &str) -> Result<String, String> {
     let value = value.trim();
@@ -118,6 +126,23 @@ fn normalize_custom_url(value: &str) -> Result<String, String> {
         return Err("请输入有效的供应商地址".into());
     }
     Ok(value.trim_end_matches('/').to_owned())
+}
+fn model_discovery_url(base_url: &str) -> String {
+    if base_url.ends_with("/models") {
+        base_url.to_owned()
+    } else {
+        format!("{base_url}/models")
+    }
+}
+fn custom_model_discovery(
+    protocol: CustomProviderProtocol,
+    base_url: &str,
+) -> Result<ModelDiscovery, String> {
+    let base_url = normalize_custom_url(base_url)?;
+    Ok(ModelDiscovery {
+        url: model_discovery_url(&base_url),
+        format: protocol.model_format(),
+    })
 }
 fn normalize_custom_provider(
     id: Option<String>,
@@ -141,17 +166,12 @@ fn normalize_custom_provider(
         return Err("自定义供应商标识与内置供应商冲突".into());
     }
     let base_url = normalize_custom_url(base_url)?;
-    let model_discovery_url = if base_url.ends_with("/models") {
-        base_url.clone()
-    } else {
-        format!("{base_url}/models")
-    };
     Ok(CustomProviderDefinition {
         id,
         name: name.into(),
         protocol,
+        model_discovery_url: Some(model_discovery_url(&base_url)),
         base_url,
-        model_discovery_url: Some(model_discovery_url),
     })
 }
 fn validate_custom_provider(provider: &CustomProviderDefinition) -> Result<(), String> {
@@ -388,20 +408,14 @@ fn account_model_discovery(account: &ProviderAccount) -> Result<Option<ModelDisc
     if let Some(provider) = &account.custom_provider {
         validate_custom_provider(provider)?;
         return Ok(Some(ModelDiscovery {
-            url: provider.model_discovery_url.clone().unwrap_or_else(|| {
-                if provider.base_url.ends_with("/models") {
-                    provider.base_url.clone()
-                } else {
-                    format!("{}/models", provider.base_url)
-                }
-            }),
+            url: provider
+                .model_discovery_url
+                .clone()
+                .unwrap_or_else(|| model_discovery_url(&provider.base_url)),
             format: provider.protocol.model_format(),
         }));
     }
-    Ok(providers()
-        .iter()
-        .find(|provider| provider.id == account.provider_id)
-        .ok_or("不支持的模型厂商")?
+    Ok(provider_definition(&account.provider_id)?
         .model_discovery
         .clone())
 }
@@ -776,6 +790,33 @@ pub async fn load_model_provider_statuses(
     })
     .await
     .map_err(|_| "读取模型配置失败".to_string())?
+}
+#[tauri::command]
+pub async fn preview_model_provider_models(
+    provider_id: String,
+    api_key: String,
+) -> Result<Vec<ProviderModel>, String> {
+    let config = builtin_model_discovery(&provider_id)?;
+    let secret = validate_key(&api_key)?.to_owned();
+    tauri::async_runtime::spawn_blocking(move || {
+        fetch_models(Some(&config), &secret).map_err(|error| error.message().to_owned())
+    })
+    .await
+    .map_err(|_| "获取模型列表失败".to_string())?
+}
+#[tauri::command]
+pub async fn preview_custom_model_provider_models(
+    protocol: CustomProviderProtocol,
+    base_url: String,
+    api_key: String,
+) -> Result<Vec<ProviderModel>, String> {
+    let config = custom_model_discovery(protocol, &base_url)?;
+    let secret = validate_key(&api_key)?.to_owned();
+    tauri::async_runtime::spawn_blocking(move || {
+        fetch_models(Some(&config), &secret).map_err(|error| error.message().to_owned())
+    })
+    .await
+    .map_err(|_| "获取模型列表失败".to_string())?
 }
 #[tauri::command]
 pub async fn save_model_provider_key(
@@ -1432,6 +1473,48 @@ mod tests {
                 "https://api.anthropic.com",
                 crate::agent::protocol::AgentApiProtocol::Anthropic
             )
+        );
+    }
+
+    #[test]
+    fn model_preview_builds_read_only_protocol_specific_discovery_configs() {
+        for (provider_id, expected_url, expected_format) in [
+            (
+                "deepseek",
+                "https://api.deepseek.com/v1/models",
+                ModelFormat::Openai,
+            ),
+            (
+                "anthropic",
+                "https://api.anthropic.com/v1/models",
+                ModelFormat::Anthropic,
+            ),
+            (
+                "google",
+                "https://generativelanguage.googleapis.com/v1beta/models",
+                ModelFormat::Google,
+            ),
+        ] {
+            let discovery = builtin_model_discovery(provider_id).unwrap();
+            assert_eq!(discovery.url, expected_url);
+            assert_eq!(discovery.format, expected_format);
+        }
+        assert!(builtin_model_discovery("unknown-provider").is_err());
+
+        for (protocol, expected_format) in [
+            (CustomProviderProtocol::OpenaiChat, ModelFormat::Openai),
+            (CustomProviderProtocol::OpenaiResponses, ModelFormat::Openai),
+            (CustomProviderProtocol::Anthropic, ModelFormat::Anthropic),
+            (CustomProviderProtocol::Gemini, ModelFormat::Google),
+        ] {
+            let discovery =
+                custom_model_discovery(protocol, "https://models.example.com/v1/").unwrap();
+            assert_eq!(discovery.url, "https://models.example.com/v1/models");
+            assert_eq!(discovery.format, expected_format);
+        }
+        assert!(
+            custom_model_discovery(CustomProviderProtocol::OpenaiChat, "http://example.com/v1")
+                .is_err()
         );
     }
 

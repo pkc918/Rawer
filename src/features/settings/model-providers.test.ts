@@ -6,6 +6,8 @@ import {
   addedProviders,
   loadProviderStatuses,
   modelProviders,
+  previewCustomProviderModels,
+  previewProviderModels,
   saveProviderKey,
   setProviderEnabled,
   ProviderCategory,
@@ -404,6 +406,43 @@ describe("model provider credentials", () => {
     expect(invoke).toHaveBeenCalledWith("refresh_model_provider_models", {
       accountId: "account-2",
     });
+  });
+  it("previews built-in provider models with the current key before saving", async () => {
+    const models = [{ id: "model-a", name: "Model A" }];
+    vi.mocked(invoke).mockResolvedValueOnce(models);
+    expect(await previewProviderModels("deepseek", " test-placeholder ")).toEqual(models);
+    expect(invoke).toHaveBeenCalledWith("preview_model_provider_models", {
+      providerId: "deepseek",
+      apiKey: "test-placeholder",
+    });
+  });
+  it("normalizes and previews custom provider models by protocol", async () => {
+    const models = [{ id: "claude-sonnet", name: "Claude Sonnet" }];
+    vi.mocked(invoke).mockResolvedValueOnce(models);
+    expect(
+      await previewCustomProviderModels({
+        protocol: "anthropic",
+        baseUrl: " https://ai.example.com/v1/ ",
+        apiKey: " test-placeholder ",
+      }),
+    ).toEqual(models);
+    expect(invoke).toHaveBeenCalledWith("preview_custom_model_provider_models", {
+      protocol: "anthropic",
+      baseUrl: "https://ai.example.com/v1",
+      apiKey: "test-placeholder",
+    });
+  });
+  it("validates previews before invoking the native command", async () => {
+    await expect(previewProviderModels("unknown", "test-placeholder")).rejects.toThrow();
+    await expect(previewProviderModels("deepseek", "bad key")).rejects.toThrow();
+    await expect(
+      previewCustomProviderModels({
+        protocol: "gemini",
+        baseUrl: "http://example.com/v1",
+        apiKey: "test-placeholder",
+      }),
+    ).rejects.toThrow();
+    expect(invoke).not.toHaveBeenCalled();
   });
   it("distinguishes an empty fetched list from an unfetched or failed list", () => {
     const empty = { models: [], updatedAt: null, error: null };

@@ -55,7 +55,13 @@ function isLoopbackHost(hostname: string) {
   return host === "localhost" || host === "127.0.0.1" || host === "[::1]";
 }
 
-function normalizeBaseUrl(value: string) {
+export function normalizeCustomProviderEndpoint(
+  protocol: CustomProviderProtocol,
+  value: string,
+): Pick<CustomProviderSaveInput, "protocol" | "baseUrl" | "modelDiscoveryUrl"> {
+  if (!isEditableCustomProviderProtocol(protocol))
+    throw new Error(i18n.t("settings.providers.errors.unsupportedCompatibility"));
+
   const source = value.trim();
   if (!source) throw new Error(i18n.t("settings.providers.errors.baseUrlRequired"));
   let url: URL;
@@ -70,7 +76,12 @@ function normalizeBaseUrl(value: string) {
   if (!allowedScheme || !url.hostname || url.username || url.password || url.search || url.hash) {
     throw new Error(i18n.t("settings.providers.errors.invalidProviderUrl"));
   }
-  return url.toString().replace(/\/+$/, "");
+  const baseUrl = url.toString().replace(/\/+$/, "");
+  return {
+    protocol,
+    baseUrl,
+    modelDiscoveryUrl: baseUrl.endsWith("/models") ? baseUrl : `${baseUrl}/models`,
+  };
 }
 
 export function normalizeCustomProviderDraft(
@@ -87,19 +98,13 @@ export function normalizeCustomProviderDraft(
   if (Array.from(accountName).length > 80)
     throw new Error(i18n.t("settings.providers.errors.accountNameTooLong"));
 
-  if (!isEditableCustomProviderProtocol(draft.protocol))
-    throw new Error(i18n.t("settings.providers.errors.unsupportedCompatibility"));
-
-  const baseUrl = normalizeBaseUrl(draft.baseUrl);
-  const modelDiscoveryUrl = baseUrl.endsWith("/models") ? baseUrl : `${baseUrl}/models`;
+  const endpoint = normalizeCustomProviderEndpoint(draft.protocol, draft.baseUrl);
 
   const apiKey = accountId && !draft.apiKey.trim() ? null : validateApiKey(draft.apiKey);
   return {
     providerName,
     accountName,
-    protocol: draft.protocol,
-    baseUrl,
-    modelDiscoveryUrl,
+    ...endpoint,
     apiKey,
   };
 }

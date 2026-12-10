@@ -14,6 +14,15 @@ pub struct AgentConnection {
     pub api_key: String,
     #[serde(rename = "baseURL")]
     pub base_url: String,
+    pub protocol: AgentApiProtocol,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AgentApiProtocol {
+    OpenaiChat,
+    OpenaiResponses,
+    Anthropic,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]

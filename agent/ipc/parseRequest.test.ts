@@ -37,6 +37,28 @@ it("forwards supported locales and rejects invalid locale values", () => {
       requestId: "request-1",
     });
   }
+  const responses = {
+    ...command,
+    connection: { ...command.connection, protocol: "openai-responses" },
+  };
+  expect(parseRequest(JSON.stringify(responses))).toEqual({
+    command: responses,
+    requestId: "request-1",
+  });
+  expect(
+    parseRequest(
+      JSON.stringify({
+        ...responses,
+        connection: { ...responses.connection, protocol: "anthropic" },
+      }),
+    ),
+  ).toEqual({
+    command: {
+      ...responses,
+      connection: { ...responses.connection, protocol: "anthropic" },
+    },
+    requestId: "request-1",
+  });
   expect(
     parseRequest(
       JSON.stringify({

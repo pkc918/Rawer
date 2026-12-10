@@ -32,6 +32,12 @@ export const generateSchema = z
   .object({
     type: z.literal("generate"),
     request: sendSchema.extend({ model: sendSchema.shape.model.unwrap() }),
-    connection: z.object({ apiKey: id, baseURL: z.url() }).strict(),
+    connection: z
+      .object({
+        apiKey: id,
+        baseURL: z.url(),
+        protocol: z.enum(["openai-chat", "openai-responses", "anthropic"]).optional(),
+      })
+      .strict(),
   })
   .strict();

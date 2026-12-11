@@ -12,7 +12,7 @@ use std::{
 };
 use tauri::Manager;
 
-const SERVICE: &str = "com.jiangjunchen.rawer.model-providers";
+const SERVICE: &str = "com.rosepan.rawer.model-providers";
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum ProviderCategory {

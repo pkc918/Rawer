@@ -88,10 +88,10 @@
       "checkIntervalDescription": "自動檢查新版本的頻率。",
       "checkIntervalDisabled": "開啟自動更新後可設定檢查頻率。",
       "intervals": {
-        "6h": "每 6 小時",
-        "12h": "每 12 小時",
-        "24h": "每天",
-        "7d": "每週"
+        "1h": "1 小時",
+        "6h": "6 小時",
+        "24h": "24 小時",
+        "7d": "7 天"
       }
     },
     "providers": {

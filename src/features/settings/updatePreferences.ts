@@ -1,4 +1,4 @@
-export const updateIntervals = ["6h", "12h", "24h", "7d"] as const;
+export const updateIntervals = ["1h", "6h", "24h", "7d"] as const;
 
 export type UpdateInterval = (typeof updateIntervals)[number];
 

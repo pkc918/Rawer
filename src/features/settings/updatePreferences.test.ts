@@ -21,9 +21,13 @@ describe("update preferences", () => {
       autoUpdate: false,
       interval: defaultUpdatePreferences.interval,
     });
-    expect(parseUpdatePreferences('{"autoUpdate":"no","interval":"6h"}')).toEqual({
+    expect(parseUpdatePreferences('{"autoUpdate":false,"interval":"12h"}')).toEqual({
+      autoUpdate: false,
+      interval: defaultUpdatePreferences.interval,
+    });
+    expect(parseUpdatePreferences('{"autoUpdate":"no","interval":"1h"}')).toEqual({
       autoUpdate: defaultUpdatePreferences.autoUpdate,
-      interval: "6h",
+      interval: "1h",
     });
   });
 });

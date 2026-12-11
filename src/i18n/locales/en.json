@@ -88,10 +88,10 @@
       "checkIntervalDescription": "How often to check for new versions automatically.",
       "checkIntervalDisabled": "Turn on automatic updates to set the check frequency.",
       "intervals": {
-        "6h": "Every 6 hours",
-        "12h": "Every 12 hours",
-        "24h": "Daily",
-        "7d": "Weekly"
+        "1h": "1h",
+        "6h": "6h",
+        "24h": "24h",
+        "7d": "7d"
       }
     },
     "providers": {

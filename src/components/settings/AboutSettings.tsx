@@ -2,14 +2,8 @@ import { useEffect, useState } from "react";
 import { getVersion } from "@tauri-apps/api/app";
 import { useLocalStorageState } from "ahooks";
 import { useTranslation } from "react-i18next";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   defaultUpdatePreferences,
   isUpdateInterval,
@@ -93,38 +87,39 @@ export function AboutSettings({ desktop }: { desktop: boolean }) {
         </div>
         <div className={settingRow}>
           <div>
-            <label htmlFor="settings-update-interval" className="text-xs font-medium">
+            <span id="settings-update-interval-label" className="text-xs font-medium">
               {t("settings.about.checkInterval")}
-            </label>
+            </span>
             <p id="settings-update-interval-description" className={settingDescription}>
               {preferences.autoUpdate
                 ? t("settings.about.checkIntervalDescription")
                 : t("settings.about.checkIntervalDisabled")}
             </p>
           </div>
-          <Select
+          <Tabs
             value={preferences.interval}
-            disabled={!preferences.autoUpdate}
             onValueChange={(interval) => {
               if (isUpdateInterval(interval)) setPreferences({ ...preferences, interval });
             }}
+            className="w-full max-w-60 justify-self-end gap-0"
           >
-            <SelectTrigger
-              id="settings-update-interval"
+            <TabsList
+              aria-labelledby="settings-update-interval-label"
               aria-describedby="settings-update-interval-description"
-              size="sm"
-              className="min-w-30 justify-self-end rounded-lg text-xs shadow-none"
+              className="grid h-9 w-full grid-cols-4 rounded-full bg-muted/70 p-1"
             >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent position="popper" align="start">
               {updateIntervals.map((interval) => (
-                <SelectItem key={interval} value={interval}>
+                <TabsTrigger
+                  key={interval}
+                  value={interval}
+                  disabled={!preferences.autoUpdate}
+                  className="rounded-full px-2 text-xs data-[state=active]:shadow-sm"
+                >
                   {t(`settings.about.intervals.${interval}`)}
-                </SelectItem>
+                </TabsTrigger>
               ))}
-            </SelectContent>
-          </Select>
+            </TabsList>
+          </Tabs>
         </div>
       </div>
     </>

@@ -53,7 +53,7 @@
   },
   "settings": {
     "title": "Settings",
-    "description": "Manage general preferences and AI providers in Rawer.",
+    "description": "Manage general preferences, AI providers, and version details in Rawer.",
     "search": "Search settings",
     "categories": "Settings categories",
     "app": "App",
@@ -75,6 +75,24 @@
       "changeDirectory": "Change {{label}}",
       "language": "App language",
       "languageDescription": "The display language for menus and controls."
+    },
+    "about": {
+      "title": "About",
+      "keywords": "about version automatic update check interval frequency",
+      "description": "View the current version and update preferences.",
+      "version": "Version",
+      "versionDescription": "The Rawer version installed on this device.",
+      "autoUpdate": "Automatic updates",
+      "autoUpdateDescription": "Automatically check for and install available updates.",
+      "checkInterval": "Update check interval",
+      "checkIntervalDescription": "How often to check for new versions automatically.",
+      "checkIntervalDisabled": "Turn on automatic updates to set the check frequency.",
+      "intervals": {
+        "6h": "Every 6 hours",
+        "12h": "Every 12 hours",
+        "24h": "Daily",
+        "7d": "Weekly"
+      }
     },
     "providers": {
       "title": "Providers",

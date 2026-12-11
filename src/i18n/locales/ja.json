@@ -53,7 +53,7 @@
   },
   "settings": {
     "title": "設定",
-    "description": "Rawer の一般設定と AI プロバイダーを管理します。",
+    "description": "Rawer の一般設定、AI プロバイダー、バージョン情報を管理します。",
     "search": "設定を検索",
     "categories": "設定カテゴリ",
     "app": "アプリ",
@@ -75,6 +75,24 @@
       "changeDirectory": "{{label}}を変更",
       "language": "アプリの言語",
       "languageDescription": "メニューと操作項目の表示言語です。"
+    },
+    "about": {
+      "title": "このアプリについて",
+      "keywords": "このアプリについて バージョン 自動更新 更新確認 間隔 頻度",
+      "description": "現在のバージョンと更新設定を表示します。",
+      "version": "バージョン",
+      "versionDescription": "このデバイスにインストールされている Rawer のバージョンです。",
+      "autoUpdate": "自動更新",
+      "autoUpdateDescription": "利用可能な新しいバージョンを自動で確認してインストールします。",
+      "checkInterval": "更新確認の間隔",
+      "checkIntervalDescription": "新しいバージョンを自動で確認する頻度です。",
+      "checkIntervalDisabled": "自動更新をオンにすると確認頻度を設定できます。",
+      "intervals": {
+        "6h": "6 時間ごと",
+        "12h": "12 時間ごと",
+        "24h": "毎日",
+        "7d": "毎週"
+      }
     },
     "providers": {
       "title": "プロバイダー",

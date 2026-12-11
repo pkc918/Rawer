@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { isBuiltin } from "node:module";
 import process from "node:process";
 import { fileURLToPath, URL } from "node:url";
+import { version as packageVersion } from "./package.json";
 const host = process.env.TAURI_DEV_HOST;
 const nativeRoot = fileURLToPath(new URL("./src-tauri", import.meta.url)).replaceAll("\\", "/");
 const previewShader = `${nativeRoot}/crates/rawer-engine/src/preview.frag`;
@@ -32,6 +33,9 @@ function agentSidecarName() {
 
 // https://vite.dev/config/
 export default defineConfig(() => ({
+  define: {
+    __APP_VERSION__: JSON.stringify(packageVersion),
+  },
   plugins: lazyPlugins(() => [react(), tailwindcss()]),
   optimizeDeps: {
     include: [

@@ -53,7 +53,7 @@
   },
   "settings": {
     "title": "設定",
-    "description": "管理 Rawer 的一般設定與供應商設定。",
+    "description": "管理 Rawer 的一般設定、供應商設定與版本資訊。",
     "search": "搜尋設定",
     "categories": "設定類別",
     "app": "應用程式",
@@ -75,6 +75,24 @@
       "changeDirectory": "變更{{label}}",
       "language": "應用程式語言",
       "languageDescription": "選單與控制項的顯示語言。"
+    },
+    "about": {
+      "title": "關於",
+      "keywords": "關於 版本 版本號 自動更新 檢查更新間隔 更新頻率",
+      "description": "檢視目前版本與更新偏好。",
+      "version": "版本號",
+      "versionDescription": "目前安裝的 Rawer 版本。",
+      "autoUpdate": "自動更新",
+      "autoUpdateDescription": "自動檢查並安裝可用的新版本。",
+      "checkInterval": "檢查更新間隔",
+      "checkIntervalDescription": "自動檢查新版本的頻率。",
+      "checkIntervalDisabled": "開啟自動更新後可設定檢查頻率。",
+      "intervals": {
+        "6h": "每 6 小時",
+        "12h": "每 12 小時",
+        "24h": "每天",
+        "7d": "每週"
+      }
     },
     "providers": {
       "title": "供應商",

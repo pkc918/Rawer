@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { Blocks, Search, Settings } from "lucide-react";
+import { Blocks, Info, Search, Settings } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   Dialog,
@@ -20,23 +20,30 @@ import {
   type DirectoryValues,
 } from "./GeneralSettings";
 import { ModelSettings } from "./ModelSettings";
+import { AboutSettings } from "./AboutSettings";
 
 const sections = [
   { id: "general", icon: Settings },
   { id: "providers", icon: Blocks },
 ] as const;
+const aboutSection = { id: "about", icon: Info } as const;
+const allSections = [...sections, aboutSection];
+type SettingsSection = (typeof allSections)[number]["id"];
+const AboutIcon = aboutSection.icon;
 
 export function SettingsDialog() {
   const { t, i18n } = useTranslation();
   const [search, setSearch] = useState("");
-  const [section, setSection] = useState<(typeof sections)[number]["id"]>("general");
+  const [section, setSection] = useState<SettingsSection>("general");
   const desktop = isTauri();
   const [directories, setDirectories] = useState<DirectoryValues>();
   const [directoryLoadFailed, setDirectoryLoadFailed] = useState(false);
   const [directoryChange, setDirectoryChange] = useState<DirectoryChange>();
   useEffect(() => setSearch(""), [i18n.resolvedLanguage]);
   const query = search.trim().toLowerCase();
-  const matches = sections.filter(({ id }) => t(`settings.${id}.keywords`).includes(query));
+  const matches = allSections.filter(({ id }) => t(`settings.${id}.keywords`).includes(query));
+  const pageMatches = matches.filter(({ id }) => id !== "about");
+  const showsAbout = matches.some(({ id }) => id === "about");
 
   function loadDirectories() {
     setDirectoryLoadFailed(false);
@@ -111,29 +118,51 @@ export function SettingsDialog() {
               className="h-8 rounded-full bg-transparent pl-8 text-sm shadow-none"
             />
           </div>
-          <nav aria-label={t("settings.categories")} className="mt-3.5">
-            <p className="mb-1.5 px-3 text-sm text-muted-foreground">{t("settings.app")}</p>
-            {matches.length ? (
-              <div className="flex flex-wrap gap-1 lg:flex-col">
-                {matches.map(({ id, icon: Icon }) => (
-                  <Button
-                    key={id}
-                    type="button"
-                    variant={section === id ? "secondary" : "ghost"}
-                    aria-current={section === id ? "page" : undefined}
-                    aria-controls="settings-content"
-                    className="h-8 justify-start gap-2 rounded-lg px-3 lg:w-full"
-                    onClick={() => setSection(id)}
-                  >
-                    <Icon aria-hidden="true" className="size-4" strokeWidth={1.6} />
-                    {t(`settings.${id}.title`)}
-                  </Button>
-                ))}
+          <nav
+            aria-label={t("settings.categories")}
+            className="mt-3.5 flex min-h-0 flex-1 flex-col"
+          >
+            <div>
+              <p className="mb-1.5 px-3 text-sm text-muted-foreground">{t("settings.app")}</p>
+              {pageMatches.length ? (
+                <div className="flex flex-wrap gap-1 lg:flex-col">
+                  {pageMatches.map(({ id, icon: Icon }) => (
+                    <Button
+                      key={id}
+                      type="button"
+                      variant={section === id ? "secondary" : "ghost"}
+                      aria-current={section === id ? "page" : undefined}
+                      aria-controls="settings-content"
+                      className="h-8 justify-start gap-2 rounded-lg px-3 lg:w-full"
+                      onClick={() => setSection(id)}
+                    >
+                      <Icon aria-hidden="true" className="size-4" strokeWidth={1.6} />
+                      {t(`settings.${id}.title`)}
+                    </Button>
+                  ))}
+                </div>
+              ) : (
+                !showsAbout && (
+                  <p role="status" className="px-3 py-2 text-xs text-muted-foreground">
+                    {t("settings.noMatches")}
+                  </p>
+                )
+              )}
+            </div>
+            {showsAbout && (
+              <div className="mt-auto border-t border-border/70 pt-3 lg:pt-4">
+                <Button
+                  type="button"
+                  variant={section === aboutSection.id ? "secondary" : "ghost"}
+                  aria-current={section === aboutSection.id ? "page" : undefined}
+                  aria-controls="settings-content"
+                  className="h-8 w-full justify-start gap-2 rounded-lg px-3"
+                  onClick={() => setSection(aboutSection.id)}
+                >
+                  <AboutIcon aria-hidden="true" className="size-4" strokeWidth={1.6} />
+                  {t("settings.about.title")}
+                </Button>
               </div>
-            ) : (
-              <p role="status" className="px-3 py-2 text-xs text-muted-foreground">
-                {t("settings.noMatches")}
-              </p>
             )}
           </nav>
         </aside>
@@ -147,8 +176,10 @@ export function SettingsDialog() {
                 change={directoryChange}
                 onChange={(setting) => void changeDirectory(setting)}
               />
-            ) : (
+            ) : section === "providers" ? (
               <ModelSettings />
+            ) : (
+              <AboutSettings desktop={desktop} />
             )}
           </div>
         </ScrollArea>

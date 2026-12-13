@@ -1,0 +1,12 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans:
+    "Avenir Next", "SF Pro Text", "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-mono: "SFMono-Regular", "Cascadia Code", "Roboto Mono", Consolas, monospace;
+
+  --color-ink: #0c0b0a;
+  --color-paper: #f1ebe3;
+  --color-accent: #cda98b;
+}

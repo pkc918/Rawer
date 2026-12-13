@@ -1,6 +1,7 @@
 packages:
   - agent
   - shared
+  - website
 
 allowBuilds:
   esbuild: true

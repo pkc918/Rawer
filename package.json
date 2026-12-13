@@ -6,9 +6,9 @@
   "scripts": {
     "agent": "node agent/index.ts",
     "ui:add": "vp dlx -- shadcn@latest add",
-    "dev": "vp dev",
-    "build": "tsc && vp build",
-    "preview": "vp preview",
+    "dev": "vp dev .",
+    "build": "tsc && vp build .",
+    "preview": "vp preview .",
     "tauri": "tauri",
     "prepare": "vp config"
   },

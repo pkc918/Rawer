@@ -106,10 +106,14 @@ it("waits for the requested RAW frame instead of sending a stale published frame
     assetId: "original",
   });
   const snapshot = await renderer.render(photo);
-  expect(sources).toEqual([newFrame]);
+  expect(sources[0]).toBe(newFrame);
   expect(sources).not.toContain(oldFrame);
   expect(snapshot.image.width).toBe(1600);
   expect(snapshot.image.height).toBe(900);
+  expect(snapshot.analysis?.frame).toEqual({ width: 1600, height: 900 });
+  expect(snapshot.analysis?.histogram.luma).toHaveLength(32);
+  expect(snapshot.analysis?.regions).toHaveLength(9);
+  expect(snapshot.analysis?.histogram.mean).toBeGreaterThan(0);
   const {
     masks: _masks,
     retouch: _retouch,
@@ -139,6 +143,7 @@ it("reads the uncropped RAW pixels for detection and reuses them for a crop-only
   const snapshot = await renderer.render(cropped, false, readPixels);
   expect(readPixels.mock.lastCall?.[0]).toMatchObject({ width: 512, height: 288 });
   expect(snapshot.image).toMatchObject({ width: 960, height: 1080 });
+  expect(snapshot.analysis?.frame).toEqual({ width: 960, height: 1080 });
   expect(renders).toHaveBeenCalledOnce();
   renderer.dispose();
 });
@@ -235,7 +240,8 @@ it("renders each bitmap edit from its original source and sends matching paramet
   expect(renders).toHaveBeenCalledTimes(2);
   expect(renders.mock.calls[1][0].exposure).toBe(1);
   expect(snapshot.parameters.light.exposure).toBe(1);
-  expect(sources).toEqual([newFrame, newFrame]);
+  expect(sources.filter((source) => source === newFrame)).toHaveLength(2);
+  expect(sources).not.toContain(oldFrame);
   renderer.dispose();
 });
 

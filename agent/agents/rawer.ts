@@ -16,6 +16,7 @@ import {
   mixerTool,
   opticsTool,
   orientationTool,
+  photoAnalysisTool,
   removalTool,
   smartMaskTool,
   type ToolContext,
@@ -24,6 +25,7 @@ import {
 type RawerOptions = Pick<AgentGenerateRequest["request"], "model" | "teachingMode" | "locale">;
 
 export const rawerTools = [
+  photoAnalysisTool,
   cropTool,
   orientationTool,
   geometryTool,

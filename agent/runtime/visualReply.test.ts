@@ -5,7 +5,8 @@ import { streamReply } from "./streamReply.ts";
 import { lightTool, type ToolContext } from "../tools/index.ts";
 import { removalTool } from "../tools/removal.ts";
 import { maskAdjustmentTool, smartMaskTool } from "../tools/masks.ts";
-import { agentPhoto } from "../../tests/fixtures/agentPhoto.ts";
+import { photoAnalysisTool } from "../tools/analysis.ts";
+import { agentPhoto, agentPhotoAnalysis } from "../../tests/fixtures/agentPhoto.ts";
 import {
   defaultMaskAdjustments,
   type AgentGenerateRequest,
@@ -210,6 +211,42 @@ it("renders a collected patch and feeds its new image and actual parameters back
   expect(chunks).toContain("先调整曝光。");
   expect(chunks).toContain("效果符合需求。");
   expect(JSON.stringify(reply)).not.toContain("secret");
+});
+it("refreshes analyze_photo input after each rendered preview", async () => {
+  const input = request();
+  const initial = input.photo!.analysis;
+  const previewed = agentPhoto();
+  previewed.parameters.light.exposure = 0.7;
+  previewed.analysis = {
+    ...agentPhotoAnalysis(),
+    histogram: { ...previewed.analysis!.histogram, mean: 62 },
+  };
+  run
+    .mockImplementationOnce(async (agent, _input, options: { context: ToolContext }) => {
+      expect(agent.tools).toContain(photoAnalysisTool);
+      const toolContext = new RunContext(options.context);
+      await expect(photoAnalysisTool.invoke(toolContext, "{}")).resolves.toBe(
+        JSON.stringify(initial),
+      );
+      await lightTool.invoke(toolContext, '{"exposure":0.7}');
+      return result("先检查并调整曝光。");
+    })
+    .mockImplementationOnce(async (_agent, _input, options: { context: ToolContext }) => {
+      const toolContext = new RunContext(options.context);
+      await expect(photoAnalysisTool.invoke(toolContext, "{}")).resolves.toBe(
+        JSON.stringify(previewed.analysis),
+      );
+      return result("调整后的分析符合预期。");
+    });
+  const preview = vi.fn(async () => previewed);
+  const reply = await streamReply(
+    input,
+    { apiKey: "secret", baseURL: "https://example.test/v1" },
+    () => {},
+    preview,
+  );
+  expect(preview).toHaveBeenCalledExactlyOnceWith({ light: { exposure: 0.7 } });
+  expect(reply.lightChanges).toEqual({ exposure: 0.7 });
 });
 it("checks at most three new previews and disables tools for the final verdict", async () => {
   const choices: unknown[] = [];

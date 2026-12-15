@@ -1,9 +1,14 @@
-use super::protocol::{AgentMaskPreview, AgentPhotoSnapshot, AgentPreviewResult, AgentSendRequest};
+use super::protocol::{
+    AgentMaskPreview, AgentPhotoAnalysis, AgentPhotoSnapshot, AgentPreviewImage,
+    AgentPreviewResult, AgentSendRequest,
+};
 use std::collections::HashMap;
 
 const MAX_RETOUCH_STROKES: u32 = 128;
 const MAX_MASKS: usize = 16;
 const SMART_MASK_KINDS: [&str; 3] = ["sky", "subject", "background"];
+const ANALYSIS_HISTOGRAM_BINS: usize = 32;
+const ANALYSIS_REGIONS: usize = 9;
 
 fn valid_masks(masks: &AgentMaskPreview) -> bool {
     if masks.items.len() > MAX_MASKS {
@@ -88,6 +93,62 @@ fn valid_photo(photo: &AgentPhotoSnapshot) -> bool {
                     .removed_dust
                     .is_none_or(|count| count <= MAX_RETOUCH_STROKES)
         })
+        && photo
+            .analysis
+            .as_ref()
+            .is_none_or(|analysis| valid_photo_analysis(analysis, image))
+}
+
+fn valid_percentage(value: f64) -> bool {
+    value.is_finite() && (0.0..=100.0).contains(&value)
+}
+
+fn valid_bias(value: f64) -> bool {
+    value.is_finite() && (-100.0..=100.0).contains(&value)
+}
+
+fn valid_photo_analysis(analysis: &AgentPhotoAnalysis, image: &AgentPreviewImage) -> bool {
+    let histogram = &analysis.histogram;
+    let histogram_total: f64 = histogram.luma.iter().sum();
+    analysis.frame.width == image.width
+        && analysis.frame.height == image.height
+        && (1..=1600).contains(&analysis.frame.width)
+        && (1..=1600).contains(&analysis.frame.height)
+        && histogram.luma.len() == ANALYSIS_HISTOGRAM_BINS
+        && histogram.luma.iter().all(|value| valid_percentage(*value))
+        && (histogram_total == 0.0 || (98.0..=102.0).contains(&histogram_total))
+        && [
+            histogram.mean,
+            histogram.p05,
+            histogram.p50,
+            histogram.p95,
+            histogram.p99,
+        ]
+        .iter()
+        .all(|value| valid_percentage(*value))
+        && histogram.p05 <= histogram.p50
+        && histogram.p50 <= histogram.p95
+        && histogram.p95 <= histogram.p99
+        && valid_percentage(analysis.clipping.shadows_pct)
+        && valid_percentage(analysis.clipping.highlights_pct)
+        && matches!(
+            analysis.white_balance.cast.as_str(),
+            "warm" | "cool" | "neutral" | "unknown"
+        )
+        && valid_bias(analysis.white_balance.warm_cool)
+        && valid_bias(analysis.white_balance.green_magenta)
+        && valid_percentage(analysis.white_balance.sample_pct)
+        && valid_percentage(analysis.detail.sharpness)
+        && valid_percentage(analysis.detail.noise)
+        && analysis.regions.len() == ANALYSIS_REGIONS
+        && analysis.regions.iter().enumerate().all(|(index, region)| {
+            region.row == (index / 3) as u32
+                && region.col == (index % 3) as u32
+                && valid_percentage(region.mean_luma)
+                && valid_percentage(region.mean_saturation)
+                && valid_percentage(region.shadows_pct)
+                && valid_percentage(region.highlights_pct)
+        })
 }
 
 pub(super) fn prepare_preview(result: AgentPreviewResult) -> Result<AgentPreviewResult, String> {
@@ -133,6 +194,36 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    fn analysis_json() -> serde_json::Value {
+        json!({
+            "frame": {"width": 800, "height": 1000},
+            "histogram": {
+                "luma": vec![3.125; 32],
+                "mean": 50.0,
+                "p05": 5.0,
+                "p50": 50.0,
+                "p95": 95.0,
+                "p99": 99.0
+            },
+            "clipping": {"shadowsPct": 1.0, "highlightsPct": 2.0},
+            "whiteBalance": {
+                "cast": "warm",
+                "warmCool": 10.0,
+                "greenMagenta": -2.0,
+                "samplePct": 30.0
+            },
+            "detail": {"sharpness": 40.0, "noise": 12.0},
+            "regions": (0..3).flat_map(|row| (0..3).map(move |col| json!({
+                "row": row,
+                "col": col,
+                "meanLuma": 50.0,
+                "meanSaturation": 20.0,
+                "shadowsPct": 1.0,
+                "highlightsPct": 2.0
+            }))).collect::<Vec<_>>()
+        })
+    }
+
     #[test]
     fn preparation_preserves_all_parameters() {
         let input = json!({
@@ -168,6 +259,7 @@ mod tests {
                 "renderedCrop":{"x":0,"y":0.1,"width":1,"height":0.8,"angle":0,"aspect":null,"locked":false},
                 "removal":{"markedCount":0,"removedMarks":1,"removedDust":0},
                 "masks":{"items":[{"id":"mask","name":"天空","source":"sky","enabled":true,"inverted":false,"adjustments":{"exposure":-0.5,"shadows":0.0,"highlights":-15.0,"saturation":0.0}}],"creation":[{"kind":"sky","status":"created","id":"mask"},{"kind":"subject","status":"notFound"}]},
+                "analysis": analysis_json(),
                 "image":{"mimeType":"image/jpeg","width":800,"height":1000,"dataBase64":"/9j/2Q=="}
             }
         });
@@ -187,6 +279,30 @@ mod tests {
         assert!(prepare_preview(serde_json::from_value(invalid).unwrap()).is_err());
         let mut invalid = result.clone();
         invalid["snapshot"]["masks"]["items"][0]["components"] = json!([]);
+        assert!(serde_json::from_value::<AgentPreviewResult>(invalid).is_err());
+        let mut invalid = result.clone();
+        invalid["snapshot"]["analysis"]["frame"]["width"] = json!(801);
+        assert!(prepare_preview(serde_json::from_value(invalid).unwrap()).is_err());
+        let mut invalid = result.clone();
+        invalid["snapshot"]["analysis"]["histogram"]["luma"] = json!(vec![3.125; 31]);
+        assert!(prepare_preview(serde_json::from_value(invalid).unwrap()).is_err());
+        let mut invalid = result.clone();
+        invalid["snapshot"]["analysis"]["histogram"]["p95"] = json!(49.0);
+        assert!(prepare_preview(serde_json::from_value(invalid).unwrap()).is_err());
+        let mut invalid = result.clone();
+        invalid["snapshot"]["analysis"]["clipping"]["highlightsPct"] = json!(101.0);
+        assert!(prepare_preview(serde_json::from_value(invalid).unwrap()).is_err());
+        let mut invalid = result.clone();
+        invalid["snapshot"]["analysis"]["whiteBalance"]["cast"] = json!("green");
+        assert!(prepare_preview(serde_json::from_value(invalid).unwrap()).is_err());
+        let mut invalid = result.clone();
+        invalid["snapshot"]["analysis"]["detail"]["noise"] = json!(101.0);
+        assert!(prepare_preview(serde_json::from_value(invalid).unwrap()).is_err());
+        let mut invalid = result.clone();
+        invalid["snapshot"]["analysis"]["regions"][8]["row"] = json!(0);
+        assert!(prepare_preview(serde_json::from_value(invalid).unwrap()).is_err());
+        let mut invalid = result.clone();
+        invalid["snapshot"]["analysis"]["extra"] = json!(true);
         assert!(serde_json::from_value::<AgentPreviewResult>(invalid).is_err());
         result["snapshot"]["sourceAspect"] = json!(0);
         assert!(prepare_preview(serde_json::from_value(result).unwrap()).is_err());

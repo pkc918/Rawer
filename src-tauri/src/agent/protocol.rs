@@ -124,6 +124,69 @@ pub struct AgentMaskPreview {
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentPhotoAnalysisFrame {
+    pub(super) width: u32,
+    pub(super) height: u32,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentPhotoHistogram {
+    pub(super) luma: Vec<f64>,
+    pub(super) mean: f64,
+    pub(super) p05: f64,
+    pub(super) p50: f64,
+    pub(super) p95: f64,
+    pub(super) p99: f64,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentPhotoClipping {
+    pub(super) shadows_pct: f64,
+    pub(super) highlights_pct: f64,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentPhotoWhiteBalance {
+    pub(super) cast: String,
+    pub(super) warm_cool: f64,
+    pub(super) green_magenta: f64,
+    pub(super) sample_pct: f64,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentPhotoDetail {
+    pub(super) sharpness: f64,
+    pub(super) noise: f64,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentPhotoRegion {
+    pub(super) row: u32,
+    pub(super) col: u32,
+    pub(super) mean_luma: f64,
+    pub(super) mean_saturation: f64,
+    pub(super) shadows_pct: f64,
+    pub(super) highlights_pct: f64,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentPhotoAnalysis {
+    pub(super) frame: AgentPhotoAnalysisFrame,
+    pub(super) histogram: AgentPhotoHistogram,
+    pub(super) clipping: AgentPhotoClipping,
+    pub(super) white_balance: AgentPhotoWhiteBalance,
+    pub(super) detail: AgentPhotoDetail,
+    pub(super) regions: Vec<AgentPhotoRegion>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AgentPhotoSnapshot {
     pub(super) is_raw: bool,
     pub(super) parameters: serde_json::Value,
@@ -137,6 +200,8 @@ pub struct AgentPhotoSnapshot {
     pub(super) removal: Option<AgentRemovalPreview>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) masks: Option<AgentMaskPreview>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) analysis: Option<AgentPhotoAnalysis>,
     pub(super) image: AgentPreviewImage,
 }
 

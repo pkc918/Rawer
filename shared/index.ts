@@ -55,6 +55,7 @@ export * from "./lensBlurParameters.ts";
 export * from "./calibrationParameters.ts";
 
 export * from "./agentPhoto.ts";
+export * from "./photoAnalysis.ts";
 export * from "./cropParameters.ts";
 export * from "./geometryParameters.ts";
 export * from "./removalParameters.ts";

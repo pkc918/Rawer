@@ -15,6 +15,8 @@ import {
 
 const level = z.number().finite().min(-100).max(100).optional();
 
+export const photoAnalysisSchema = z.object({}).strict();
+
 export const lightSchema = z
   .object({
     exposure: z.number().finite().min(-5).max(5).optional(),

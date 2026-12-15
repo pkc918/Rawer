@@ -1,4 +1,5 @@
 import { encodeAgentPhotoParameters } from "./parameters";
+import { analyzePhotoPixels } from "./photoAnalysis";
 import type { AgentPhotoSnapshot } from "@rawer/shared";
 import { MAX_AGENT_PREVIEW_BYTES } from "@rawer/shared";
 import type { ProjectPhoto } from "@/features/projects/types";
@@ -46,6 +47,10 @@ function encode(
   const context = output.getContext("2d");
   if (!context) throw new Error("无法生成 Agent 预览");
   context.drawImage(cropped, 0, 0, output.width, output.height);
+  const analysis = analyzePhotoPixels(analysisPixels(output), {
+    width: output.width,
+    height: output.height,
+  });
   let dataBase64 = output.toDataURL("image/jpeg", 0.85).split(",")[1];
   if (dataBase64.length > Math.ceil(MAX_AGENT_PREVIEW_BYTES / 3) * 4)
     dataBase64 = output.toDataURL("image/jpeg", 0.6).split(",")[1];
@@ -57,6 +62,7 @@ function encode(
     parameters: encodeAgentPhotoParameters(state.values),
     ...(geometry ? { geometry: structuredClone(geometry) } : {}),
     ...(!sameCrop(crop, state.values.crop) ? { renderedCrop: crop } : {}),
+    analysis,
     image: { mimeType: "image/jpeg", width: output.width, height: output.height, dataBase64 },
   };
 }

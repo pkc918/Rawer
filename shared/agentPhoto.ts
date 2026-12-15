@@ -25,6 +25,7 @@ import {
 } from "./removalParameters.ts";
 import type { AgentParameterChanges, AgentPreviewChanges } from "./agentProtocol.ts";
 import { isAgentMaskChanges, isAgentMaskPreview, type AgentMaskPreview } from "./maskParameters.ts";
+import { isAgentPhotoAnalysis, type AgentPhotoAnalysis } from "./photoAnalysis.ts";
 
 export type AgentPhotoParameters = {
   light: LightParameters;
@@ -51,6 +52,7 @@ export type AgentPhotoSnapshot = {
   renderedCrop?: CropSettings;
   removal?: AgentRemovalPreview;
   masks?: AgentMaskPreview;
+  analysis?: AgentPhotoAnalysis;
   image: { mimeType: "image/jpeg"; width: number; height: number; dataBase64: string };
 };
 const record = (v: unknown): v is Record<string, unknown> =>
@@ -193,12 +195,14 @@ export function isAgentPhotoSnapshot(v: unknown): v is AgentPhotoSnapshot {
           "renderedCrop",
           "removal",
           "masks",
+          "analysis",
         ].includes(key),
     ) ||
     (v.geometry !== undefined && !isGeometrySettings(v.geometry)) ||
     (v.renderedCrop !== undefined && !isCropSettings(v.renderedCrop)) ||
     (v.removal !== undefined && !isAgentRemovalPreview(v.removal)) ||
     (v.masks !== undefined && !isAgentMaskPreview(v.masks)) ||
+    (v.analysis !== undefined && !isAgentPhotoAnalysis(v.analysis)) ||
     (v.sourceAspect !== undefined &&
       (typeof v.sourceAspect !== "number" ||
         !Number.isFinite(v.sourceAspect) ||
@@ -210,18 +214,25 @@ export function isAgentPhotoSnapshot(v: unknown): v is AgentPhotoSnapshot {
   )
     return false;
   const i = v.image;
+  if (
+    Object.keys(i).sort().join() !== "dataBase64,height,mimeType,width" ||
+    i.mimeType !== "image/jpeg" ||
+    typeof i.width !== "number" ||
+    typeof i.height !== "number" ||
+    !Number.isInteger(i.width) ||
+    !number(i.width, 1, 1600) ||
+    !Number.isInteger(i.height) ||
+    !number(i.height, 1, 1600) ||
+    typeof i.dataBase64 !== "string" ||
+    i.dataBase64.length === 0 ||
+    i.dataBase64.length > Math.ceil(MAX_AGENT_PREVIEW_BYTES / 3) * 4 ||
+    i.dataBase64.length % 4 !== 0 ||
+    !i.dataBase64.startsWith("/9j/") ||
+    !/^[A-Za-z0-9+/]+={0,2}$/.test(i.dataBase64)
+  )
+    return false;
   return (
-    Object.keys(i).sort().join() === "dataBase64,height,mimeType,width" &&
-    i.mimeType === "image/jpeg" &&
-    Number.isInteger(i.width) &&
-    number(i.width, 1, 1600) &&
-    Number.isInteger(i.height) &&
-    number(i.height, 1, 1600) &&
-    typeof i.dataBase64 === "string" &&
-    i.dataBase64.length > 0 &&
-    i.dataBase64.length <= Math.ceil(MAX_AGENT_PREVIEW_BYTES / 3) * 4 &&
-    i.dataBase64.length % 4 === 0 &&
-    i.dataBase64.startsWith("/9j/") &&
-    /^[A-Za-z0-9+/]+={0,2}$/.test(i.dataBase64)
+    v.analysis === undefined ||
+    (v.analysis.frame.width === i.width && v.analysis.frame.height === i.height)
   );
 }

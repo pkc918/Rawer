@@ -78,6 +78,9 @@ it.each([
   (p) => {
     p.removal = { markedCount: 129 };
   },
+  (p) => {
+    p.analysis!.regions[0].row = 2;
+  },
 ])("rejects invalid photo inputs before a generation request is accepted", (mutate) => {
   const photo = agentPhoto();
   mutate(photo);
@@ -100,6 +103,69 @@ it.each([
     }),
   );
   expect(parsed).toEqual({ command: null, requestId: "r" });
+});
+
+it("accepts bounded analysis and rejects malformed or mismatched metrics", () => {
+  const photo = agentPhoto();
+  expect(photo.analysis).toBeDefined();
+  expect(isAgentPhotoSnapshot(photo)).toBe(true);
+  const withoutAnalysis = agentPhoto();
+  delete withoutAnalysis.analysis;
+  expect(isAgentPhotoSnapshot(withoutAnalysis)).toBe(true);
+
+  const invalid = [
+    (analysis: NonNullable<typeof photo.analysis>) => ({
+      ...analysis,
+      frame: { ...analysis.frame, width: analysis.frame.width + 1 },
+    }),
+    (analysis: NonNullable<typeof photo.analysis>) => ({
+      ...analysis,
+      histogram: { ...analysis.histogram, luma: analysis.histogram.luma.slice(1) },
+    }),
+    (analysis: NonNullable<typeof photo.analysis>) => ({
+      ...analysis,
+      histogram: { ...analysis.histogram, luma: analysis.histogram.luma.map(() => 4) },
+    }),
+    (analysis: NonNullable<typeof photo.analysis>) => ({
+      ...analysis,
+      histogram: { ...analysis.histogram, p95: analysis.histogram.p50 - 1 },
+    }),
+    (analysis: NonNullable<typeof photo.analysis>) => ({
+      ...analysis,
+      clipping: { ...analysis.clipping, highlightsPct: 101 },
+    }),
+    (analysis: NonNullable<typeof photo.analysis>) => ({
+      ...analysis,
+      whiteBalance: { ...analysis.whiteBalance, cast: "green" },
+    }),
+    (analysis: NonNullable<typeof photo.analysis>) => ({
+      ...analysis,
+      whiteBalance: { ...analysis.whiteBalance, samplePct: -1 },
+    }),
+    (analysis: NonNullable<typeof photo.analysis>) => ({
+      ...analysis,
+      detail: { ...analysis.detail, noise: Number.NaN },
+    }),
+    (analysis: NonNullable<typeof photo.analysis>) => ({
+      ...analysis,
+      regions: analysis.regions.slice(0, 8),
+    }),
+    (analysis: NonNullable<typeof photo.analysis>) => ({
+      ...analysis,
+      regions: analysis.regions.map((region, index) =>
+        index === 0 ? { ...region, row: 2 } : region,
+      ),
+    }),
+    (analysis: NonNullable<typeof photo.analysis>) => ({
+      ...analysis,
+      regions: analysis.regions.map((region, index) =>
+        index === 0 ? { ...region, extra: 1 } : region,
+      ),
+    }),
+    (analysis: NonNullable<typeof photo.analysis>) => ({ ...analysis, extra: true }),
+  ];
+  for (const mutate of invalid)
+    expect(isAgentPhotoSnapshot({ ...photo, analysis: mutate(photo.analysis!) })).toBe(false);
 });
 
 it("accepts only bounded removal counts and explicit operations", () => {

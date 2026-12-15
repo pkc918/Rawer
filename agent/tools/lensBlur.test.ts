@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 import { RunContext } from "@openai/agents";
-import { adjustmentAgent } from "../agents/adjustments.ts";
+import { rawerTools } from "../agents/rawer.ts";
 import { lensBlurTool, type ToolContext } from "./index.ts";
 it("validates depth maps and strokes and preserves snapshots across calls", async () => {
   const parameters: ToolContext["parameters"] = { light: {} };
@@ -36,7 +36,7 @@ it("registers set_lens_blur and merges only specified parameters", async () => {
     lensBlur: { enabled: false, centerX: 70, strokes: [] },
   };
   const context = new RunContext({ parameters });
-  expect(adjustmentAgent.tools).toContain(lensBlurTool);
+  expect(rawerTools).toContain(lensBlurTool);
   await expect(
     lensBlurTool.invoke(
       context,

@@ -40,86 +40,82 @@ const message = (text: string): Output[number] => ({
   content: [{ type: "output_text", text }],
 });
 
-function mockModel(parentReplies: Output[], delegatedReplies: (Output | Error)[]) {
-  const parentInputs: ModelRequest[] = [];
-  const delegatedInputs: ModelRequest[] = [];
+function mockModel(replies: (Output | Error)[]) {
+  const inputs: ModelRequest[] = [];
   const getModel = vi.spyOn(OpenAIProvider.prototype, "getModel").mockResolvedValue({
     async *getStreamedResponse(input) {
-      parentInputs.push(input);
-      const output = parentReplies.shift();
-      if (!output) throw new Error("Unexpected parent model call");
+      inputs.push(input);
+      const output = replies.shift();
+      if (!output) throw new Error("Unexpected model call");
+      if (output instanceof Error) throw output;
       yield {
         type: "response_done",
         response: { id: crypto.randomUUID(), usage: new Usage(), output },
       };
     },
-    async getResponse(input) {
-      delegatedInputs.push(input);
-      const output = delegatedReplies.shift();
-      if (!output) throw new Error("Unexpected delegated model call");
-      if (output instanceof Error) throw output;
-      return { usage: new Usage(), output };
+    async getResponse() {
+      throw new Error("Unexpected non-stream model call");
     },
   });
-  return { parentInputs, delegatedInputs, getModel };
+  return { inputs, getModel };
 }
 
 afterEach(() => vi.restoreAllMocks());
 
-it("delegates crop and adjustment to the selected model with the newest rendered preview", async () => {
+it("runs crop and adjustment tools directly on the main agent with the newest rendered preview", async () => {
   const input = request();
   const photo = input.photo!;
   photo.sourceAspect = 2;
   photo.image.width = 7;
   photo.parameters.crop = { ...photo.parameters.crop, x: 0.25, width: 0.5 };
-  const { parentInputs, delegatedInputs, getModel } = mockModel(
+  const { inputs, getModel } = mockModel([
+    [toolCall("crop1", "set_crop", '{"aspect":0.8}')],
+    [message("检查裁剪效果。")],
+    [toolCall("crop2", "set_crop", '{"angle":5}')],
+    [message("检查拉直效果。")],
     [
-      [toolCall("crop1", "crop_photo", '{"input":"裁成 4:5"}')],
-      [message("检查裁剪效果。")],
-      [toolCall("crop2", "crop_photo", '{"input":"再顺时针旋转 5 度"}')],
-      [message("检查拉直效果。")],
-      [toolCall("adjust", "adjust_photo", '{"input":"提亮并降低饱和度"}')],
-      [message("检查调整效果。")],
-      [message("已完成。")],
+      toolCall("light", "set_light", '{"exposure":0.4}'),
+      toolCall("color", "set_color", '{"saturation":-10}'),
     ],
-    [
-      [toolCall("ratio", "set_crop", '{"aspect":0.8}')],
-      [toolCall("angle", "set_crop", '{"angle":5}')],
-      [toolCall("light", "set_light", '{"exposure":0.4}')],
-      [toolCall("color", "set_color", '{"saturation":-10}')],
-      [message("已提亮并降低饱和度。")],
-    ],
-  );
+    [message("已提亮并降低饱和度。")],
+    [message("已完成。")],
+  ]);
   const preview = vi.fn(async ({ crop, light, color }: AgentParameterChanges) => ({
     ...photo,
     image: { ...photo.image, dataBase64: crop?.angle ? "/9j/BBBB/9k=" : "/9j/AAAA/9k=" },
     parameters: {
       ...photo.parameters,
-      crop: crop!,
+      crop: crop ?? photo.parameters.crop,
       light: { ...photo.parameters.light, ...light },
       color: { ...photo.parameters.color, ...color },
     },
   }));
   const reply = await streamReply(input, connection, () => {}, preview);
-  expect(parentInputs[0].tools.map(({ name }) => name).sort()).toEqual([
-    "adjust_photo",
-    "create_smart_mask",
-    "crop_photo",
-    "remove_photo_marks",
-    "set_mask_adjustments",
-  ]);
-  expect(delegatedInputs.slice(0, 2).map(({ tools }) => tools.map(({ name }) => name))).toEqual([
-    ["set_crop", "orient_photo", "set_geometry"],
-    ["set_crop", "orient_photo", "set_geometry"],
-  ]);
-  const adjustmentTools = delegatedInputs[2].tools.map(({ name }) => name);
-  expect(adjustmentTools).toHaveLength(10);
-  expect(adjustmentTools).toContain("set_light");
-  expect(adjustmentTools).not.toContain("set_crop");
-  expect(JSON.stringify(delegatedInputs[0].input)).toContain(photo.image.dataBase64);
-  expect(JSON.stringify(delegatedInputs[1].input)).toContain("/9j/AAAA/9k=");
-  expect(JSON.stringify(delegatedInputs[1].input)).toContain("再顺时针旋转 5 度");
-  expect(JSON.stringify(delegatedInputs[2].input)).toContain("/9j/BBBB/9k=");
+  const toolNames = inputs[0].tools.map(({ name }) => name);
+  expect(toolNames).toEqual(
+    expect.arrayContaining([
+      "set_crop",
+      "orient_photo",
+      "set_geometry",
+      "set_light",
+      "set_color",
+      "set_effects",
+      "set_curves",
+      "set_mixer",
+      "set_grading",
+      "set_details",
+      "set_optics",
+      "set_lens_blur",
+      "set_calibration",
+      "remove_photo_marks",
+      "set_mask_adjustments",
+      "create_smart_mask",
+    ]),
+  );
+  expect(toolNames).not.toContain("adjust_photo");
+  expect(toolNames).not.toContain("crop_photo");
+  expect(JSON.stringify(inputs[2].input)).toContain("/9j/AAAA/9k=");
+  expect(JSON.stringify(inputs[4].input)).toContain("/9j/BBBB/9k=");
   expect(getModel.mock.calls.every(([model]) => model === "selected-model")).toBe(true);
   expect(new Set(getModel.mock.contexts).size).toBe(1);
   expect(preview).toHaveBeenCalledTimes(3);
@@ -136,28 +132,20 @@ it("delegates crop and adjustment to the selected model with the newest rendered
   expect(reply.text).toBe("已完成。");
 });
 
-it("discards a specialist draft when its run fails after calling an adjustment tool", async () => {
-  const { delegatedInputs } = mockModel(
-    [[toolCall("adjust", "adjust_photo", '{"input":"提亮"}')], [message("本轮调整失败。")]],
-    [[toolCall("light", "set_light", '{"exposure":0.4}')], new Error("Mock adjustment failure")],
-  );
+it("does not render when the main run fails after changing parameters", async () => {
+  mockModel([
+    [toolCall("light", "set_light", '{"exposure":0.4}')],
+    new Error("Mock model failure"),
+  ]);
   const preview = vi.fn();
-  const reply = await streamReply(request(), connection, () => {}, preview);
-  expect(delegatedInputs).toHaveLength(2);
-  expect(reply.lightChanges).toBeUndefined();
+  await expect(streamReply(request(), connection, () => {}, preview)).rejects.toThrow(
+    "Mock model failure",
+  );
   expect(preview).not.toHaveBeenCalled();
 });
 
-it("discards all proposals if a framing tool returns invalid parameters", async () => {
-  mockModel(
-    [[toolCall("crop", "crop_photo", '{"input":"裁剪"}')], [message("请明确裁剪比例。")]],
-    [
-      [
-        toolCall("valid", "orient_photo", '{"actions":["right"]}'),
-        toolCall("invalid", "set_crop", '{"aspect":0}'),
-      ],
-    ],
-  );
+it("does not apply or render invalid framing parameters", async () => {
+  mockModel([[toolCall("crop", "set_crop", '{"aspect":0}')], [message("请明确裁剪比例。")]]);
   const preview = vi.fn();
   const reply = await streamReply(request(), connection, () => {}, preview);
   expect(reply.cropChanges).toBeUndefined();
@@ -169,23 +157,17 @@ it("renders three framing tools as one preview and keeps resolved Upright for th
   const input = request();
   const photo = input.photo!;
   photo.sourceAspect = 2;
-  mockModel(
+  mockModel([
     [
-      [toolCall("geometry", "crop_photo", '{"input":"向右旋转并自动校正，保留原始比例"}')],
-      [message("检查几何效果。")],
-      [toolCall("ratio", "crop_photo", '{"input":"再拉直 5 度"}')],
-      [message("检查比例。")],
-      [message("完成。")],
+      toolCall("crop", "set_crop", '{"aspect":"original"}'),
+      toolCall("upright", "set_geometry", '{"upright":"auto","constrainCrop":true}'),
+      toolCall("right", "orient_photo", '{"actions":["right"]}'),
     ],
-    [
-      [
-        toolCall("crop", "set_crop", '{"aspect":"original"}'),
-        toolCall("upright", "set_geometry", '{"upright":"auto","constrainCrop":true}'),
-        toolCall("right", "orient_photo", '{"actions":["right"]}'),
-      ],
-      [toolCall("straighten", "set_crop", '{"angle":5}')],
-    ],
-  );
+    [message("检查几何效果。")],
+    [toolCall("straighten", "set_crop", '{"angle":5}')],
+    [message("检查比例。")],
+    [message("完成。")],
+  ]);
   const correction: Matrix = [1, 0.1, 0, 0, 1, 0, 0, 0, 1];
   const preview = vi.fn(async (changes: AgentPreviewChanges) => ({
     ...photo,
@@ -204,4 +186,39 @@ it("renders three framing tools as one preview and keeps resolved Upright for th
     constrainCrop: true,
   });
   expect(reply.cropChanges).toMatchObject({ aspect: 0.5, angle: 5 });
+});
+
+it("defers non-framing edits until the framing preview has been rendered", async () => {
+  const input = request();
+  const photo = input.photo!;
+  photo.sourceAspect = 2;
+  const { inputs } = mockModel([
+    [
+      toolCall("crop", "set_crop", '{"aspect":0.8}'),
+      toolCall("light", "set_light", '{"exposure":0.4}'),
+    ],
+    [message("检查裁剪效果。")],
+    [toolCall("light", "set_light", '{"exposure":0.4}')],
+    [message("已按新构图提亮。")],
+    [message("完成。")],
+  ]);
+  const preview = vi.fn(async ({ crop, light }: AgentParameterChanges) => ({
+    ...photo,
+    parameters: {
+      ...photo.parameters,
+      crop: crop ?? photo.parameters.crop,
+      light: { ...photo.parameters.light, ...light },
+    },
+  }));
+  const reply = await streamReply(input, connection, () => {}, preview);
+  expect(preview).toHaveBeenCalledTimes(2);
+  expect(preview.mock.calls[0][0]).toMatchObject({ crop: { aspect: 0.8 } });
+  expect(preview.mock.calls[0][0]).not.toHaveProperty("light");
+  expect(JSON.stringify(inputs[2].input)).toContain("同一轮的非构图调整已延后");
+  expect(preview.mock.calls[1][0]).toMatchObject({
+    crop: { aspect: 0.8 },
+    light: { exposure: 0.4 },
+  });
+  expect(reply.cropChanges).toMatchObject({ aspect: 0.8 });
+  expect(reply.lightChanges).toEqual({ exposure: 0.4 });
 });

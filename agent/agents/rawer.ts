@@ -1,13 +1,46 @@
 import { Agent } from "@openai/agents";
 import type { AgentGenerateRequest } from "@rawer/shared";
 import { rawerInstructions } from "../prompts/rawer.ts";
-import type { ToolContext } from "../tools/context.ts";
-import { removalTool } from "../tools/removal.ts";
-import { maskAdjustmentTool, smartMaskTool } from "../tools/masks.ts";
-import { adjustmentAgentTool } from "./adjustments.ts";
-import { cropAgentTool } from "./crop.ts";
+import {
+  calibrationTool,
+  colorTool,
+  cropTool,
+  curvesTool,
+  detailsTool,
+  effectsTool,
+  geometryTool,
+  gradingTool,
+  lensBlurTool,
+  lightTool,
+  maskAdjustmentTool,
+  mixerTool,
+  opticsTool,
+  orientationTool,
+  removalTool,
+  smartMaskTool,
+  type ToolContext,
+} from "../tools/index.ts";
 
 type RawerOptions = Pick<AgentGenerateRequest["request"], "model" | "teachingMode" | "locale">;
+
+export const rawerTools = [
+  cropTool,
+  orientationTool,
+  geometryTool,
+  lightTool,
+  colorTool,
+  effectsTool,
+  curvesTool,
+  mixerTool,
+  gradingTool,
+  detailsTool,
+  opticsTool,
+  lensBlurTool,
+  calibrationTool,
+  removalTool,
+  maskAdjustmentTool,
+  smartMaskTool,
+];
 
 /** 根据本轮模型选择和教学模式生成 Agent 配置。 */
 function rawerConfig(request: RawerOptions) {
@@ -22,7 +55,7 @@ export function createRawer(request: RawerOptions) {
   return new Agent<ToolContext>({
     name: "rawer",
     ...rawerConfig(request),
-    tools: [adjustmentAgentTool, cropAgentTool, removalTool, maskAdjustmentTool, smartMaskTool],
+    tools: [...rawerTools],
     modelSettings: {
       maxTokens: 2048,
     },

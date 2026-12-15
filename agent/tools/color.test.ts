@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 import { RunContext } from "@openai/agents";
-import { adjustmentAgent } from "../agents/adjustments.ts";
+import { rawerTools } from "../agents/rawer.ts";
 import { colorTool, type ToolContext } from "./index.ts";
 
 it("registers set_color and preserves unrelated values across partial calls", async () => {
@@ -9,7 +9,7 @@ it("registers set_color and preserves unrelated values across partial calls", as
     color: { saturation: 20 },
   };
   const context = new RunContext({ parameters });
-  expect(adjustmentAgent.tools).toContain(colorTool);
+  expect(rawerTools).toContain(colorTool);
   await expect(
     colorTool.invoke(
       context,

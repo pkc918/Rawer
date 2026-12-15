@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 import { RunContext } from "@openai/agents";
-import { adjustmentAgent } from "../agents/adjustments.ts";
+import { rawerTools } from "../agents/rawer.ts";
 import { gradingTool, type ToolContext } from "./index.ts";
 it("registers set_grading and merges only specified parameters", async () => {
   const parameters: ToolContext["parameters"] = {
@@ -8,7 +8,7 @@ it("registers set_grading and merges only specified parameters", async () => {
     grading: { enabled: true, shadows: { hue: 210, saturation: 30 }, highlights: { hue: 40 } },
   };
   const context = new RunContext({ parameters });
-  expect(adjustmentAgent.tools).toContain(gradingTool);
+  expect(rawerTools).toContain(gradingTool);
   await expect(
     gradingTool.invoke(
       context,

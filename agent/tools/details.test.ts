@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 import { RunContext } from "@openai/agents";
-import { adjustmentAgent } from "../agents/adjustments.ts";
+import { rawerTools } from "../agents/rawer.ts";
 import { detailsTool, type ToolContext } from "./index.ts";
 import { detailLimits } from "@rawer/shared";
 it.each(Object.entries(detailLimits))("validates both limits for %s", async (key, [min, max]) => {
@@ -20,7 +20,7 @@ it("registers set_details and merges only specified parameters", async () => {
     details: { enabled: false, sharpening: 10, noiseEnabled: true, luminanceNoise: 20 },
   };
   const context = new RunContext({ parameters });
-  expect(adjustmentAgent.tools).toContain(detailsTool);
+  expect(rawerTools).toContain(detailsTool);
   await expect(
     detailsTool.invoke(
       context,

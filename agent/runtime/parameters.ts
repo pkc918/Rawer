@@ -38,10 +38,9 @@ export function setPhotoPreview(context: ToolContext, photo: AgentPhotoSnapshot)
       photo.geometry,
       (photo.image.width * crop.height) / (photo.image.height * crop.width),
     );
-  context.crop =
-    Number.isFinite(sourceAspect) && sourceAspect > 0
-      ? { sourceAspect, applied: false }
-      : undefined;
+  context.sourceAspect =
+    Number.isFinite(sourceAspect) && sourceAspect > 0 ? sourceAspect : undefined;
+  context.framingCommands = undefined;
 }
 
 /** 预览和最终响应共用同一份非空变更，忽略工具上下文中的初始空对象。 */

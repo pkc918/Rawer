@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 import { RunContext } from "@openai/agents";
-import { adjustmentAgent } from "../agents/adjustments.ts";
+import { rawerTools } from "../agents/rawer.ts";
 import { lightTool } from "./index.ts";
 
 // 验证 Agent 注册亮度工具，合法变更仅更新指定参数，越界和空变更被拒绝。
@@ -10,7 +10,7 @@ it("updates only the requested light parameters and rejects invalid changes", as
     color: { saturation: 20 },
   };
   const context = new RunContext({ parameters });
-  expect(adjustmentAgent.tools).toContain(lightTool);
+  expect(rawerTools).toContain(lightTool);
   await expect(
     lightTool.invoke(
       context,

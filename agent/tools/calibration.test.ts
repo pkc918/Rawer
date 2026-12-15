@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 import { RunContext } from "@openai/agents";
-import { adjustmentAgent } from "../agents/adjustments.ts";
+import { rawerTools } from "../agents/rawer.ts";
 import { calibrationTool, type ToolContext } from "./index.ts";
 import { calibrationKeys } from "@rawer/shared";
 it.each(calibrationKeys)("validates both limits for %s", async (key) => {
@@ -16,9 +16,9 @@ it.each(calibrationKeys)("validates both limits for %s", async (key) => {
     );
   expect(parameters.calibration).toEqual({ [key]: 100 });
 });
-it("registers all ten adjustment tools", () => {
-  expect(adjustmentAgent.tools.map((tool) => tool.name).sort()).toEqual(
-    [
+it("registers all ten adjustment tools on the main agent", () => {
+  expect(rawerTools.map((tool) => tool.name)).toEqual(
+    expect.arrayContaining([
       "set_light",
       "set_color",
       "set_effects",
@@ -29,7 +29,7 @@ it("registers all ten adjustment tools", () => {
       "set_optics",
       "set_lens_blur",
       "set_calibration",
-    ].sort(),
+    ]),
   );
 });
 it("registers set_calibration and merges only specified parameters", async () => {
@@ -38,7 +38,7 @@ it("registers set_calibration and merges only specified parameters", async () =>
     calibration: { enabled: false, redHue: 20, blueHue: 10, shadowTint: 8 },
   };
   const context = new RunContext({ parameters });
-  expect(adjustmentAgent.tools).toContain(calibrationTool);
+  expect(rawerTools).toContain(calibrationTool);
   await expect(
     calibrationTool.invoke(
       context,

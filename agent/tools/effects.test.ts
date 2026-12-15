@@ -1,7 +1,7 @@
 import { expect, it } from "vite-plus/test";
 import { RunContext } from "@openai/agents";
 import { effectsParameterRanges } from "@rawer/shared";
-import { adjustmentAgent } from "../agents/adjustments.ts";
+import { rawerTools } from "../agents/rawer.ts";
 import { effectsTool, type ToolContext } from "./index.ts";
 
 it("registers set_effects and accumulates only specified effects in this request", async () => {
@@ -11,7 +11,7 @@ it("registers set_effects and accumulates only specified effects in this request
     effects: { grain: 30, grainSize: 40, grainRoughness: 60 },
   };
   const context = new RunContext({ parameters });
-  expect(adjustmentAgent.tools).toContain(effectsTool);
+  expect(rawerTools).toContain(effectsTool);
   await expect(
     effectsTool.invoke(
       context,

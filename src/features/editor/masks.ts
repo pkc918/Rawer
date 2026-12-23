@@ -38,6 +38,14 @@ export type MaskShape =
 
 export type MaskOperation = "add" | "subtract" | "intersect";
 export type MaskComponent = MaskShape & { operation: MaskOperation };
+export type MaskOverlayDraft = {
+  component: MaskComponent;
+  action: "new" | "add" | "subtract" | "replace";
+  index?: number;
+};
+export type MaskOverlayHandle = {
+  preview: (draft?: MaskOverlayDraft) => void;
+};
 export type PhotoMask = {
   id: string;
   name: string;
@@ -52,6 +60,7 @@ export const maxMaskComponents = 64;
 export const maxMaskPoints = 2048;
 export const maxMaskTotalPoints = 16384;
 export const defaultMasks: MaskSettings = { items: [] };
+const maskAdjustmentKeys = Object.keys(maskAdjustmentRanges) as (keyof MaskAdjustments)[];
 
 export function maskHasEffect(mask: PhotoMask) {
   const { exposure, shadows, highlights, saturation } = mask.adjustments;
@@ -59,6 +68,70 @@ export function maskHasEffect(mask: PhotoMask) {
 }
 
 const validated = new WeakSet<MaskSettings>();
+const validatedComponents = new WeakMap<MaskComponent, { points: number; fieldBytes: number }>();
+
+function samePoint(a: Point, b: Point) {
+  return a === b || (a.x === b.x && a.y === b.y);
+}
+
+function sameField(a: MaskField, b: MaskField) {
+  return a === b || (a.width === b.width && a.height === b.height && a.data === b.data);
+}
+
+function sameComponent(a: MaskComponent, b: MaskComponent) {
+  if (a === b) return true;
+  if (a.kind !== b.kind || a.operation !== b.operation) return false;
+  if (a.kind === "brush") {
+    if (b.kind !== "brush" || a.radius !== b.radius || a.feather !== b.feather) return false;
+    if (a.points === b.points) return true;
+    return (
+      a.points.length === b.points.length &&
+      a.points.every((point, index) => samePoint(point, b.points[index]))
+    );
+  }
+  if (a.kind === "linear" || a.kind === "radial") {
+    if (b.kind !== a.kind) return false;
+    if (!samePoint(a.start, b.start) || !samePoint(a.end, b.end)) return false;
+    return a.kind !== "radial" || (b.kind === "radial" && a.feather === b.feather);
+  }
+  if (a.kind === "range") {
+    return (
+      b.kind === "range" &&
+      a.source === b.source &&
+      a.min === b.min &&
+      a.max === b.max &&
+      a.feather === b.feather &&
+      sameField(a.field, b.field)
+    );
+  }
+  return (
+    b.kind === "smart" &&
+    a.source === b.source &&
+    a.label === b.label &&
+    sameField(a.field, b.field)
+  );
+}
+
+export function sameMasks(a: MaskSettings, b: MaskSettings) {
+  if (a === b) return true;
+  if (a.items.length !== b.items.length) return false;
+  return a.items.every((mask, index) => {
+    const other = b.items[index];
+    if (mask === other) return true;
+    return (
+      mask.id === other.id &&
+      mask.name === other.name &&
+      mask.enabled === other.enabled &&
+      mask.inverted === other.inverted &&
+      maskAdjustmentKeys.every((key) => mask.adjustments[key] === other.adjustments[key]) &&
+      mask.components.length === other.components.length &&
+      mask.components.every((component, componentIndex) =>
+        sameComponent(component, other.components[componentIndex]),
+      )
+    );
+  });
+}
+
 export function validateMasks(settings: MaskSettings) {
   if (validated.has(settings)) return;
   const invalid = () => {
@@ -90,13 +163,22 @@ export function validateMasks(settings: MaskSettings) {
     )
       invalid();
     ids.add(mask.id);
-    for (const key of Object.keys(maskAdjustmentRanges) as (keyof MaskAdjustments)[]) {
+    for (const key of maskAdjustmentKeys) {
       const [min, max] = maskAdjustmentRanges[key];
       if (!range(mask.adjustments[key], min, max)) invalid();
     }
     for (const shape of mask.components) {
-      if (!shape || !(["add", "subtract", "intersect"] as const).includes(shape.operation))
-        invalid();
+      if (!shape) invalid();
+      const cached = validatedComponents.get(shape);
+      if (cached) {
+        pointCount += cached.points;
+        fieldBytes += cached.fieldBytes;
+        if (pointCount > maxMaskTotalPoints || fieldBytes > maxMaskFieldBytes) invalid();
+        continue;
+      }
+      if (!(["add", "subtract", "intersect"] as const).includes(shape.operation)) invalid();
+      let points = 0;
+      let bytes = 0;
       if (shape.kind === "brush") {
         if (
           !Array.isArray(shape.points) ||
@@ -107,15 +189,13 @@ export function validateMasks(settings: MaskSettings) {
           !range(shape.feather, 0, 1)
         )
           invalid();
-        pointCount += shape.points.length;
-        if (pointCount > maxMaskTotalPoints) invalid();
+        points = shape.points.length;
       } else if (shape.kind === "linear" || shape.kind === "radial") {
         if (!point(shape.start) || !point(shape.end)) invalid();
         if (shape.kind === "radial" && !range(shape.feather, 0, 1)) invalid();
       } else if (shape.kind === "range" || shape.kind === "smart") {
         if (!shape.field) invalid();
-        fieldBytes += decodeMaskField(shape.field).length;
-        if (fieldBytes > maxMaskFieldBytes) invalid();
+        bytes = decodeMaskField(shape.field).length;
         if (shape.kind === "range") {
           if (
             !rangeMaskKinds.includes(shape.source) ||
@@ -131,6 +211,10 @@ export function validateMasks(settings: MaskSettings) {
         )
           invalid();
       } else invalid();
+      pointCount += points;
+      fieldBytes += bytes;
+      if (pointCount > maxMaskTotalPoints || fieldBytes > maxMaskFieldBytes) invalid();
+      validatedComponents.set(shape, { points, fieldBytes: bytes });
     }
   }
   validated.add(settings);

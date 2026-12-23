@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 import { rasterizeMask, type MaskCoverage } from "./mask-coverage";
-import { defaultMaskAdjustments, defaultMasks, type PhotoMask } from "./masks";
+import { encodeMaskField, maskFieldSampler } from "./mask-field";
+import {
+  defaultMaskAdjustments,
+  defaultMasks,
+  sameMasks,
+  type MaskSettings,
+  type PhotoMask,
+} from "./masks";
 import { renderMasks } from "./mask-renderer";
 import {
   applyPhotoParameterEdit,
@@ -44,6 +51,147 @@ function coverageAt(area: MaskCoverage, x: number, y: number) {
 }
 
 describe("local photo masks", () => {
+  it("samples range fields with the same bilinear transfer on full views and cropped tiles", () => {
+    const fieldWidth = 11;
+    const fieldHeight = 7;
+    const values = Uint8Array.from(
+      { length: fieldWidth * fieldHeight },
+      (_, index) => (index * 37 + 19) % 256,
+    );
+    const field = encodeMaskField(fieldWidth, fieldHeight, values);
+    const range: PhotoMask = {
+      id: "range-sample",
+      name: "范围采样",
+      enabled: true,
+      inverted: false,
+      adjustments: { ...defaultMaskAdjustments, exposure: 1 },
+      components: [
+        {
+          kind: "range",
+          source: "luminance",
+          operation: "add",
+          field,
+          min: 0.3,
+          max: 0.8,
+          feather: 0.15,
+        },
+      ],
+    };
+    const transfer = (value: number) => {
+      const smooth = (n: number) => {
+        const t = Math.max(0, Math.min(1, n));
+        return t * t * (3 - 2 * t);
+      };
+      return Math.min(smooth((value - 0.3 + 0.15) / 0.15), smooth((0.8 + 0.15 - value) / 0.15));
+    };
+    const sampler = maskFieldSampler(field, transfer);
+    const fullSize: [number, number] = [23, 17];
+    const full = rasterizeMask(range, { width: fullSize[0], height: fullSize[1] });
+    for (let y = 0; y < fullSize[1]; y++)
+      for (let x = 0; x < fullSize[0]; x++) {
+        const expected = Math.round(
+          255 * sampler((x + 0.5) / fullSize[0], (y + 0.5) / fullSize[1]),
+        );
+        expect(coverageAt(full, x, y)).toBe(expected);
+      }
+    const origin: [number, number] = [7, 4];
+    const tile = rasterizeMask(range, {
+      width: 9,
+      height: 6,
+      origin,
+      fullSize,
+    });
+    for (let y = 0; y < 6; y++)
+      for (let x = 0; x < 9; x++) {
+        const expected = Math.round(
+          255 * sampler((x + 0.5 + origin[0]) / fullSize[0], (y + 0.5 + origin[1]) / fullSize[1]),
+        );
+        expect(coverageAt(tile, x, y)).toBe(expected);
+      }
+  });
+
+  it("compares masks structurally, including copied field data and brush points", () => {
+    const field = encodeMaskField(
+      6,
+      4,
+      Uint8Array.from({ length: 24 }, (_, index) => index * 9),
+    );
+    const base: MaskSettings = {
+      items: [
+        {
+          id: "compare",
+          name: "比较",
+          enabled: true,
+          inverted: false,
+          adjustments: { ...defaultMaskAdjustments, exposure: 1.2 },
+          components: [
+            {
+              kind: "range",
+              source: "luminance",
+              operation: "add",
+              field,
+              min: 0.2,
+              max: 0.8,
+              feather: 0.1,
+            },
+            {
+              kind: "brush",
+              operation: "add",
+              radius: 0.02,
+              feather: 0.5,
+              points: [
+                { x: 0.2, y: 0.3 },
+                { x: 0.4, y: 0.5 },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const range = base.items[0].components[0];
+    const brushComponent = base.items[0].components[1];
+    if (range.kind !== "range" || brushComponent.kind !== "brush")
+      throw new Error("测试蒙版组件类型错误");
+    const copied: MaskSettings = {
+      items: [
+        {
+          ...base.items[0],
+          adjustments: { ...base.items[0].adjustments },
+          components: [
+            { ...range, field: { ...range.field } },
+            { ...brushComponent, points: brushComponent.points.map((point) => ({ ...point })) },
+          ],
+        },
+      ],
+    };
+    expect(sameMasks(base, copied)).toBe(true);
+    expect(
+      sameMasks(base, {
+        items: [
+          {
+            ...base.items[0],
+            components: [{ ...range, max: 0.7 }, brushComponent],
+          },
+        ],
+      }),
+    ).toBe(false);
+    const changedField = encodeMaskField(
+      6,
+      4,
+      Uint8Array.from({ length: 24 }, () => 1),
+    );
+    expect(
+      sameMasks(base, {
+        items: [
+          {
+            ...base.items[0],
+            components: [{ ...range, field: changedField }, brushComponent],
+          },
+        ],
+      }),
+    ).toBe(false);
+  });
+
   it("combines soft geometry and continuous eraser strokes in source coordinates", () => {
     const size: [number, number] = [160, 80];
     const full = rasterizeMask(mask, { width: size[0], height: size[1] });

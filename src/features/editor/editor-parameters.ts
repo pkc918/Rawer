@@ -16,7 +16,7 @@ import { resolveDetails } from "./details";
 import { resolveOptics } from "./optics";
 import { resolveLensBlur } from "./lens-blur";
 import { resolveRetouch, type RetouchSettings } from "./retouch";
-import { defaultMasks, type MaskSettings } from "./masks";
+import { defaultMasks, sameMasks, validateMasks, type MaskSettings } from "./masks";
 import { resolveCalibration } from "./calibration";
 
 export type { LightParameters, EffectsParameters } from "@rawer/shared";
@@ -296,7 +296,8 @@ export function updateEditorComponent<K extends keyof EditorParameters>(
       [component]: component === "masks" ? values : structuredClone(values),
     },
   };
-  editorParametersToAdjustments(next.values, next.geometry);
+  if (component === "masks") validateMasks(values as MaskSettings);
+  else editorParametersToAdjustments(next.values, next.geometry);
   return next;
 }
 
@@ -352,6 +353,7 @@ export function applyPhotoParameterEdit(
     future: [],
   };
   let next = previous;
+  let adjustments: PhotoAdjustments | undefined;
   if (action.type === "undo") {
     const value = previous.past[previous.past.length - 1];
     if (value)
@@ -427,12 +429,12 @@ export function applyPhotoParameterEdit(
             : action.type === "agent"
               ? (action.changes.geometry ?? state.geometry)
               : state.geometry;
-    editorParametersToAdjustments(values, geometry);
+    adjustments = editorParametersToAdjustments(values, geometry);
     const present = editSnapshot(values, geometry);
     const { masks, ...rest } = present;
     const { masks: previousMasks, ...previousRest } = previous.present;
     if (
-      (masks !== previousMasks && JSON.stringify(masks) !== JSON.stringify(previousMasks)) ||
+      (masks !== previousMasks && !sameMasks(masks, previousMasks)) ||
       JSON.stringify(rest) !== JSON.stringify(previousRest)
     )
       next = {
@@ -451,7 +453,7 @@ export function applyPhotoParameterEdit(
     photo: {
       ...photo,
       editorState: state,
-      adjustments: editorParametersToAdjustments(state.values, state.geometry),
+      adjustments: adjustments ?? editorParametersToAdjustments(state.values, state.geometry),
     },
   };
 }

@@ -6,6 +6,12 @@ const smooth = (n: number) => {
   const t = clamp(n);
   return t * t * (3 - 2 * t);
 };
+const toneScale = new Float32Array(1024);
+const toneOffset = new Float32Array(1024);
+const lumaRed = (0.2126 * 1023) / 255;
+const lumaGreen = (0.7152 * 1023) / 255;
+const lumaBlue = (0.0722 * 1023) / 255;
+const readbackPixels = 1_000_000;
 
 /** Luminance-dependent coefficients shared with the native export calculation. */
 export function maskToneTable({ exposure, shadows, highlights, saturation }: MaskAdjustments) {
@@ -38,25 +44,43 @@ function applyMask(
   table = maskToneTable(mask.adjustments),
 ) {
   if (!weights.length) return;
+  for (let i = 0, j = 0; i < 1024; i++, j += 2) {
+    toneScale[i] = table[j];
+    toneOffset[i] = table[j + 1];
+  }
   const width = right - left;
+  const rows = Math.max(128, Math.floor(readbackPixels / width));
   // Limit temporary RGBA readback memory, even during full-resolution exports.
-  for (let y = top; y < bottom; y += 128) {
-    const height = Math.min(128, bottom - y);
+  for (let y = top; y < bottom; y += rows) {
+    const height = Math.min(rows, bottom - y);
     const pixels = ctx.getImageData(left, y, width, height);
     const data = pixels.data;
     let at = (y - top) * width;
     for (let i = 0; i < data.length; i += 4, at++) {
-      const weight = weights[at] / 255;
+      const weight = weights[at];
       if (!weight || !data[i + 3]) continue;
       const r = data[i],
         g = data[i + 1],
         b = data[i + 2];
-      const j = Math.round((0.2126 * r + 0.7152 * g + 0.0722 * b) * (1023 / 255)) * 2;
-      const scale = table[j],
-        offset = table[j + 1];
-      data[i] = r + (clamp((r * scale + offset) / 255) * 255 - r) * weight;
-      data[i + 1] = g + (clamp((g * scale + offset) / 255) * 255 - g) * weight;
-      data[i + 2] = b + (clamp((b * scale + offset) / 255) * 255 - b) * weight;
+      const j = Math.round(r * lumaRed + g * lumaGreen + b * lumaBlue);
+      const scale = toneScale[j],
+        offset = toneOffset[j];
+      const red = r * scale + offset;
+      const green = g * scale + offset;
+      const blue = b * scale + offset;
+      const targetRed = red < 0 ? 0 : red > 255 ? 255 : red;
+      const targetGreen = green < 0 ? 0 : green > 255 ? 255 : green;
+      const targetBlue = blue < 0 ? 0 : blue > 255 ? 255 : blue;
+      if (weight === 255) {
+        data[i] = targetRed;
+        data[i + 1] = targetGreen;
+        data[i + 2] = targetBlue;
+      } else {
+        const opacity = weight / 255;
+        data[i] = r + (targetRed - r) * opacity;
+        data[i + 1] = g + (targetGreen - g) * opacity;
+        data[i + 2] = b + (targetBlue - b) * opacity;
+      }
     }
     ctx.putImageData(pixels, left, y);
   }
@@ -131,8 +155,8 @@ export class MaskPreview {
       interactive && !region?.origin
         ? Math.min(
             1,
-            1440 / Math.max(source.width, source.height),
-            Math.sqrt(2_400_000 / (active.length * source.width * source.height)),
+            1024 / Math.max(source.width, source.height),
+            Math.sqrt(1_200_000 / (active.length * source.width * source.height)),
           )
         : 1;
     const width = Math.max(1, Math.round(source.width * scale));

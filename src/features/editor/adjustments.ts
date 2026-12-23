@@ -1,4 +1,4 @@
-import { defaultMasks, validateMasks } from "./masks";
+import { defaultMasks, sameMasks, validateMasks } from "./masks";
 import { hasRetouch, resolveRetouch, validateRetouch } from "./retouch";
 import { hasGeometry, sameGeometry, validateGeometry } from "./geometry";
 import { validateCrop, sameCrop, hasCrop } from "./crop";
@@ -94,10 +94,12 @@ export function sameAdjustments(a: PhotoAdjustments, b: PhotoAdjustments): boole
     sameDetails(a.details, b.details) &&
     sameOptics(a.optics, b.optics) &&
     sameLensBlur(a.lensBlur, b.lensBlur) &&
-    (a.masks === b.masks ||
-      JSON.stringify(a.masks ?? defaultMasks) === JSON.stringify(b.masks ?? defaultMasks)) &&
-    JSON.stringify(resolveRetouch(a.retouch)) === JSON.stringify(resolveRetouch(b.retouch)) &&
-    JSON.stringify(resolveRetouch(a.blemishes)) === JSON.stringify(resolveRetouch(b.blemishes)) &&
+    sameMasks(a.masks ?? defaultMasks, b.masks ?? defaultMasks) &&
+    (a.retouch === b.retouch ||
+      JSON.stringify(resolveRetouch(a.retouch)) === JSON.stringify(resolveRetouch(b.retouch))) &&
+    (a.blemishes === b.blemishes ||
+      JSON.stringify(resolveRetouch(a.blemishes)) ===
+        JSON.stringify(resolveRetouch(b.blemishes))) &&
     (Object.keys(adjustmentDefaults) as AdjustmentKey[]).every(
       (key) => (a[key] ?? adjustmentDefaults[key]) === (b[key] ?? adjustmentDefaults[key]),
     )

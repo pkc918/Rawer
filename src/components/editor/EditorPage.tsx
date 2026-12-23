@@ -336,7 +336,9 @@ export function EditorPage({
   const masking = mode === "manual" && tool === "mask";
   const retouching = mode === "manual" && tool === "remove";
   const lensPainting = Boolean(previewEdit?.photoId === selected?.id && previewEdit?.lensPainting);
-  const rawPreview = useRawPreview(active, false, lensPainting || sliderEdit.interactive);
+  const previewInteractive =
+    lensPainting || sliderEdit.interactive || (masking && showPanel && !original);
+  const rawPreview = useRawPreview(active, false, previewInteractive);
   const parameters = useMemo(() => {
     if (!selected) return undefined;
     const state = createPhotoEditorState(editedPhoto ?? selected, rawPreview.info);
@@ -347,12 +349,7 @@ export function EditorPage({
   useEffect(() => {
     if (selected && rawPreview.info) onInitializePhoto?.(selected.id, rawPreview.info);
   }, [selected?.id, rawPreview.info, onInitializePhoto]);
-  const bitmapFrame = useBitmapPreview(
-    active,
-    false,
-    Infinity,
-    lensPainting || sliderEdit.interactive,
-  );
+  const bitmapFrame = useBitmapPreview(active, false, Infinity, previewInteractive);
   const frame = rawPreview.frame ?? bitmapFrame;
   const displayed = rawPreview.photo ?? active;
   const wideMaskLayout = useSyncExternalStore(
@@ -360,7 +357,12 @@ export function EditorPage({
     () => window.matchMedia(floatingMaskListQuery).matches,
     () => false,
   );
-  const { analysis } = usePhotoAnalysis(displayed, frame, false, lensPainting);
+  const { analysis } = usePhotoAnalysis(
+    displayed,
+    frame,
+    false,
+    lensPainting || (masking && sliderEdit.interactive),
+  );
   const warnings =
     warningState && warningState.photoId === active?.id
       ? warningState.warnings
@@ -959,6 +961,7 @@ export function EditorPage({
           lensBlurTool={lensCanvasTool}
           maskBrush={masks.brush}
           maskOverlay={masks.overlay}
+          maskOverlayRef={masks.overlayRef}
           retouchBrush={retouch.brush ?? removalMarks.brush}
           retouchOverlay={retouch.overlay ?? removalMarks.overlay}
           retouchMarks={removalMarks.controls.available ? removalMarks.controls.strokes : undefined}

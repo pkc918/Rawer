@@ -1,5 +1,5 @@
 import type { MaskComponent, PhotoMask } from "./masks";
-import { maskFieldSampler } from "./mask-field";
+import { decodeMaskField } from "./mask-field";
 
 export type MaskViewport = {
   width: number;
@@ -17,6 +17,22 @@ const smooth = (n: number) => {
 };
 const feathered = (distance: number, feather: number) =>
   feather ? smooth((1 - distance) / feather) : Number(distance <= 1);
+
+function rangeTransfer(min: number, max: number, feather: number) {
+  const table = new Uint8Array(256);
+  for (let value = 0; value < 256; value++) {
+    const normalized = value / 255;
+    let coverage: number;
+    if (!feather) coverage = Number(normalized >= min && normalized <= max);
+    else {
+      const low = min === 0 ? 1 : smooth((normalized - min + feather) / feather);
+      const high = max === 1 ? 1 : smooth((max + feather - normalized) / feather);
+      coverage = Math.min(low, high);
+    }
+    table[value] = Math.round(255 * coverage);
+  }
+  return table;
+}
 
 function prepare(shape: MaskComponent, view: MaskViewport): Raster {
   const [w, h] = view.fullSize ?? [view.width, view.height];
@@ -51,22 +67,61 @@ function prepare(shape: MaskComponent, view: MaskViewport): Raster {
 
   if (shape.kind === "range" || shape.kind === "smart") {
     const bounds = box(0, 0, view.width, view.height);
-    const sample = maskFieldSampler(
-      shape.field,
-      shape.kind === "range"
-        ? (value) => {
-            const { min, max, feather } = shape;
-            if (!feather) return Number(value >= min && value <= max);
-            const low = min === 0 ? 1 : smooth((value - min + feather) / feather);
-            const high = max === 1 ? 1 : smooth((max + feather - value) / feather);
-            return Math.min(low, high);
-          }
-        : undefined,
-    );
+    const { width: fieldWidth, height: fieldHeight } = shape.field;
+    let source = decodeMaskField(shape.field);
+    const table =
+      shape.kind === "range" ? rangeTransfer(shape.min, shape.max, shape.feather) : undefined;
+    if (table) {
+      const mapped = new Uint8Array(source.length);
+      for (let i = 0; i < source.length; i++) mapped[i] = table[source[i]];
+      source = mapped;
+    }
+    // Project once per axis instead of resolving normalized coordinates for every pixel.
+    const left = new Int32Array(view.width);
+    const right = new Int32Array(view.width);
+    const leftMix = new Float32Array(view.width);
+    const rightMix = new Float32Array(view.width);
+    for (let x = 0; x < view.width; x++) {
+      const fx = Math.min(fieldWidth - 1, Math.max(0, ((x + 0.5 + ox) / w) * fieldWidth - 0.5));
+      const column = Math.floor(fx);
+      left[x] = column;
+      right[x] = Math.min(column + 1, fieldWidth - 1);
+      rightMix[x] = fx - column;
+      leftMix[x] = 1 - rightMix[x];
+    }
     return {
       ...bounds,
       draw(out, target) {
-        paint(bounds, out, target, (x, y) => sample((x + ox) / w, (y + oy) / h));
+        const x0 = Math.max(bounds.left, target.left);
+        const x1 = Math.min(bounds.right, target.right);
+        const y0 = Math.max(bounds.top, target.top);
+        const y1 = Math.min(bounds.bottom, target.bottom);
+        if (x0 >= x1 || y0 >= y1) return;
+        const stride = target.right - target.left;
+        for (let y = y0; y < y1; y++) {
+          const fy = Math.min(
+            fieldHeight - 1,
+            Math.max(0, ((y + 0.5 + oy) / h) * fieldHeight - 0.5),
+          );
+          const top = Math.floor(fy);
+          const bottom = Math.min(top + 1, fieldHeight - 1);
+          const rowMix = fy - top;
+          const rowBase = 1 - rowMix;
+          const topBase = top * fieldWidth;
+          const bottomBase = bottom * fieldWidth;
+          let index = (y - target.top) * stride + x0 - target.left;
+          for (let x = x0; x < x1; x++, index++) {
+            if (out[index] === 255) continue;
+            const l = left[x];
+            const r = right[x];
+            const targetMix = leftMix[x];
+            const dx = rightMix[x];
+            const near = source[topBase + l] * targetMix + source[topBase + r] * dx;
+            const far = source[bottomBase + l] * targetMix + source[bottomBase + r] * dx;
+            const coverage = Math.round(near * rowBase + far * rowMix);
+            if (coverage > out[index]) out[index] = coverage;
+          }
+        }
       },
     };
   }
@@ -79,21 +134,27 @@ function prepare(shape: MaskComponent, view: MaskViewport): Raster {
       const p = box(x - radius, y - radius, x + radius, y + radius);
       bounds = union(bounds, p);
     }
+    const segments = points.map((b, i) => {
+      const a = points[Math.max(0, i - 1)];
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      return {
+        a,
+        dx,
+        dy,
+        length2: dx * dx + dy * dy,
+        rect: box(
+          Math.min(a.x, b.x) - radius,
+          Math.min(a.y, b.y) - radius,
+          Math.max(a.x, b.x) + radius,
+          Math.max(a.y, b.y) + radius,
+        ),
+      };
+    });
     return {
       ...bounds,
       draw(out, target) {
-        for (let i = 0; i < points.length; i++) {
-          const a = points[Math.max(0, i - 1)],
-            b = points[i];
-          const dx = b.x - a.x,
-            dy = b.y - a.y;
-          const length2 = dx * dx + dy * dy;
-          const rect = box(
-            Math.min(a.x, b.x) - radius,
-            Math.min(a.y, b.y) - radius,
-            Math.max(a.x, b.x) + radius,
-            Math.max(a.y, b.y) + radius,
-          );
+        for (const { a, dx, dy, length2, rect } of segments) {
           paint(rect, out, target, (x, y) => {
             const px = x - a.x,
               py = y - a.y;

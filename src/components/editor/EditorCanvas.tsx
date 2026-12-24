@@ -1,6 +1,6 @@
 import { uiMessage, useUiText } from "@/i18n/uiText";
 import { MaskOverlay } from "./MaskOverlay";
-import type { PhotoMask } from "@/features/editor/masks";
+import type { MaskOverlayHandle, PhotoMask } from "@/features/editor/masks";
 import { RetouchOverlay, SpotVisualization } from "./RetouchOverlay";
 import type { RetouchOverlayHandle, RetouchStroke } from "@/features/editor/retouch";
 import { GeometryGuides } from "./GeometryGuides";
@@ -84,6 +84,7 @@ export function EditorCanvas({
   retouchOverlay,
   maskBrush,
   maskOverlay,
+  maskOverlayRef,
   retouchMarks,
   spotView,
   lensBlurDepth = false,
@@ -107,6 +108,7 @@ export function EditorCanvas({
   retouchOverlay?: Ref<RetouchOverlayHandle>;
   maskBrush?: CanvasBrush;
   maskOverlay?: Pick<PhotoMask, "components" | "inverted">;
+  maskOverlayRef?: Ref<MaskOverlayHandle>;
   retouchMarks?: readonly RetouchStroke[];
   spotView?: { pixels: ImageData; threshold: number };
   frame?: RawPreviewFrame;
@@ -785,7 +787,11 @@ export function EditorCanvas({
                   }}
                 />
                 {maskOverlay && size.width > 0 && size.height > 0 && (
-                  <MaskOverlay mask={maskOverlay} aspect={size.width / size.height} />
+                  <MaskOverlay
+                    ref={maskOverlayRef}
+                    mask={maskOverlay}
+                    aspect={size.width / size.height}
+                  />
                 )}
                 {lensBlurDepth && adjustments.lensBlur && (
                   <LensBlurOverlay

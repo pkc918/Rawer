@@ -15,6 +15,7 @@ import {
   maxMasks,
   validateMasks,
   type MaskComponent,
+  type MaskOverlayHandle,
   type RangeMaskShape,
   type SmartMaskShape,
   type MaskSettings,
@@ -27,6 +28,7 @@ export type MaskIntent =
   | { tool: MaskTool; action: "replace"; index: number };
 
 type DrawingComponent = Extract<MaskComponent, { kind: MaskTool }>;
+const emptyOverlay = { components: [] as MaskComponent[], inverted: false };
 
 type Gesture = {
   photoId: string;
@@ -56,10 +58,10 @@ export function useMaskWorkspace({
   const [showOverlay, setShowOverlay] = useState(true);
   const [size, setSize] = useState(28);
   const [feather, setFeather] = useState(65);
-  const [draft, setDraft] = useState<DrawingComponent>();
   const [rangeSelection, setRangeSelection] = useState<{ maskId: string; index: number }>();
   const [frames] = useState(() => new PreviewFrameQueue());
   const gesture = useRef<Gesture>(undefined);
+  const overlayRef = useRef<MaskOverlayHandle>(null);
   const selected =
     (selection?.photoId === photoId &&
       settings.items.find((mask) => mask.id === selection?.maskId)) ||
@@ -153,6 +155,12 @@ export function useMaskWorkspace({
 
   function changeRange(patch: Partial<Pick<RangeMaskShape, "min" | "max" | "feather">>) {
     if (!selected || !range) return;
+    if (
+      (patch.min === undefined || patch.min === range.component.min) &&
+      (patch.max === undefined || patch.max === range.component.max) &&
+      (patch.feather === undefined || patch.feather === range.component.feather)
+    )
+      return;
     const components = [...selected.components];
     components[range.index] = { ...range.component, ...patch };
     update(selected.id, { components });
@@ -161,7 +169,7 @@ export function useMaskWorkspace({
   function resetGesture() {
     frames.cancel();
     gesture.current = undefined;
-    setDraft(undefined);
+    overlayRef.current?.preview();
   }
 
   useEffect(() => {
@@ -193,12 +201,6 @@ export function useMaskWorkspace({
   function remove(maskId: string) {
     if (selected?.id === maskId) changeIntent();
     onChange({ items: settings.items.filter((mask) => mask.id !== maskId) });
-  }
-
-  function draftCopy(component: DrawingComponent): DrawingComponent {
-    return component.kind === "brush"
-      ? { ...component, points: [...component.points] }
-      : { ...component };
   }
 
   const brush =
@@ -238,7 +240,11 @@ export function useMaskWorkspace({
               component,
               pointLimit,
             };
-            setDraft(draftCopy(component));
+            overlayRef.current?.preview({
+              component,
+              action: drawing.action,
+              index: drawing.action === "replace" ? drawing.index : undefined,
+            });
             return true;
           },
           onMove(point: Point, aspect: number, final?: boolean) {
@@ -256,7 +262,16 @@ export function useMaskWorkspace({
                 return;
               shape.points.push(point);
             } else shape.end = point;
-            if (!final && showOverlay) frames.schedule(() => setDraft(draftCopy(shape)));
+            if (!final && showOverlay) {
+              const intent = current.intent;
+              frames.schedule(() =>
+                overlayRef.current?.preview({
+                  component: shape,
+                  action: intent.action,
+                  index: intent.action === "replace" ? intent.index : undefined,
+                }),
+              );
+            }
           },
           onEnd(cancel: boolean) {
             const current = gesture.current;
@@ -294,15 +309,9 @@ export function useMaskWorkspace({
     if (fields.preview) {
       overlay = { components: [{ ...fields.preview, operation: "add" }], inverted: false };
     } else if (drawing?.action === "new") {
-      if (draft) overlay = { components: [draft], inverted: false };
+      overlay = emptyOverlay;
     } else if (selected?.enabled) {
-      let components = selected.components;
-      if (draft) {
-        components = [...components];
-        if (drawing?.action === "replace") components[drawing.index] = draft;
-        else components.push(draft);
-      }
-      overlay = { components, inverted: selected.inverted };
+      overlay = { components: selected.components, inverted: selected.inverted };
     }
   }
   const pointTool =
@@ -319,6 +328,7 @@ export function useMaskWorkspace({
   return {
     brush: pointTool ?? brush,
     overlay,
+    overlayRef,
     panel: {
       settings,
       selected,
